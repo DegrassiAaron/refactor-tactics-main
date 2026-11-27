@@ -4,6 +4,7 @@
 #include "StaticMeshResources.h"        // FStaticMeshRenderData / FPositionVertexBuffer
 
 #include "Map/Actor/RTHexMapActor.h"
+#include "Map/Overlay/RTAreaBorderMesh.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -115,6 +116,8 @@ bool FRTHexMapMeshBoundsTest::RunTest(const FString&)
 	TArray<TPair<FString, UStaticMesh*>> Meshes;
 	Meshes.Emplace(TEXT("prisma della cella"), ARTHexMapActor::GetCellPrismMesh());
 	Meshes.Emplace(TEXT("volume di conoscenza"), ARTHexMapActor::GetKnowledgeVolumeMesh());
+	// Il piano delle aree a bordo (#4192) non e' dell'attore, ma passa per la stessa `BuildFromMeshDescriptions`.
+	Meshes.Emplace(TEXT("piano delle aree a bordo"), RTAreaBorderMesh::Get());
 	for (int32 Rings = 1; Rings <= 4; ++Rings)
 	{
 		Meshes.Emplace(FString::Printf(TEXT("glifo a %d anelli"), Rings), ARTHexMapActor::GetCellGlyphMesh(Rings));
