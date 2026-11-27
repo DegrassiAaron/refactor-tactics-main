@@ -55,8 +55,8 @@ enum class ERTAreaBorderLayer : uint8
 };
 
 /**
- * Una richiesta di disegno: un'area e come farla vedere. Il modello (`FRTOverlayArea`) non cambia: la richiesta
- * lo avvolge e vi aggiunge solo cio' che riguarda la resa.
+ * Una richiesta di disegno: un'area e come farla vedere, oppure (con `Edges`) un tracciato di linee. Il modello
+ * (`FRTOverlayArea`) non cambia: la richiesta lo avvolge e vi aggiunge solo cio' che riguarda la resa.
  */
 struct FRTAreaBorderRequest
 {
@@ -68,9 +68,14 @@ struct FRTAreaBorderRequest
 	bool bDashed = false;
 
 	/**
-	 * Se non vuoto, i lati luminosi sono questi (l'arco di vista) e non il perimetro di `Area.Cells`: la richiesta
-	 * reclama le celle di `Area.Cells`, e i lati dati su celle fuori da quell'elenco non disegnano niente. Sono
-	 * dati, non un'area accanto ad altre: la regola del lato condiviso non li tocca, e `Mode` non conta.
+	 * Se non vuoto, la richiesta e' un TRACCIATO DI LINEE (l'arco di vista) e non un'area: disegna questi lati e
+	 * basta, una istanza per cella che ne ha almeno uno.
+	 *  - Non contende le celle: non vince e non perde niente, e le sue istanze escono IN PIU' rispetto al
+	 *    vincitore dello strato. Sulla stessa cella e nello stesso strato possono esserci l'istanza di un'area e
+	 *    quella di un tracciato.
+	 *  - `Area.Cells`, `Mode` e il tasto "mostra ogni cella" non contano: niente lati sottili. Resta `Area.Meaning`,
+	 *    per il colore e la profondita'; `Layer`, `bDashed` e gli override valgono come per un'area.
+	 *  - Non e' un'"altra area" per la regola del lato condiviso: non spegne il lato di nessun perimetro vicino.
 	 */
 	TArray<FRTExposedEdge> Edges;
 
