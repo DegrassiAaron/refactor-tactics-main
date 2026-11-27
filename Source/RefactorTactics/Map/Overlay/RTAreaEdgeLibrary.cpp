@@ -17,6 +17,11 @@ namespace
 	}
 }
 
+uint8 URTAreaEdgeLibrary::EdgeBit(const ERTHexDirection Direction)
+{
+	return static_cast<uint8>(1u << URTHexLibrary::EdgeIndexForDirection(Direction));
+}
+
 TArray<FRTAreaEdgeCell> URTAreaEdgeLibrary::MasksFromExposedEdges(const TArray<FRTExposedEdge>& Edges)
 {
 	// Un OR per lato: il bit e' quello del ponte fra le due numerazioni, e lo stesso lato ripetuto accende lo
@@ -25,7 +30,7 @@ TArray<FRTAreaEdgeCell> URTAreaEdgeLibrary::MasksFromExposedEdges(const TArray<F
 	for (const FRTExposedEdge& Edge : Edges)
 	{
 		uint8& Mask = MaskByCell.FindOrAdd(Edge.Cell);
-		Mask |= static_cast<uint8>(1u << URTHexLibrary::EdgeIndexForDirection(Edge.Direction));
+		Mask |= EdgeBit(Edge.Direction);
 	}
 
 	TArray<FRTAreaEdgeCell> Out;

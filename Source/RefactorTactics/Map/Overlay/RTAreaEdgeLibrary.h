@@ -27,6 +27,13 @@ class REFACTORTACTICS_API URTAreaEdgeLibrary : public UBlueprintFunctionLibrary
 
 public:
 	/**
+	 * Il bit del lato `Direction` in una maschera: `1 << EdgeIndexForDirection(Direction)`. L'unica sede di questa
+	 * conversione: chi costruisce o legge una maschera non scrive lo shift a mano, e non usa mai il valore
+	 * dell'enum al posto dell'indice del lato (#712).
+	 */
+	static uint8 EdgeBit(ERTHexDirection Direction);
+
+	/**
 	 * I lati dati uno per uno (cella, direzione), raggruppati per cella: il bit `EdgeIndexForDirection(D)` di
 	 * ogni lato. Una voce per cella che compare, in ordine `StableLess`; lo stesso lato ripetuto non cambia
 	 * niente.

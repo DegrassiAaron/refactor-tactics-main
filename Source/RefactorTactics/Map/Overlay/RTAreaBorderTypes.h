@@ -1,7 +1,10 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Map/Actor/RTOverlayArea.h"
 #include "Map/RTCellId.h"
+#include "Misc/Optional.h"
+#include "Perception/Veil/RTVisibilityBorder.h"
 
 /**
  * Una cella di un'area e i suoi lati ACCESI, come maschera di bit.
@@ -11,8 +14,7 @@
  * numerazioni coincidono solo su `E` e `W` (#712): chi costruisce o legge una maschera passa dal ponte, mai da un
  * `static_cast`.
  *
- * Tipo semplice e senza `USTRUCT`: lo scambiano solo funzioni C++ pure. Qui entrano, nei task successivi, anche i
- * tipi della richiesta, dell'istanza e dello strato.
+ * Tipo semplice e senza `USTRUCT`: lo scambiano solo funzioni C++ pure, come gli altri tipi di questo file.
  */
 struct FRTAreaEdgeCell
 {
@@ -20,4 +22,86 @@ struct FRTAreaEdgeCell
 
 	/** Lati accesi: bit `EdgeIndexForDirection(D)`. Sei bit significativi, `63` e' la cella con tutti i lati. */
 	uint8 Mask = 0;
+};
+
+/**
+ * Come una richiesta disegna le sue celle.
+ *
+ * Il modo non dice DOVE (lo dice lo strato) ne' QUANTO e' importante (lo dice la palette): dice solo quali lati di
+ * ogni cella si accendono.
+ */
+enum class ERTAreaBorderMode : uint8
+{
+	/** Solo il perimetro dell'area. I lati sottili di ogni cella compaiono solo col tasto "mostra ogni cella". */
+	Perimeter,
+	/** Ogni cella coi suoi sei lati sottili, senza lati luminosi: il cursore. */
+	EveryCell,
+	/** Il perimetro luminoso e, in piu', i lati sottili di ogni cella. */
+	PerimeterAndCells
+};
+
+/**
+ * Lo STRATO in cui una richiesta si disegna, a quota crescente. Due richieste in strati diversi non si cancellano
+ * a vicenda: il cursore sta sopra la cella colpita e non la fa sparire.
+ *
+ * Il valore e' l'ordine d'uscita della composizione (`Base` per primo) e l'indice dello strato nelle tabelle
+ * interne: `Cursor` e' l'ultimo.
+ */
+enum class ERTAreaBorderLayer : uint8
+{
+	Base,
+	Cells,
+	Cursor
+};
+
+/**
+ * Una richiesta di disegno: un'area e come farla vedere. Il modello (`FRTOverlayArea`) non cambia: la richiesta
+ * lo avvolge e vi aggiunge solo cio' che riguarda la resa.
+ */
+struct FRTAreaBorderRequest
+{
+	FRTOverlayArea Area;
+	ERTAreaBorderMode Mode = ERTAreaBorderMode::Perimeter;
+	ERTAreaBorderLayer Layer = ERTAreaBorderLayer::Base;
+
+	/** Lati luminosi tratteggiati. */
+	bool bDashed = false;
+
+	/**
+	 * Se non vuoto, i lati luminosi sono questi (l'arco di vista) e non il perimetro di `Area.Cells`: la richiesta
+	 * reclama le celle di `Area.Cells`, e i lati dati su celle fuori da quell'elenco non disegnano niente. Sono
+	 * dati, non un'area accanto ad altre: la regola del lato condiviso non li tocca, e `Mode` non conta.
+	 */
+	TArray<FRTExposedEdge> Edges;
+
+	/** Se assente, il colore della palette per `Area.Meaning`. */
+	TOptional<FColor> ColorOverride;
+
+	/** Se assente, `URTOverlayPalette::DrawsThroughUnits(Area.Meaning)`. */
+	TOptional<bool> FrontOverride;
+};
+
+/**
+ * Una cella pronta da posare: la sua uscita dalla composizione. Un'istanza con le due maschere a zero non esiste.
+ */
+struct FRTAreaBorderInstance
+{
+	FRTCellId Cell;
+
+	/** Lineare: convertito dal colore sRGB della palette (o dal colore dato). */
+	FLinearColor Color = FLinearColor::White;
+
+	/** Lati luminosi: bit `EdgeIndexForDirection(D)`. */
+	uint8 GlowMask = 0;
+
+	/** Lati sottili: bit `EdgeIndexForDirection(D)`. */
+	uint8 ThinMask = 0;
+
+	/** I lati luminosi sono tratteggiati. */
+	bool bDashed = false;
+
+	ERTAreaBorderLayer Layer = ERTAreaBorderLayer::Base;
+
+	/** Famiglia senza test di profondita': si vede attraverso le unita'. */
+	bool bFront = false;
 };
