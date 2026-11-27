@@ -1,7 +1,9 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/World.h"
 #include "Misc/AutomationTest.h"
+#include "Map/Actor/RTHexMapActor.h"
 #include "Map/Actor/RTOverlayArea.h"
 #include "Map/Actor/RTOverlayPalette.h"
 #include "Map/RTCellId.h"
@@ -12,9 +14,9 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 /**
- * Gli helper dei test del compositore delle aree a bordo (#4192), condivisi dai due file che lo provano:
- * `RTAreaBorderComposerTests.cpp` (modi, tracciati, valori, ordine) e `RTAreaBorderContestTests.cpp` (contesa
- * della cella, strati, lato condiviso).
+ * Gli helper dei test delle aree a bordo (#4192): del compositore, nei due file che lo provano
+ * (`RTAreaBorderComposerTests.cpp`: modi, tracciati, valori, ordine; `RTAreaBorderContestTests.cpp`: contesa della
+ * cella, strati, lato condiviso), e delle famiglie posate sulla board (`RTAreaBorderComponentTests.cpp`).
  *
  * Un namespace NOMINATO con funzioni `inline`, non un namespace anonimo: nella unity build due anonimi con lo
  * stesso nome collidono, un'entita' sola no. Le funzioni hanno nomi che non coincidono con le variabili dei test
@@ -148,6 +150,32 @@ namespace RTAreaBorderTest
 	inline bool TestMask(FAutomationTestBase& Test, const FString& What, const uint8 Actual, const uint8 Expected)
 	{
 		return Test.TestEqual(*What, static_cast<int32>(Actual), static_cast<int32>(Expected));
+	}
+
+	/**
+	 * La board di prova: l'attore della mappa con `Asset` assegnato prima di `FinishSpawning`, come al caricamento del
+	 * livello. `OnConstruction` ricostruisce le istanze, e con loro da' mesh e materiale alle due famiglie delle aree e
+	 * lega il presentatore.
+	 */
+	inline ARTHexMapActor* SpawnBoard(UWorld* World, URTHexMapAsset* Asset)
+	{
+		ARTHexMapActor* Board = World ? World->SpawnActorDeferred<ARTHexMapActor>(
+			ARTHexMapActor::StaticClass(), FTransform::Identity) : nullptr;
+		if (Board)
+		{
+			Board->MapAsset = Asset;
+			Board->FinishSpawning(FTransform::Identity);
+		}
+		return Board;
+	}
+
+	/** La posa delle celle di `Board`, nella forma che le famiglie vogliono. */
+	inline FRTAreaBorderPoseFn PoseOn(const ARTHexMapActor* Board)
+	{
+		return [Board](const FRTCellId& Cell, const ERTAreaBorderLayer Layer, FTransform& Out)
+		{
+			return Board->PoseAreaBorderCell(Cell, Layer, Out);
+		};
 	}
 }
 

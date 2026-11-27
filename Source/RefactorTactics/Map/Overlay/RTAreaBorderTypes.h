@@ -5,6 +5,7 @@
 #include "Map/RTCellId.h"
 #include "Misc/Optional.h"
 #include "Perception/Veil/RTVisibilityBorder.h"
+#include "Templates/Function.h"
 
 /**
  * Una cella di un'area e i suoi lati ACCESI, come maschera di bit.
@@ -110,6 +111,26 @@ struct FRTAreaBorderInstance
 	/** Famiglia senza test di profondita': si vede attraverso le unita'. */
 	bool bFront = false;
 };
+
+/**
+ * Le richieste che l'attore tiene, una per SLOT: ogni slot e' un significato di pianificazione che il disegno a bordo
+ * mostra. Come si disegna ciascuno lo dice `RTAreaBorderSlots::RequestFor`.
+ *
+ * L'ordine dei valori e' l'ordine dell'array che `URTAreaBorderComposer::Compose` riceve, quindi lo spareggio della
+ * contesa a parita' di priorita': chi aggiunge uno slot sceglie anche quale delle aree pari vince. `Count` chiude
+ * l'enum e non e' uno slot.
+ */
+enum class ERTAreaBorderSlot : uint8
+{
+	Reachable, OverBudget, FocusNormal, FocusRun, SkillFree, SkillBlocked, SkillUnverdicted, Range,
+	PathCells, AttackOrigin, SightBlock, Hit, AllyHit, EnemyArc, Hover, Count
+};
+
+/**
+ * Trasformata di una cella alla quota dello strato; `false` se la mappa non ha quella cella. La da' chi conosce la
+ * mappa (l'attore), e la famiglia la usa senza sapere niente della mappa.
+ */
+using FRTAreaBorderPoseFn = TFunction<bool(const FRTCellId&, ERTAreaBorderLayer, FTransform&)>;
 
 /**
  * Cio' che il materiale dei lati e la componente che lo posa devono dire allo stesso modo: dove stanno i due

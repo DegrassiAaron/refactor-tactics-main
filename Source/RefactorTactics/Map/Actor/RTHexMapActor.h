@@ -12,9 +12,11 @@
 #include "Map/Actor/RTLayerPresentation.h" // FRTLayerPresentationTuning: le leve con cui e' stato scritto il trattamento (#3679)
 #include "Perception/Veil/RTVisibilityBorder.h" // FRTExposedEdge: i lati della linea di confine della vista (#3761)
 #include "Perception/RTEnemyArcLibrary.h" // FRTEnemyArcView: gli archi dei nemici in vista (#3762)
+#include "Map/Overlay/RTAreaBorderPresenter.h" // #4192: le aree a bordo, tenute per valore
 #include "RTHexMapActor.generated.h"
 
 class UInstancedStaticMeshComponent;
+class URTAreaBorderComponent;
 class UMaterialInstanceDynamic;
 class UPrimitiveComponent;
 class UStaticMesh;
@@ -1277,6 +1279,13 @@ public:
 	void SetCellBordersVisible(bool bVisible);
 	bool AreCellBordersVisible() const { return bCellBordersVisible; }
 
+	/** #4192: le richieste del disegno a bordo e le loro due famiglie (`bFront`: quella senza test di profondita'). */
+	FRTAreaBorderPresenter& GetAreaBorderPresenter() { return AreaBorderPresenter; }
+	URTAreaBorderComponent* GetAreaBorderFamily(bool bFront) const { return bFront ? AreaBordersFront : AreaBorders; }
+
+	/** #4192: dove sta l'istanza di una cella nello strato `Layer`, come la board la posa. `false` se la mappa non ha la cella. */
+	bool PoseAreaBorderCell(const FRTCellId& Cell, ERTAreaBorderLayer Layer, FTransform& OutTransform) const;
+
 protected:
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -1623,6 +1632,16 @@ protected:
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RefactorTactics|HexMap")
 	TObjectPtr<UInstancedStaticMeshComponent> CellBorders;
+
+	/**
+	 * #4192: le due famiglie delle aree a bordo, dietro e davanti alle unita' (lo decide `URTOverlayPalette::DrawsThroughUnits`).
+	 * Le tiene in vita questa classe; le posa `AreaBorderPresenter`, che non ricostruisce niente della board.
+	 */
+	UPROPERTY(VisibleAnywhere, Category = "RefactorTactics|HexMap")
+	TObjectPtr<URTAreaBorderComponent> AreaBorders;
+	UPROPERTY(VisibleAnywhere, Category = "RefactorTactics|HexMap")
+	TObjectPtr<URTAreaBorderComponent> AreaBordersFront;
+	FRTAreaBorderPresenter AreaBorderPresenter;
 
 	/**
 	 * 🔴 **I volumi di conoscenza: uno strumento di ISPEZIONE, e l'unico componente della board che disegna

@@ -158,6 +158,21 @@ static_assert(RTCellBorderThickness > 0.f && RTCellBorderThickness < 0.0526f,
 	"L'anello di bordo deve restare piu' sottile di quello del glifo (RTGlyphThickness), o ne cancella il conteggio.");
 
 /**
+ * Quota delle AREE A BORDO (#4192) sopra il centro della cella: appena sopra la griglia, che resta il fondo della pila
+ * di lettura. Il bordo luminoso di un'area cade sul confine della cella, cioe' proprio sull'anello della griglia: sotto
+ * di lui ne sarebbe coperto.
+ *
+ * Gli strati della composizione (`ERTAreaBorderLayer`) salgono di `RTLiftAreaBorderLayerStep` l'uno sull'altro, nel
+ * loro ordine: `Base` a questa quota, `Cells` un passo sopra, `Cursor` due. Cosi' il cursore sta sopra la cella colpita
+ * e nessuno dei due combatte con l'altro per lo stesso pixel.
+ */
+constexpr float RTLiftAreaBorder = RTLiftCellBorder + 0.4f;
+constexpr float RTLiftAreaBorderLayerStep = 0.2f;
+
+static_assert(RTLiftAreaBorder > RTLiftCellBorder && RTLiftAreaBorderLayerStep > 0.f,
+	"Le aree stanno sopra la griglia, e gli strati salgono: sotto, l'anello della griglia coprirebbe il loro bordo.");
+
+/**
  * 🔑 **L'altezza della ribbon di perimetro** (#1942, OVL-02): una parete verticale sul confine di una
  * regione semantica, **derivata** invece che scritta in centimetri.
  *

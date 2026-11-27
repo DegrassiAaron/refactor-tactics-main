@@ -32,6 +32,7 @@ extern TAutoConsoleVariable<float> CVarRTMapStrategicLayerSeparation; // #3632: 
 #include "UObject/StrongObjectPtr.h"
 #include "Map/Actor/RTMapVisuals.h" // #983: le misure del disco stanno scritte una volta sola
 #include "Map/Actor/RTOverlayPalette.h" // #1941: colore, scala e profondita' di un significato, in una sede sola
+#include "Map/Overlay/RTAreaBorderComponent.h" // #4192: le due famiglie delle aree a bordo
 #if WITH_EDITOR
 #include "ScopedTransaction.h"
 #include "Map/Actor/RTHexLabel.h"
@@ -1010,6 +1011,13 @@ ARTHexMapActor::ARTHexMapActor()
 	CellBorders->SetCollisionResponseToAllChannels(ECR_Ignore);
 	CellBorders->CastShadow = false;
 	CellBorders->NumCustomDataFloats = RTLayerPresentation::NumCustomDataFloats; // colore + trattamento (#3679)
+
+	// #4192: le famiglie delle aree. Collisione, ombra e dati per istanza li fissa la loro classe; mesh e materiale arrivano
+	// con quelli della griglia, per la stessa ragione.
+	AreaBorders = CreateDefaultSubobject<URTAreaBorderComponent>(TEXT("AreaBorders"));
+	AreaBorders->SetupAttachment(Cells);
+	AreaBordersFront = CreateDefaultSubobject<URTAreaBorderComponent>(TEXT("AreaBordersFront"));
+	AreaBordersFront->SetupAttachment(Cells);
 
 	KnowledgeVolumes = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("KnowledgeVolumes"));
 	KnowledgeVolumes->SetupAttachment(Cells);
@@ -2971,6 +2979,13 @@ void ARTHexMapActor::RebuildInstances(ERTRebuildFamily Families)
 		// ogni `OnConstruction`, e un componente ricreato tornerebbe al default ignorando un toggle spento.
 		CellBorders->SetVisibility(bCellBordersVisible);
 	}
+	if (AreaBorders && AreaBordersFront) // #4192: mesh e materiale propri, poi il presentatore che le posa
+	{
+		AreaBorders->SetUpAppearance(RTAreaBorder::MaterialPath);
+		AreaBordersFront->SetUpAppearance(RTAreaBorder::FrontMaterialPath);
+		AreaBorderPresenter.Bind(AreaBorders, AreaBordersFront, [this](const FRTCellId& Cell, ERTAreaBorderLayer Layer,
+			FTransform& Out) { return PoseAreaBorderCell(Cell, Layer, Out); });
+	}
 
 	// 🔴 **L'OTTAVA famiglia, ed era l'unica che sopravviveva a questa funzione** (`#2222`).
 	//
@@ -3452,6 +3467,9 @@ void ARTHexMapActor::RebuildInstances(ERTRebuildFamily Families)
 	// prossimo velo. Sta FUORI dal blocco diagnostico qui sopra — quello e' guardato da `WITH_EDITOR`, questo
 	// e' il presidio di un invariante e vale ovunque.
 	++VeilMappingRevision;
+
+	// #4192: la ricostruzione non tocca le aree, le riposa alla quota nuova. Ci passa anche `SyncStrategicPresentation`.
+	AreaBorderPresenter.Repose();
 
 #if WITH_EDITOR
 	// Le coordinate seguono la mappa: stesso innesco delle istanze, quindi nessuna regola di
@@ -4450,6 +4468,25 @@ FTransform ARTHexMapActor::GlyphTransformForCell(const FRTCellId& Id, int32 Heig
 	World.Z += RTLiftGlyph;
 	const float GlyphScale = InHexSize / 50.f;
 	return FTransform(FRotator::ZeroRotator, World, FVector(GlyphScale, GlyphScale, 1.f));
+}
+
+bool ARTHexMapActor::PoseAreaBorderCell(const FRTCellId& Cell, ERTAreaBorderLayer Layer, FTransform& OutTransform) const
+{
+	// Il centro come lo posa `RebuildInstances`: piano alla quota posata, piu' la `Height` della cella. Quota dello strato
+	// e scala li sa la famiglia.
+	const FRTHexCellData* Data = MapAsset ? MapAsset->FindCell(Cell) : nullptr;
+	if (!Data)
+	{
+		return false;
+	}
+	FVector Origin = FVector::ZeroVector;
+	float Size = 0.f;
+	float LayerH = 0.f;
+	GetHexContext(Origin, Size, LayerH);
+	const FVector Center = URTHexLibrary::AxialToWorld(Cell, Origin, Size, LayerH)
+		+ FVector(0.0, 0.0, static_cast<double>(Data->Height));
+	OutTransform = URTAreaBorderComponent::TransformAt(Center, Size, Layer);
+	return true;
 }
 
 bool ARTHexMapActor::AddGlyphInstanceForCell(int32 RingIndex, const FRTCellId& Id)
