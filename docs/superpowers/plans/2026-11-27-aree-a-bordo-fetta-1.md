@@ -138,7 +138,9 @@ class URTAreaBorderComposer : public UBlueprintFunctionLibrary
 Regole, da fissare coi test:
 - **Un vincitore per cella e per strato.** In uno strato, su una cella contesa vince la richiesta con `PriorityFor(Meaning)` più alta; a parità, quella che viene prima nell'array.
 - **Lato condiviso** (spec §5.1, "vince la più interna"). Il lato di una cella il cui vicino è vinto, nello stesso strato, da un'altra richiesta si accende solo se la richiesta della cella batte quella del vicino con lo stesso criterio (priorità più alta; a parità, prima nell'array). Così il confine fra due aree adiacenti si disegna una volta sola, dal lato dell'area che viene prima.
-- **Modi.** `Perimeter`: `GlowMask` = perimetro; `ThinMask` = `63` se `bShowEveryCell`, altrimenti `0`. `EveryCell`: `GlowMask` `0`, `ThinMask` `63`. `PerimeterAndCells`: `GlowMask` = perimetro, `ThinMask` `63`. Con `Edges` non vuoto: `GlowMask` dai lati dati, `ThinMask` come `Perimeter`.
+- **Modi.** `Perimeter`: `GlowMask` = perimetro; `ThinMask` = `63` se `bShowEveryCell`, altrimenti `0`. `EveryCell`: `GlowMask` `0`, `ThinMask` `63`. `PerimeterAndCells`: `GlowMask` = perimetro, `ThinMask` `63`.
+- **Tracciati di linee** (emendato in esecuzione, 2026-11-28, dopo la revisione del Task 2). Una richiesta con `Edges` non vuoto non è un'area: è un tracciato, come l'arco di vista, che oggi non cancella nessuna area e non ne è cancellato. Non entra nella contesa della cella: le sue istanze escono in più rispetto al vincitore dello strato, una per cella che ha almeno un lato dato (`MasksFromExposedEdges(Edges)`; `Area.Cells` è ignorato). `GlowMask` = i lati dati, `ThinMask` sempre `0`, `Mode` ignorato.
+- **Chi conta come "altra area" per il lato condiviso.** Solo il vincitore che deriva i lati da un perimetro (`Perimeter` o `PerimeterAndCells`). Verso una cella vinta da una richiesta `EveryCell` il lato resta acceso: altrimenti il confine non lo disegnerebbe nessuno.
 - Un'istanza con le due maschere a `0` non esce.
 - `bFront` = `FrontOverride` se c'è, altrimenti `DrawsThroughUnits(Meaning)`. Colore = `ColorOverride` se c'è, altrimenti `ColorFor(Meaning)`, convertito con `FLinearColor::FromSRGBColor`.
 - Uscita ordinata per strato (`Base`, `Cells`, `Cursor`) e dentro lo strato con `StableLess`.
@@ -298,7 +300,7 @@ Il cursore diventa lo slot `Hover`. Il suo colore passa dal giallo a un neutro: 
 
 **Files:** `Map/Actor/RTHexMapActor.cpp` (il blocco dell'arco nel `Tick`), `Tests/Perception/RTEnemyArcTests.cpp`.
 
-L'arco arriva come `FRTEnemyArcView { TArray<FRTExposedEdge> Edges; FColor Color; }`. Diventa lo slot `EnemyArc`: `Edges` = i lati dell'arco più i sei lati della cella del nemico, `ColorOverride` = `Color`, `FrontOverride` = `true`, `Area.Meaning = Vision`, `Area.Cells` = le celle distinte di quei lati. Si aggiorna quando l'arco cambia, non a ogni Tick. Resta in primo piano, come vuole D-521; cambia la sua resa, da linea a bordo luminoso, ed è scritto in `D-635`.
+L'arco arriva come `FRTEnemyArcView { TArray<FRTExposedEdge> Edges; FColor Color; }`. Diventa lo slot `EnemyArc`: `Edges` = i lati dell'arco più i sei lati della cella del nemico, `ColorOverride` = `Color`, `FrontOverride` = `true`, `Area.Meaning = Vision` (`Area.Cells` non serve: un tracciato non contende celle, vedi le regole del Task 2). Si aggiorna quando l'arco cambia, non a ogni Tick. Resta in primo piano, come vuole D-521; cambia la sua resa, da linea a bordo luminoso, ed è scritto in `D-635`.
 
 - [ ] **Step 1:** Riscrivi `EnemyArc.FocusChoosesWhichArcsAreDrawn` e `EnemyArc.OwnerCellIsOutlinedInTheArcColor`: oggi contano le linee rosse nel batcher in primo piano; sul contratto nuovo contano le istanze della famiglia davanti, coi bit dei lati e il colore dell'arco. Tolto l'arco, zero istanze.
 - [ ] **Step 2:** Implementa; il `Tick` non disegna più l'arco a linee; build; `RefactorTactics.EnemyArc+RefactorTactics.AreaBorder` verdi.
