@@ -110,3 +110,30 @@ struct FRTAreaBorderInstance
 	/** Famiglia senza test di profondita': si vede attraverso le unita'. */
 	bool bFront = false;
 };
+
+/**
+ * Cio' che il materiale dei lati e la componente che lo posa devono dire allo stesso modo: dove stanno i due
+ * materiali e come sono disposti i dati per istanza. Solo header, perche' lo legge anche la ricetta del modulo
+ * Editor (`RTHexAreaBorderMaterial`), che i materiali li costruisce.
+ */
+namespace RTAreaBorder
+{
+	inline constexpr TCHAR MaterialPath[]      = TEXT("/Game/RT/Core/Grid/M_HexAreaBorder.M_HexAreaBorder");
+	inline constexpr TCHAR FrontMaterialPath[] = TEXT("/Game/RT/Core/Grid/M_HexAreaBorderFront.M_HexAreaBorderFront");
+	inline constexpr int32 NumCustomDataFloats = 5;
+
+	/** Il colore lineare: tre canali da questo. */
+	inline constexpr int32 ColorChannel = 0;
+
+	/** La maschera dei lati luminosi (`0..63`), piu' `DashedFlag` se sono tratteggiati. */
+	inline constexpr int32 GlowMaskChannel = 3;
+
+	/** La maschera dei lati sottili (`0..63`). */
+	inline constexpr int32 ThinMaskChannel = 4;
+
+	/** Sommato al canale dei lati luminosi: sono tratteggiati. E' il primo valore sopra i sei bit della maschera. */
+	inline constexpr int32 DashedFlag = 64;
+
+	static_assert(ColorChannel + 3 == GlowMaskChannel && GlowMaskChannel + 1 == ThinMaskChannel
+		&& ThinMaskChannel + 1 == NumCustomDataFloats, "cinque canali contigui: colore, lati luminosi, lati sottili");
+}
