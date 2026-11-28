@@ -397,6 +397,8 @@ mondo, qualunque cosa ci sia sotto.
 
 > ➕ **[`D-468`](../../decisions/RT_PDR_00_Decision_Log.md) (2026-10-07, [#3510](https://github.com/DegrassiAaron/refactor-tactics-main/issues/3510)): la riga di `ResolutionPlayback` vale anche per la tastiera e per i pulsanti della barra.** Armo e disarmo — tasti, generiche, slot del dock —, `Sneak` e `Invio`/`Conferma` sono `Blocked`, con la causa nel log. Restano `Inspect` il piano attivo (`PageUp`/`PageDown`) e la camera. Il Back era già conforme: qui `ResolveBack` non tocca il piano.
 
+> ➕ **2026-11-28 ([#4192](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4192), [D-635](../../decisions/RT_PDR_00_Decision_Log.md)): il tasto che mostra tutti i bordi (`Maiusc` sinistro tenuto) non cambia il piano e non passa dal blocco dell'input di gioco.** Vale quindi anche in `ResolutionPlayback`, accanto al piano attivo e alla camera: è solo presentazione locale, e il rilascio non deve mai restare bloccato, o i bordi resterebbero accesi. A schermo non visto: `PIE-MAP-AREE-BORDO`.
+
 > Durante `ReactionWindow` il targeting normale **non si riapre**: le opzioni sono quelle che
 > l'opportunity dichiara, e sono già sanificate ([ADR-0004](../../decisions/adr-0004-finestre-di-reazione.md)).
 

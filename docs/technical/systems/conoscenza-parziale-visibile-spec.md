@@ -963,8 +963,8 @@ conosce**: altrimenti un muro mai visto si scoprirebbe dalla forma dell'arco.
 | L'arco | `URTEnemyArcLibrary::SightOnKnownTerrain`, cioe' `VisibleCells` su quella copia, ristretta alle celle note |
 | Quali nemici | `URTEnemyArcLibrary::ArcsOfEnemiesInView`: di un'altra squadra, su una cella vista adesso |
 | Chi li calcola | `URTKnowledgeVeilPresenter`, negli stessi due punti del velo |
-| Quale si disegna | `ARTPlayerController::UpdateEnemyArcFocus` → `ARTHexMapActor::SetEnemyArcFocus`: il mouse prima dell'ispezione, nel batcher in primo piano |
-| Di chi e' | `ARTHexMapActor::FocusedEnemyArc` dice anche la cella del nemico, e il `Tick` ne contorna i sei lati nello stesso rosso ([D-521](../../decisions/RT_PDR_00_Decision_Log.md) (6)) |
+| Quale si disegna | `ARTPlayerController::UpdateEnemyArcFocus` → `ARTHexMapActor::SetEnemyArcFocus`: il mouse prima dell'ispezione. Dal 2026-11-28 ([#4192](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4192), [D-635](../../decisions/RT_PDR_00_Decision_Log.md)) lo disegna la famiglia a istanze `AreaBordersFront`, davanti alle unità, e non più il batcher in primo piano; l'arco da solo non tiene acceso il `Tick` |
+| Di chi e' | `ARTHexMapActor::FocusedEnemyArc` dice anche la cella del nemico, e `RTAreaBorderSlots::EnemyArcRequest` ne aggiunge i sei lati, luminosi, nello stesso rosso ([D-521](../../decisions/RT_PDR_00_Decision_Log.md) (6)); fino al 2026-11-28 li contornava il `Tick`, a linee a spessore doppio |
 
 ### 5.6 🔴 Il rischio che nessun test misura
 
