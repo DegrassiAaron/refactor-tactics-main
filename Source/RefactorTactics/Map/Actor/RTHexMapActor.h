@@ -879,10 +879,12 @@ public:
 	/**
 	 * **#3679 — il piano attivo DI CHI GUARDA, come dato di presentazione** ([D-501]).
 	 *
-	 * Scrive nei canali 3..5 dei custom data di `Cells`, `SurfaceGlyphs` e `CellBorders` il trattamento di ogni piano
-	 * rispetto a `InActiveLayer` (`RTLayerPresentation::Treatment`): i piani sopra traslucidi, quelli sotto spenti, il
-	 * bordo dell'attivo marcato. Lo chiama `ARTPlayerController` quando il piano cambia e a ogni fotogramma; rifa' il
-	 * lavoro solo se il piano o le leve `rt.Map.Layers.*` sono cambiati. Ritorna `true` quando ha scritto.
+	 * Scrive nei canali 3..5 dei custom data di `Cells` e `SurfaceGlyphs` il trattamento di ogni piano
+	 * rispetto a `InActiveLayer` (`RTLayerPresentation::Treatment`): i piani sopra traslucidi, quelli sotto spenti. I bordi
+	 * (`CellBorders`) non lo ricevono: dicono il piano col colore, il bordo dell'attivo marcato ([D-508]); sul loro canale 3
+	 * c'e' la maschera della griglia, scritta da `WriteBorderRingMask` (#4192), e il 4 e il 5 restano a zero. Lo chiama
+	 * `ARTPlayerController` quando il piano cambia e a ogni fotogramma; rifa' il lavoro solo se il piano o le leve
+	 * `rt.Map.Layers.*` sono cambiati. Ritorna `true` quando ha scritto.
 	 *
 	 * ⛔ **Non tocca `ActiveLayer`**, che e' lo stato di authoring dell'editor mode: due scrittori su un campo solo sono
 	 * il difetto che D-255 descrive. ⛔ **Non tocca i canali 0..2**, che sono del colore e del velo: una cella mai

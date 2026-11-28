@@ -129,7 +129,12 @@ namespace RTLayerPresentation
 	/** Il primo canale dei custom data per istanza che il trattamento scrive: 0..2 sono il colore. */
 	inline constexpr int32 FirstChannel = 3;
 
-	/** I float per istanza delle famiglie che lo ricevono: colore (3) piu' trattamento (3). */
+	/**
+	 * I float per istanza di celle, glifi e bordi: colore (0..2) piu' tre canali (3..5). Celle e glifi li usano per il
+	 * trattamento dei piani. Sui bordi no (dicono il piano col colore, D-508): il 3 e' la maschera della griglia, scritta da
+	 * `ARTHexMapActor::WriteBorderRingMask` (#4192, `Map/Overlay/RTGridVisibility.h`: 1 la nasconde, 0 la mostra), il 4 e il 5
+	 * restano a zero.
+	 */
 	inline constexpr int32 NumCustomDataFloats = 6;
 
 	/**

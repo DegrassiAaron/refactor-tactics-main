@@ -203,6 +203,11 @@ bool FRTGridRingIsMaskedUnderAVeilTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("tasto tenuto: il canale 3 e' zero su ogni anello"), Accesi, Tutte.Num());
 	TestEqual(TEXT("e gli anelli sono gli stessi"), Anelli->GetInstanceCount(), Tutte.Num());
+	// A valore invariato il tasto non riscrive niente (ne' segna sporca la famiglia): un anello guastato a mano resta com'e'...
+	GvRing(HexMap)->SetCustomDataValue(GvInstanceOf(*HexMap, A), RTLayerPresentation::FirstChannel, 0.5f, /*bMarkRenderStateDirty=*/ false);
+	HexMap->SetGridShownEverywhere(true);
+	TestEqual(TEXT("tasto ripetuto a valore invariato: l'anello guastato non e' riscritto"), GvMask(*HexMap, A), 0.5f);
+	// ...e il rilascio, che cambia il valore, riscrive tutti: anche quello guastato torna a uno (controllo qui sotto).
 	HexMap->SetGridShownEverywhere(false);
 	Nascosti = 0;
 	for (const FRTCellId& Cella : Tutte)
@@ -237,8 +242,11 @@ bool FRTGridRingIsMaskedUnderAVeilTest::RunTest(const FString&)
 	static_cast<AActor*>(HexMap)->Tick(10.f); // il velo di prima, a regime
 	TestEqual(TEXT("premessa: A in vista, spenta"), GvMask(*HexMap, A), 1.f);
 	TestEqual(TEXT("premessa: B ricordata, accesa"), GvMask(*HexMap, B), 0.f);
+	TestFalse(TEXT("premessa: C fuori dalla conoscenza, l'anello non si disegna"), GvIsDrawn(Anelli, GvInstanceOf(*HexMap, C)));
 
 	HexMap->SetGridShownEverywhere(true);
+	TestFalse(TEXT("il tasto non rivela il terreno che la squadra non conosce: l'anello di C resta non disegnato"),
+		GvIsDrawn(Anelli, GvInstanceOf(*HexMap, C)));
 	HexMap->ApplyKnowledgeVeil(GvKnowledge({ A, B, C }, { A, B, C }));
 	TestEqual(TEXT("tasto giu', C appena rivelata (scatto del velo): accesa"), GvMask(*HexMap, C), 0.f);
 	static_cast<AActor*>(HexMap)->Tick(0.1f);
@@ -288,11 +296,15 @@ bool FRTGridRingMaskDissolvesTest::RunTest(const FString&)
 	Tempi.HideSeconds = 0.4f;
 	HexMap->SetVeilTransitionParams(Tempi);
 	const auto InMezzo = [](float Maschera) { return Maschera > 0.001f && Maschera < 0.999f; };
+	const UInstancedStaticMeshComponent* Anelli = GvRing(HexMap);
+	const int32 IMai = GvInstanceOf(*HexMap, Mai);
 
 	// Lo scatto: la prima stesura scrive la maschera di ogni cella senza dissolvenza.
 	HexMap->ApplyKnowledgeVeil(GvKnowledge({ A }, { A, B }));
 	TestEqual(TEXT("scatto: la cella in vista ha la griglia spenta"), GvMask(*HexMap, A), 1.f);
 	TestEqual(TEXT("scatto: la cella ricordata ha la griglia accesa"), GvMask(*HexMap, B), 0.f);
+	// La maschera non rivela cio' che il velo nasconde: una cella mai vista non disegna l'anello, qualunque sia la sua maschera.
+	TestFalse(TEXT("scatto: la cella mai vista non disegna l'anello"), GvIsDrawn(Anelli, IMai));
 
 	// Esce dalla vista: la griglia si accende sfumando.
 	HexMap->ApplyKnowledgeVeil(GvKnowledge({ B }, { A, B }));
@@ -306,6 +318,7 @@ bool FRTGridRingMaskDissolvesTest::RunTest(const FString&)
 	TestEqual(TEXT("alla fine nessuna istanza e' piu' in movimento"), HexMap->GetVeilCellsInTransition(), 0);
 	TestEqual(TEXT("A, ricordata, ha la griglia accesa"), GvMask(*HexMap, A), 0.f);
 	TestEqual(TEXT("B, in vista, ha la griglia spenta"), GvMask(*HexMap, B), 1.f);
+	TestFalse(TEXT("a regime la cella mai vista non disegna ancora l'anello"), GvIsDrawn(Anelli, IMai));
 
 	// E al contrario: rivista, la griglia si spegne sfumando.
 	HexMap->ApplyKnowledgeVeil(GvKnowledge({ A }, { A, B }));
@@ -317,6 +330,7 @@ bool FRTGridRingMaskDissolvesTest::RunTest(const FString&)
 	static_cast<AActor*>(HexMap)->Tick(10.f);
 	TestEqual(TEXT("rivista, alla fine A ha la griglia spenta"), GvMask(*HexMap, A), 1.f);
 	TestEqual(TEXT("e B, ricordata, accesa"), GvMask(*HexMap, B), 0.f);
+	TestFalse(TEXT("rivista A e uscita B, la cella mai vista non disegna ancora l'anello"), GvIsDrawn(Anelli, IMai));
 	return true;
 }
 

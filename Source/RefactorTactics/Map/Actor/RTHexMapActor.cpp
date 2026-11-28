@@ -1007,7 +1007,7 @@ ARTHexMapActor::ARTHexMapActor()
 	CellBorders->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	CellBorders->SetCollisionResponseToAllChannels(ECR_Ignore);
 	CellBorders->CastShadow = false;
-	CellBorders->NumCustomDataFloats = RTLayerPresentation::NumCustomDataFloats; // colore + trattamento (#3679)
+	CellBorders->NumCustomDataFloats = RTLayerPresentation::NumCustomDataFloats; // colore + maschera della griglia (3); 4 e 5 inerti
 
 	// #4192: le famiglie delle aree. Collisione, ombra e dati per istanza li fissa la loro classe; mesh e materiale arrivano
 	// con quelli della griglia, per la stessa ragione.
@@ -1484,6 +1484,7 @@ void ARTHexMapActor::SetCellBordersVisible(bool bVisible)
 
 void ARTHexMapActor::SetGridShownEverywhere(bool bShow)
 {
+	if (bShow == bGridShownEverywhere) { return; } // a valore invariato non si riscrive ne' si segna sporca la famiglia
 	bGridShownEverywhere = bShow;
 	for (int32 I = 0; I < BorderCells.Num(); ++I) { WriteBorderRingMask(I); }
 	if (CellBorders && BorderCells.Num() > 0) { CellBorders->MarkRenderStateDirty(); } // una volta sola, come il velo
@@ -3100,7 +3101,9 @@ void ARTHexMapActor::RebuildInstances(ERTRebuildFamily Families)
 			CellBorders->SetCustomDataValue(BorderIndex, 1, BorderColor.G);
 			CellBorders->SetCustomDataValue(BorderIndex, 2, BorderColor.B,
 				/*bMarkRenderStateDirty=*/ I == CellIds.Num() - 1);
-			WriteBorderRingMask(BorderIndex); // #4192: nasce non giudicata dal velo, quindi con la griglia accesa
+			// #4192: oggi ridondante (un'istanza nuova ha il canale 3 a zero e i fattori del velo sono appena stati azzerati: griglia
+			// accesa). Resta perche' il contratto «uno scrittore» non deve dipendere dal riempimento a zero ne' dall'ordine dei reset.
+			WriteBorderRingMask(BorderIndex);
 		}
 
 		// ── Il GLIFO di superficie (#956): il secondo canale ────────────────────────────────────────
