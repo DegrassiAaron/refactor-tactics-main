@@ -15,6 +15,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Map/Actor/RTHexMapActor.h"
 #include "Map/Actor/RTOverlayPalette.h"
+#include "Map/Overlay/RTAreaBorderComponent.h"
 #include "Turn/Playback/RTPlaybackTracer.h"
 #include "Turn/Format/RTMatchSetupLibrary.h"
 #include "Tests/Shared/RTConsoleVariableGuardForTest.h"
@@ -56,8 +57,14 @@ namespace
  * misura — e nei batcher restano solo le linee che non dipendono dal debug, cioe' quelle che lo Shipping vedra'.
  *
  * ⚠️ **I conteggi sono ESATTI, per batcher.** Con un «almeno uno» una mira riportata a `DrawDebugLine` resterebbe
- * coperta dal contorno della sua origine, che puo' cadere nello stesso batcher `Foreground`.
+ * coperta da un'altra linea nello stesso batcher `Foreground`.
+ *
+ * 🔑 **Dal #4192 le AREE non sono piu' segmenti**: ventaglio, celle del percorso e origine dell'attacco sono istanze delle
+ * famiglie delle aree a bordo (`AreaBorder`), che non passano dal line batcher e quindi dal debug non dipendono per
+ * costruzione. Qui restano a segmenti solo la polilinea del percorso e la linea di mira, e il test misura le due meta': le
+ * linee che restano arrivano ancora col debug spento, e le famiglie hanno le loro istanze.
  */
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTPreviewDrawsWithDebugDrawingOffTest,
 	"RefactorTactics.Preview.DrawsWithDebugDrawingOff",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -106,34 +113,57 @@ bool FRTPreviewDrawsWithDebugDrawingOffTest::RunTest(const FString&)
 	}
 	HexMap->MapAsset = URTMatchSetupLibrary::MakeFlatArena(GetTransientPackage(), 4);
 
-	// Due canali, due batcher: il ventaglio sta su celle vuote e resta in `World`; la mira attraversa le unita'
-	// e sta in `Foreground`. Il contorno della sua origine va dove la palette dice.
+	// Tre canali. Il ventaglio e' un'area: va alla famiglia dietro le unita', e nei batcher non arriva niente. Il percorso
+	// ha la sua polilinea nel batcher `World` (stesso piano delle celle) e le sue celle alla famiglia. La mira attraversa le
+	// unita' e sta in `Foreground`, e l'origine e' l'istanza della sua cella. Il percorso sta su una riga a parte, cosi' le
+	// sue celle non sono quelle del ventaglio ne' l'origine: in strati diversi non si contenderebbero, ma qui si contano.
 	const TArray<FRTCellId> Ventaglio = { FRTCellId(0, 0), FRTCellId(1, 0) };
+	const TArray<FRTCellId> Percorso = { FRTCellId(-1, 1), FRTCellId(0, 1), FRTCellId(1, 1) };
 	HexMap->SetPreviewReachableCells(Ventaglio);
+	HexMap->SetPreviewPath(Percorso);
 	HexMap->SetPreviewAttack(FRTCellId(0, 0), FRTCellId(2, 0), /*bValid=*/ true, /*bOriginPredicted=*/ false);
 
 	// `Tick` e' protetto in `ARTHexMapActor` e pubblico in `AActor`: si chiama dalla base, la strada del motore.
 	static_cast<AActor*>(HexMap)->Tick(0.f);
 
-	const bool bOrigineDavanti = URTOverlayPalette::DrawsThroughUnits(ERTOverlayMeaning::AttackOriginAim);
-	const int32 AttesoWorld = Ventaglio.Num() * 6 + (bOrigineDavanti ? 0 : 6);
-	const int32 AttesoForeground = 1 + (bOrigineDavanti ? 6 : 0); // la mira, piu' l'origine se attraversa
-	TestEqual(TEXT("nel batcher World: sei lati per cella del ventaglio, e l'origine se non attraversa"),
-		Mondo->BatchedLines.Num(), AttesoWorld);
-	TestEqual(TEXT("nel batcher Foreground: la linea di mira, e l'origine se attraversa"),
-		Primo->BatchedLines.Num(), AttesoForeground);
+	TestEqual(TEXT("nel batcher World: la sola polilinea del percorso, un segmento fra celle consecutive"),
+		Mondo->BatchedLines.Num(), Percorso.Num() - 1);
+	TestEqual(TEXT("nel batcher Foreground: la sola linea di mira"), Primo->BatchedLines.Num(), 1);
 
 	// Le regole di `DrawDebugLine`, ricopiate: il colore della palette e la durata di UN fotogramma.
-	const FLinearColor Movimento(URTOverlayPalette::ColorFor(ERTOverlayMeaning::Movement));
-	int32 LineeMovimento = 0;
+	const FLinearColor TracciaPercorso(URTOverlayPalette::ColorFor(ERTOverlayMeaning::PathTrace));
+	const FLinearColor Mira(URTOverlayPalette::ColorFor(ERTOverlayMeaning::AttackOriginAim));
+	int32 LineePercorso = 0;
 	bool bDurataDiUnFotogramma = true;
 	for (const FBatchedLine& Linea : Mondo->BatchedLines)
 	{
-		LineeMovimento += Linea.Color.Equals(Movimento) ? 1 : 0;
+		LineePercorso += Linea.Color.Equals(TracciaPercorso) ? 1 : 0;
 		bDurataDiUnFotogramma &= FMath::IsNearlyEqual(Linea.RemainingLifeTime, Mondo->DefaultLifeTime);
 	}
-	TestEqual(TEXT("il ventaglio ha il colore Movement della palette"), LineeMovimento, Ventaglio.Num() * 6);
+	TestEqual(TEXT("la polilinea ha il colore PathTrace della palette"), LineePercorso, Percorso.Num() - 1);
+	TestTrue(TEXT("la linea di mira ha il colore AttackOriginAim della palette"),
+		Primo->BatchedLines.Num() == 1 && Primo->BatchedLines[0].Color.Equals(Mira));
 	TestTrue(TEXT("ogni linea dura un fotogramma, come con DrawDebugLine"), bDurataDiUnFotogramma);
+
+	// Le aree sono arrivate alle famiglie, ciascuna in quella che la palette dice: il ventaglio (due celle, cinque lati accesi
+	// ciascuna), le tre celle del percorso e l'origine. Sono istanze, non linee, quindi col debug spento ci sono comunque.
+	const auto IstanzeDi = [&HexMap](const ERTOverlayMeaning Significato)
+	{
+		const URTAreaBorderComponent* Famiglia = HexMap->GetAreaBorderFamily(URTOverlayPalette::DrawsThroughUnits(Significato));
+		const FLinearColor Colore = FLinearColor::FromSRGBColor(URTOverlayPalette::ColorFor(Significato));
+		int32 N = 0;
+		for (const FRTAreaBorderInstance& Istanza : Famiglia->GetShown())
+		{
+			N += Istanza.Color.Equals(Colore, 1.e-6f) ? 1 : 0;
+		}
+		return N;
+	};
+	TestEqual(TEXT("il ventaglio: una istanza per cella"), IstanzeDi(ERTOverlayMeaning::Movement), Ventaglio.Num());
+	TestEqual(TEXT("il percorso: una istanza per cella"), IstanzeDi(ERTOverlayMeaning::PathTrace), Percorso.Num());
+	TestEqual(TEXT("l'origine dell'attacco: una istanza"), IstanzeDi(ERTOverlayMeaning::AttackOriginAim), 1);
+	TestEqual(TEXT("e nessun'altra, in nessuna delle due famiglie"),
+		HexMap->GetAreaBorderFamily(false)->GetShown().Num() + HexMap->GetAreaBorderFamily(true)->GetShown().Num(),
+		Ventaglio.Num() + Percorso.Num() + 1);
 
 	DestroyLineeAnteprimaWorld(World);
 	return true;

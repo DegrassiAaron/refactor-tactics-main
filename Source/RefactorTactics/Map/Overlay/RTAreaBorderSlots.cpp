@@ -52,3 +52,14 @@ FRTAreaBorderRequest RTAreaBorderSlots::RequestFor(const ERTAreaBorderSlot Slot,
 	}
 	return Request;
 }
+
+FRTOverlayArea RTAreaBorderSlots::SingleCellArea(const ERTOverlayMeaning Meaning, const bool bPresent, const FRTCellId& Cell)
+{
+	FRTOverlayArea Area;
+	Area.Meaning = Meaning;
+	if (bPresent)
+	{
+		Area.Cells.Add(Cell);
+	}
+	return Area;
+}

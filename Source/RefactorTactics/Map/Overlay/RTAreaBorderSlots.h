@@ -29,4 +29,11 @@ namespace RTAreaBorderSlots
 	 * della tabella porta un colore o una profondita' propri. `Count` non e' uno slot: esce la richiesta di default.
 	 */
 	REFACTORTACTICS_API FRTAreaBorderRequest RequestFor(ERTAreaBorderSlot Slot, const FRTOverlayArea& Area);
+
+	/**
+	 * L'area di UNA cella nel significato `Meaning`, o vuota se `bPresent` e' falso. L'origine dell'attacco e la cella che
+	 * blocca il tiro l'attore le tiene come cella piu' flag e non come area: le passa da qui al suo slot, senza costruirsi
+	 * un membro in piu'. Un'area vuota non disegna niente, quindi svuota lo slot.
+	 */
+	REFACTORTACTICS_API FRTOverlayArea SingleCellArea(ERTOverlayMeaning Meaning, bool bPresent, const FRTCellId& Cell);
 }

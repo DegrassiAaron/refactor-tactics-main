@@ -33,6 +33,7 @@ extern TAutoConsoleVariable<float> CVarRTMapStrategicLayerSeparation; // #3632: 
 #include "Map/Actor/RTMapVisuals.h" // #983: le misure del disco stanno scritte una volta sola
 #include "Map/Actor/RTOverlayPalette.h" // #1941: colore, scala e profondita' di un significato, in una sede sola
 #include "Map/Overlay/RTAreaBorderComponent.h" // #4192: le due famiglie delle aree a bordo
+#include "Map/Overlay/RTAreaBorderSlots.h"     // #4192: la tabella degli slot e l'area di una cella sola
 #if WITH_EDITOR
 #include "ScopedTransaction.h"
 #include "Map/Actor/RTHexLabel.h"
@@ -1193,23 +1194,19 @@ void ARTHexMapActor::SetPreviewPath(const TArray<FRTCellId>& Path)
 {
 	PreviewPathArea.Cells = Path;
 	PreviewPathArea.Meaning = ERTOverlayMeaning::PathTrace;
+	// #4192: le celle del percorso sono istanze; la polilinea fra i centri resta un segmento.
+	AreaBorderPresenter.SetSlotArea(ERTAreaBorderSlot::PathCells, PreviewPathArea);
 	SetActorTickEnabled(HasAnythingToDraw());
 }
 
 bool ARTHexMapActor::HasAnythingToDraw() const
 {
+	// #4192: le AREE di pianificazione non stanno qui. Le mostrano le famiglie delle aree a bordo, che si riscrivono quando cambia
+	// una richiesta: un'area impostata non chiede il Tick. Restano le linee, che si riemettono a ogni fotogramma (la polilinea del
+	// percorso, la mira, il tiro interrotto), il cursore e il lavoro per fotogramma che non e' un'area.
 	return bCellOverlay
 		|| bHoveredValid
 		|| PreviewPathArea.Cells.Num() > 0
-		|| PreviewHitArea.Cells.Num() > 0
-		|| PreviewReachableArea.Cells.Num() > 0
-		|| PreviewOverBudgetArea.Cells.Num() > 0
-		|| PreviewRangeArea.Cells.Num() > 0
-		|| PreviewFocusNormalArea.Cells.Num() > 0
-		|| PreviewFocusRunArea.Cells.Num() > 0
-		|| PreviewSkillFreeArea.Cells.Num() > 0
-		|| PreviewSkillBlockedArea.Cells.Num() > 0
-		|| PreviewSkillUnverdictedArea.Cells.Num() > 0
 		|| bPreviewAttackValid
 		|| bHasPreviewSightBlock
 		|| PlaybackFootprintCells.Num() > 0
@@ -1232,6 +1229,9 @@ void ARTHexMapActor::SetPreviewHitCells(const TArray<FRTCellId>& HitCells, const
 	PreviewHitArea.Meaning = ERTOverlayMeaning::Attack;
 	PreviewAllyHitArea.Cells = AllyCells;
 	PreviewAllyHitArea.Meaning = ERTOverlayMeaning::FriendlyFire;
+	// #4192: una cella con un alleato e' in tutte e due, e il fuoco amico (priorita' piu' alta) vince la contesa.
+	AreaBorderPresenter.SetSlotArea(ERTAreaBorderSlot::Hit, PreviewHitArea);
+	AreaBorderPresenter.SetSlotArea(ERTAreaBorderSlot::AllyHit, PreviewAllyHitArea);
 	SetActorTickEnabled(HasAnythingToDraw());
 }
 
@@ -1243,6 +1243,8 @@ void ARTHexMapActor::SetPreviewReachableCells(const TArray<FRTCellId>& Reachable
 	PreviewOverBudgetArea.Cells = OverBudgetCells;
 	PreviewOverBudgetArea.Meaning = ERTOverlayMeaning::MovementOverBudget;
 	PreviewMoveCosts = PathCosts;
+	AreaBorderPresenter.SetSlotArea(ERTAreaBorderSlot::Reachable, PreviewReachableArea);
+	AreaBorderPresenter.SetSlotArea(ERTAreaBorderSlot::OverBudget, PreviewOverBudgetArea);
 	SetActorTickEnabled(HasAnythingToDraw());
 }
 
@@ -1250,6 +1252,7 @@ void ARTHexMapActor::SetPreviewRangeCells(const TArray<FRTCellId>& RangeCells)
 {
 	PreviewRangeArea.Cells = RangeCells;
 	PreviewRangeArea.Meaning = ERTOverlayMeaning::AbilityRange;
+	AreaBorderPresenter.SetSlotArea(ERTAreaBorderSlot::Range, PreviewRangeArea);
 	SetActorTickEnabled(HasAnythingToDraw());
 }
 
@@ -1263,6 +1266,8 @@ void ARTHexMapActor::SetPreviewFocusAreas(const TArray<FRTCellId>& NormalCells, 
 	PreviewFocusRunArea.Cells = RunOnlyCells;
 	PreviewFocusRunArea.Meaning = ERTOverlayMeaning::Movement;
 	PreviewFocusRunArea.Certainty = ERTOverlayCertainty::Predicted;
+	AreaBorderPresenter.SetSlotArea(ERTAreaBorderSlot::FocusNormal, PreviewFocusNormalArea);
+	AreaBorderPresenter.SetSlotArea(ERTAreaBorderSlot::FocusRun, PreviewFocusRunArea);
 	SetActorTickEnabled(HasAnythingToDraw());
 }
 
@@ -1282,6 +1287,9 @@ void ARTHexMapActor::SetPreviewSkillRange(const TArray<FRTCellId>& FreeCells, co
 	PreviewSkillUnverdictedArea.Cells = UnverdictedCells;
 	PreviewSkillUnverdictedArea.Meaning = ERTOverlayMeaning::AbilityRangeUnverdicted;
 	PreviewSkillUnverdictedArea.Certainty = ERTOverlayCertainty::Uncertain;
+	AreaBorderPresenter.SetSlotArea(ERTAreaBorderSlot::SkillFree, PreviewSkillFreeArea);
+	AreaBorderPresenter.SetSlotArea(ERTAreaBorderSlot::SkillBlocked, PreviewSkillBlockedArea);
+	AreaBorderPresenter.SetSlotArea(ERTAreaBorderSlot::SkillUnverdicted, PreviewSkillUnverdictedArea);
 	SetActorTickEnabled(HasAnythingToDraw());
 }
 
@@ -1294,6 +1302,9 @@ void ARTHexMapActor::SetPreviewAttack(const FRTCellId& OriginCell, const FRTCell
 	PreviewAttackAim = AimCell;
 	bPreviewAttackValid = bValid;
 	bPreviewOriginPredicted = bOriginPredicted;
+	// #4192: la cella d'origine e' un'istanza; la linea di mira resta un segmento.
+	AreaBorderPresenter.SetSlotArea(ERTAreaBorderSlot::AttackOrigin,
+		RTAreaBorderSlots::SingleCellArea(ERTOverlayMeaning::AttackOriginAim, bValid, OriginCell));
 	SetActorTickEnabled(HasAnythingToDraw());
 }
 
@@ -1304,6 +1315,9 @@ void ARTHexMapActor::SetPreviewSightBlock(bool bBlocked, const FRTCellId& From, 
 	bHasPreviewSightBlock = bBlocked;
 	PreviewSightFrom = From;
 	PreviewSightBlockedAt = BlockedAt;
+	// #4192: la cella che blocca e' un'istanza; la linea del tiro interrotto resta un segmento.
+	AreaBorderPresenter.SetSlotArea(ERTAreaBorderSlot::SightBlock,
+		RTAreaBorderSlots::SingleCellArea(ERTOverlayMeaning::Vision, bBlocked, BlockedAt));
 	SetActorTickEnabled(HasAnythingToDraw());
 }
 
@@ -1311,7 +1325,8 @@ void ARTHexMapActor::ClearPlanningPreview()
 {
 	// Gli stessi setter di sempre, in UN punto: nessun effetto in piu' e nessuno in meno rispetto alle righe che
 	// stavano nel ramo `Unit == nullptr` di `RTPlanningPreview::Refresh`, piu' il tratto di LOS che quel ramo non
-	// spegneva (`#3064`).
+	// spegneva (`#3064`). Ognuno svuota anche il proprio slot delle aree a bordo (#4192): il cursore e l'arco di vista non sono
+	// anteprima di pianificazione, e qui non si toccano.
 	SetPreviewReachableCells(TArray<FRTCellId>());
 	SetPreviewRangeCells(TArray<FRTCellId>());
 	SetPreviewFocusAreas(TArray<FRTCellId>(), TArray<FRTCellId>());
@@ -2056,15 +2071,10 @@ void ARTHexMapActor::DrawPlanningPreview() const
 	// Contorno di una cella, dai vertici condivisi con il marker dell'editor (stesso orientamento).
 	// `bThroughUnits`: disegna il contorno in FOREGROUND, cioe' senza test di profondita'.
 	//
-	// Serve alle celle che possono essere OCCUPATE. Il lift di 2.5 unita' mette l'anteprima sopra il terreno,
-	// non sopra un'unita': da camera dall'alto il cilindro di chi sta sulla cella copre il contorno per intero.
-	// L'arancione del fuoco amico ne era la vittima sistematica — esiste solo dove c'e' un alleato, quindi
-	// finiva SEMPRE sotto un cilindro, e l'avviso che deve arrivare prima del lock-in non arrivava mai.
-	// Osservato in PIE il 2026-08-08 (`PIE-PREVIEW-AREA`).
-	//
-	// Non si applica a tutto: celle raggiungibili e traccia del percorso stanno per definizione su celle
-	// VUOTE — niente le copre, e metterle in foreground le farebbe vedere attraverso il terreno senza che
-	// nessuno l'abbia chiesto.
+	// #4192: le aree di pianificazione non passano piu' da qui, sono istanze delle famiglie delle aree a bordo. Restano a
+	// contorno l'impronta dei colpi risolti in playback e il cursore, che possono cadere su una cella OCCUPATA: da camera
+	// dall'alto il cilindro di chi sta sulla cella coprirebbe il contorno per intero (osservato in PIE il 2026-08-08,
+	// `PIE-PREVIEW-AREA`), e per questo il significato dice se attraversa le unita'.
 	const auto DrawCellOutline = [World, &Origin, Size, LayerH, &CellLift](const FRTCellId& Cell, const FColor& Color, float Scale, bool bThroughUnits = false)
 	{
 		const FVector Center = URTHexLibrary::AxialToWorld(Cell, Origin, Size, LayerH)
@@ -2088,90 +2098,16 @@ void ARTHexMapActor::DrawPlanningPreview() const
 	// Ordine di disegno: dal meno al piu' urgente, cosi' l'informazione critica resta leggibile sopra.
 	// L'ordine non e' piu' soltanto questo commento: e' `URTOverlayPalette::PriorityFor`, e un test lo fissa.
 
-	// Celle raggiungibili: contorno piccolo e tenue. Fa vedere il budget mordere (il fango accorcia il raggio)
-	// senza coprire il resto: e' contesto, non una decisione presa.
-	// ➕ #4155, E38 CP 38.16: accanto, il tratto che il residuo non paga, nel suo significato ([D-625] (2), [D-628] (3)).
-	for (const FRTCellId& Cell : PreviewReachableArea.Cells)
+	// Traccia del percorso: il segmento fra i centri consecutivi. Le sue celle e tutte le altre aree di pianificazione
+	// (raggiungibili, fuoco, portata, colpite) sono istanze delle famiglie delle aree a bordo (#4192): niente contorni a
+	// segmenti qui, ne' un secondo disegno dello stesso significato.
+	for (int32 I = 1; I < PreviewPathArea.Cells.Num(); ++I)
 	{
-		DrawMeaning(Cell, PreviewReachableArea.Meaning);
-	}
-	for (const FRTCellId& Cell : PreviewOverBudgetArea.Cells)
-	{
-		DrawMeaning(Cell, PreviewOverBudgetArea.Meaning);
-	}
-
-	// Le due aree di movimento di chi e' a FUOCO (`#3750`, D-552), nello stile `Predicted`: e' il massimo che il nemico puo'
-	// raggiungere, non cio' che fara'. Lo stile e' un canale NON cromatico — il contorno spezzato, come l'origine prevista
-	// piu' sotto — e le due bande si distinguono per la scala: la normale al passo del ventaglio, quella raggiunta solo
-	// correndo piu' piccola, dentro. Stesso significato, stesso colore: la grammatica la decide la palette, non questo ciclo.
-	// ⚠️ La resa e' una scelta da giudicare in PIE (`PIE-HUD-FUOCO-AREE`), non una misura.
-	//
-	// Il contorno in stile e' un helper solo (`#3750`, fetta D): il fuoco (movimento) e la portata di una skill in hover
-	// (`AbilityRange` e i suoi due significati fratelli, [D-561]) lo usano entrambi, perche' il canale non cromatico — spezzato
-	// o continuo — e' lo stesso. Colore e scala di base restano della palette, per significato: la dimensione la porta solo il
-	// fattore, e per i tre stati della portata vale 1 (la differenza e' il colore).
-	const auto DrawStyledOutline = [World, &Origin, Size, LayerH, &CellLift](
-		const FRTCellId& Cell, ERTOverlayMeaning Meaning, float ScaleFactor, bool bBroken)
-	{
-		const FVector Center = URTHexLibrary::AxialToWorld(Cell, Origin, Size, LayerH)
-			+ FVector(0, 0, CellLift(Cell) + RTLiftPreview);
-		const TArray<FVector> Corners = URTHexLibrary::HexCorners(
-			Center, Size * URTOverlayPalette::ScaleFor(Meaning) * ScaleFactor);
-		const FColor Color = URTOverlayPalette::ColorFor(Meaning);
-		for (int32 I = 0; I < Corners.Num(); ++I)
-		{
-			const FVector& From = Corners[I];
-			// Spezzato = mezzo lato per lato; continuo = il lato intero.
-			const FVector To = FMath::Lerp(From, Corners[(I + 1) % Corners.Num()], bBroken ? 0.5f : 1.f);
-			DisegnaLineaAnteprima(World, From, To, Color, SDPG_World, /*Spessore=*/ 3.f);
-		}
-	};
-	for (const FRTCellId& Cell : PreviewFocusNormalArea.Cells)
-	{
-		DrawStyledOutline(Cell, ERTOverlayMeaning::Movement, 1.f, /*bBroken=*/ true);
-	}
-	for (const FRTCellId& Cell : PreviewFocusRunArea.Cells)
-	{
-		DrawStyledOutline(Cell, ERTOverlayMeaning::Movement, 0.7f, /*bBroken=*/ true);
-	}
-
-	// La portata di una skill in hover, a tre stati (`#3750`, fetta D), distinti dal COLORE ([D-561]): libero = il viola della
-	// portata armata; bloccato = rosa (c'e', ma il tiro non passa); senza verdetto = ambra, spezzato, come ogni previsione (non si
-	// sa). Stessa scala per tutti e tre: fino al 2026-10-29 il bloccato era piu' piccolo (0,7), e l'autore l'ha giudicato poco
-	// leggibile. Il tratteggio resta, e per il terzo stato e' il canale non cromatico.
-	// ⚠️ Anche questa resa e' da giudicare in PIE (`PIE-HUD-SKILL-PORTATA`).
-	for (const FRTCellId& Cell : PreviewSkillFreeArea.Cells)
-	{
-		DrawStyledOutline(Cell, ERTOverlayMeaning::AbilityRange, 1.f, /*bBroken=*/ false);
-	}
-	for (const FRTCellId& Cell : PreviewSkillBlockedArea.Cells)
-	{
-		DrawStyledOutline(Cell, ERTOverlayMeaning::AbilityRangeBlocked, 1.f, /*bBroken=*/ false);
-	}
-	for (const FRTCellId& Cell : PreviewSkillUnverdictedArea.Cells)
-	{
-		DrawStyledOutline(Cell, ERTOverlayMeaning::AbilityRangeUnverdicted, 1.f, /*bBroken=*/ true);
-	}
-
-	// La portata dell'azione armata (`#3507`): dove posso mirare. In targeting prende il posto del ventaglio, e sta
-	// sotto l'area colpita, che dice chi colpisco.
-	for (const FRTCellId& Cell : PreviewRangeArea.Cells)
-	{
-		DrawMeaning(Cell, ERTOverlayMeaning::AbilityRange);
-	}
-
-	// Traccia del percorso: contorno ciano su ogni cella + segmento fra i centri consecutivi.
-	for (int32 I = 0; I < PreviewPathArea.Cells.Num(); ++I)
-	{
-		DrawMeaning(PreviewPathArea.Cells[I], ERTOverlayMeaning::PathTrace);
-		if (I > 0)
-		{
-			const FVector A = URTHexLibrary::AxialToWorld(PreviewPathArea.Cells[I - 1], Origin, Size, LayerH)
-				+ FVector(0, 0, CellLift(PreviewPathArea.Cells[I - 1]) + RTLiftPreview + 1.5f);
-			const FVector B = URTHexLibrary::AxialToWorld(PreviewPathArea.Cells[I], Origin, Size, LayerH)
-				+ FVector(0, 0, CellLift(PreviewPathArea.Cells[I]) + RTLiftPreview + 1.5f);
-			DisegnaLineaAnteprima(World, A, B, URTOverlayPalette::ColorFor(ERTOverlayMeaning::PathTrace), SDPG_World, 4.f);
-		}
+		const FVector A = URTHexLibrary::AxialToWorld(PreviewPathArea.Cells[I - 1], Origin, Size, LayerH)
+			+ FVector(0, 0, CellLift(PreviewPathArea.Cells[I - 1]) + RTLiftPreview + 1.5f);
+		const FVector B = URTHexLibrary::AxialToWorld(PreviewPathArea.Cells[I], Origin, Size, LayerH)
+			+ FVector(0, 0, CellLift(PreviewPathArea.Cells[I]) + RTLiftPreview + 1.5f);
+		DisegnaLineaAnteprima(World, A, B, URTOverlayPalette::ColorFor(ERTOverlayMeaning::PathTrace), SDPG_World, 4.f);
 	}
 
 	// ORIGINE e MIRA dell'attacco pianificato, disegnate PRIMA dell'area: rispondono a una domanda diversa —
@@ -2187,8 +2123,6 @@ void ARTHexMapActor::DrawPlanningPreview() const
 	// la differenza fra continuo e spezzato.
 	if (bPreviewAttackValid)
 	{
-		DrawMeaning(PreviewAttackOrigin, ERTOverlayMeaning::AttackOriginAim);
-
 		const FVector A = URTHexLibrary::AxialToWorld(PreviewAttackOrigin, Origin, Size, LayerH)
 			+ FVector(0, 0, CellLift(PreviewAttackOrigin) + RTLiftPreview + 3.f);
 		const FVector B = URTHexLibrary::AxialToWorld(PreviewAttackAim, Origin, Size, LayerH)
@@ -2234,21 +2168,8 @@ void ARTHexMapActor::DrawPlanningPreview() const
 		const FColor SightColor = URTOverlayPalette::ColorFor(ERTOverlayMeaning::Vision);
 		DisegnaLineaAnteprima(World, From, Stop, SightColor, SDPG_Foreground, /*Spessore=*/ 3.f);
 
-		// L'ostacolo si marca sulla cella che ha fermato il raggio: la linea dice DOVE si e' fermata, il
-		// contorno dice SU COSA. E' la stessa coppia — segmento piu' cella — che `#2697` usa per gli
-		// ostacoli gia' incontrati in risoluzione.
-		DrawCellOutline(PreviewSightBlockedAt, SightColor,
-			URTOverlayPalette::ScaleFor(ERTOverlayMeaning::Vision),
-			URTOverlayPalette::DrawsThroughUnits(ERTOverlayMeaning::Vision));
-	}
-
-	// Zona colpita dall'attacco pianificato. Rosso = minaccia; ARANCIONE = c'e' un alleato dentro, e va visto
-	// PRIMA del lock-in: che il fuoco amico faccia danno e' gia' verificato dai test, che il giocatore lo sappia
-	// mentre puo' ancora cambiare idea no — quella meta' esiste solo qui.
-	for (const FRTCellId& Cell : PreviewHitArea.Cells)
-	{
-		const bool bAlly = PreviewAllyHitArea.Cells.Contains(Cell);
-		DrawMeaning(Cell, bAlly ? ERTOverlayMeaning::FriendlyFire : ERTOverlayMeaning::Attack);
+		// La cella che ha fermato il raggio e' un'istanza dello slot `SightBlock` (#4192): la linea dice DOVE si e' fermata, la
+		// cella SU COSA. E' la stessa coppia — segmento piu' cella — che `#2697` usa per gli ostacoli gia' incontrati.
 	}
 
 	// Impronta dei colpi gia' RISOLTI, durante il playback (`#2454`).
