@@ -248,9 +248,12 @@ La tabella di `RTAreaBorderSlots::RequestFor`:
 | `Reachable`, `OverBudget`, `Range`, `SkillFree`, `SkillBlocked` | `Perimeter` | `Base` | no |
 | `SkillUnverdicted`, `FocusNormal`, `FocusRun` | `Perimeter` | `Base` | sì (oggi sono tratteggiati) |
 | `Hit`, `AllyHit` | `PerimeterAndCells` | `Cells` | no |
-| `PathCells`, `AttackOrigin`, `SightBlock` | `EveryCell` | `Cells` | no |
+| `PathCells`, `SightBlock` | `EveryCell` | `Cells` | no |
+| `AttackOrigin` | `EveryCell` | `Cursor` | no |
 | `Hover` | `EveryCell` | `Cursor` | no |
 | `EnemyArc` | `Perimeter` con `Edges` | `Base` | no |
+
+*Emendato in esecuzione (2026-11-28), dopo la revisione del Task 6.* L'origine dell'attacco sta nello strato più alto, col cursore: due segni di cella hanno la stessa geometria, e con l'origine sotto l'area colpita il «da qui parte l'attacco» spariva. I tre stati della portata (`SkillFree`, `SkillBlocked`, `SkillUnverdicted`) portano `FrontOverride = false`: oggi si disegnano dietro le unità, e la migrazione non cambia la profondità di niente, anche se la palette risponde «attraverso le unità» per i loro significati.
 
 Nell'attore: due `URTAreaBorderComponent` (`AreaBorders`, `AreaBordersFront`) creati nel costruttore come sottocomponenti di default, con `NoCollision`, risposta `ECR_Ignore` su tutti i canali, `CastShadow = false`, `NumCustomDataFloats = RTAreaBorder::NumCustomDataFloats`; un `FRTAreaBorderPresenter` legato dopo che mesh e materiali sono assegnati. La quota è una costante nuova in `RTMapVisuals.h`, `RTLiftAreaBorder = RTLiftCellBorder + 0.4f`; gli strati `Cells` e `Cursor` stanno `0.2f` e `0.4f` più in alto. La scala planare è `HexSize / RTAreaBorderMesh::Radius`.
 
@@ -276,7 +279,7 @@ Ogni setter aggiunge una riga: `AreaBorderPresenter.SetSlotArea(<slot>, <area>)`
 `HasAnythingToDraw` perde **solo** i termini delle aree migrate. Restano `bCellOverlay`, `VeilCellsInTransition > 0`, le linee rimaste e i canali del playback: la dissolvenza del velo e il playback non devono fermarsi.
 
 - [ ] **Step 1:** Test `RefactorTactics.AreaBorder.Planning.AreasBecomeInstancesNotLines`: per ciascuno di `SetPreviewReachableCells`, `SetPreviewRangeCells`, `SetPreviewFocusAreas`, `SetPreviewSkillRange` e `SetPreviewHitCells`, chiamato da solo con celle note: le famiglie hanno le istanze attese dalla tabella del Task 5, e i due line batcher del mondo (normale e in primo piano) ricevono **zero** segmenti dopo un Tick. Conteggio dei segmenti come in `RTPreviewLineBatcherTests.cpp`.
-- [ ] **Step 2:** Test `...Planning.LinesThatStayAreCountedExactly`: `SetPreviewPath` con `N` celle dà `N - 1` segmenti (la sola polilinea) e `N` istanze nello strato `Cells`; `SetPreviewAttack` valido dà i soli segmenti della linea di mira (uno se l'origine è certa, otto se è prevista) e un'istanza per la cella d'origine; `SetPreviewSightBlock` dà la sola linea del tiro e un'istanza per la cella che blocca.
+- [ ] **Step 2:** Test `...Planning.LinesThatStayAreCountedExactly`: `SetPreviewPath` con `N` celle dà `N - 1` segmenti (la sola polilinea) e `N` istanze nello strato `Cells`; `SetPreviewAttack` valido dà i soli segmenti della linea di mira (uno se l'origine è certa, quattro se è prevista: otto tratti, uno sì e uno no) e un'istanza per la cella d'origine; `SetPreviewSightBlock` dà la sola linea del tiro e un'istanza per la cella che blocca.
 - [ ] **Step 3:** Test `...Planning.AreasAloneDoNotTurnTheTickOn`: con le sole raggiungibili impostate `IsActorTickEnabled()` è falso; con la dissolvenza del velo in corso resta vero.
 - [ ] **Step 4:** Test `...Planning.ClearLeavesNoPlanningInstances` (Review Focus 3): dopo alcuni setter e `ClearPlanningPreview` le famiglie non hanno istanze di pianificazione.
 - [ ] **Step 5:** Riscrivi `Preview.DrawsWithDebugDrawingOff` sul contratto nuovo: col disegno di debug spento arrivano ancora la polilinea del percorso e la linea di mira, e le famiglie hanno le loro istanze.
