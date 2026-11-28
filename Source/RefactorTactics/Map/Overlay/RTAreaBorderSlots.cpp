@@ -1,5 +1,7 @@
 #include "Map/Overlay/RTAreaBorderSlots.h"
 
+#include "Perception/RTEnemyArcLibrary.h"
+
 FRTAreaBorderRequest RTAreaBorderSlots::RequestFor(const ERTAreaBorderSlot Slot, const FRTOverlayArea& Area)
 {
 	FRTAreaBorderRequest Request;
@@ -83,4 +85,27 @@ FRTOverlayArea RTAreaBorderSlots::SingleCellArea(const ERTOverlayMeaning Meaning
 		Area.Cells.Add(Cell);
 	}
 	return Area;
+}
+
+FRTAreaBorderRequest RTAreaBorderSlots::EnemyArcRequest(const FRTEnemyArcView& Arc, const FRTCellId& OwnerCell)
+{
+	// Il significato e' la vista, ma colore e profondita' non vengono dalla palette: il colore e' quello che il presenter del velo
+	// ha dato all'arco (il rosso dei nemici, relativo a chi guarda) e la profondita' e' sempre davanti, come vuole [D-521].
+	// Modo, strato e tratteggio restano quelli della riga `EnemyArc`.
+	FRTOverlayArea Area;
+	Area.Meaning = ERTOverlayMeaning::Vision;
+	FRTAreaBorderRequest Request = RequestFor(ERTAreaBorderSlot::EnemyArc, Area);
+
+	// Prima i lati dell'arco, poi i sei della cella del nemico: nell'ordine dell'enum, perche' due richieste uguali devono
+	// avere i lati nello stesso ordine (l'uguaglianza e' severa sull'ordine, e il presentatore non ricompone se e' uguale).
+	Request.Edges.Reserve(Arc.Edges.Num() + 6);
+	Request.Edges.Append(Arc.Edges);
+	for (const ERTHexDirection Direction : { ERTHexDirection::E, ERTHexDirection::NE, ERTHexDirection::NW, ERTHexDirection::W,
+		ERTHexDirection::SW, ERTHexDirection::SE })
+	{
+		Request.Edges.Emplace(OwnerCell, Direction);
+	}
+	Request.ColorOverride = Arc.Color;
+	Request.FrontOverride = true;
+	return Request;
 }

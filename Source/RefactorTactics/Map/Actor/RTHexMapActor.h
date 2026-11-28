@@ -610,14 +610,14 @@ public:
 	void SetEnemyArcs(const TMap<FRTCellId, FRTEnemyArcView>& ArcsByEnemyCell);
 
 	/**
-	 * QUALE ARCO SI DISEGNA, a ogni fotogramma (#3762, [D-521]): **uno solo**. Quello del nemico sulla cella sotto il
+	 * QUALE ARCO SI DISEGNA (#3762, [D-521]): **uno solo**. Quello del nemico sulla cella sotto il
 	 * cursore, se ce n'e' uno; altrimenti quello del nemico che il giocatore ha cliccato per ispezionarlo.
 	 *
 	 * 🔑 Nella seduta `U89` l'autore ha chiesto *«l'arco visto deve essere solo quello del nemico
 	 * selezionato/hoverato»*: il tasto che mostrava gli archi di tutti i nemici in vista non c'e' piu', perche' gli
 	 * archi sovrapposti non si leggevano e non si capiva di chi fossero.
 	 *
-	 * La chiama `ARTPlayerController::UpdateEnemyArcFocus`. Se non cambia niente non tocca il `Tick`.
+	 * La chiama `ARTPlayerController::UpdateEnemyArcFocus`. Se non cambia niente non tocca lo slot dell'arco.
 	 */
 	void SetEnemyArcFocus(const FRTCellId& InHoveredCell, bool bHasHover, const FRTCellId& InInspectedCell,
 		bool bHasInspected);
@@ -1328,13 +1328,11 @@ protected:
 	void DrawVisionBorder() const;
 
 	/**
-	 * Un tratto lungo ogni lato dell'elenco, sul pavimento della sua cella (#3761). Nel line batcher del mondo, o in
-	 * quello in primo piano con `SDPG_Foreground`, che disegna davanti alla geometria (l'arco di #3762). Dove sul lato
-	 * sta un pannello — copertura o porta — il tratto si sposta verso il centro della cella, davanti al pannello: sul
-	 * lato gli starebbe dentro.
+	 * Un tratto lungo ogni lato dell'elenco, sul pavimento della sua cella (#3761), nel line batcher del mondo: la linea di
+	 * confine della vista. Dove sul lato sta un pannello — copertura o porta — il tratto si sposta verso il centro della
+	 * cella, davanti al pannello: sul lato gli starebbe dentro. L'arco di un nemico non passa da qui: e' un'istanza (#4192).
 	 */
-	void DrawEdgeLines(const TArray<FRTExposedEdge>& Lati, const FColor& Colore, float Spessore,
-		uint8 Profondita = SDPG_World) const;
+	void DrawEdgeLines(const TArray<FRTExposedEdge>& Lati, const FColor& Colore, float Spessore) const;
 
 	/** I lati della linea di confine (#3761). Vedi `SetVisionBorder`. */
 	TArray<FRTExposedEdge> VisionBorder;
@@ -1355,8 +1353,8 @@ protected:
 	 */
 	const FRTEnemyArcView* FocusedEnemyArc(FRTCellId* OutEnemyCell = nullptr) const;
 
-	/** Vero se un arco si disegna adesso: tiene acceso il `Tick` solo quando serve. */
-	bool HasEnemyArcToDraw() const;
+	/** Porta nello slot `EnemyArc` l'arco che si mostra adesso, o lo svuota (#4192). Lo chiamano i due setter. */
+	void RefreshEnemyArcSlot();
 
 	/** Cella sotto il cursore, impostata dal controller. */
 	FRTCellId HoveredCell;

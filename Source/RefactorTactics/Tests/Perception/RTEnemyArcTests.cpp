@@ -23,6 +23,7 @@
 #include "Player/RTPlayerController.h"
 #include "Unit/RTUnit.h"
 #include "Tests/Shared/RTConsoleVariableGuardForTest.h"
+#include "Tests/Map/Overlay/RTAreaBorderEnemyArcSupport.h" // #4192: l'arco e' un'istanza della famiglia davanti
 #include "Tests/Shared/RTWorldFixtures.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -272,177 +273,162 @@ bool FRTEnemyArcOnlyInViewTest::RunTest(const FString&)
 }
 
 /**
- * La mappa disegna UN arco, quello che il giocatore chiede ([D-521], seduta `U89`): nessuno di base, quello del nemico
- * sotto il mouse, altrimenti quello del nemico ispezionato, e il mouse vince sull'ispezione. In primo piano, davanti
- * alla geometria, e col debug spento come in Shipping. Con l'arco si disegnano i sei lati della cella del suo nemico,
- * nello stesso rosso: dove stanno lo misura `EnemyArc.OwnerCellIsOutlinedInTheArcColor`.
+ * La mappa mostra UN arco, quello che il giocatore chiede ([D-521], seduta `U89`): nessuno di base, quello del nemico
+ * sotto il mouse, altrimenti quello del nemico ispezionato, e il mouse vince sull'ispezione. Dal Task 8 di #4192 l'arco non e'
+ * piu' una linea nel batcher in primo piano ma un tracciato di istanze della famiglia davanti alle unita', nel colore dell'arco
+ * e coi bit dei lati scritti a mano; col debug spento come in Shipping, e senza nessun segmento nei due batcher. Con l'arco si
+ * mostrano i sei lati della cella del suo nemico, nello stesso rosso: dove stanno lo misura
+ * `EnemyArc.OwnerCellIsOutlinedInTheArcColor`.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTEnemyArcFocusTest,
 	"RefactorTactics.EnemyArc.FocusChoosesWhichArcsAreDrawn",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FRTEnemyArcFocusTest::RunTest(const FString&)
 {
-	UWorld* World = RTWorldFixtures::MakeWorld();
-	if (!TestNotNull(TEXT("mondo di prova"), World)) { return false; }
-	ARTHexMapActor* HexMap = World->SpawnActor<ARTHexMapActor>();
-	ULineBatchComponent* Mondo = World->GetLineBatcher(UWorld::ELineBatcherType::World);
-	ULineBatchComponent* PrimoPiano = World->GetLineBatcher(UWorld::ELineBatcherType::Foreground);
+	using namespace RTAreaBorderPlanningTest;
+	using namespace RTAreaBorderEnemyArcTest;
+
+	FPlanningRig Rig;
 	IConsoleVariable* Debug = IConsoleManager::Get().FindConsoleVariable(TEXT("r.EnableDrawDebugHelpers"));
-	if (!TestTrue(TEXT("premessa: mappa, batcher e CVar del debug"), HexMap && Mondo && PrimoPiano && Debug))
+	if (!TestTrue(TEXT("premessa: la board, le sue due famiglie, i line batcher e la CVar del debug"), Rig.IsReady() && Debug))
 	{
-		RTWorldFixtures::DestroyWorld(World);
 		return false;
 	}
-	HexMap->MapAsset = URTMatchSetupLibrary::MakeFlatArena(GetTransientPackage(), 4);
+	ARTHexMapActor* HexMap = Rig.Board;
 	RTTestConsoleVariable::TGuardia<int32> DebugSpento(*Debug, 0);
 
 	const FRTCellId A(2, 0, 0);
 	const FRTCellId B(-2, 0, 0);
 	const FRTCellId Vuota(0, 1, 0);
-	FRTEnemyArcView ArcoA;
-	ArcoA.Edges = URTVisibilityBorderLibrary::ExposedEdgesFacingMapCells(HexMap->MapAsset, { A });
-	ArcoA.Color = FColor(255, 51, 38);
-	FRTEnemyArcView ArcoB;
-	ArcoB.Edges = URTVisibilityBorderLibrary::ExposedEdgesFacingMapCells(HexMap->MapAsset, { B, URTHexLibrary::Neighbor(B, ERTHexDirection::W) });
-	ArcoB.Color = FColor(255, 51, 38);
+	const FColor Rosso = EnemyRed();
+	// Gli archi stanno lontano dai loro nemici e hanno forma diversa: un'isola di sette celle per A, due celle per B. Senza lati
+	// diversi, «l'arco di A» e «l'arco di B» darebbero le stesse istanze e il test non li distinguerebbe.
+	const TArray<FRTCellId> AreaA = IslandOf(1);
+	const TArray<FRTCellId> AreaB = { FRTCellId(0, 3, 0), FRTCellId(1, 3, 0) };
+	const FRTEnemyArcView ArcoA = MakeArcOver(*HexMap, AreaA, Rosso);
+	const FRTEnemyArcView ArcoB = MakeArcOver(*HexMap, AreaB, Rosso);
 	TMap<FRTCellId, FRTEnemyArcView> Archi;
 	Archi.Add(A, ArcoA);
 	Archi.Add(B, ArcoB);
 	HexMap->SetEnemyArcs(Archi);
-	// Senza lati diversi, «l'arco di A» e «l'arco di B» darebbero lo stesso conteggio e il test non li distinguerebbe.
 	if (!TestTrue(TEXT("premessa: i due archi hanno un numero di lati diverso"), ArcoA.Edges.Num() != ArcoB.Edges.Num()))
 	{
-		RTWorldFixtures::DestroyWorld(World);
 		return false;
 	}
 
-	const FLinearColor Rosso(ArcoA.Color);
-	constexpr int32 LatiDelNemico = 6; // il contorno della cella del nemico che possiede l'arco
-	const auto ContaRosse = [&](const ULineBatchComponent* Batcher)
+	// Controllo positivo del conteggio dei segmenti: un segmento rosso in primo piano si conta. Senza, gli zero sotto potrebbero
+	// essere di un contatore che non vede niente.
+	Rig.FrontLines->DrawLine(FVector::ZeroVector, FVector(100.f, 0.f, 0.f), FLinearColor(Rosso), SDPG_Foreground, 1.f,
+		Rig.FrontLines->DefaultLifeTime);
+	TestEqual(TEXT("controllo: un segmento rosso nel batcher in primo piano si conta"), SegmentsInColor(Rig, Rosso), 1);
+	Rig.FrontLines->Flush();
+
+	const auto SenzaArco = [&](const TCHAR* Quando)
 	{
-		int32 N = 0;
-		for (const FBatchedLine& L : Batcher->BatchedLines)
-		{
-			N += L.Color.Equals(Rosso) ? 1 : 0;
-		}
-		return N;
+		Rig.Frame();
+		TestEqual(*FString::Printf(TEXT("%s: nessun arco"), Quando), HexMap->GetShownEnemyArcs().Num(), 0);
+		TestEqual(*FString::Printf(TEXT("%s: nessuna istanza"), Quando), Rig.ShownCount(), 0);
+		TestEqual(*FString::Printf(TEXT("%s: nessun segmento"), Quando), SegmentsInColor(Rig, Rosso), 0);
 	};
-	// Le linee rosse di un fotogramma: quelle in primo piano, e in `NelMondo` quelle nel batcher del mondo, dove la
-	// geometria le coprirebbe.
-	int32 NelMondo = 0;
-	const auto LineeRosse = [&]()
+	const auto ConArco = [&](const TCHAR* Quando, const TArray<FRTCellId>& Area, const FRTCellId& Nemico)
 	{
-		Mondo->Flush();
-		PrimoPiano->Flush();
-		static_cast<AActor*>(HexMap)->Tick(0.f);
-		NelMondo = ContaRosse(Mondo);
-		return ContaRosse(PrimoPiano);
+		Rig.Frame(); // l'arco e' un'istanza: un fotogramma non lo riemette a linee, ne' in primo piano ne' nel mondo
+		TestEqual(*FString::Printf(TEXT("%s: un arco solo"), Quando), HexMap->GetShownEnemyArcs().Num(), 1);
+		ExpectArcShown(*this, Rig, Quando, WantsForArcOver(Area, Nemico), Rosso);
+		TestEqual(*FString::Printf(TEXT("%s: nessun segmento"), Quando), SegmentsInColor(Rig, Rosso), 0);
 	};
 
 	HexMap->SetEnemyArcFocus(FRTCellId(), /*bHasHover=*/ false, FRTCellId(), /*bHasInspected=*/ false);
-	TestEqual(TEXT("senza mouse ne' ispezione non si disegna nessun arco"), HexMap->GetShownEnemyArcs().Num(), 0);
-	TestEqual(TEXT("e nessuna linea"), LineeRosse(), 0);
+	SenzaArco(TEXT("senza mouse ne' ispezione"));
 
 	HexMap->SetEnemyArcFocus(A, true, FRTCellId(), false);
-	TestEqual(TEXT("col mouse sul nemico A, il suo arco"), HexMap->GetShownEnemyArcs().Num(), 1);
-	TestEqual(TEXT("e solo le sue linee, in primo piano"), LineeRosse(), ArcoA.Edges.Num() + LatiDelNemico);
-	TestEqual(TEXT("e nessuna nel batcher del mondo"), NelMondo, 0);
+	ConArco(TEXT("col mouse sul nemico A, il suo arco"), AreaA, A);
 
 	HexMap->SetEnemyArcFocus(Vuota, true, FRTCellId(), false);
-	TestEqual(TEXT("col mouse su una cella senza nemico, niente"), HexMap->GetShownEnemyArcs().Num(), 0);
+	SenzaArco(TEXT("col mouse su una cella senza nemico"));
 
 	HexMap->SetEnemyArcFocus(Vuota, true, B, true);
-	TestEqual(TEXT("col mouse su una cella vuota e B ispezionato, l'arco di B"), LineeRosse(), ArcoB.Edges.Num() + LatiDelNemico);
+	ConArco(TEXT("col mouse su una cella vuota e B ispezionato, l'arco di B"), AreaB, B);
 
 	HexMap->SetEnemyArcFocus(FRTCellId(), false, B, true);
-	TestEqual(TEXT("senza mouse e B ispezionato, l'arco di B"), LineeRosse(), ArcoB.Edges.Num() + LatiDelNemico);
+	ConArco(TEXT("senza mouse e B ispezionato, l'arco di B"), AreaB, B);
 
 	HexMap->SetEnemyArcFocus(A, true, B, true);
-	TestEqual(TEXT("col mouse su A e B ispezionato, un arco solo"), HexMap->GetShownEnemyArcs().Num(), 1);
-	TestEqual(TEXT("ed e' quello di A: il mouse vince"), LineeRosse(), ArcoA.Edges.Num() + LatiDelNemico);
+	ConArco(TEXT("col mouse su A e B ispezionato, quello di A: il mouse vince"), AreaA, A);
 
 	HexMap->SetEnemyArcFocus(FRTCellId(), false, Vuota, true);
-	TestEqual(TEXT("un'unita' ispezionata senza arco non ne mostra"), HexMap->GetShownEnemyArcs().Num(), 0);
-
-	RTWorldFixtures::DestroyWorld(World);
+	SenzaArco(TEXT("un'unita' ispezionata senza arco"));
 	return true;
 }
 
 /**
- * L'arco dice DI CHI e': la cella del nemico che lo possiede ha i suoi sei lati nello stesso rosso, in primo piano
- * ([D-521] (6)). Nella seconda tornata di `U89` l'autore leggeva l'area ma non il nemico, e ha scelto «Nemico
- * evidenziato».
+ * L'arco dice DI CHI e': la cella del nemico che lo possiede ha i suoi sei lati luminosi nello stesso rosso, nella famiglia
+ * davanti alle unita' ([D-521] (6)). Nella seconda tornata di `U89` l'autore leggeva l'area ma non il nemico, e ha scelto «Nemico
+ * evidenziato». Dal Task 8 di #4192 e' un'istanza coi sei bit accesi e non sei linee.
  *
- * 🔑 L'arco del test e' lontano dal suo nemico, quindi i lati trovati sulla cella del nemico non possono essere suoi.
- * E si guarda anche il nemico ISPEZIONATO col mouse su una cella vuota: e' il ramo in cui la cella del padrone non e'
- * quella sotto il cursore.
+ * 🔑 L'arco del test e' lontano dal suo nemico, quindi i lati trovati sulla cella del nemico non possono essere suoi. E si
+ * guarda anche il nemico ISPEZIONATO col mouse su una cella vuota: e' il ramo in cui la cella del padrone non e' quella sotto il
+ * cursore.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTEnemyArcOwnerOutlineTest,
 	"RefactorTactics.EnemyArc.OwnerCellIsOutlinedInTheArcColor",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FRTEnemyArcOwnerOutlineTest::RunTest(const FString&)
 {
-	UWorld* World = RTWorldFixtures::MakeWorld();
-	if (!TestNotNull(TEXT("mondo di prova"), World)) { return false; }
-	ARTHexMapActor* HexMap = World->SpawnActor<ARTHexMapActor>();
-	ULineBatchComponent* PrimoPiano = World->GetLineBatcher(UWorld::ELineBatcherType::Foreground);
-	if (!TestTrue(TEXT("premessa: mappa e batcher"), HexMap && PrimoPiano))
-	{
-		RTWorldFixtures::DestroyWorld(World);
-		return false;
-	}
-	HexMap->MapAsset = URTMatchSetupLibrary::MakeFlatArena(GetTransientPackage(), 4);
+	using namespace RTAreaBorderTest;
+	using namespace RTAreaBorderPlanningTest;
+	using namespace RTAreaBorderEnemyArcTest;
+
+	FPlanningRig Rig;
+	if (!TestTrue(TEXT("premessa: la board, le sue due famiglie e i due line batcher"), Rig.IsReady())) { return false; }
+	ARTHexMapActor* HexMap = Rig.Board;
 
 	const FRTCellId A(2, 0, 0);
 	const FRTCellId B(0, 2, 0);
 	const FRTCellId Vuota(0, 0, 0);
-	FRTEnemyArcView Arco;
-	Arco.Edges = URTVisibilityBorderLibrary::ExposedEdgesFacingMapCells(HexMap->MapAsset, { FRTCellId(-3, 0, 0) });
-	Arco.Color = FColor(255, 51, 38);
+	const FRTCellId Lontana(-3, 0, 0); // la cella che l'arco vede: lontana da A e da B
+	const FColor Rosso = EnemyRed();
+	const FRTEnemyArcView Arco = MakeArcOver(*HexMap, { Lontana }, Rosso);
 	TMap<FRTCellId, FRTEnemyArcView> Archi;
 	Archi.Add(A, Arco);
 	Archi.Add(B, Arco);
 	HexMap->SetEnemyArcs(Archi);
 
-	FVector Origine;
-	float Lato = 0.f;
-	float Piano = 0.f;
-	HexMap->GetHexContext(Origine, Lato, Piano);
-	const FLinearColor Rosso(Arco.Color);
-	// Quanti dei sei lati di `Cella` hanno una linea rossa in primo piano, misurando il punto medio sul piano.
-	const auto LatiRossiDi = [&](const FRTCellId& Cella)
+	// La cella `Cella` e' contornata: una istanza nello strato base della famiglia davanti, nel rosso dell'arco, coi sei lati
+	// luminosi e nessuno sottile. Falso se non c'e' l'istanza, e il motivo lo dice il test.
+	const FLinearColor RossoLineare = FLinearColor::FromSRGBColor(Rosso);
+	const auto ContornataDi = [&](const TCHAR* Quando, const FRTCellId& Cella)
 	{
-		PrimoPiano->Flush();
-		static_cast<AActor*>(HexMap)->Tick(0.f);
-		int32 N = 0;
-		for (int32 D = 0; D < 6; ++D)
+		const FRTAreaBorderInstance* Contorno = FindInstance(Rig.Front->GetShown(), Cella, ERTAreaBorderLayer::Base);
+		if (!TestNotNull(*FString::Printf(TEXT("%s: la cella ha la sua istanza davanti"), Quando), Contorno))
 		{
-			const FVector Medio = URTHexLibrary::EdgeMidpointWorld(Cella, static_cast<ERTHexDirection>(D), Origine, Lato, Piano);
-			for (const FBatchedLine& L : PrimoPiano->BatchedLines)
-			{
-				const FVector M = (L.Start + L.End) * 0.5f;
-				if (L.Color.Equals(Rosso) && FVector2D(M.X - Medio.X, M.Y - Medio.Y).Size() < 1.f)
-				{
-					++N;
-					break;
-				}
-			}
+			return;
 		}
-		return N;
+		TestMask(*this, FString::Printf(TEXT("%s: i sei lati luminosi"), Quando), Contorno->GlowMask, AllSides);
+		TestMask(*this, FString::Printf(TEXT("%s: nessun lato sottile"), Quando), Contorno->ThinMask, 0);
+		TestTrue(*FString::Printf(TEXT("%s: nel rosso dell'arco"), Quando), SameColor(Contorno->Color, RossoLineare));
+		TestTrue(*FString::Printf(TEXT("%s: davanti alle unita'"), Quando), Contorno->bFront);
+	};
+	const auto NonContornata = [&](const TCHAR* Quando, const FRTCellId& Cella)
+	{
+		TestNull(*FString::Printf(TEXT("%s: la cella non ha nessuna istanza"), Quando), Rig.Find(Cella, ERTAreaBorderLayer::Base));
 	};
 
 	HexMap->SetEnemyArcFocus(A, /*bHasHover=*/ true, FRTCellId(), /*bHasInspected=*/ false);
-	TestEqual(TEXT("col mouse sul nemico A, i sei lati della sua cella sono rossi"), LatiRossiDi(A), 6);
-	TestEqual(TEXT("e quelli di B no"), LatiRossiDi(B), 0);
+	ContornataDi(TEXT("col mouse sul nemico A, la sua cella"), A);
+	NonContornata(TEXT("col mouse sul nemico A, quella di B"), B);
+	ContornataDi(TEXT("col mouse sul nemico A, la cella che l'arco vede"), Lontana);
+	TestEqual(TEXT("col mouse sul nemico A, il contorno di A e la cella dell'arco sono le sole istanze"), Rig.ShownCount(), 2);
 
 	HexMap->SetEnemyArcFocus(Vuota, true, B, true);
-	TestEqual(TEXT("col mouse su una cella vuota e B ispezionato, i sei lati di B"), LatiRossiDi(B), 6);
-	TestEqual(TEXT("e nessuno della cella sotto il cursore"), LatiRossiDi(Vuota), 0);
+	ContornataDi(TEXT("col mouse su una cella vuota e B ispezionato, la cella di B"), B);
+	NonContornata(TEXT("col mouse su una cella vuota e B ispezionato, la cella sotto il cursore"), Vuota);
+	NonContornata(TEXT("col mouse su una cella vuota e B ispezionato, quella di A"), A);
 
 	HexMap->SetEnemyArcFocus(FRTCellId(), false, FRTCellId(), false);
-	TestEqual(TEXT("senza arco, nessun contorno"), LatiRossiDi(A) + LatiRossiDi(B), 0);
-
-	RTWorldFixtures::DestroyWorld(World);
+	NonContornata(TEXT("senza arco, la cella di A"), A);
+	NonContornata(TEXT("senza arco, la cella di B"), B);
+	TestEqual(TEXT("senza arco, nessun contorno"), Rig.ShownCount(), 0);
 	return true;
 }
 

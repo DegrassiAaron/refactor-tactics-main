@@ -3,14 +3,16 @@
 #include "CoreMinimal.h"
 #include "Map/Overlay/RTAreaBorderTypes.h"
 
+struct FRTEnemyArcView;
+
 /**
  * La tabella "slot -> come si disegna" del disegno a bordo (#4192, spec §5.1): per ogni significato di pianificazione, il
  * modo, lo strato e il tratteggio della sua area. Sta qui e non nell'attore perche' e' un giudizio, e un giudizio si
  * prova senza mondo.
  *
  * Non sceglie il colore, e la profondita' la prende dal significato dell'area (`URTOverlayPalette`) salvo le tre portate in
- * hover (vedi sotto); chi deve scavalcarli (l'arco di vista) passa da `FRTAreaBorderPresenter::SetSlot` con la richiesta
- * completa.
+ * hover (vedi sotto); chi deve scavalcarli (l'arco di vista) li da' alla richiesta completa che passa a
+ * `FRTAreaBorderPresenter::SetSlot`, e quella richiesta la costruisce `EnemyArcRequest`.
  */
 namespace RTAreaBorderSlots
 {
@@ -40,4 +42,19 @@ namespace RTAreaBorderSlots
 	 * un membro in piu'. Un'area vuota non disegna niente, quindi svuota lo slot.
 	 */
 	REFACTORTACTICS_API FRTOverlayArea SingleCellArea(ERTOverlayMeaning Meaning, bool bPresent, const FRTCellId& Cell);
+
+	/**
+	 * La richiesta dello slot `EnemyArc` per l'arco di UN nemico (#3762, #4192): un tracciato di linee, non un'area. I lati sono
+	 * quelli dell'arco, nell'ordine in cui arrivano, e dopo di loro i sei lati della cella del nemico `OwnerCell`, nell'ordine
+	 * dell'enum (`E`, `NE`, `NW`, `W`, `SW`, `SE`): e' il contorno che dice DI CHI e' l'arco ([D-521] (6)). Un lato che l'arco ha
+	 * gia' sulla cella del nemico non si toglie: la composizione fa un OR per lato, e la cella resta una istanza sola.
+	 *
+	 * Il significato e' `Vision`, il colore quello dell'arco (`Arc.Color`, il rosso dei nemici relativo a chi guarda) e la
+	 * profondita' e' sempre davanti alle unita', come vuole [D-521]; modo, strato e tratteggio sono quelli della riga
+	 * `EnemyArc` della tabella. `Area.Cells` resta vuoto: un tracciato non contende celle.
+	 *
+	 * Solo cio' che l'arco gia' contiene: nessuna lettura di mappa o di unita', quindi la regola di privacy dell'arco (calcolato
+	 * sul solo terreno che la squadra conosce) resta a monte, in `URTEnemyArcLibrary`.
+	 */
+	REFACTORTACTICS_API FRTAreaBorderRequest EnemyArcRequest(const FRTEnemyArcView& Arc, const FRTCellId& OwnerCell);
 }

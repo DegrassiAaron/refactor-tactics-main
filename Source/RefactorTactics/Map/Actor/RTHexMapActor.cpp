@@ -206,11 +206,6 @@ namespace
 	// Lo spessore della linea di confine (#3761): quello con cui l'autore l'ha vista sulle tavole. Piu' dei 3 dei
 	// contorni d'anteprima, perche' la linea deve leggersi anche sotto un'anteprima accesa.
 	constexpr float RTVisionBorderThickness = 4.f;
-	// Lo spessore del contorno dell'arco di un nemico (#3762). Era 3, un punto sotto la linea di confine, e nella
-	// seduta `U89` l'autore l'ha giudicato «troppo sottile»: ora il doppio della linea di confine. L'arco si vede
-	// solo a richiesta e uno alla volta, quindi dove copre la linea della propria vista lo fa per una scelta del
-	// giocatore.
-	constexpr float RTEnemyArcThickness = 2.f * RTVisionBorderThickness;
 	// Di quanto la linea si sposta verso la cella vista quando sul lato sta un pannello (#3761): meta' dello spessore
 	// del pannello, che e' centrato sul lato, piu' meta' di quello della linea e un margine.
 	constexpr float RTVisionBorderPanelInset = RTEdgePanelThickness * 100.f * 0.5f + RTVisionBorderThickness * 0.5f + 2.f;
@@ -1207,8 +1202,8 @@ bool ARTHexMapActor::HasAnythingToDraw() const
 {
 	// #4192: le AREE di pianificazione non stanno qui. Le mostrano le famiglie delle aree a bordo, che si riscrivono quando cambia
 	// una richiesta: un'area impostata non chiede il Tick. Restano le linee, che si riemettono a ogni fotogramma (la polilinea del
-	// percorso, la mira, il tiro interrotto) e il lavoro per fotogramma che non e' un'area. Il cursore e' un'istanza come le aree:
-	// non chiede il Tick.
+	// percorso, la mira, il tiro interrotto) e il lavoro per fotogramma che non e' un'area. Il cursore e l'arco di vista dei
+	// nemici sono istanze come le aree: non chiedono il Tick.
 	return bCellOverlay
 		|| PreviewPathArea.Cells.Num() > 0
 		|| bPreviewAttackValid
@@ -1220,9 +1215,7 @@ bool ARTHexMapActor::HasAnythingToDraw() const
 		// Una dissolvenza del velo in volo e' lavoro da fare per fotogramma quanto un'anteprima (`#2875`).
 		|| VeilCellsInTransition > 0
 		// La linea di confine della vista (#3761) si ridisegna a ogni fotogramma, come l'anteprima.
-		|| VisionBorder.Num() > 0
-		// E gli archi dei nemici in vista che il giocatore chiede (#3762).
-		|| HasEnemyArcToDraw();
+		|| VisionBorder.Num() > 0;
 }
 
 void ARTHexMapActor::SetPreviewHitCells(const TArray<FRTCellId>& HitCells, const TArray<FRTCellId>& AllyCells)
@@ -1462,21 +1455,6 @@ void ARTHexMapActor::Tick(float DeltaSeconds)
 		DrawCellOverlay(); // prima: l'anteprima di pianificazione deve restare leggibile SOPRA
 	}
 	DrawVisionBorder();
-	// #3762: l'arco di UN nemico, nel rosso dei nemici, e in primo piano: davanti alla geometria, perche' nella
-	// seduta `U89` anelli ed evidenziazioni lo coprivano.
-	FRTCellId Padrone;
-	if (const FRTEnemyArcView* Arco = FocusedEnemyArc(&Padrone))
-	{
-		DrawEdgeLines(Arco->Edges, Arco->Color, RTEnemyArcThickness, SDPG_Foreground);
-		// E il contorno della cella del nemico che lo possiede, nello stesso rosso: nella seconda tornata di `U89`
-		// l'autore leggeva l'area ma non di chi fosse, e ha scelto «Nemico evidenziato» (vedi [D-521] (6)).
-		TArray<FRTExposedEdge> Contorno;
-		for (int32 D = 0; D < 6; ++D)
-		{
-			Contorno.Emplace(Padrone, static_cast<ERTHexDirection>(D));
-		}
-		DrawEdgeLines(Contorno, Arco->Color, RTEnemyArcThickness, SDPG_Foreground);
-	}
 	DrawPlanningPreview();
 }
 
@@ -1763,7 +1741,7 @@ void ARTHexMapActor::SetVisionBorder(const TArray<FRTCellId>& VisibleCells)
 void ARTHexMapActor::SetEnemyArcs(const TMap<FRTCellId, FRTEnemyArcView>& ArcsByEnemyCell)
 {
 	EnemyArcs = ArcsByEnemyCell;
-	SetActorTickEnabled(HasAnythingToDraw());
+	RefreshEnemyArcSlot();
 }
 
 void ARTHexMapActor::SetEnemyArcFocus(const FRTCellId& InHoveredCell, bool bHasHover, const FRTCellId& InInspectedCell,
@@ -1778,7 +1756,7 @@ void ARTHexMapActor::SetEnemyArcFocus(const FRTCellId& InHoveredCell, bool bHasH
 	EnemyArcHoveredCell = InHoveredCell;
 	bEnemyArcInspected = bHasInspected;
 	EnemyArcInspectedCell = InInspectedCell;
-	SetActorTickEnabled(HasAnythingToDraw());
+	RefreshEnemyArcSlot();
 }
 
 const FRTEnemyArcView* ARTHexMapActor::FocusedEnemyArc(FRTCellId* OutEnemyCell) const
@@ -1804,9 +1782,19 @@ const FRTEnemyArcView* ARTHexMapActor::FocusedEnemyArc(FRTCellId* OutEnemyCell) 
 	return nullptr;
 }
 
-bool ARTHexMapActor::HasEnemyArcToDraw() const
+void ARTHexMapActor::RefreshEnemyArcSlot()
 {
-	return FocusedEnemyArc() != nullptr;
+	// #4192: l'arco mostrato e' lo slot `EnemyArc`, non una linea del Tick. Il giudizio (i lati, il colore, la profondita') e' di
+	// `RTAreaBorderSlots::EnemyArcRequest`; qui si dice solo quale arco e di chi, e una richiesta uguale non ricompone.
+	FRTCellId Padrone;
+	if (const FRTEnemyArcView* Arco = FocusedEnemyArc(&Padrone))
+	{
+		AreaBorderPresenter.SetSlot(ERTAreaBorderSlot::EnemyArc, RTAreaBorderSlots::EnemyArcRequest(*Arco, Padrone));
+	}
+	else
+	{
+		AreaBorderPresenter.ClearSlot(ERTAreaBorderSlot::EnemyArc);
+	}
 }
 
 TArray<FRTEnemyArcView> ARTHexMapActor::GetShownEnemyArcs() const
@@ -1830,8 +1818,7 @@ void ARTHexMapActor::DrawVisionBorder() const
 	DrawEdgeLines(VisionBorder, URTOverlayPalette::ColorFor(ERTOverlayMeaning::Vision), RTVisionBorderThickness);
 }
 
-void ARTHexMapActor::DrawEdgeLines(const TArray<FRTExposedEdge>& Lati, const FColor& Colore, float Spessore,
-	uint8 Profondita) const
+void ARTHexMapActor::DrawEdgeLines(const TArray<FRTExposedEdge>& Lati, const FColor& Colore, float Spessore) const
 {
 	const UWorld* World = GetWorld();
 	if (!World || Lati.Num() == 0)
@@ -1858,11 +1845,10 @@ void ARTHexMapActor::DrawEdgeLines(const TArray<FRTExposedEdge>& Lati, const FCo
 		// 🔑 **Davanti al pannello, se sul lato ce n'e' uno.** Il pannello di un muro, di una copertura o di una porta
 		// sta CENTRATO sul lato e sale dalla cima della cella: sul lato la linea gli starebbe dentro, e non si
 		// vedrebbe da nessuna parte. Si sposta verso il centro della cella vista. Scelta dell'autore del 2026-10-15
-		// («visibile anche li'»), dopo la review: nella tavola V1 il confine correva solo su terreno aperto. Vale
-		// anche per l'arco di un nemico (#3762), che usa lo stesso disegno: lungo un pannello il contorno gli sta davanti.
+		// («visibile anche li'»), dopo la review: nella tavola V1 il confine correva solo su terreno aperto.
 		const FVector Dentro = LatoConPannello(MapAsset, Lato.Cell, Lato.Direction)
 			? -Verso * RTVisionBorderPanelInset : FVector::ZeroVector;
-		DisegnaLineaAnteprima(World, Medio - Lungo + Su + Dentro, Medio + Lungo + Su + Dentro, Colore, Profondita,
+		DisegnaLineaAnteprima(World, Medio - Lungo + Su + Dentro, Medio + Lungo + Su + Dentro, Colore, SDPG_World,
 			Spessore);
 	}
 }
