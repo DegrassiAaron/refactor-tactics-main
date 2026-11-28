@@ -364,8 +364,8 @@ bool FRTAreaBorderPlanningCursorOnTheOriginTakesTheCursorLayerTest::RunTest(cons
 	TestTrue(TEXT("premessa: Hover ha priorita' piu' alta di AttackOriginAim, quindi nello strato Cursor il cursore vince"),
 		URTOverlayPalette::PriorityFor(ERTOverlayMeaning::Hover) > URTOverlayPalette::PriorityFor(ERTOverlayMeaning::AttackOriginAim));
 
-	// Il cursore non passa ancora dall'attore (e' di un task successivo): si fissa il caso al presentatore, che e' dove la
-	// contesa si decide. Gli slot si impostano dalla porta del presentatore, come fara' chi legge il cursore.
+	// Il caso si fissa al presentatore, che e' dove la contesa si decide; dall'attore, con `SetHoveredCell`, lo prova
+	// `Hover.CursorOnTheAttackOriginWins`. Gli slot si impostano dalla porta del presentatore.
 	FRTAreaBorderPresenter& Presenter = Rig.Board->GetAreaBorderPresenter();
 	const FRTCellId Origin(-2, 1, 0);
 	const FRTCellId Elsewhere(2, -1, 0);

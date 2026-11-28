@@ -1321,7 +1321,7 @@ protected:
 	 */
 	bool bKnowledgeDebug = false;
 
-	/** Disegna le linee dell'anteprima (polilinea del percorso, mira, tiro interrotto), il cursore e il playback: nessun effetto sulla logica. Le aree sono istanze delle famiglie `AreaBorders` (#4192). */
+	/** Disegna le linee dell'anteprima (polilinea del percorso, mira, tiro interrotto) e il playback: nessun effetto sulla logica. Le aree e il cursore sono istanze delle famiglie `AreaBorders` (#4192). */
 	void DrawPlanningPreview() const;
 
 	/** Disegna la linea di confine della vista (#3761). Nessun effetto sulla logica. */

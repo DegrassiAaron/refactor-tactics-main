@@ -34,11 +34,11 @@ bool FRTAreaBorderPlanningAreasAloneDoNotTurnTheTickOnTest::RunTest(const FStrin
 
 	TestFalse(TEXT("premessa: la board nasce a Tick spento"), Board->IsActorTickEnabled());
 
-	// Controllo: l'interruttore risponde. Il cursore e' disegnato ancora a segmenti, quindi accende il Tick.
+	// Il cursore e' un'istanza e non una linea (#4192, Task 7): da solo non accende il Tick. Che l'interruttore risponda lo
+	// provano il percorso e la mira piu' sotto; con il cursore insieme a una linea, `Hover.CursorDoesNotKeepTheTickOn`.
 	Board->SetHoveredCell(Island0[0], /*bValid=*/ true);
-	TestTrue(TEXT("controllo: il cursore, che si disegna ancora a segmenti, accende il Tick"), Board->IsActorTickEnabled());
+	TestFalse(TEXT("il cursore, che e' un'istanza, non accende il Tick"), Board->IsActorTickEnabled());
 	Board->SetHoveredCell(Island0[0], /*bValid=*/ false);
-	TestFalse(TEXT("controllo: tolto il cursore il Tick si spegne"), Board->IsActorTickEnabled());
 
 	// Le sole aree: le raggiungibili (come chiede il Task), e ciascun'altra area migrata da sola. Ora le disegnano le
 	// famiglie, che si riscrivono quando una richiesta cambia: niente da rifare a ogni fotogramma.

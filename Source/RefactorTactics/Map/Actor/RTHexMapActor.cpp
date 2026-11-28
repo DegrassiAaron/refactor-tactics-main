@@ -825,7 +825,7 @@ FTransform ARTHexMapActor::InteriorWallPanel(const FVector2D& LocalA, const FVec
 ARTHexMapActor::ARTHexMapActor()
 {
 	// Tick abilitabile ma SPENTO all'avvio: si accende solo quando c'e' un'anteprima da disegnare
-	// (SetHoveredCell/SetPreviewPath), cosi' la mappa resta inerte fuori dalla pianificazione.
+	// (SetPreviewPath, la mira), cosi' la mappa resta inerte fuori dalla pianificazione.
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.bStartWithTickEnabled = false;
 
@@ -1186,6 +1186,10 @@ void ARTHexMapActor::SetHoveredCell(const FRTCellId& Cell, bool bValid)
 {
 	HoveredCell = Cell;
 	bHoveredValid = bValid;
+	// #4192: il cursore e' un'istanza dello slot `Hover`, davanti alle unita' come lo dice la palette. Il controller lo chiama a
+	// ogni fotogramma: la stessa cella e' una richiesta uguale, e il presentatore non ricompone.
+	AreaBorderPresenter.SetSlotArea(ERTAreaBorderSlot::Hover,
+		RTAreaBorderSlots::SingleCellArea(ERTOverlayMeaning::Hover, bValid, Cell));
 	// Il tick serve solo mentre c'e' qualcosa da disegnare: fuori dalla pianificazione l'actor resta inerte.
 	SetActorTickEnabled(HasAnythingToDraw());
 }
@@ -1203,9 +1207,9 @@ bool ARTHexMapActor::HasAnythingToDraw() const
 {
 	// #4192: le AREE di pianificazione non stanno qui. Le mostrano le famiglie delle aree a bordo, che si riscrivono quando cambia
 	// una richiesta: un'area impostata non chiede il Tick. Restano le linee, che si riemettono a ogni fotogramma (la polilinea del
-	// percorso, la mira, il tiro interrotto), il cursore e il lavoro per fotogramma che non e' un'area.
+	// percorso, la mira, il tiro interrotto) e il lavoro per fotogramma che non e' un'area. Il cursore e' un'istanza come le aree:
+	// non chiede il Tick.
 	return bCellOverlay
-		|| bHoveredValid
 		|| PreviewPathArea.Cells.Num() > 0
 		|| bPreviewAttackValid
 		|| bHasPreviewSightBlock
@@ -2071,10 +2075,10 @@ void ARTHexMapActor::DrawPlanningPreview() const
 	// Contorno di una cella, dai vertici condivisi con il marker dell'editor (stesso orientamento).
 	// `bThroughUnits`: disegna il contorno in FOREGROUND, cioe' senza test di profondita'.
 	//
-	// #4192: le aree di pianificazione non passano piu' da qui, sono istanze delle famiglie delle aree a bordo. Restano a
-	// contorno l'impronta dei colpi risolti in playback e il cursore, che possono cadere su una cella OCCUPATA: da camera
-	// dall'alto il cilindro di chi sta sulla cella coprirebbe il contorno per intero (osservato in PIE il 2026-08-08,
-	// `PIE-PREVIEW-AREA`), e per questo il significato dice se attraversa le unita'.
+	// #4192: le aree di pianificazione e il cursore non passano piu' da qui, sono istanze delle famiglie delle aree a bordo. Resta
+	// a contorno l'impronta dei colpi risolti in playback, che puo' cadere su una cella OCCUPATA: da camera dall'alto il
+	// cilindro di chi sta sulla cella coprirebbe il contorno per intero (osservato in PIE il 2026-08-08, `PIE-PREVIEW-AREA`), e
+	// per questo il significato dice se attraversa le unita'.
 	const auto DrawCellOutline = [World, &Origin, Size, LayerH, &CellLift](const FRTCellId& Cell, const FColor& Color, float Scale, bool bThroughUnits = false)
 	{
 		const FVector Center = URTHexLibrary::AxialToWorld(Cell, Origin, Size, LayerH)
@@ -2290,14 +2294,6 @@ void ARTHexMapActor::DrawPlanningPreview() const
 				DisegnaLineaAnteprima(World, Inizi[I], Fini[I], CueColor, SDPG_Foreground, Spessore);
 			}
 		}
-	}
-
-	// Cella sotto il cursore: disegnata per ultima e piu' larga, cosi' resta leggibile sopra la traccia.
-	// Anche questa attraversa le unita': si punta un bersaglio molto piu' spesso di una cella vuota, e
-	// l'evidenziazione che sparisce proprio quando indichi qualcuno e' peggio che non averla.
-	if (bHoveredValid)
-	{
-		DrawMeaning(HoveredCell, ERTOverlayMeaning::Hover);
 	}
 }
 
