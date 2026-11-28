@@ -57,6 +57,24 @@ namespace
 		return Family->GetInstanceTransform(Index, Xf, /*bWorldSpace=*/ true) ? Xf.GetLocation() : FVector(0.0, 0.0, -1.e9);
 	}
 
+	/** La quota a cui la board ha posato la propria istanza di `Cell` nella famiglia `Cells`; `-1e9` se non l'ha posata. */
+	double AreaBorderComponentTestBoardCellZ(const ARTHexMapActor* Board, const FRTCellId& Cell)
+	{
+		TArray<UInstancedStaticMeshComponent*> Isms;
+		Board->GetComponents(Isms);
+		const UInstancedStaticMeshComponent* const* Cells = Isms.FindByPredicate(
+			[](const UInstancedStaticMeshComponent* Ism) { return Ism && Ism->GetName() == TEXT("Cells"); });
+		for (int32 I = 0; Cells && I < Board->NumInstanceCells(); ++I)
+		{
+			FTransform Xf;
+			if (Board->CellForInstance(I) == Cell && (*Cells)->GetInstanceTransform(I, Xf, /*bWorldSpace=*/ true))
+			{
+				return Xf.GetLocation().Z;
+			}
+		}
+		return -1.e9;
+	}
+
 	/** Il centro POSATO della cella, ricalcolato dal test: il piano alla quota posata piu' la `Height` della cella. */
 	FVector AreaBorderComponentTestCellCenter(const ARTHexMapActor* Board, const FRTCellId& Cell)
 	{
@@ -187,6 +205,64 @@ bool FRTAreaBorderComponentSkipsCellsTheMapDoesNotHaveTest::RunTest(const FStrin
 	Area.Cells = { Outside, OtherLayer };
 	Board->GetAreaBorderPresenter().SetSlotArea(ERTAreaBorderSlot::Reachable, Area);
 	TestEqual(TEXT("tutte fuori: nessuna istanza"), Family->GetInstanceCount(), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTAreaBorderComponentBoardWithoutAssetStillShowsAreasTest,
+	"RefactorTactics.AreaBorder.Component.BoardWithoutAssetStillShowsAreas",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTAreaBorderComponentBoardWithoutAssetStillShowsAreasTest::RunTest(const FString&)
+{
+	using namespace RTAreaBorderTest;
+
+	UWorld* World = RTWorldFixtures::MakeWorld();
+	if (!TestNotNull(TEXT("il mondo di prova"), World)) { return false; }
+	ON_SCOPE_EXIT { RTWorldFixtures::DestroyWorld(World); };
+
+	// Il graybox demo: nessun asset, un esagono di raggio 2 sul piano attivo. Sul piano 1, cosi' "la quota del piano
+	// della board" non coincide con lo zero e una posa che ignorasse il piano si vedrebbe.
+	ARTHexMapActor* Board = SpawnBoard(World, /*Asset=*/ nullptr);
+	if (!TestNotNull(TEXT("la board"), Board)) { return false; }
+	Board->ActiveLayer = 1;
+	Board->DemoRadius = 2;
+	Board->RebuildInstances();
+	URTAreaBorderComponent* Family = Board->GetAreaBorderFamily(/*bFront=*/ false);
+	const FRTCellId Here(0, 0, 1);
+	const FRTCellId There(2, 0, 1);
+	if (!TestNotNull(TEXT("la famiglia dietro"), Family)
+		|| !TestTrue(TEXT("premessa: nessun asset"), Board->MapAsset == nullptr)
+		|| !TestEqual(TEXT("premessa: la board demo ha le sue 19 celle"), Board->NumInstanceCells(), 19)
+		|| !TestTrue(TEXT("premessa: la board ha posato le due celle"),
+			AreaBorderComponentTestBoardCellZ(Board, Here) > -1.e8 && AreaBorderComponentTestBoardCellZ(Board, There) > -1.e8))
+	{
+		return false;
+	}
+
+	// Dalla porta vera: due celle lontane, due perimetri, due istanze. L'anteprima a segmenti di oggi le disegna, e le
+	// famiglie non devono essere un passo indietro.
+	FRTOverlayArea Area;
+	Area.Cells = { Here, There };
+	Area.Meaning = ERTOverlayMeaning::Movement;
+	Board->GetAreaBorderPresenter().SetSlotArea(ERTAreaBorderSlot::Reachable, Area);
+	if (!TestEqual(TEXT("senza asset le due celle hanno la loro istanza"), Family->GetInstanceCount(), 2))
+	{
+		return false;
+	}
+
+	// Alla quota del piano della board: quella a cui la board stessa ha posato la cella, piu' la quota delle aree.
+	for (int32 I = 0; I < Family->GetInstanceCount(); ++I)
+	{
+		const FRTCellId Cell = Family->GetShown()[I].Cell;
+		const FVector Where = AreaBorderComponentTestWhere(Family, I);
+		TestEqual(*FString::Printf(TEXT("%s: sulla cella della board, alla quota delle aree"), *Cell.ToString()),
+			Where.Z, AreaBorderComponentTestBoardCellZ(Board, Cell) + RTLiftAreaBorder, 0.01);
+		FVector Origin;
+		float Size = 0.f;
+		float LayerH = 0.f;
+		Board->GetHexContext(Origin, Size, LayerH);
+		TestTrue(*FString::Printf(TEXT("%s: sopra il centro della cella"), *Cell.ToString()),
+			FVector2D(Where).Equals(FVector2D(URTHexLibrary::AxialToWorld(Cell, Origin, Size, LayerH)), 0.01));
+	}
 	return true;
 }
 
@@ -408,6 +484,76 @@ bool FRTAreaBorderPresenterUnchangedSlotDoesNotRecomposeTest::RunTest(const FStr
 	TestEqual(TEXT("e la famiglia si svuota"), Family->GetInstanceCount(), 0);
 	TestFalse(TEXT("svuotarlo di nuovo non cambia niente"), Presenter.ClearSlot(ERTAreaBorderSlot::Reachable));
 	TestFalse(TEXT("e Count non e' uno slot"), Presenter.SetSlot(ERTAreaBorderSlot::Count, Request));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTAreaBorderPresenterUnchangedFamilyIsNotReshownTest,
+	"RefactorTactics.AreaBorder.Presenter.UnchangedFamilyIsNotReshown",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTAreaBorderPresenterUnchangedFamilyIsNotReshownTest::RunTest(const FString&)
+{
+	using namespace RTAreaBorderTest;
+
+	UWorld* World = RTWorldFixtures::MakeWorld();
+	if (!TestNotNull(TEXT("il mondo di prova"), World)) { return false; }
+	ON_SCOPE_EXIT { RTWorldFixtures::DestroyWorld(World); };
+
+	ARTHexMapActor* Board = SpawnBoard(World, URTMatchSetupLibrary::MakeFlatArena(World, /*Radius=*/ 2));
+	URTAreaBorderComponent* Behind = Board ? Board->GetAreaBorderFamily(/*bFront=*/ false) : nullptr;
+	URTAreaBorderComponent* Front = Board ? Board->GetAreaBorderFamily(/*bFront=*/ true) : nullptr;
+	if (!TestNotNull(TEXT("la famiglia dietro"), Behind) || !TestNotNull(TEXT("la famiglia davanti"), Front))
+	{
+		return false;
+	}
+	TestFalse(TEXT("premessa: Movement sta dietro"), URTOverlayPalette::DrawsThroughUnits(ERTOverlayMeaning::Movement));
+	TestTrue(TEXT("premessa: Hover sta davanti"), URTOverlayPalette::DrawsThroughUnits(ERTOverlayMeaning::Hover));
+	FRTAreaBorderPresenter& Presenter = Board->GetAreaBorderPresenter();
+
+	// Le raggiungibili, dietro: e' la famiglia che puo' contare centinaia di istanze.
+	FRTOverlayArea Reach;
+	Reach.Cells = SevenAround(FRTCellId(0, 0, 0));
+	Reach.Meaning = ERTOverlayMeaning::Movement;
+	Presenter.SetSlotArea(ERTAreaBorderSlot::Reachable, Reach);
+	if (!TestTrue(TEXT("premessa: le raggiungibili sono dietro"), Behind->GetInstanceCount() > 0)) { return false; }
+
+	// Il cursore cambia cella due volte: si riscrive solo la famiglia davanti, e dietro nessuno tocca niente.
+	FRTOverlayArea Hover;
+	Hover.Meaning = ERTOverlayMeaning::Hover;
+	for (const FRTCellId& Cell : { FRTCellId(1, 0, 0), FRTCellId(2, 0, 0) })
+	{
+		const int32 BehindBefore = Behind->GetShowCount();
+		const int32 FrontBefore = Front->GetShowCount();
+		Hover.Cells = { Cell };
+		TestTrue(*FString::Printf(TEXT("il cursore su %s cambia lo slot"), *Cell.ToString()),
+			Presenter.SetSlotArea(ERTAreaBorderSlot::Hover, Hover));
+		TestEqual(*FString::Printf(TEXT("cursore su %s: la famiglia dietro non si riscrive"), *Cell.ToString()),
+			Behind->GetShowCount(), BehindBefore);
+		TestEqual(*FString::Printf(TEXT("cursore su %s: quella davanti si'"), *Cell.ToString()),
+			Front->GetShowCount(), FrontBefore + 1);
+		if (TestEqual(*FString::Printf(TEXT("cursore su %s: un'istanza davanti"), *Cell.ToString()), Front->GetInstanceCount(), 1))
+		{
+			TestTrue(*FString::Printf(TEXT("cursore su %s: sulla sua cella"), *Cell.ToString()), Front->GetShown()[0].Cell == Cell);
+		}
+	}
+
+	// Il verso opposto: cambiano le raggiungibili, e il cursore davanti resta com'e'.
+	{
+		const int32 BehindBefore = Behind->GetShowCount();
+		const int32 FrontBefore = Front->GetShowCount();
+		Reach.Cells = { FRTCellId(0, 0, 0) };
+		Presenter.SetSlotArea(ERTAreaBorderSlot::Reachable, Reach);
+		TestEqual(TEXT("raggiungibili nuove: dietro si riscrive"), Behind->GetShowCount(), BehindBefore + 1);
+		TestEqual(TEXT("raggiungibili nuove: davanti no"), Front->GetShowCount(), FrontBefore);
+	}
+
+	// `Repose` e' un'altra cosa: le trasformate cambiano per tutte e due, quindi riposa tutte e due.
+	{
+		const int32 BehindBefore = Behind->GetShowCount();
+		const int32 FrontBefore = Front->GetShowCount();
+		Presenter.Repose();
+		TestEqual(TEXT("Repose riposa dietro"), Behind->GetShowCount(), BehindBefore + 1);
+		TestEqual(TEXT("Repose riposa davanti"), Front->GetShowCount(), FrontBefore + 1);
+	}
 	return true;
 }
 

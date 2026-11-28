@@ -110,6 +110,16 @@ struct FRTAreaBorderInstance
 
 	/** Famiglia senza test di profondita': si vede attraverso le unita'. */
 	bool bFront = false;
+
+	/**
+	 * Uguali in ogni campo, il colore ESATTO: due composizioni delle stesse richieste lo calcolano con le stesse chiamate
+	 * alla palette, quindi una tolleranza nasconderebbe solo un colore cambiato davvero.
+	 */
+	bool operator==(const FRTAreaBorderInstance& Other) const
+	{
+		return Cell == Other.Cell && Color == Other.Color && GlowMask == Other.GlowMask && ThinMask == Other.ThinMask
+			&& bDashed == Other.bDashed && Layer == Other.Layer && bFront == Other.bFront;
+	}
 };
 
 /**

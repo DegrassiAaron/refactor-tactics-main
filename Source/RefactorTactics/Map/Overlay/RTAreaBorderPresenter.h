@@ -17,7 +17,9 @@ class URTAreaBorderComponent;
  * Funziona anche slegato: prima di `Bind` le richieste si tengono e la composizione si fa, ma non si posa niente. La
  * posa arriva al primo `Repose` (o al primo cambio) dopo `Bind`.
  *
- * Niente ricalcolo a ogni frame: una richiesta uguale a quella che c'e' non ricompone.
+ * Niente ricalcolo a ogni frame: una richiesta uguale a quella che c'e' non ricompone, e dopo una ricomposizione si
+ * riscrive solo la famiglia la cui lista e' cambiata. Il cursore che cambia cella (davanti) non ricarica le
+ * raggiungibili (dietro), che possono essere centinaia di istanze.
  */
 class REFACTORTACTICS_API FRTAreaBorderPresenter
 {
@@ -37,7 +39,7 @@ public:
 	/** Il tasto "mostra ogni cella": ricompone solo se cambia. */
 	void SetShowEveryCell(bool bShow);
 
-	/** Stesse istanze, trasformate nuove: dopo che la board si e' ricostruita o ha cambiato quota. */
+	/** Stesse istanze, trasformate nuove: dopo che la board si e' ricostruita o ha cambiato quota. Riposa tutte e due. */
 	void Repose();
 
 private:
@@ -49,6 +51,10 @@ private:
 	/** L'ultima composizione, gia' divisa per famiglia: e' cio' che `Repose` riposa. */
 	TArray<FRTAreaBorderInstance> BehindInstances;
 	TArray<FRTAreaBorderInstance> FrontInstances;
+
+	/** La famiglia mostra gia' la sua lista, posata da questo legame: solo allora una lista uguale si puo' saltare. */
+	bool bBehindPosed = false;
+	bool bFrontPosed = false;
 
 	TWeakObjectPtr<URTAreaBorderComponent> Behind;
 	TWeakObjectPtr<URTAreaBorderComponent> Front;

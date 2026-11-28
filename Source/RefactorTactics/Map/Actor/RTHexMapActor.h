@@ -1283,7 +1283,7 @@ public:
 	FRTAreaBorderPresenter& GetAreaBorderPresenter() { return AreaBorderPresenter; }
 	URTAreaBorderComponent* GetAreaBorderFamily(bool bFront) const { return bFront ? AreaBordersFront : AreaBorders; }
 
-	/** #4192: dove sta l'istanza di una cella nello strato `Layer`, come la board la posa. `false` se la mappa non ha la cella. */
+	/** #4192: dove sta l'istanza di una cella nello strato `Layer`, come la board la posa. `false` se l'asset non ha la cella. */
 	bool PoseAreaBorderCell(const FRTCellId& Cell, ERTAreaBorderLayer Layer, FTransform& OutTransform) const;
 
 protected:

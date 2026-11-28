@@ -38,6 +38,9 @@ public:
 	/** Le istanze posate, una per istanza della componente e nello stesso ordine: quelle date a `Show` meno le saltate. */
 	const TArray<FRTAreaBorderInstance>& GetShown() const { return Shown; }
 
+	/** Quante volte `Show` ha riscritto la famiglia: cresce e basta. Per i test, che vedono cosi' una famiglia non toccata. */
+	int32 GetShowCount() const { return ShowCount; }
+
 	/**
 	 * La posa di un'istanza nello strato `Layer` della cella il cui centro POSATO (piano e `Height` compresi) e'
 	 * `CellCenter`: la quota dello strato sopra la faccia, e la scala planare che porta la mesh a `HexSize`.
@@ -46,4 +49,5 @@ public:
 
 private:
 	TArray<FRTAreaBorderInstance> Shown;
+	int32 ShowCount = 0;
 };

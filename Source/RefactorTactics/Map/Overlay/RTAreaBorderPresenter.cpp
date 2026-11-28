@@ -23,6 +23,31 @@ namespace
 			&& A.Area.Certainty == B.Area.Certainty && A.Mode == B.Mode && A.Layer == B.Layer && A.bDashed == B.bDashed
 			&& A.Edges == B.Edges && A.ColorOverride == B.ColorOverride && A.FrontOverride == B.FrontOverride;
 	}
+
+	/** Posa `Instances` sulla famiglia, se c'e' e se c'e' chi sa posare; solo allora la famiglia risulta posata. */
+	void AreaBorderPresenterShow(const TWeakObjectPtr<URTAreaBorderComponent>& Family,
+		const TArray<FRTAreaBorderInstance>& Instances, const FRTAreaBorderPoseFn& PoseOf, bool& bPosed)
+	{
+		URTAreaBorderComponent* Component = Family.Get();
+		if (Component && PoseOf)
+		{
+			Component->Show(Instances, PoseOf);
+			bPosed = true;
+		}
+	}
+
+	/** Come `AreaBorderPresenterShow`, ma salta una famiglia che mostra gia' esattamente `NewInstances`. */
+	void AreaBorderPresenterShowIfChanged(const TWeakObjectPtr<URTAreaBorderComponent>& Family,
+		TArray<FRTAreaBorderInstance>& Current, TArray<FRTAreaBorderInstance>&& NewInstances,
+		const FRTAreaBorderPoseFn& PoseOf, bool& bPosed)
+	{
+		if (bPosed && NewInstances == Current)
+		{
+			return;
+		}
+		Current = MoveTemp(NewInstances);
+		AreaBorderPresenterShow(Family, Current, PoseOf, bPosed);
+	}
 }
 
 void FRTAreaBorderPresenter::Bind(URTAreaBorderComponent* InBehind, URTAreaBorderComponent* InFront, FRTAreaBorderPoseFn InPoseOf)
@@ -30,6 +55,9 @@ void FRTAreaBorderPresenter::Bind(URTAreaBorderComponent* InBehind, URTAreaBorde
 	Behind = InBehind;
 	Front = InFront;
 	PoseOf = MoveTemp(InPoseOf);
+	// Cio' che le famiglie mostrano ora non l'ha posato questo legame: il primo cambio, o il primo `Repose`, le riscrive.
+	bBehindPosed = false;
+	bFrontPosed = false;
 }
 
 bool FRTAreaBorderPresenter::SetSlot(const ERTAreaBorderSlot Slot, const FRTAreaBorderRequest& Request)
@@ -78,18 +106,9 @@ void FRTAreaBorderPresenter::SetShowEveryCell(const bool bShow)
 
 void FRTAreaBorderPresenter::Repose()
 {
-	if (!PoseOf)
-	{
-		return;
-	}
-	if (URTAreaBorderComponent* Family = Behind.Get())
-	{
-		Family->Show(BehindInstances, PoseOf);
-	}
-	if (URTAreaBorderComponent* Family = Front.Get())
-	{
-		Family->Show(FrontInstances, PoseOf);
-	}
+	// Le istanze sono le stesse, le trasformate no: tutte e due, senza confronto.
+	AreaBorderPresenterShow(Behind, BehindInstances, PoseOf, bBehindPosed);
+	AreaBorderPresenterShow(Front, FrontInstances, PoseOf, bFrontPosed);
 }
 
 void FRTAreaBorderPresenter::Recompose()
@@ -105,11 +124,12 @@ void FRTAreaBorderPresenter::Recompose()
 		}
 	}
 
-	BehindInstances.Reset();
-	FrontInstances.Reset();
+	TArray<FRTAreaBorderInstance> NewBehind;
+	TArray<FRTAreaBorderInstance> NewFront;
 	for (const FRTAreaBorderInstance& Instance : URTAreaBorderComposer::Compose(Requests, bShowEveryCell))
 	{
-		(Instance.bFront ? FrontInstances : BehindInstances).Add(Instance);
+		(Instance.bFront ? NewFront : NewBehind).Add(Instance);
 	}
-	Repose();
+	AreaBorderPresenterShowIfChanged(Behind, BehindInstances, MoveTemp(NewBehind), PoseOf, bBehindPosed);
+	AreaBorderPresenterShowIfChanged(Front, FrontInstances, MoveTemp(NewFront), PoseOf, bFrontPosed);
 }

@@ -36,6 +36,7 @@ void URTAreaBorderComponent::SetUpAppearance(const TCHAR* MaterialPath)
 
 void URTAreaBorderComponent::Show(const TArray<FRTAreaBorderInstance>& Instances, const FRTAreaBorderPoseFn& PoseOf)
 {
+	++ShowCount;
 	ClearInstances();
 	Shown.Reset();
 
