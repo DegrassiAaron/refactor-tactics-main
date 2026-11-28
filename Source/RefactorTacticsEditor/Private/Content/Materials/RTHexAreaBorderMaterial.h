@@ -74,6 +74,13 @@ namespace RTHexAreaBorderMaterial
 	 */
 	bool BuildGraph(UMaterial* Material, bool bFront);
 
+	/**
+	 * Come sopra, ma col codice del nodo Custom dato: la ricetta e' la stessa in ogni altro punto (pin, uscite,
+	 * collegamenti). Serve al controllo positivo della compilazione dello shader, che costruisce in memoria una
+	 * copia col codice rotto. `BuildGraph(Material, bFront)` e' questa con `CustomCode()`: nessun asset cambia.
+	 */
+	bool BuildGraph(UMaterial* Material, bool bFront, const FString& NodeCode);
+
 	/** Crea (o riusa) i due asset ai percorsi di `RTAreaBorder`, ne ricostruisce il grafo e li salva. Zero = riuscito. */
 	int32 Build(bool bDryRun);
 }

@@ -187,6 +187,11 @@ FString RTHexAreaBorderMaterial::CustomCode()
 
 bool RTHexAreaBorderMaterial::BuildGraph(UMaterial* Material, const bool bFront)
 {
+	return BuildGraph(Material, bFront, CustomCode());
+}
+
+bool RTHexAreaBorderMaterial::BuildGraph(UMaterial* Material, const bool bFront, const FString& NodeCode)
+{
 	if (!Material)
 	{
 		return false;
@@ -233,7 +238,7 @@ bool RTHexAreaBorderMaterial::BuildGraph(UMaterial* Material, const bool bFront)
 
 	Custom->Description = CustomDescription;
 	Custom->OutputType = CMOT_Float3;
-	Custom->Code = CustomCode();
+	Custom->Code = NodeCode;
 	struct FPin { const TCHAR* Name; UMaterialExpression* From; };
 	const FPin Pins[] = {
 		{ PinUV, UV },
