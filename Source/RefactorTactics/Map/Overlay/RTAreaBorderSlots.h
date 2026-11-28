@@ -23,7 +23,8 @@ namespace RTAreaBorderSlots
 	 * | `SkillUnverdicted`, `FocusNormal`, `FocusRun` | `Perimeter` | `Base` | si' |
 	 * | `Hit`, `AllyHit` | `PerimeterAndCells` | `Cells` | no |
 	 * | `PathCells`, `SightBlock` | `EveryCell` | `Cells` | no |
-	 * | `AttackOrigin`, `Hover` | `EveryCell` | `Cursor` | no |
+	 * | `AttackOrigin` | `Perimeter` | `Cursor` | no |
+	 * | `Hover` | `EveryCell` | `Cursor` | no |
 	 * | `EnemyArc` | `Perimeter` | `Base` | no |
 	 *
 	 * `EnemyArc` esce senza lati: e' un tracciato solo quando chi lo imposta gli da' i suoi `Edges`. Nessuna richiesta

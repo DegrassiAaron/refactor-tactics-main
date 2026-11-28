@@ -44,7 +44,16 @@ FRTAreaBorderRequest RTAreaBorderSlots::RequestFor(const ERTAreaBorderSlot Slot,
 	// Il cursore e l'origine dell'attacco stanno nello strato che nessuna area cancella: l'origine e' dentro l'area colpita
 	// (`HexHitCells` non esclude `From`), e nello strato `Cells` la vincerebbe l'area e il segno «da qui parte» sparirebbe.
 	// Qui la cella si legge origine e resta dentro il perimetro dell'area colpita; contende solo col cursore, che la vince.
+	//
+	// Ma la FORMA e' diversa (Ruling 17): il cursore e' una linea sottile (`EveryCell`), l'origine un esagono luminoso
+	// (`Perimeter` su un'area di una cella, sei lati luminosi). Bianco e lavanda stanno a 70 punti RGB, e due segni della stessa
+	// geometria si distinguerebbero per la sola tinta. Accanto al cursore l'origine tiene acceso il lato in comune: `EveryCell`
+	// non e' un'«altra area» per la regola del lato condiviso.
 	case ERTAreaBorderSlot::AttackOrigin:
+		Request.Mode = ERTAreaBorderMode::Perimeter;
+		Request.Layer = ERTAreaBorderLayer::Cursor;
+		break;
+
 	case ERTAreaBorderSlot::Hover:
 		Request.Mode = ERTAreaBorderMode::EveryCell;
 		Request.Layer = ERTAreaBorderLayer::Cursor;

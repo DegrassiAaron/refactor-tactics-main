@@ -39,7 +39,8 @@ namespace
 		{ ERTAreaBorderSlot::Hit,              ERTAreaBorderMode::PerimeterAndCells, ERTAreaBorderLayer::Cells,  false, false },
 		{ ERTAreaBorderSlot::AllyHit,          ERTAreaBorderMode::PerimeterAndCells, ERTAreaBorderLayer::Cells,  false, false },
 		{ ERTAreaBorderSlot::PathCells,        ERTAreaBorderMode::EveryCell,         ERTAreaBorderLayer::Cells,  false, false },
-		{ ERTAreaBorderSlot::AttackOrigin,     ERTAreaBorderMode::EveryCell,         ERTAreaBorderLayer::Cursor, false, false },
+		// L'origine e' a lati luminosi e non sottili (Ruling 17): fra due segni della stessa geometria 70 punti RGB non bastano.
+		{ ERTAreaBorderSlot::AttackOrigin,     ERTAreaBorderMode::Perimeter,         ERTAreaBorderLayer::Cursor, false, false },
 		{ ERTAreaBorderSlot::SightBlock,       ERTAreaBorderMode::EveryCell,         ERTAreaBorderLayer::Cells,  false, false },
 		{ ERTAreaBorderSlot::Hover,            ERTAreaBorderMode::EveryCell,         ERTAreaBorderLayer::Cursor, false, false },
 		{ ERTAreaBorderSlot::EnemyArc,         ERTAreaBorderMode::Perimeter,         ERTAreaBorderLayer::Base,   false, false },

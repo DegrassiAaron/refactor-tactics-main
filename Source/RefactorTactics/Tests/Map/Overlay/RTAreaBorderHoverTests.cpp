@@ -162,6 +162,8 @@ bool FRTAreaBorderHoverCursorOnTheAttackOriginWinsTest::RunTest(const FString&)
 	if (TestNotNull(TEXT("controllo: da sola l'origine sta nello strato Cursor"), Alone))
 	{
 		TestTrue(TEXT("controllo: nel colore dell'origine"), HasColor(*Alone, ERTOverlayMeaning::AttackOriginAim));
+		TestMask(*this, TEXT("controllo: l'origine ha i sei lati luminosi"), Alone->GlowMask, AllSides);
+		TestMask(*this, TEXT("controllo: e nessun lato sottile"), Alone->ThinMask, 0);
 	}
 
 	Board->SetHoveredCell(Origin, /*bValid=*/ true);
@@ -170,6 +172,8 @@ bool FRTAreaBorderHoverCursorOnTheAttackOriginWinsTest::RunTest(const FString&)
 	if (const FRTAreaBorderInstance* Winner = Rig.Find(Origin, ERTAreaBorderLayer::Cursor))
 	{
 		TestTrue(TEXT("vince il cursore"), HasColor(*Winner, ERTOverlayMeaning::Hover));
+		TestMask(*this, TEXT("e la cella si legge cursore: sei lati sottili"), Winner->ThinMask, AllSides);
+		TestMask(*this, TEXT("e nessun lato luminoso"), Winner->GlowMask, 0);
 	}
 
 	Board->SetHoveredCell(Elsewhere, /*bValid=*/ true);
@@ -177,10 +181,63 @@ bool FRTAreaBorderHoverCursorOnTheAttackOriginWinsTest::RunTest(const FString&)
 	if (const FRTAreaBorderInstance* Back = Rig.Find(Origin, ERTAreaBorderLayer::Cursor))
 	{
 		TestTrue(TEXT("sull'origine torna il suo colore"), HasColor(*Back, ERTOverlayMeaning::AttackOriginAim));
+		TestMask(*this, TEXT("e la sua forma: sei lati luminosi"), Back->GlowMask, AllSides);
 	}
 	if (const FRTAreaBorderInstance* Moved = Rig.Find(Elsewhere, ERTAreaBorderLayer::Cursor))
 	{
 		TestTrue(TEXT("e il cursore sta dov'e' andato"), HasColor(*Moved, ERTOverlayMeaning::Hover));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTAreaBorderHoverCursorAndAttackOriginDifferByShapeTest,
+	"RefactorTactics.AreaBorder.Hover.CursorAndAttackOriginDifferByShape",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTAreaBorderHoverCursorAndAttackOriginDifferByShapeTest::RunTest(const FString&)
+{
+	using namespace RTAreaBorderTest;
+	using namespace RTAreaBorderPlanningTest;
+
+	FPlanningRig Rig;
+	if (!TestTrue(TEXT("premessa: la board, le sue due famiglie e i due line batcher"), Rig.IsReady())) { return false; }
+	ARTHexMapActor* Board = Rig.Board;
+
+	// Ruling 17. Cursore e origine dell'attacco sono bianco e lavanda a 70 punti RGB: se avessero anche la stessa forma si
+	// distinguerebbero per la sola tinta, e una linea di pochi pixel non la regge. Il cursore e' una linea sottile, l'origine un
+	// esagono luminoso: le maschere sono scritte a mano qui, non ricavate dalla tabella degli slot.
+	const FRTCellId Origin(-2, 1, 0);
+	const FRTCellId Away(2, -1, 0);
+	const ERTHexDirection Toward = ERTHexDirection::E;
+	const FRTCellId Next = URTHexLibrary::Neighbor(Origin, Toward);
+	Board->SetPreviewAttack(Origin, FRTCellId(2, 0, 0), /*bValid=*/ true, /*bOriginPredicted=*/ false);
+
+	const auto ExpectShapes = [&](const TCHAR* What, const FRTCellId& CursorCell)
+	{
+		Board->SetHoveredCell(CursorCell, /*bValid=*/ true);
+		TestEqual(*FString::Printf(TEXT("%s: due istanze nello strato Cursor, una per cella"), What), Rig.ShownCount(), 2);
+		const FRTAreaBorderInstance* Mark = Rig.Find(Origin, ERTAreaBorderLayer::Cursor);
+		const FRTAreaBorderInstance* Cursor = Rig.Find(CursorCell, ERTAreaBorderLayer::Cursor);
+		if (!TestNotNull(*FString::Printf(TEXT("%s: l'origine c'e'"), What), Mark)
+			|| !TestNotNull(*FString::Printf(TEXT("%s: il cursore c'e'"), What), Cursor))
+		{
+			return;
+		}
+		TestMask(*this, FString::Printf(TEXT("%s: origine, lati luminosi"), What), Mark->GlowMask, 63);
+		TestMask(*this, FString::Printf(TEXT("%s: origine, lati sottili"), What), Mark->ThinMask, 0);
+		TestMask(*this, FString::Printf(TEXT("%s: cursore, lati luminosi"), What), Cursor->GlowMask, 0);
+		TestMask(*this, FString::Printf(TEXT("%s: cursore, lati sottili"), What), Cursor->ThinMask, 63);
+		TestTrue(*FString::Printf(TEXT("%s: le due forme sono diverse"), What),
+			Mark->GlowMask != Cursor->GlowMask && Mark->ThinMask != Cursor->ThinMask);
+	};
+
+	ExpectShapes(TEXT("cursore lontano"), Away);
+
+	// Celle adiacenti: il cursore e' `EveryCell`, non un'altra area per la regola del lato condiviso, e il lato che i due hanno in
+	// comune resta acceso nell'origine.
+	ExpectShapes(TEXT("cursore accanto all'origine"), Next);
+	if (const FRTAreaBorderInstance* Mark = Rig.Find(Origin, ERTAreaBorderLayer::Cursor))
+	{
+		TestTrue(TEXT("il lato dell'origine verso il cursore e' acceso"), (Mark->GlowMask & BitOf(Toward)) != 0);
 	}
 	return true;
 }

@@ -153,7 +153,7 @@ bool FRTAreaBorderPlanningLinesThatStayAreCountedExactlyTest::RunTest(const FStr
 	constexpr int32 PredictedAimSegments = 4;
 	Rig.Board->SetPreviewAttack(Origin, Aim, /*bValid=*/ true, /*bOriginPredicted=*/ false);
 	ExpectShown(*this, Rig, TEXT("attacco con origine certa"),
-		{ MakeWant({ Origin }, ERTOverlayMeaning::AttackOriginAim, ERTAreaBorderLayer::Cursor, false, /*bGlow=*/ false, /*bThin=*/ true) });
+		{ MakeWant({ Origin }, ERTOverlayMeaning::AttackOriginAim, ERTAreaBorderLayer::Cursor, false, /*bGlow=*/ true, /*bThin=*/ false) });
 	Rig.Frame();
 	TestEqual(TEXT("origine certa: un segmento, la linea di mira, in primo piano"), Rig.FrontSegments(), 1);
 	TestEqual(TEXT("origine certa: niente nel batcher normale"), Rig.WorldSegments(), 0);
@@ -162,7 +162,7 @@ bool FRTAreaBorderPlanningLinesThatStayAreCountedExactlyTest::RunTest(const FStr
 
 	Rig.Board->SetPreviewAttack(Origin, Aim, /*bValid=*/ true, /*bOriginPredicted=*/ true);
 	ExpectShown(*this, Rig, TEXT("attacco con origine prevista"),
-		{ MakeWant({ Origin }, ERTOverlayMeaning::AttackOriginAim, ERTAreaBorderLayer::Cursor, false, /*bGlow=*/ false, /*bThin=*/ true) });
+		{ MakeWant({ Origin }, ERTOverlayMeaning::AttackOriginAim, ERTAreaBorderLayer::Cursor, false, /*bGlow=*/ true, /*bThin=*/ false) });
 	Rig.Frame();
 	TestEqual(TEXT("origine prevista: i soli tratti della linea di mira, in primo piano"),
 		Rig.FrontSegments(), PredictedAimSegments);
@@ -196,7 +196,7 @@ bool FRTAreaBorderPlanningLinesThatStayAreCountedExactlyTest::RunTest(const FStr
 	Rig.Board->SetPreviewSightBlock(/*bBlocked=*/ true, SightFrom, SightStop);
 	ExpectShown(*this, Rig, TEXT("percorso, attacco e tiro interrotto insieme"),
 		{ MakeWant(ShortRow, ERTOverlayMeaning::PathTrace, Cells, false, /*bGlow=*/ false, /*bThin=*/ true),
-		  MakeWant({ Origin }, ERTOverlayMeaning::AttackOriginAim, ERTAreaBorderLayer::Cursor, false, /*bGlow=*/ false, /*bThin=*/ true),
+		  MakeWant({ Origin }, ERTOverlayMeaning::AttackOriginAim, ERTAreaBorderLayer::Cursor, false, /*bGlow=*/ true, /*bThin=*/ false),
 		  MakeWant({ SightStop }, ERTOverlayMeaning::Vision, Cells, false, /*bGlow=*/ false, /*bThin=*/ true) });
 	Rig.Frame();
 	TestEqual(TEXT("insieme: la polilinea nel batcher normale"), Rig.WorldSegments(), ShortRow.Num() - 1);
@@ -244,6 +244,8 @@ bool FRTAreaBorderPlanningOriginInsideTheHitAreaKeepsBothMarksTest::RunTest(cons
 	{
 		TestTrue(TEXT("e ha il colore dell'origine: la cella si legge «da qui parte l'attacco»"),
 			HasColor(*OriginMark, ERTOverlayMeaning::AttackOriginAim));
+		TestMask(*this, TEXT("l'origine ha i sei lati luminosi (Ruling 17)"), OriginMark->GlowMask, AllSides);
+		TestMask(*this, TEXT("e nessun lato sottile, senza il tasto"), OriginMark->ThinMask, 0);
 	}
 	TestEqual(TEXT("una sola istanza dell'area colpita sulla cella d'origine"), Rig.CountAt(Origin, ERTAreaBorderLayer::Cells), 1);
 	TestEqual(TEXT("una sola istanza dell'origine sulla cella d'origine"), Rig.CountAt(Origin, ERTAreaBorderLayer::Cursor), 1);
@@ -342,6 +344,8 @@ bool FRTAreaBorderPlanningPathAndOriginOnTheSameCellKeepBothTest::RunTest(const 
 	if (TestNotNull(TEXT("e c'e' il segno dell'origine, nello strato Cursor"), OriginMark))
 	{
 		TestTrue(TEXT("nel colore dell'origine"), HasColor(*OriginMark, ERTOverlayMeaning::AttackOriginAim));
+		TestMask(*this, TEXT("con i sei lati luminosi"), OriginMark->GlowMask, AllSides);
+		TestMask(*this, TEXT("e nessun lato sottile"), OriginMark->ThinMask, 0);
 	}
 	TestEqual(TEXT("istanze: le tre del percorso piu' l'origine"), Rig.ShownCount(), Path.Num() + 1);
 
