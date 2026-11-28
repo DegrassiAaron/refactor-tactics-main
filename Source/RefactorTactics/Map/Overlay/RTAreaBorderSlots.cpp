@@ -36,12 +36,15 @@ FRTAreaBorderRequest RTAreaBorderSlots::RequestFor(const ERTAreaBorderSlot Slot,
 		break;
 
 	case ERTAreaBorderSlot::PathCells:
-	case ERTAreaBorderSlot::AttackOrigin:
 	case ERTAreaBorderSlot::SightBlock:
 		Request.Mode = ERTAreaBorderMode::EveryCell;
 		Request.Layer = ERTAreaBorderLayer::Cells;
 		break;
 
+	// Il cursore e l'origine dell'attacco stanno nello strato che nessuna area cancella: l'origine e' dentro l'area colpita
+	// (`HexHitCells` non esclude `From`), e nello strato `Cells` la vincerebbe l'area e il segno «da qui parte» sparirebbe.
+	// Qui la cella si legge origine e resta dentro il perimetro dell'area colpita; contende solo col cursore, che la vince.
+	case ERTAreaBorderSlot::AttackOrigin:
 	case ERTAreaBorderSlot::Hover:
 		Request.Mode = ERTAreaBorderMode::EveryCell;
 		Request.Layer = ERTAreaBorderLayer::Cursor;
@@ -49,6 +52,15 @@ FRTAreaBorderRequest RTAreaBorderSlots::RequestFor(const ERTAreaBorderSlot Slot,
 
 	case ERTAreaBorderSlot::Count:
 		break;
+	}
+
+	// I tre stati della portata in hover si disegnavano alla profondita' del MONDO, dietro le unita', mentre la palette risponde
+	// «attraverso le unita'» per i loro significati: la migrazione non cambia la profondita' di niente, quindi la dicono qui.
+	// Allinearli alla palette e' una scelta di resa che spetta all'autore.
+	if (Slot == ERTAreaBorderSlot::SkillFree || Slot == ERTAreaBorderSlot::SkillBlocked
+		|| Slot == ERTAreaBorderSlot::SkillUnverdicted)
+	{
+		Request.FrontOverride = false;
 	}
 	return Request;
 }

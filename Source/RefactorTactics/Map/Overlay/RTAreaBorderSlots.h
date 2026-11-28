@@ -8,8 +8,9 @@
  * modo, lo strato e il tratteggio della sua area. Sta qui e non nell'attore perche' e' un giudizio, e un giudizio si
  * prova senza mondo.
  *
- * Non sceglie ne' colore ne' profondita': quelli vengono dal significato dell'area (`URTOverlayPalette`), e chi deve
- * scavalcarli (l'arco di vista) passa da `FRTAreaBorderPresenter::SetSlot` con la richiesta completa.
+ * Non sceglie il colore, e la profondita' la prende dal significato dell'area (`URTOverlayPalette`) salvo le tre portate in
+ * hover (vedi sotto); chi deve scavalcarli (l'arco di vista) passa da `FRTAreaBorderPresenter::SetSlot` con la richiesta
+ * completa.
  */
 namespace RTAreaBorderSlots
 {
@@ -21,12 +22,14 @@ namespace RTAreaBorderSlots
 	 * | `Reachable`, `OverBudget`, `Range`, `SkillFree`, `SkillBlocked` | `Perimeter` | `Base` | no |
 	 * | `SkillUnverdicted`, `FocusNormal`, `FocusRun` | `Perimeter` | `Base` | si' |
 	 * | `Hit`, `AllyHit` | `PerimeterAndCells` | `Cells` | no |
-	 * | `PathCells`, `AttackOrigin`, `SightBlock` | `EveryCell` | `Cells` | no |
-	 * | `Hover` | `EveryCell` | `Cursor` | no |
+	 * | `PathCells`, `SightBlock` | `EveryCell` | `Cells` | no |
+	 * | `AttackOrigin`, `Hover` | `EveryCell` | `Cursor` | no |
 	 * | `EnemyArc` | `Perimeter` | `Base` | no |
 	 *
 	 * `EnemyArc` esce senza lati: e' un tracciato solo quando chi lo imposta gli da' i suoi `Edges`. Nessuna richiesta
-	 * della tabella porta un colore o una profondita' propri. `Count` non e' uno slot: esce la richiesta di default.
+	 * della tabella porta un colore proprio. La profondita' e' propria (`FrontOverride = false`, dietro le unita') solo per
+	 * `SkillFree`, `SkillBlocked` e `SkillUnverdicted`: oggi si disegnano alla profondita' del mondo, e la palette direbbe il
+	 * contrario. `Count` non e' uno slot: esce la richiesta di default.
 	 */
 	REFACTORTACTICS_API FRTAreaBorderRequest RequestFor(ERTAreaBorderSlot Slot, const FRTOverlayArea& Area);
 

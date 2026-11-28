@@ -45,6 +45,9 @@ enum class ERTAreaBorderMode : uint8
  * Lo STRATO in cui una richiesta si disegna, a quota crescente. Due richieste in strati diversi non si cancellano
  * a vicenda: il cursore sta sopra la cella colpita e non la fa sparire.
  *
+ * `Cursor` e' lo strato dei segni di UNA cella che un'area non deve cancellare: il cursore e l'origine dell'attacco, che sta
+ * dentro l'area colpita e deve restare leggibile come origine. Il nome e' quello del primo che ci e' arrivato.
+ *
  * Il valore e' l'ordine d'uscita della composizione (`Base` per primo) e l'indice dello strato nelle tabelle
  * interne: `Cursor` e' l'ultimo.
  */

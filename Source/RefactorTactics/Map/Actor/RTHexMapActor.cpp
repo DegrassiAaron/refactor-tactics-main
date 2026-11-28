@@ -2110,8 +2110,11 @@ void ARTHexMapActor::DrawPlanningPreview() const
 		DisegnaLineaAnteprima(World, A, B, URTOverlayPalette::ColorFor(ERTOverlayMeaning::PathTrace), SDPG_World, 4.f);
 	}
 
-	// ORIGINE e MIRA dell'attacco pianificato, disegnate PRIMA dell'area: rispondono a una domanda diversa —
-	// «da dove parte» e «verso cosa» — e senza di loro una singola zona rossa deve significare tutto.
+	// ORIGINE e MIRA dell'attacco pianificato: rispondono a una domanda diversa — «da dove parte» e «verso cosa» — e senza
+	// di loro una singola zona rossa deve significare tutto. Qui c'e' la linea di mira; la cella d'origine e' un'istanza dello
+	// slot `AttackOrigin` nello strato `Cursor` (#4192). L'origine sta di norma DENTRO l'area colpita (`HexHitCells` non
+	// esclude `From`), e nello strato `Cells` l'area la vincerebbe e il segno sparirebbe: sopra, la cella si legge «da qui
+	// parte l'attacco» e resta dentro il perimetro rosso. Contende solo col cursore, che la vince.
 	//
 	// 🔴 **L'origine non e' sempre la cella dove sta l'unita' adesso.** La fase Dash precede il Blast, quindi
 	// chi ha pianificato una carica sparera' da dov'e' arrivato: la cella la deriva

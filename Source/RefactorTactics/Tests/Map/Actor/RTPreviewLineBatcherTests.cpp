@@ -64,7 +64,6 @@ namespace
  * costruzione. Qui restano a segmenti solo la polilinea del percorso e la linea di mira, e il test misura le due meta': le
  * linee che restano arrivano ancora col debug spento, e le famiglie hanno le loro istanze.
  */
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTPreviewDrawsWithDebugDrawingOffTest,
 	"RefactorTactics.Preview.DrawsWithDebugDrawingOff",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

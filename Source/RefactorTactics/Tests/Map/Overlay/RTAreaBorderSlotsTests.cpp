@@ -18,24 +18,31 @@ namespace
 		ERTAreaBorderMode Mode;
 		ERTAreaBorderLayer Layer;
 		bool bDashed;
+
+		/**
+		 * La riga impone la profondita' DIETRO le unita' (`FrontOverride = false`); altrimenti non ne impone nessuna e la
+		 * prende la palette. Scritto a mano nella tabella, non letto dalla palette: sono le tre portate in hover, che oggi si
+		 * disegnano alla profondita' del mondo.
+		 */
+		bool bForcedBehind;
 	};
 
 	const FAreaBorderSlotsTestRow AreaBorderSlotsTestTable[] = {
-		{ ERTAreaBorderSlot::Reachable,        ERTAreaBorderMode::Perimeter,         ERTAreaBorderLayer::Base,   false },
-		{ ERTAreaBorderSlot::OverBudget,       ERTAreaBorderMode::Perimeter,         ERTAreaBorderLayer::Base,   false },
-		{ ERTAreaBorderSlot::Range,            ERTAreaBorderMode::Perimeter,         ERTAreaBorderLayer::Base,   false },
-		{ ERTAreaBorderSlot::SkillFree,        ERTAreaBorderMode::Perimeter,         ERTAreaBorderLayer::Base,   false },
-		{ ERTAreaBorderSlot::SkillBlocked,     ERTAreaBorderMode::Perimeter,         ERTAreaBorderLayer::Base,   false },
-		{ ERTAreaBorderSlot::SkillUnverdicted, ERTAreaBorderMode::Perimeter,         ERTAreaBorderLayer::Base,   true  },
-		{ ERTAreaBorderSlot::FocusNormal,      ERTAreaBorderMode::Perimeter,         ERTAreaBorderLayer::Base,   true  },
-		{ ERTAreaBorderSlot::FocusRun,         ERTAreaBorderMode::Perimeter,         ERTAreaBorderLayer::Base,   true  },
-		{ ERTAreaBorderSlot::Hit,              ERTAreaBorderMode::PerimeterAndCells, ERTAreaBorderLayer::Cells,  false },
-		{ ERTAreaBorderSlot::AllyHit,          ERTAreaBorderMode::PerimeterAndCells, ERTAreaBorderLayer::Cells,  false },
-		{ ERTAreaBorderSlot::PathCells,        ERTAreaBorderMode::EveryCell,         ERTAreaBorderLayer::Cells,  false },
-		{ ERTAreaBorderSlot::AttackOrigin,     ERTAreaBorderMode::EveryCell,         ERTAreaBorderLayer::Cells,  false },
-		{ ERTAreaBorderSlot::SightBlock,       ERTAreaBorderMode::EveryCell,         ERTAreaBorderLayer::Cells,  false },
-		{ ERTAreaBorderSlot::Hover,            ERTAreaBorderMode::EveryCell,         ERTAreaBorderLayer::Cursor, false },
-		{ ERTAreaBorderSlot::EnemyArc,         ERTAreaBorderMode::Perimeter,         ERTAreaBorderLayer::Base,   false },
+		{ ERTAreaBorderSlot::Reachable,        ERTAreaBorderMode::Perimeter,         ERTAreaBorderLayer::Base,   false, false },
+		{ ERTAreaBorderSlot::OverBudget,       ERTAreaBorderMode::Perimeter,         ERTAreaBorderLayer::Base,   false, false },
+		{ ERTAreaBorderSlot::Range,            ERTAreaBorderMode::Perimeter,         ERTAreaBorderLayer::Base,   false, false },
+		{ ERTAreaBorderSlot::SkillFree,        ERTAreaBorderMode::Perimeter,         ERTAreaBorderLayer::Base,   false, true  },
+		{ ERTAreaBorderSlot::SkillBlocked,     ERTAreaBorderMode::Perimeter,         ERTAreaBorderLayer::Base,   false, true  },
+		{ ERTAreaBorderSlot::SkillUnverdicted, ERTAreaBorderMode::Perimeter,         ERTAreaBorderLayer::Base,   true,  true  },
+		{ ERTAreaBorderSlot::FocusNormal,      ERTAreaBorderMode::Perimeter,         ERTAreaBorderLayer::Base,   true,  false },
+		{ ERTAreaBorderSlot::FocusRun,         ERTAreaBorderMode::Perimeter,         ERTAreaBorderLayer::Base,   true,  false },
+		{ ERTAreaBorderSlot::Hit,              ERTAreaBorderMode::PerimeterAndCells, ERTAreaBorderLayer::Cells,  false, false },
+		{ ERTAreaBorderSlot::AllyHit,          ERTAreaBorderMode::PerimeterAndCells, ERTAreaBorderLayer::Cells,  false, false },
+		{ ERTAreaBorderSlot::PathCells,        ERTAreaBorderMode::EveryCell,         ERTAreaBorderLayer::Cells,  false, false },
+		{ ERTAreaBorderSlot::AttackOrigin,     ERTAreaBorderMode::EveryCell,         ERTAreaBorderLayer::Cursor, false, false },
+		{ ERTAreaBorderSlot::SightBlock,       ERTAreaBorderMode::EveryCell,         ERTAreaBorderLayer::Cells,  false, false },
+		{ ERTAreaBorderSlot::Hover,            ERTAreaBorderMode::EveryCell,         ERTAreaBorderLayer::Cursor, false, false },
+		{ ERTAreaBorderSlot::EnemyArc,         ERTAreaBorderMode::Perimeter,         ERTAreaBorderLayer::Base,   false, false },
 	};
 }
 
@@ -73,15 +80,21 @@ bool FRTAreaBorderSlotsTableMatchesTheSpecTest::RunTest(const FString&)
 		TestTrue(*FString::Printf(TEXT("%s: lo strato della tabella"), *Who), Request.Layer == Row.Layer);
 		TestEqual(*FString::Printf(TEXT("%s: il tratteggio della tabella"), *Who), Request.bDashed, Row.bDashed);
 
-		// Il resto e' l'area data, e nient'altro: colore e profondita' restano della palette, e nessuno slot e' un
-		// tracciato finche' chi lo imposta non gli da' i lati (l'arco di vista).
+		// Il resto e' l'area data, e nient'altro: il colore resta della palette, la profondita' pure salvo le tre portate, e
+		// nessuno slot e' un tracciato finche' chi lo imposta non gli da' i lati (l'arco di vista).
 		TestTrue(*FString::Printf(TEXT("%s: le celle dell'area"), *Who), Request.Area.Cells == Area.Cells);
 		TestTrue(*FString::Printf(TEXT("%s: il significato dell'area"), *Who), Request.Area.Meaning == Area.Meaning);
 		TestTrue(*FString::Printf(TEXT("%s: la fonte dell'area"), *Who), Request.Area.Source == Area.Source);
 		TestTrue(*FString::Printf(TEXT("%s: la certezza dell'area"), *Who), Request.Area.Certainty == Area.Certainty);
 		TestEqual(*FString::Printf(TEXT("%s: nessun lato dato"), *Who), Request.Edges.Num(), 0);
 		TestFalse(*FString::Printf(TEXT("%s: nessun colore proprio"), *Who), Request.ColorOverride.IsSet());
-		TestFalse(*FString::Printf(TEXT("%s: nessuna profondita' propria"), *Who), Request.FrontOverride.IsSet());
+		// La profondita': propria e DIETRO le unita' per le tre portate in hover, nessuna per gli altri (la prende la palette).
+		TestEqual(*FString::Printf(TEXT("%s: la profondita' propria c'e' solo se la tabella la impone"), *Who),
+			Request.FrontOverride.IsSet(), Row.bForcedBehind);
+		if (Row.bForcedBehind && Request.FrontOverride.IsSet())
+		{
+			TestFalse(*FString::Printf(TEXT("%s: e' dietro le unita'"), *Who), Request.FrontOverride.GetValue());
+		}
 	}
 	return true;
 }
