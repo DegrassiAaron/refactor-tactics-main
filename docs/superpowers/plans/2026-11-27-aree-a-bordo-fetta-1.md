@@ -249,11 +249,11 @@ La tabella di `RTAreaBorderSlots::RequestFor`:
 | `SkillUnverdicted`, `FocusNormal`, `FocusRun` | `Perimeter` | `Base` | sì (oggi sono tratteggiati) |
 | `Hit`, `AllyHit` | `PerimeterAndCells` | `Cells` | no |
 | `PathCells`, `SightBlock` | `EveryCell` | `Cells` | no |
-| `AttackOrigin` | `EveryCell` | `Cursor` | no |
+| `AttackOrigin` | `Perimeter` (una cella: sei lati luminosi) | `Cursor` | no |
 | `Hover` | `EveryCell` | `Cursor` | no |
 | `EnemyArc` | `Perimeter` con `Edges` | `Base` | no |
 
-*Emendato in esecuzione (2026-11-28), dopo la revisione del Task 6.* L'origine dell'attacco sta nello strato più alto, col cursore: due segni di cella hanno la stessa geometria, e con l'origine sotto l'area colpita il «da qui parte l'attacco» spariva. I tre stati della portata (`SkillFree`, `SkillBlocked`, `SkillUnverdicted`) portano `FrontOverride = false`: oggi si disegnano dietro le unità, e la migrazione non cambia la profondità di niente, anche se la palette risponde «attraverso le unità» per i loro significati.
+*Emendato in esecuzione (2026-11-28), dopo la revisione del Task 6.* L'origine dell'attacco sta nello strato più alto, col cursore: due segni di cella hanno la stessa geometria, e con l'origine sotto l'area colpita il «da qui parte l'attacco» spariva. I tre stati della portata (`SkillFree`, `SkillBlocked`, `SkillUnverdicted`) portano `FrontOverride = false`: oggi si disegnano dietro le unità, e la migrazione non cambia la profondità di niente, anche se la palette risponde «attraverso le unità» per i loro significati. Dopo la revisione del Task 7: l'origine si disegna a lati luminosi, non sottili, perché cursore (bianco) e origine (lavanda quasi bianco) avevano la stessa forma e 70 punti RGB di differenza; ora li distingue la forma. *Lettura dell'assistente, da giudicare sulla tavola.*
 
 Nell'attore: due `URTAreaBorderComponent` (`AreaBorders`, `AreaBordersFront`) creati nel costruttore come sottocomponenti di default, con `NoCollision`, risposta `ECR_Ignore` su tutti i canali, `CastShadow = false`, `NumCustomDataFloats = RTAreaBorder::NumCustomDataFloats`; un `FRTAreaBorderPresenter` legato dopo che mesh e materiali sono assegnati. La quota è una costante nuova in `RTMapVisuals.h`, `RTLiftAreaBorder = RTLiftCellBorder + 0.4f`; gli strati `Cells` e `Cursor` stanno `0.2f` e `0.4f` più in alto. La scala planare è `HexSize / RTAreaBorderMesh::Radius`.
 
