@@ -1164,7 +1164,7 @@ riproduce i numeri: `PIE-HEXPLAY-4` apre con `⚠️` e la sua ✅ arriva 631 ca
 |---|---|---|
 | `PIE-HEXPLAY-1` | la partita si allestisce su esagoni, unità sui centri-cella | ⏳ *(2026-11-28: la griglia che l'attesa nomina è cambiata, [#4192](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4192); il verdetto del 2026-08-10 resta scritto nel [registro](../test-manuali-pie.md))* |
 | `PIE-HEXPLAY-2` | selezione e cella sotto il cursore, **layer giusto** su multilivello | ⏳ *(2026-11-28: l'evidenziazione della cella è cambiata, [#4192](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4192); il verdetto del 2026-08-24 resta scritto nel [registro](../test-manuali-pie.md))* |
-| `PIE-HEXPLAY-3` | pianificazione entro budget, con anteprima visibile | ✅ |
+| `PIE-HEXPLAY-3` | pianificazione entro budget, con anteprima visibile | ⏳ *(2026-11-28: le celle del percorso sono disegnate in un altro modo, [#4192](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4192); il verdetto del 2026-08-10 resta scritto nel [registro](../test-manuali-pie.md))* |
 | `PIE-HEXPLAY-4` | risoluzione e playback senza deriva | ✅ |
 | `PIE-HEXPLAY-5` | collisione simultanea, nessuna sovrapposizione | ✅ |
 | `PIE-HEXPLAY-6` | LOS esagonale, e che il giocatore capisca perché il colpo non parte | ✅ |
