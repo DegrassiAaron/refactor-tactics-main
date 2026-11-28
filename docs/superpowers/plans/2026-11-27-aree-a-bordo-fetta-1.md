@@ -33,7 +33,7 @@ Regola d'autore del 2026-11-27: "struttura il codice in classi e directory, non 
 
 **Nuovi, Editor — `Source/RefactorTacticsEditor/Private/Content/Materials/`**: `RTHexAreaBorderMaterial.h/.cpp` (la ricetta) e `RTBuildHexAreaBorderMaterialCommandlet.h/.cpp`. ⚠️ Non in `Content/Build/`: lì i file C++ sono a un passo dal tetto di `mappa-cartelle.py`. Un commandlet si trova per nome di classe, ovunque stia.
 
-**Nuovi, test — un file per soggetto:** in `Source/RefactorTactics/Tests/Map/Overlay/`: `RTAreaEdgeLibraryTests.cpp`, `RTAreaBorderComposerTests.cpp`, `RTAreaBorderSlotsTests.cpp`, `RTAreaBorderMeshTests.cpp`, `RTAreaBorderComponentTests.cpp`, `RTAreaBorderPlanningTests.cpp`, `RTGridVisibilityTests.cpp`. In `Source/RefactorTacticsEditor/Private/Tests/Content/`: `RTHexAreaBorderMaterialTests.cpp`.
+**Nuovi, test — un file per soggetto:** in `Source/RefactorTactics/Tests/Map/Overlay/`: `RTAreaEdgeLibraryTests.cpp`, `RTAreaBorderComposerTests.cpp`, `RTAreaBorderSlotsTests.cpp`, `RTAreaBorderMeshTests.cpp`, `RTAreaBorderComponentTests.cpp`, `RTGridVisibilityTests.cpp`; in `Source/RefactorTactics/Tests/Map/Overlay/Planning/`: `RTAreaBorderPlanningTests.cpp`. In `Source/RefactorTacticsEditor/Private/Tests/Content/`: `RTHexAreaBorderMaterialTests.cpp`.
 
 **Nuovi, asset:** `Content/RT/Core/Grid/M_HexAreaBorder.uasset` e `M_HexAreaBorderFront.uasset`, ciascuno con la sua riga `!` in `.gitignore`.
 
@@ -270,7 +270,7 @@ Nell'attore: due `URTAreaBorderComponent` (`AreaBorders`, `AreaBordersFront`) cr
 
 ### Task 6: Le aree di pianificazione passano alle famiglie nuove
 
-**Files:** modifica `Map/Actor/RTHexMapActor.cpp` (i setter `SetPreviewReachableCells`, `SetPreviewRangeCells`, `SetPreviewFocusAreas`, `SetPreviewSkillRange`, `SetPreviewHitCells`, `SetPreviewPath`, `SetPreviewAttack`, `SetPreviewSightBlock`, `ClearPlanningPreview`, `DrawPlanningPreview`, `HasAnythingToDraw`); riscrivi `Preview.DrawsWithDebugDrawingOff` (`Tests/Map/Actor/RTPreviewLineBatcherTests.cpp`); crea `Tests/Map/Overlay/RTAreaBorderPlanningTests.cpp`.
+**Files:** modifica `Map/Actor/RTHexMapActor.cpp` (i setter `SetPreviewReachableCells`, `SetPreviewRangeCells`, `SetPreviewFocusAreas`, `SetPreviewSkillRange`, `SetPreviewHitCells`, `SetPreviewPath`, `SetPreviewAttack`, `SetPreviewSightBlock`, `ClearPlanningPreview`, `DrawPlanningPreview`, `HasAnythingToDraw`); riscrivi `Preview.DrawsWithDebugDrawingOff` (`Tests/Map/Actor/RTPreviewLineBatcherTests.cpp`); crea `Tests/Map/Overlay/Planning/RTAreaBorderPlanningTests.cpp`.
 
 **Interfaces — Consumes:** `FRTAreaBorderPresenter::SetSlotArea`.
 
