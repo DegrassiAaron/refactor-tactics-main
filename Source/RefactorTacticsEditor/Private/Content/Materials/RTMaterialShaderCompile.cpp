@@ -47,24 +47,32 @@ namespace
 	}
 }
 
-EShaderPlatform RTMaterialShaderCompile::ProjectWindowsShaderPlatform()
+TArray<EShaderPlatform> RTMaterialShaderCompile::PlatformsToProve()
 {
-	const ITargetPlatform* Windows = FindRTWindowsTargetPlatform();
-	if (Windows == nullptr)
+	TArray<EShaderPlatform> Platforms;
+
+	// 1. Tutti i formati che il target Windows dichiara: sono quelli per cui un pacchetto cuoce.
+	if (const ITargetPlatform* Windows = FindRTWindowsTargetPlatform())
 	{
-		return SP_NumPlatforms;
-	}
-	TArray<FName> Formats;
-	Windows->GetAllTargetedShaderFormats(Formats);
-	for (const FName Format : Formats)
-	{
-		const EShaderPlatform Platform = ShaderFormatToLegacyShaderPlatform(Format);
-		if (Platform != SP_NumPlatforms)
+		TArray<FName> Formats;
+		Windows->GetAllTargetedShaderFormats(Formats);
+		for (const FName Format : Formats)
 		{
-			return Platform;
+			const EShaderPlatform Platform = ShaderFormatToLegacyShaderPlatform(Format);
+			if (Platform != SP_NumPlatforms)
+			{
+				Platforms.AddUnique(Platform);
+			}
 		}
 	}
-	return SP_NumPlatforms;
+
+	// 2. La piattaforma del processo che gira: quella su cui un'Editor compila i materiali. Sotto `-nullrhi` la dice
+	// `FPlatformMisc::GetNullRHIShaderFormat()` (SM6, o SM5 con `-sm5`), non la scheda video: vedi l'header.
+	if (GMaxRHIShaderPlatform != SP_NumPlatforms)
+	{
+		Platforms.AddUnique(GMaxRHIShaderPlatform);
+	}
+	return Platforms;
 }
 
 bool RTMaterialShaderCompile::Compile(UMaterial& Material, EShaderPlatform Platform, TArray<FString>& OutErrors, FReport* OutReport)
@@ -150,7 +158,7 @@ bool RTMaterialShaderCompile::Compile(UMaterial& Material, EShaderPlatform Platf
 	if (ShaderMap != nullptr)
 	{
 		Report.NumShaders = ShaderMap->GetShaderNum();
-		Report.bHasInstancedMeshShaders = ShaderMap->GetMeshShaderMap(InstancedMeshVertexFactoryName(Platform)) != nullptr;
+		Report.bHasShadersForInstancedMeshVertexFactory = ShaderMap->GetMeshShaderMap(InstancedMeshVertexFactoryName(Platform)) != nullptr;
 	}
 	// 🔑 "Completa" lo dice il motore (`IsComplete`: ogni shader che la risorsa richiede e' nella mappa), NON i flag
 	// `CompiledSuccessfully` e `HasValidGameThreadShaderMap`. Nell'Editor `r.ShaderCompiler.JobCacheDDC` e' acceso di
@@ -170,8 +178,8 @@ bool RTMaterialShaderCompile::Compile(UMaterial& Material, EShaderPlatform Platf
 
 	const bool bCompiled = bTranslated && bCompleteMap && OutErrors.IsEmpty();
 	Finish(bCompiled);
-	UE_LOG(LogRTMaterialShaderCompile, Display, TEXT("%s per %s: %s, %u shader (istanze: %s), %d errori, %.2f s"),
+	UE_LOG(LogRTMaterialShaderCompile, Display, TEXT("%s per %s: %s, %u shader (VF delle istanze: %s), %d errori, %.2f s"),
 		*Material.GetName(), *LexToString(Platform), bCompiled ? TEXT("compilato") : TEXT("NON compilato"),
-		Report.NumShaders, Report.bHasInstancedMeshShaders ? TEXT("si'") : TEXT("no"), OutErrors.Num(), Report.Seconds);
+		Report.NumShaders, Report.bHasShadersForInstancedMeshVertexFactory ? TEXT("si'") : TEXT("no"), OutErrors.Num(), Report.Seconds);
 	return bCompiled;
 }

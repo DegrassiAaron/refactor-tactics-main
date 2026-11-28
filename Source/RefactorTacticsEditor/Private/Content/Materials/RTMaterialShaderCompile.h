@@ -19,11 +19,15 @@ namespace RTMaterialShaderCompile
 		/** Il materiale compilato ha acceso l'uso con le mesh istanziate: il compilatore ha letto i dati per istanza. */
 		bool bUsedWithInstancedMeshes = false;
 		/**
-		 * La mappa ha gli shader del vertex factory che disegna le mesh istanziate su QUESTA piattaforma:
+		 * La mappa ha gli shader del vertex factory che il motore usa per le mesh istanziate su QUESTA piattaforma:
 		 * `FLocalVertexFactory` con la GPU Scene piena (PC, SM5 e SM6), `FInstancedStaticMeshVertexFactory` dove manca
 		 * (`DoesPlatformUseInstancedStaticMeshVertexFactory`).
+		 *
+		 * ⚠️ NON prova che il materiale sia usato con le istanze: `FLocalVertexFactory` ha gli shader di ogni materiale
+		 * con l'uso "mesh statica", marcato per le istanze o no. Che il compilatore abbia letto i dati per istanza lo dice
+		 * `bUsedWithInstancedMeshes`; questo dice solo che la mappa non e' vuota per quel vertex factory.
 		 */
-		bool bHasInstancedMeshShaders = false;
+		bool bHasShadersForInstancedMeshVertexFactory = false;
 		/** Dalla richiesta alla fine, in secondi: con la cache dei dati di piattaforma calda scende di molto. */
 		double Seconds = 0.0;
 	};
@@ -42,9 +46,18 @@ namespace RTMaterialShaderCompile
 	bool Compile(UMaterial& Material, EShaderPlatform Platform, TArray<FString>& OutErrors, FReport* OutReport = nullptr);
 
 	/**
-	 * La piattaforma di shader di Windows per cui il progetto cuoce: la prima fra i formati di shader che il target
-	 * platform "Windows" dichiara (`D3D12TargetedShaderFormats`, poi `D3D11...`). Letta dal target, non scritta a mano.
-	 * `SP_NumPlatforms` se il target o i formati non ci sono.
+	 * Le piattaforme di shader su cui provare un materiale, senza doppioni, nell'ordine in cui compaiono:
+	 *
+	 * 1. **Tutti i formati che il target platform "Windows" dichiara** (`ITargetPlatform::GetAllTargetedShaderFormats`:
+	 *    `D3D12TargetedShaderFormats`, `D3D11...`, `TargetedRHIs`). Sono quelli per cui un pacchetto Windows cuoce, e
+	 *    oggi il default del motore ne da' uno solo (`PCD3D_SM5`, `BaseEngine.ini`). Letti dal target, non scritti a mano.
+	 * 2. **La piattaforma di shader del processo che gira** (`GMaxRHIShaderPlatform`): quella su cui un'Editor aperto
+	 *    compila i materiali, e dove uno sviluppatore vedrebbe il "Default Material" in PIE. ⚠️ Sotto `-nullrhi` non la
+	 *    legge dalla scheda video: `FNullDynamicRHI` la prende da `FPlatformMisc::GetNullRHIShaderFormat()`, che sul
+	 *    motore 5.8 risponde `PCD3D_SM6` salvo `-sm5` sulla riga di comando. E' la risposta del processo, non un valore
+	 *    scritto qui: con un RHI vero sarebbe la piattaforma vera.
+	 *
+	 * Una piattaforma invalida (`SP_NumPlatforms`) non entra nell'insieme: chi lo usa asserisce quante ne ha ottenute.
 	 */
-	EShaderPlatform ProjectWindowsShaderPlatform();
+	TArray<EShaderPlatform> PlatformsToProve();
 }

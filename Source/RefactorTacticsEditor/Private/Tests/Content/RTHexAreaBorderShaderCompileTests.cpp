@@ -3,8 +3,10 @@
 // 🔑 **Che cosa chiudono.** `RTHexAreaBorderMaterialTests.cpp` misura l'asset contro la ricetta: il codice del nodo
 // `Custom` e' quello giusto, il grafo e' collegato bene. Ma quel codice HLSL non e' mai passato da un compilatore di
 // shader: commandlet e suite girano con un RHI nullo, e una prova a schermo dipende da chi sta alla tastiera. Qui le
-// mappe di shader si compilano per la piattaforma Windows del progetto, come fa il cook, e si asserisce che non ci
-// siano errori.
+// mappe di shader si compilano come fa il cook, per OGNI piattaforma che il target Windows del progetto dichiara e per
+// quella su cui gira il processo (`RTMaterialShaderCompile::PlatformsToProve`), e si asserisce che non ci siano errori.
+// Le due non coincidono: il cook del progetto e' SM5, l'Editor gira su SM6, ed e' li' che si vedrebbe il materiale di
+// default in PIE.
 //
 // 🔴 **Il controllo positivo e' obbligatorio.** Un test che "compila" e non compila niente e' verde sempre. Il terzo
 // test costruisce in memoria la stessa ricetta con una riga di HLSL rotta e asserisce che passi dalla STESSA via dei
@@ -12,7 +14,7 @@
 // puntatore nullo o un caricamento fallito.
 //
 // ⚠️ **Che cosa NON provano.** Che il bordo si disegni come voluto a schermo (resta della tavola), e le piattaforme di
-// shader diverse da quella che il progetto cuoce (`RTMaterialShaderCompile::ProjectWindowsShaderPlatform`).
+// shader che non sono nell'insieme (mobile, Vulkan, Linux, Mac). Il controllo positivo gira su una piattaforma sola.
 
 #include "Misc/AutomationTest.h"
 
@@ -44,25 +46,39 @@ namespace
 	 * 🔑 L'UNICA via di compilazione dei tre test: i due asset e la copia rotta passano da qui, e solo qui. Se il
 	 * controllo positivo usasse una via diversa, il suo "rosso" non direbbe niente degli altri due.
 	 */
-	FHascOutcome HascCompile(FAutomationTestBase& Test, UMaterial& Material, const TCHAR* Chi)
+	FHascOutcome HascCompile(FAutomationTestBase& Test, UMaterial& Material, const EShaderPlatform Platform, const TCHAR* Chi)
 	{
 		FHascOutcome Outcome;
-		const EShaderPlatform Platform = RTMaterialShaderCompile::ProjectWindowsShaderPlatform();
 		// Senza piattaforma `Compile` risponde falso con un errore: il controllo positivo sarebbe verde senza compilare.
-		if (!Test.TestTrue(*FString::Printf(TEXT("%s: il target Windows dichiara una piattaforma di shader"), Chi),
-			Platform != SP_NumPlatforms))
+		if (!Test.TestTrue(*FString::Printf(TEXT("%s: la piattaforma di shader e' valida"), Chi), Platform != SP_NumPlatforms))
 		{
 			return Outcome;
 		}
 		Outcome.bRan = true;
 		Outcome.bCompiled = RTMaterialShaderCompile::Compile(Material, Platform, Outcome.Errors, &Outcome.Report);
-		Test.AddInfo(*FString::Printf(TEXT("%s: piattaforma %s, %s, %u shader, istanze %s, %.2f s, %d errori"), Chi,
+		Test.AddInfo(*FString::Printf(TEXT("%s: piattaforma %s, %s, %u shader, VF delle istanze %s, %.2f s, %d errori"), Chi,
 			*LexToString(Platform), Outcome.bCompiled ? TEXT("compilato") : TEXT("NON compilato"), Outcome.Report.NumShaders,
-			Outcome.Report.bHasInstancedMeshShaders ? TEXT("si'") : TEXT("no"), Outcome.Report.Seconds, Outcome.Errors.Num()));
+			Outcome.Report.bHasShadersForInstancedMeshVertexFactory ? TEXT("si'") : TEXT("no"), Outcome.Report.Seconds, Outcome.Errors.Num()));
 		return Outcome;
 	}
 
-	/** Carica l'asset, lo compila e asserisce zero errori. Vero se la compilazione e' partita. */
+	/** L'insieme da provare, con una riga che dice da dove viene ciascuna voce. */
+	TArray<EShaderPlatform> HascPlatforms(FAutomationTestBase& Test)
+	{
+		const TArray<EShaderPlatform> Platforms = RTMaterialShaderCompile::PlatformsToProve();
+		FString Names;
+		for (const EShaderPlatform Platform : Platforms)
+		{
+			Names += (Names.IsEmpty() ? TEXT("") : TEXT(", ")) + LexToString(Platform);
+		}
+		Test.AddInfo(FString::Printf(TEXT("piattaforme da provare: %s (il processo gira su %s)"), *Names, *LexToString(GMaxRHIShaderPlatform)));
+		return Platforms;
+	}
+
+	/**
+	 * Carica l'asset e lo compila PER OGNI piattaforma dell'insieme, asserendo zero errori. Vero se almeno una compilazione
+	 * e' partita. Ogni messaggio nomina la piattaforma: un rosso dice su quale.
+	 */
 	bool HascCheckAsset(FAutomationTestBase& Test, const TCHAR* Path, const TCHAR* Chi)
 	{
 		UMaterial* Material = LoadObject<UMaterial>(nullptr, Path);
@@ -70,25 +86,40 @@ namespace
 		{
 			return false;
 		}
-		const FHascOutcome Outcome = HascCompile(Test, *Material, Chi);
-		if (!Outcome.bRan)
+		const TArray<EShaderPlatform> Platforms = HascPlatforms(Test);
+		// 🔴 Oggi sono due: SM5 che il target dichiara e SM6 su cui gira l'Editor. Se un giorno fosse una sola, meta' della
+		// copertura sparirebbe in silenzio: il test lo dice invece di passare.
+		Test.TestTrue(*FString::Printf(TEXT("%s: l'insieme ha almeno due piattaforme diverse (quella dichiarata dal target e quella del processo)"), Chi),
+			Platforms.Num() >= 2);
+
+		bool bAnyRan = false;
+		for (const EShaderPlatform Platform : Platforms)
 		{
-			return false;
+			const FString Label = FString::Printf(TEXT("%s [%s]"), Chi, *LexToString(Platform));
+			const FHascOutcome Outcome = HascCompile(Test, *Material, Platform, *Label);
+			if (!Outcome.bRan)
+			{
+				continue;
+			}
+			bAnyRan = true;
+			// Gli errori del compilatore alla lettera: sono cio' che chi legge deve poter correggere.
+			for (const FString& Error : Outcome.Errors)
+			{
+				Test.AddError(FString::Printf(TEXT("%s: errore del compilatore: %s"), *Label, *Error));
+			}
+			Test.TestTrue(*FString::Printf(TEXT("%s: la mappa di shader compila"), *Label), Outcome.bCompiled);
+			Test.TestEqual(*FString::Printf(TEXT("%s: nessun errore"), *Label), Outcome.Errors.Num(), 0);
+			Test.TestTrue(*FString::Printf(TEXT("%s: la mappa ha degli shader"), *Label), Outcome.Report.NumShaders > 0);
+			// Senza l'uso ISM i nodi `PerInstanceCustomData` diventano il valore di default e il codice del nodo non vede mai i
+			// canali: e' QUESTO asserto a dire che il compilatore ha letto i dati per istanza.
+			Test.TestTrue(*FString::Printf(TEXT("%s: la risorsa compilata ha l'uso con le mesh istanziate acceso"), *Label),
+				Outcome.Report.bUsedWithInstancedMeshes);
+			// Questo NON lo prova: `FLocalVertexFactory` ha gli shader di ogni materiale con l'uso mesh statica, marcato per le
+			// istanze o no. Dice soltanto che la mappa ha gli shader del vertex factory che il motore usa per le istanze qui.
+			Test.TestTrue(*FString::Printf(TEXT("%s: la mappa ha gli shader del vertex factory che il motore usa per le mesh istanziate su questa piattaforma"), *Label),
+				Outcome.Report.bHasShadersForInstancedMeshVertexFactory);
 		}
-		// Gli errori del compilatore alla lettera: sono cio' che chi legge deve poter correggere.
-		for (const FString& Error : Outcome.Errors)
-		{
-			Test.AddError(FString::Printf(TEXT("%s: errore del compilatore: %s"), Chi, *Error));
-		}
-		Test.TestTrue(*FString::Printf(TEXT("%s: la mappa di shader compila"), Chi), Outcome.bCompiled);
-		Test.TestEqual(*FString::Printf(TEXT("%s: nessun errore"), Chi), Outcome.Errors.Num(), 0);
-		Test.TestTrue(*FString::Printf(TEXT("%s: la mappa ha degli shader"), Chi), Outcome.Report.NumShaders > 0);
-		// Il compilatore ha letto i dati per istanza (senza l'uso ISM i nodi `PerInstanceCustomData` diventano il valore
-		// di default e il codice del nodo non vede mai i canali), e la mappa ha il vertex factory che li disegna.
-		Test.TestTrue(*FString::Printf(TEXT("%s: la compilazione e' per le mesh istanziate"), Chi), Outcome.Report.bUsedWithInstancedMeshes);
-		Test.TestTrue(*FString::Printf(TEXT("%s: e la mappa ha gli shader del vertex factory che le disegna su questa piattaforma"), Chi),
-			Outcome.Report.bHasInstancedMeshShaders);
-		return true;
+		return bAnyRan;
 	}
 }
 
@@ -146,7 +177,13 @@ bool FRTHexAreaBorderShaderBrokenTest::RunTest(const FString&)
 	// will be used in game"): e' atteso, e se non arrivasse sarebbe un secondo segnale che la compilazione non e' avvenuta.
 	AddExpectedMessagePlain(TEXT("Failed to compile Material"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, /*Occurrences=*/ 0);
 
-	const FHascOutcome Outcome = HascCompile(*this, *Broken, TEXT("copia rotta"));
+	// Il controllo gira su UNA piattaforma, la prima dell'insieme: basta a provare che la via compila e che il compilatore parla.
+	const TArray<EShaderPlatform> Platforms = HascPlatforms(*this);
+	if (!TestTrue(TEXT("l'insieme delle piattaforme non e' vuoto"), Platforms.Num() > 0))
+	{
+		return false;
+	}
+	const FHascOutcome Outcome = HascCompile(*this, *Broken, Platforms[0], TEXT("copia rotta"));
 	if (!Outcome.bRan)
 	{
 		return false;
