@@ -13,17 +13,6 @@ namespace
 		return Index < static_cast<int32>(ERTAreaBorderSlot::Count) ? Index : INDEX_NONE;
 	}
 
-	/**
-	 * Due richieste uguali in ogni campo, anche in quelli che oggi la composizione non legge (`Source`, `Certainty`): una
-	 * richiesta che li cambia ricompone per niente, una che li ignorasse resterebbe ferma il giorno in cui contano.
-	 */
-	bool AreaBorderPresenterSameRequest(const FRTAreaBorderRequest& A, const FRTAreaBorderRequest& B)
-	{
-		return A.Area.Cells == B.Area.Cells && A.Area.Meaning == B.Area.Meaning && A.Area.Source == B.Area.Source
-			&& A.Area.Certainty == B.Area.Certainty && A.Mode == B.Mode && A.Layer == B.Layer && A.bDashed == B.bDashed
-			&& A.Edges == B.Edges && A.ColorOverride == B.ColorOverride && A.FrontOverride == B.FrontOverride;
-	}
-
 	/** Posa `Instances` sulla famiglia, se c'e' e se c'e' chi sa posare; solo allora la famiglia risulta posata. */
 	void AreaBorderPresenterShow(const TWeakObjectPtr<URTAreaBorderComponent>& Family,
 		const TArray<FRTAreaBorderInstance>& Instances, const FRTAreaBorderPoseFn& PoseOf, bool& bPosed)
@@ -68,7 +57,7 @@ bool FRTAreaBorderPresenter::SetSlot(const ERTAreaBorderSlot Slot, const FRTArea
 		return false;
 	}
 	TOptional<FRTAreaBorderRequest>& Stored = Slots[Index];
-	if (Stored.IsSet() && AreaBorderPresenterSameRequest(Stored.GetValue(), Request))
+	if (Stored.IsSet() && Stored.GetValue() == Request)
 	{
 		return false;
 	}

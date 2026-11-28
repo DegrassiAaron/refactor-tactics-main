@@ -85,6 +85,23 @@ struct FRTAreaBorderRequest
 
 	/** Se assente, `URTOverlayPalette::DrawsThroughUnits(Area.Meaning)`. */
 	TOptional<bool> FrontOverride;
+
+	/**
+	 * Uguali in OGNI campo, anche in quelli che oggi la composizione non legge (`Area.Source`, `Area.Certainty`): una
+	 * richiesta che li cambia ricompone per niente, una che li ignorasse resterebbe ferma il giorno in cui contano.
+	 * Chi aggiunge un campo lo aggiunge qui e al test per campo (`RTAreaBorderEqualityTests.cpp`).
+	 *
+	 * Severo sull'ORDINE: le stesse celle (o gli stessi lati) in un altro ordine sono una richiesta diversa. Costa al
+	 * piu' una ricomposizione in piu', e la famiglia, se la lista d'uscita e' la stessa, non si riscrive; un confronto
+	 * piu' largo potrebbe invece saltare una ricomposizione dovuta.
+	 */
+	bool operator==(const FRTAreaBorderRequest& Other) const
+	{
+		return Area.Cells == Other.Area.Cells && Area.Meaning == Other.Area.Meaning && Area.Source == Other.Area.Source
+			&& Area.Certainty == Other.Area.Certainty && Mode == Other.Mode && Layer == Other.Layer
+			&& bDashed == Other.bDashed && Edges == Other.Edges && ColorOverride == Other.ColorOverride
+			&& FrontOverride == Other.FrontOverride;
+	}
 };
 
 /**
@@ -113,7 +130,8 @@ struct FRTAreaBorderInstance
 
 	/**
 	 * Uguali in ogni campo, il colore ESATTO: due composizioni delle stesse richieste lo calcolano con le stesse chiamate
-	 * alla palette, quindi una tolleranza nasconderebbe solo un colore cambiato davvero.
+	 * alla palette, quindi una tolleranza nasconderebbe solo un colore cambiato davvero. Chi aggiunge un campo lo
+	 * aggiunge qui e al test per campo (`RTAreaBorderEqualityTests.cpp`).
 	 */
 	bool operator==(const FRTAreaBorderInstance& Other) const
 	{
