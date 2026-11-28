@@ -1286,6 +1286,9 @@ public:
 	void SetGridShownEverywhere(bool bShow);
 	bool IsGridShownEverywhere() const { return bGridShownEverywhere; }
 
+	/** #4192: il tasto "mostra ogni bordo": la griglia su ogni cella E i lati sottili di ogni cella delle aree, insieme. */
+	void SetAllHexBordersShown(bool bShow);
+
 	/** #4192: le richieste del disegno a bordo e le loro due famiglie (`bFront`: quella senza test di profondita'). */
 	FRTAreaBorderPresenter& GetAreaBorderPresenter() { return AreaBorderPresenter; }
 	URTAreaBorderComponent* GetAreaBorderFamily(bool bFront) const { return bFront ? AreaBordersFront : AreaBorders; }

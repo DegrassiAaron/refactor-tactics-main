@@ -26,11 +26,14 @@
 #include "Map/RTHexLibrary.h"
 #include "Map/RTHexMapAsset.h"
 #include "Map/Actor/RTHexMapActor.h"
+#include "Map/Overlay/RTAreaBorderComponent.h"
 #include "Player/RTPlayerController.h"
 #include "Player/Input/RTInputKeys.h"
+#include "Tests/Map/Overlay/RTAreaBorderTestSupport.h"
 #include "Tests/Shared/RTAbilityFixtures.h"
 #include "Tests/Shared/RTInputBindingFixtures.h"
 #include "Tests/Shared/RTWorldFixtures.h"
+#include "Turn/Format/RTMatchSetupLibrary.h"
 #include "Unit/RTUnit.h"
 #include "Ability/RTActionData.h"
 
@@ -72,6 +75,7 @@ namespace
 			TEXT("IA_TogglePlaybackPause:Started"), TEXT("IA_StepPlaybackMicroStep:Started"),
 			TEXT("IA_LabStepPrevious:Started"), TEXT("IA_LabStepNext:Started"), TEXT("IA_LabTargets:Started"),
 			TEXT("IA_Pause:Started"),
+			TEXT("IA_ShowAllHexBorders:Started"), TEXT("IA_ShowAllHexBorders:Completed"), TEXT("IA_ShowAllHexBorders:Canceled"),
 		};
 		for (int32 I = 0; I < RTInputKeys::AbilityHotkeys().Num(); ++I)
 		{
@@ -112,6 +116,66 @@ namespace
 		U->Cell = Cell;
 		U->FinishSpawning(FTransform::Identity);
 		return U;
+	}
+
+	/** L'azione del tasto che accende tutti i bordi: `RTInputBindingFixtures::Fire` la cerca per nome. */
+	const TCHAR* const BindingGridKeyAction = TEXT("IA_ShowAllHexBorders");
+
+	/**
+	 * Una board da arena piatta con un'area di sette celle nello slot delle raggiungibili: il centro e' interno (nessuno
+	 * dei suoi lati e' di perimetro), le altre sei sono il perimetro. Il centro e' dunque la cella che compare solo col tasto.
+	 */
+	ARTHexMapActor* BindingSpawnAreaBoard(UWorld* World, const FRTCellId& Center)
+	{
+		ARTHexMapActor* Board = RTAreaBorderTest::SpawnBoard(World, URTMatchSetupLibrary::MakeFlatArena(World, /*Radius=*/ 2));
+		if (Board)
+		{
+			FRTOverlayArea Area;
+			Area.Cells = RTAreaBorderTest::SevenAround(Center);
+			Area.Meaning = ERTOverlayMeaning::Movement;
+			Board->GetAreaBorderPresenter().SetSlotArea(ERTAreaBorderSlot::Reachable, Area);
+		}
+		return Board;
+	}
+
+	/**
+	 * Il dato dei lati sottili che il materiale legge per `Cell`, nella famiglia che la mostra; `-1` se nessuna la mostra.
+	 * Il canale `4` e' quello dei Global Constraints del piano, in numero e non con la costante della componente.
+	 */
+	float BindingThinMaskOf(const ARTHexMapActor& Board, const FRTCellId& Cell)
+	{
+		for (const bool bFront : { false, true })
+		{
+			const URTAreaBorderComponent* Family = Board.GetAreaBorderFamily(bFront);
+			if (!Family)
+			{
+				continue;
+			}
+			const TArray<FRTAreaBorderInstance>& Shown = Family->GetShown();
+			for (int32 I = 0; I < Shown.Num(); ++I)
+			{
+				const int32 At = I * Family->NumCustomDataFloats + 4;
+				if (Shown[I].Cell == Cell && Family->PerInstanceSMCustomData.IsValidIndex(At))
+				{
+					return Family->PerInstanceSMCustomData[At];
+				}
+			}
+		}
+		return -1.f;
+	}
+
+	/**
+	 * Tutti i bordi come li vuole il tasto: tenuto, l'anello della griglia ovunque E i lati sottili sul centro interno
+	 * dell'area (63); rilasciato, ne' l'uno ne' gli altri (il centro non ha istanza). Controlla tutte e due le meta': una
+	 * che commutasse solo la griglia, o solo le aree, non passerebbe.
+	 */
+	void BindingExpectBorders(FAutomationTestBase& Test, const ARTHexMapActor& Board, const FRTCellId& Center,
+		const bool bHeld, const TCHAR* When)
+	{
+		Test.TestTrue(*FString::Printf(TEXT("%s: la griglia %s ovunque"), When, bHeld ? TEXT("e'") : TEXT("non e'")),
+			Board.IsGridShownEverywhere() == bHeld);
+		Test.TestEqual(*FString::Printf(TEXT("%s: i lati sottili del centro dell'area"), When),
+			BindingThinMaskOf(Board, Center), bHeld ? 63.f : -1.f);
 	}
 
 	/** Controller della squadra 0, con camera posseduta e un componente d'input legato. */
@@ -418,6 +482,136 @@ bool FRTInputBindingKitTest::RunTest(const FString&)
 			RTInputBindingFixtures::Fire(*B.Input, *Nome, ETriggerEvent::Started, FInputActionValue(true)), 1);
 		TestTrue(FString::Printf(TEXT("%s arma %s (posizione %d)"), *Nome, *Id.ToString(), Indice), Touched(Indice));
 	}
+	return true;
+}
+
+/**
+ * **Tenere `Maiusc` accende tutti i bordi, rilasciarlo li spegne** (#4192).
+ *
+ * I bordi sono due cose che il tasto accende insieme: l'anello della griglia su ogni cella (di norma spento sulle celle in
+ * vista) e i lati sottili di ogni cella delle aree (di norma solo il perimetro). Si esegue il binding vero e si guardano
+ * tutte e due le cose; il centro interno di un'area di sette celle e' la cella che le aree mostrano SOLO col tasto.
+ *
+ * Il passo tasto → azione si legge dal mapping context: senza questo il test resterebbe verde anche se `Maiusc` non
+ * facesse niente, perche' l'azione si esegue dal nome.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTInputBindingShiftShowsEveryBorderTest,
+	"RefactorTactics.PlayerInput.ShiftShowsEveryHexBorderWhileHeld",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTInputBindingShiftShowsEveryBorderTest::RunTest(const FString&)
+{
+	FRTBindingBench B;
+	if (!B.Build(*this))
+	{
+		return false;
+	}
+	const FRTCellId Centro(0, 0, 0);
+	ARTHexMapActor* Board = BindingSpawnAreaBoard(B.World, Centro);
+	if (!TestNotNull(TEXT("premessa: la board"), Board))
+	{
+		return false;
+	}
+
+	const UInputMappingContext* Contesto = B.PC->BuildAndGetMappingContextForTest();
+	if (!TestNotNull(TEXT("il mapping context"), Contesto))
+	{
+		return false;
+	}
+	const FEnhancedActionKeyMapping* DiMaiusc = Contesto->GetMappings().FindByPredicate(
+		[](const FEnhancedActionKeyMapping& M) { return M.Key == EKeys::LeftShift; });
+	if (TestNotNull(TEXT("Maiusc sinistro e' mappato"), DiMaiusc) && TestNotNull(TEXT("e su un'azione"), DiMaiusc->Action.Get()))
+	{
+		TestEqual(TEXT("Maiusc sinistro mostra tutti i bordi"), DiMaiusc->Action->GetName(), FString(BindingGridKeyAction));
+	}
+
+	BindingExpectBorders(*this, *Board, Centro, /*bHeld=*/ false, TEXT("prima di premere"));
+
+	TestEqual(TEXT("la pressione esegue un binding"),
+		RTInputBindingFixtures::Fire(*B.Input, BindingGridKeyAction, ETriggerEvent::Started, FInputActionValue(true)), 1);
+	BindingExpectBorders(*this, *Board, Centro, /*bHeld=*/ true, TEXT("tenuto"));
+
+	TestEqual(TEXT("il rilascio esegue un binding"),
+		RTInputBindingFixtures::Fire(*B.Input, BindingGridKeyAction, ETriggerEvent::Completed, FInputActionValue(false)), 1);
+	BindingExpectBorders(*this, *Board, Centro, /*bHeld=*/ false, TEXT("rilasciato"));
+	return true;
+}
+
+/**
+ * **L'annullamento rilascia come il rilascio** (#4192, Review Focus 5).
+ *
+ * Se la finestra perde il fuoco col tasto premuto — un clic fuori, un cambio di finestra — Enhanced Input consegna
+ * `Canceled` e mai `Completed`: senza il binding su `Canceled` i bordi resterebbero accesi finche' il giocatore non
+ * ripremesse e rilasciasse il tasto. Stessa ragione di `CameraModifierAction`.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTInputBindingCanceledGridKeyTest,
+	"RefactorTactics.PlayerInput.CanceledGridKeyAlsoReleases",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTInputBindingCanceledGridKeyTest::RunTest(const FString&)
+{
+	FRTBindingBench B;
+	if (!B.Build(*this))
+	{
+		return false;
+	}
+	const FRTCellId Centro(0, 0, 0);
+	ARTHexMapActor* Board = BindingSpawnAreaBoard(B.World, Centro);
+	if (!TestNotNull(TEXT("premessa: la board"), Board))
+	{
+		return false;
+	}
+
+	RTInputBindingFixtures::Fire(*B.Input, BindingGridKeyAction, ETriggerEvent::Started, FInputActionValue(true));
+	BindingExpectBorders(*this, *Board, Centro, /*bHeld=*/ true, TEXT("premessa: tenuto"));
+
+	TestEqual(TEXT("l'annullamento esegue un binding"),
+		RTInputBindingFixtures::Fire(*B.Input, BindingGridKeyAction, ETriggerEvent::Canceled, FInputActionValue(false)), 1);
+	BindingExpectBorders(*this, *Board, Centro, /*bHeld=*/ false, TEXT("annullato"));
+	return true;
+}
+
+/**
+ * **Il tasto e' uno stato, non un contatore** (#4192): due pressioni senza rilascio in mezzo, e un rilascio senza
+ * pressione, lasciano i bordi coerenti.
+ *
+ * Il difetto che chiude: un `Started` doppio (due tasti sulla stessa azione, un ritorno di fuoco) o un `Completed` che
+ * arriva da solo (il tasto era gia' giu' quando la finestra ha preso il fuoco) non devono lasciare i bordi accesi per
+ * sempre, ne' impedire alla pressione successiva di accenderli.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTInputBindingGridKeyIsAStateTest,
+	"RefactorTactics.PlayerInput.GridKeyPressTwiceOrReleaseAloneStaysConsistent",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTInputBindingGridKeyIsAStateTest::RunTest(const FString&)
+{
+	FRTBindingBench B;
+	if (!B.Build(*this))
+	{
+		return false;
+	}
+	const FRTCellId Centro(0, 0, 0);
+	ARTHexMapActor* Board = BindingSpawnAreaBoard(B.World, Centro);
+	if (!TestNotNull(TEXT("premessa: la board"), Board))
+	{
+		return false;
+	}
+	const auto Press = [&]() { RTInputBindingFixtures::Fire(*B.Input, BindingGridKeyAction, ETriggerEvent::Started, FInputActionValue(true)); };
+	const auto Release = [&]() { RTInputBindingFixtures::Fire(*B.Input, BindingGridKeyAction, ETriggerEvent::Completed, FInputActionValue(false)); };
+	const auto Cancel = [&]() { RTInputBindingFixtures::Fire(*B.Input, BindingGridKeyAction, ETriggerEvent::Canceled, FInputActionValue(false)); };
+
+	Release();
+	BindingExpectBorders(*this, *Board, Centro, /*bHeld=*/ false, TEXT("rilascio senza pressione"));
+
+	Press();
+	Press();
+	BindingExpectBorders(*this, *Board, Centro, /*bHeld=*/ true, TEXT("due pressioni"));
+
+	Release();
+	BindingExpectBorders(*this, *Board, Centro, /*bHeld=*/ false, TEXT("un solo rilascio dopo due pressioni"));
+
+	Cancel();
+	BindingExpectBorders(*this, *Board, Centro, /*bHeld=*/ false, TEXT("annullamento dopo il rilascio"));
+
+	Press();
+	BindingExpectBorders(*this, *Board, Centro, /*bHeld=*/ true, TEXT("pressione dopo i rilasci a vuoto"));
 	return true;
 }
 

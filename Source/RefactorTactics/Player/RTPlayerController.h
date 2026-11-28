@@ -329,6 +329,9 @@ protected:
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> LayerDownAction;
 
+	/** `#4192` — `Maiusc` TENUTO mostra ogni bordo della mappa: la griglia ovunque e le celle delle aree. Rilasciato, li nasconde. */
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> ShowAllHexBordersAction;
 
 	/** Cicla la velocita' di riproduzione `x1 · x2 · x4` (CP 47.7, #1015). */
 	UPROPERTY(Transient)
@@ -502,6 +505,8 @@ protected:
 	void OnUndoReleased(const FInputActionValue& Value);
 	void OnLayerUp(const FInputActionValue& Value);
 	void OnLayerDown(const FInputActionValue& Value);
+	void OnShowAllHexBordersPressed(const FInputActionValue& Value);
+	void OnShowAllHexBordersReleased(const FInputActionValue& Value);
 
 	/**
 	 * Soglia in pixel oltre la quale `Ctrl`+`LMB` e' un trascinamento e non un click.

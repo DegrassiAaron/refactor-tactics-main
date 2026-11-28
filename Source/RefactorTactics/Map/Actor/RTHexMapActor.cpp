@@ -1489,6 +1489,12 @@ void ARTHexMapActor::SetGridShownEverywhere(bool bShow)
 	if (CellBorders && BorderCells.Num() > 0) { CellBorders->MarkRenderStateDirty(); } // una volta sola, come il velo
 }
 
+void ARTHexMapActor::SetAllHexBordersShown(bool bShow)
+{
+	SetGridShownEverywhere(bShow);
+	AreaBorderPresenter.SetShowEveryCell(bShow);
+}
+
 void ARTHexMapActor::WriteBorderRingMask(int32 InstanceIndex)
 {
 	if (!CellBorders || CellBorders->NumCustomDataFloats <= RTLayerPresentation::FirstChannel
