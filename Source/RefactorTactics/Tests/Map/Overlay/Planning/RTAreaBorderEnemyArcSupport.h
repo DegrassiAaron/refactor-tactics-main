@@ -8,7 +8,7 @@
 #include "Map/Overlay/RTAreaBorderTypes.h"
 #include "Perception/RTEnemyArcLibrary.h"
 #include "Perception/Veil/RTVisibilityBorder.h"
-#include "Tests/Map/Overlay/RTAreaBorderPlanningSupport.h"
+#include "Tests/Map/Overlay/Planning/RTAreaBorderPlanningSupport.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 

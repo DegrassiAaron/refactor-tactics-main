@@ -6,7 +6,7 @@
 #include "Map/Overlay/RTAreaBorderPresenter.h"
 #include "Map/Overlay/RTAreaBorderSlots.h"
 #include "Map/Overlay/RTAreaBorderTypes.h"
-#include "Tests/Map/Overlay/RTAreaBorderPlanningSupport.h"
+#include "Tests/Map/Overlay/Planning/RTAreaBorderPlanningSupport.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 

@@ -7,7 +7,7 @@
 #include "Map/Overlay/RTAreaBorderSlots.h"
 #include "Map/Overlay/RTAreaBorderTypes.h"
 #include "Perception/RTEnemyArcLibrary.h"
-#include "Tests/Map/Overlay/RTAreaBorderEnemyArcSupport.h"
+#include "Tests/Map/Overlay/Planning/RTAreaBorderEnemyArcSupport.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 

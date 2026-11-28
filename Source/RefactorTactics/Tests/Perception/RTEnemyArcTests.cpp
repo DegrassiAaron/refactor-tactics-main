@@ -23,7 +23,7 @@
 #include "Player/RTPlayerController.h"
 #include "Unit/RTUnit.h"
 #include "Tests/Shared/RTConsoleVariableGuardForTest.h"
-#include "Tests/Map/Overlay/RTAreaBorderEnemyArcSupport.h" // #4192: l'arco e' un'istanza della famiglia davanti
+#include "Tests/Map/Overlay/Planning/RTAreaBorderEnemyArcSupport.h" // #4192: l'arco e' un'istanza della famiglia davanti
 #include "Tests/Shared/RTWorldFixtures.h"
 
 #if WITH_DEV_AUTOMATION_TESTS

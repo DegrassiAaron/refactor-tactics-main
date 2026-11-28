@@ -207,6 +207,10 @@ TEST_SOTTO = {
     ("Turn/Playback", "Reveal"): "RTAbilityFxProfileTests RTAttackPlaybackProbeForTest RTAttackTracerPlaybackTests "
                                  "RTAttackTracerTests RTDefeatPresentationProbeForTest RTDefeatPresentationTests "
                                  "RTPlaybackActivationTests RTSkillCalloutPlaybackTests RTPlaybackActionIdentityTests",
+    # #4192: i test d'integrazione delle aree a bordo con l'attore (anteprima, hover, arco) e i loro due rig di supporto.
+    # I test puri della famiglia (compositore, slot, mesh, componente) restano alla radice della cartella.
+    ("Map/Overlay", "Planning"): "RTAreaBorderPlanningTests RTAreaBorderPlanningStateTests RTAreaBorderPlanningSupport "
+                                 "RTAreaBorderHoverTests RTAreaBorderEnemyArcTests RTAreaBorderEnemyArcSupport",
 }
 
 # I test del modulo Editor rispecchiano le sue feature (stesse cartelle di `Public/` e `Private/`).
