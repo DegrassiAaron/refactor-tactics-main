@@ -905,6 +905,16 @@ bool FRTHexMapGridOnByDefaultTest::RunTest(const FString&)
 	TestEqual(TEXT("porta i float del colore e del trattamento, come Cells e i glifi"), Grid->NumCustomDataFloats,
 		RTLayerPresentation::NumCustomDataFloats);
 
+	// #4192: una board mai velata non ha celle in vista, e la griglia resta com'era: il canale 3 (la trasparenza) e' zero su ogni
+	// anello. Spenta di norma e' la griglia SOTTO un velo (`HexMapActor.GridRingIsMaskedOnObservedCellsUnderAVeil`).
+	int32 AnelliAccesi = 0;
+	for (int32 I = 0; I < Grid->GetInstanceCount(); ++I)
+	{
+		const int32 Indice = I * Grid->NumCustomDataFloats + RTLayerPresentation::FirstChannel;
+		AnelliAccesi += (Grid->PerInstanceSMCustomData.IsValidIndex(Indice) && Grid->PerInstanceSMCustomData[Indice] == 0.f) ? 1 : 0;
+	}
+	TestEqual(TEXT("senza velo la griglia e' accesa: il canale 3 e' zero su tutti e sette gli anelli"), AnelliAccesi, 7);
+
 	// Il raycast di selezione valida il COMPONENTE: un bordo che rubasse i click darebbe una cella valida e
 	// sbagliata, che e' il difetto di #588.
 	TestFalse(TEXT("un colpo sulla griglia non seleziona una cella"),

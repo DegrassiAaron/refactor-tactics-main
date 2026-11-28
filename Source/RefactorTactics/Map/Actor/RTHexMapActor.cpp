@@ -34,6 +34,7 @@ extern TAutoConsoleVariable<float> CVarRTMapStrategicLayerSeparation; // #3632: 
 #include "Map/Actor/RTOverlayPalette.h" // #1941: colore, scala e profondita' di un significato, in una sede sola
 #include "Map/Overlay/RTAreaBorderComponent.h" // #4192: le due famiglie delle aree a bordo
 #include "Map/Overlay/RTAreaBorderSlots.h"     // #4192: la tabella degli slot e l'area di una cella sola
+#include "Map/Overlay/RTGridVisibility.h"      // #4192: la maschera dell'anello della griglia
 #if WITH_EDITOR
 #include "ScopedTransaction.h"
 #include "Map/Actor/RTHexLabel.h"
@@ -1481,6 +1482,27 @@ void ARTHexMapActor::SetCellBordersVisible(bool bVisible)
 	}
 }
 
+void ARTHexMapActor::SetGridShownEverywhere(bool bShow)
+{
+	bGridShownEverywhere = bShow;
+	for (int32 I = 0; I < BorderCells.Num(); ++I) { WriteBorderRingMask(I); }
+	if (CellBorders && BorderCells.Num() > 0) { CellBorders->MarkRenderStateDirty(); } // una volta sola, come il velo
+}
+
+void ARTHexMapActor::WriteBorderRingMask(int32 InstanceIndex)
+{
+	if (!CellBorders || CellBorders->NumCustomDataFloats <= RTLayerPresentation::FirstChannel
+		|| CellBorders->GetInstanceCount() != BorderCells.Num() || !BorderCells.IsValidIndex(InstanceIndex))
+	{
+		return; // la stessa guardia di `ApplyLayerPresentation`: senza il canale, o con una mappatura stantia, il dato e' inerte
+	}
+	// Giudicata dal velo = fattore scritto (>= 0). Altrimenti, board mai velata o istanza appena nata, la griglia resta accesa.
+	const bool bVeiled = BorderDisplayFactor.IsValidIndex(InstanceIndex) && BorderDisplayFactor[InstanceIndex] >= 0.f;
+	CellBorders->SetCustomDataValue(InstanceIndex, RTLayerPresentation::FirstChannel,
+		RTGridVisibility::RingMaskFor(bVeiled, bVeiled ? BorderDisplayFactor[InstanceIndex] : 0.f, bGridShownEverywhere),
+		/*bMarkRenderStateDirty=*/ false);
+}
+
 void ARTHexMapActor::DrawCellOverlay() const
 {
 	const UWorld* World = GetWorld();
@@ -2475,9 +2497,9 @@ void ARTHexMapActor::ApplyLayerPresentation()
 		}
 	}
 
-	// 🔑 **I bordi dicono il piano col COLORE, e non ricevono il trattamento** ([D-508], #3704). I canali 3..5 restano a
-	// zero: un bordo sopra e' opaco, cioe' un contorno bianco netto attorno a un riempimento traslucido, e un bordo sotto
-	// tiene il suo viola invece di diventare grigio.
+	// 🔑 **I bordi dicono il piano col COLORE, e non ricevono il trattamento** ([D-508], #3704). I canali 4 e 5 restano a
+	// zero (il 3 e' la maschera della griglia, #4192): un bordo sopra e' opaco, cioe' un contorno bianco netto attorno a un
+	// riempimento traslucido, e un bordo sotto tiene il suo viola invece di diventare grigio.
 	//
 	// ⚠️ **Il colore si riscrive col fattore del velo CORRENTE**, letto dagli array che il velo stesso mantiene: un bordo
 	// ricordato resta attenuato, e uno che sta sfumando prosegue dal punto in cui e' (`AdvanceVeilFamily` lo porta avanti
@@ -2519,7 +2541,8 @@ void ARTHexMapActor::ApplyLayerPresentation()
 			CellBorders->SetCustomDataValue(I, 0, Colore.R, /*bMarkRenderStateDirty=*/ false);
 			CellBorders->SetCustomDataValue(I, 1, Colore.G, /*bMarkRenderStateDirty=*/ false);
 			CellBorders->SetCustomDataValue(I, 2, Colore.B, /*bMarkRenderStateDirty=*/ false);
-			for (int32 C = RTLayerPresentation::FirstChannel; C < RTLayerPresentation::NumCustomDataFloats; ++C)
+			WriteBorderRingMask(I); // #4192: il canale 3 e' la maschera della griglia; il 4 e il 5 restano del trattamento, a zero
+			for (int32 C = RTLayerPresentation::FirstChannel + 1; C < RTLayerPresentation::NumCustomDataFloats; ++C)
 			{
 				CellBorders->SetCustomDataValue(I, C, 0.f, /*bMarkRenderStateDirty=*/ false);
 			}
@@ -3071,6 +3094,7 @@ void ARTHexMapActor::RebuildInstances(ERTRebuildFamily Families)
 			CellBorders->SetCustomDataValue(BorderIndex, 1, BorderColor.G);
 			CellBorders->SetCustomDataValue(BorderIndex, 2, BorderColor.B,
 				/*bMarkRenderStateDirty=*/ I == CellIds.Num() - 1);
+			WriteBorderRingMask(BorderIndex); // #4192: nasce non giudicata dal velo, quindi con la griglia accesa
 		}
 
 		// ── Il GLIFO di superficie (#956): il secondo canale ────────────────────────────────────────
@@ -3911,6 +3935,7 @@ int32 ARTHexMapActor::VeilInstances(UInstancedStaticMeshComponent* Component,
 				++VeilCellsInTransition;
 			}
 		}
+		if (Component == CellBorders) { WriteBorderRingMask(I); } // #4192: la maschera della griglia segue il fattore appena scritto
 
 		// #3760: i volumi non hanno un colore per istanza come i dischi. La tinta e il trattamento li scrive
 		// `WriteVolumeAppearance`, che e' anche lo scrittore della presentazione dei piani.
@@ -4746,6 +4771,7 @@ int32 ARTHexMapActor::AdvanceVeilFamily(UInstancedStaticMeshComponent* Component
 
 		const float Prossimo = URTVeilTransitionLibrary::Advance(Corrente, Target, DeltaSeconds, VeilTransition);
 		DisplayFactor[I] = Prossimo;
+		if (Component == CellBorders) { WriteBorderRingMask(I); } // #4192: ogni passo della dissolvenza muove anche la maschera
 
 		FLinearColor Base;
 		if (Ricordo == ERTVeilMemory::PlanVolume)

@@ -190,6 +190,10 @@ bool FRTRememberedCellIsAPlanTest::RunTest(const FString&)
 	TestTrue(TEXT("ricordata: l'anello c'e'"), DisegnataPianta(Anelli, IR));
 	TestTrue(TEXT("ricordata: l'anello ha il colore della pianta, a piena luminosita'"),
 		ColorePianta(Anelli, IR).Equals(Pianta, 1e-3f));
+	// #4192: il canale 3 dell'anello e' la maschera della griglia. Il ricordo e' la pianta e resta acceso; la cella in vista no.
+	const int32 Maschera = RTLayerPresentation::FirstChannel;
+	TestEqual(TEXT("osservata: la griglia e' spenta, canale 3 a uno"), CanalePianta(Anelli, IV, Maschera), 1.f);
+	TestEqual(TEXT("ricordata: la pianta si vede, canale 3 a zero"), CanalePianta(Anelli, IR, Maschera), 0.f);
 
 	TestFalse(TEXT("mai vista: niente disco"), DisegnataPianta(Dischi, IM));
 	TestFalse(TEXT("mai vista: niente anello"), DisegnataPianta(Anelli, IM));
@@ -206,6 +210,7 @@ bool FRTRememberedCellIsAPlanTest::RunTest(const FString&)
 	TestTrue(TEXT("rivista: il disco ha di nuovo il colore della superficie"),
 		ColorePianta(Dischi, IR).Equals(PavimentoOsservato(), 1e-3f));
 	TestFalse(TEXT("rivista: l'anello lascia il colore della pianta"), ColorePianta(Anelli, IR).Equals(Pianta, 1e-3f));
+	TestEqual(TEXT("rivista: la griglia si spegne, canale 3 a uno"), CanalePianta(Anelli, IR, Maschera), 1.f);
 
 	RTWorldFixtures::DestroyWorld(World);
 	return true;
@@ -300,39 +305,53 @@ bool FRTPlanDissolvesTest::RunTest(const FString&)
 	const FLinearColor AnelloVero = ColorePianta(Anelli, IC); // prima del velo: quello della griglia
 	const FRTCellId Altra(0, 0, 0);
 
+	// #4192: con l'anello cambia anche il canale 3, la maschera della griglia: spenta sulla cella in vista, accesa sul ricordo, e in
+	// mezzo la stessa dissolvenza del colore.
+	const auto Maschera = [&]() { return CanalePianta(Anelli, IC, RTLayerPresentation::FirstChannel); };
+	const auto InMezzoPianta = [](float M) { return M > 0.001f && M < 0.999f; };
+
 	HexMap->ApplyKnowledgeVeil(ConoscenzaPianta({ Cella, Altra }, { Cella, Altra }));
 	const FLinearColor AnelloOsservato = ColorePianta(Anelli, IC);
 	TestTrue(TEXT("osservata: il disco ha il colore del ghiaccio"), ColorePianta(Dischi, IC).Equals(Vero, 1e-3f));
 	TestTrue(TEXT("osservata: il glifo si disegna"), DisegnataPianta(Glifi, 0));
+	TestEqual(TEXT("osservata: la griglia e' spenta, canale 3 a uno"), Maschera(), 1.f);
 
 	// Esce dalla vista.
 	HexMap->ApplyKnowledgeVeil(ConoscenzaPianta({ Altra }, { Cella, Altra }));
 	TestTrue(TEXT("si apre una dissolvenza"), HexMap->GetVeilCellsInTransition() > 0);
 	TestTrue(TEXT("subito dopo il velo il disco ha ancora il colore del ghiaccio"), ColorePianta(Dischi, IC).Equals(Vero, 1e-3f));
 	TestTrue(TEXT("e il glifo si disegna ancora"), DisegnataPianta(Glifi, 0));
+	TestEqual(TEXT("e la griglia e' ancora spenta"), Maschera(), 1.f);
 
 	static_cast<AActor*>(HexMap)->Tick(0.1f);
 	TestTrue(TEXT("a meta' strada il disco sta fra il ghiaccio e il fondo della pianta"),
 		FraPianta(ColorePianta(Dischi, IC), Vero, Fondo));
 	TestTrue(TEXT("e l'anello fra il colore della griglia e quello della pianta"),
 		FraPianta(ColorePianta(Anelli, IC), AnelloOsservato, Pianta));
+	TestTrue(*FString::Printf(TEXT("e la griglia si accende sfumando: il canale 3 sta fra uno e zero (%.3f)"), Maschera()),
+		InMezzoPianta(Maschera()));
 
 	static_cast<AActor*>(HexMap)->Tick(10.f);
 	TestEqual(TEXT("alla fine nessuna istanza e' piu' in movimento"), HexMap->GetVeilCellsInTransition(), 0);
 	TestTrue(TEXT("alla fine il disco e' il fondo della pianta"), ColorePianta(Dischi, IC).Equals(Fondo, 1e-3f));
 	TestTrue(TEXT("e l'anello e' la pianta"), ColorePianta(Anelli, IC).Equals(Pianta, 1e-3f));
 	TestFalse(TEXT("e il glifo, sfumato nel fondo, non si disegna piu'"), DisegnataPianta(Glifi, 0));
+	TestEqual(TEXT("e la griglia, la pianta, e' accesa: canale 3 a zero"), Maschera(), 0.f);
 
 	// E al contrario: rivista, il colore torna sfumando.
 	HexMap->ApplyKnowledgeVeil(ConoscenzaPianta({ Cella, Altra }, { Cella, Altra }));
 	TestTrue(TEXT("rivista: il glifo si disegna subito"), DisegnataPianta(Glifi, 0));
 	TestTrue(TEXT("rivista: subito dopo il velo il disco e' ancora il fondo"), ColorePianta(Dischi, IC).Equals(Fondo, 1e-3f));
+	TestEqual(TEXT("rivista: subito dopo il velo la griglia e' ancora accesa"), Maschera(), 0.f);
 	static_cast<AActor*>(HexMap)->Tick(0.1f);
 	TestTrue(TEXT("rivista, a meta' strada: il disco sta fra il fondo e il ghiaccio"),
 		FraPianta(ColorePianta(Dischi, IC), Fondo, Vero));
+	TestTrue(*FString::Printf(TEXT("rivista, a meta' strada: la griglia si spegne sfumando (%.3f)"), Maschera()),
+		InMezzoPianta(Maschera()));
 	static_cast<AActor*>(HexMap)->Tick(10.f);
 	TestTrue(TEXT("rivista, alla fine: il disco e' di nuovo ghiaccio"), ColorePianta(Dischi, IC).Equals(Vero, 1e-3f));
 	TestTrue(TEXT("e l'anello e' di nuovo quello della griglia"), ColorePianta(Anelli, IC).Equals(AnelloOsservato, 1e-3f));
+	TestEqual(TEXT("e la griglia e' di nuovo spenta: canale 3 a uno"), Maschera(), 1.f);
 	AddInfo(FString::Printf(TEXT("anello prima del velo %s, osservato %s"), *AnelloVero.ToString(), *AnelloOsservato.ToString()));
 
 	RTWorldFixtures::DestroyWorld(World);
@@ -545,11 +564,22 @@ bool FRTRememberedRingSurvivesTheLayerTest::RunTest(const FString&)
 	const FLinearColor Pianta = ARTHexMapActor::PlanColor();
 	const FLinearColor Osservato = ColorePianta(Anelli, IV);
 	TestTrue(TEXT("premessa: l'anello ricordato e' della pianta"), ColorePianta(Anelli, IR).Equals(Pianta, 1e-3f));
+	// #4192: il canale 3 e' la maschera della griglia, e la presentazione dei piani non la azzera piu'.
+	const int32 Maschera = RTLayerPresentation::FirstChannel;
+	TestEqual(TEXT("premessa: il ricordo ha la griglia accesa, canale 3 a zero"), CanalePianta(Anelli, IR, Maschera), 0.f);
+	TestEqual(TEXT("premessa: la cella in vista ha la griglia spenta, canale 3 a uno"), CanalePianta(Anelli, IV, Maschera), 1.f);
 
 	TestTrue(TEXT("premessa: la presentazione dei piani si riapplica"), HexMap->SyncActiveLayerPresentation(0));
 	TestTrue(*FString::Printf(TEXT("dopo, l'anello ricordato e' ancora della pianta (%s)"), *ColorePianta(Anelli, IR).ToString()),
 		ColorePianta(Anelli, IR).Equals(Pianta, 1e-3f));
 	TestTrue(TEXT("e quello osservato non e' cambiato"), ColorePianta(Anelli, IV).Equals(Osservato, 1e-3f));
+	TestEqual(TEXT("dopo, il ricordo ha ancora la griglia accesa: canale 3 a zero"), CanalePianta(Anelli, IR, Maschera), 0.f);
+	TestEqual(TEXT("e la cella in vista l'ha ancora spenta: canale 3 a uno"), CanalePianta(Anelli, IV, Maschera), 1.f);
+	for (const int32 Istanza : { IR, IV })
+	{
+		TestEqual(TEXT("i canali 4 e 5 dei bordi restano a zero: l'anello non riceve il trattamento dei piani"),
+			CanalePianta(Anelli, Istanza, Maschera + 1) + CanalePianta(Anelli, Istanza, Maschera + 2), 0.f);
+	}
 
 	RTWorldFixtures::DestroyWorld(World);
 	return true;

@@ -1279,6 +1279,13 @@ public:
 	void SetCellBordersVisible(bool bVisible);
 	bool AreCellBordersVisible() const { return bCellBordersVisible; }
 
+	/**
+	 * #4192: la griglia e' spenta di norma sulle celle in vista (`RTGridVisibility`); questo la accende OVUNQUE finche' un tasto e'
+	 * tenuto. Riscrive la maschera di ogni anello (canale 3) e marca la famiglia una volta sola. Non ricostruisce, non muove il velo.
+	 */
+	void SetGridShownEverywhere(bool bShow);
+	bool IsGridShownEverywhere() const { return bGridShownEverywhere; }
+
 	/** #4192: le richieste del disegno a bordo e le loro due famiglie (`bFront`: quella senza test di profondita'). */
 	FRTAreaBorderPresenter& GetAreaBorderPresenter() { return AreaBorderPresenter; }
 	URTAreaBorderComponent* GetAreaBorderFamily(bool bFront) const { return bFront ? AreaBordersFront : AreaBorders; }
@@ -2066,6 +2073,17 @@ protected:
 	TArray<float> VeilDisplayFactor;
 	TArray<float> GlyphDisplayFactor[4];
 	TArray<float> BorderDisplayFactor;
+
+	/** #4192: il tasto che accende la griglia ovunque e' tenuto. Lo legge solo `WriteBorderRingMask`. */
+	bool bGridShownEverywhere = false;
+
+	/**
+	 * #4192: l'UNICO scrittore del canale 3 di un'istanza di `CellBorders`, la sua trasparenza in `M_HexCell`. Lo chiamano la nascita
+	 * dell'istanza, `VeilInstances`, `AdvanceVeilFamily`, `ApplyLayerPresentation` e `SetGridShownEverywhere`. Giudica con
+	 * `RTGridVisibility::RingMaskFor`; un indice assente o un fattore negativo in `BorderDisplayFactor` e' una cella che il velo non
+	 * ha ancora giudicato, quindi con la griglia accesa. Non marca il render state: chi chiama lo fa una volta in coda.
+	 */
+	void WriteBorderRingMask(int32 InstanceIndex);
 
 	/**
 	 * ➕ #3760: i fattori dei VOLUMI, quando il loro ricordo e' il pannello traslucido della pianta: quanto l'istanza e'
