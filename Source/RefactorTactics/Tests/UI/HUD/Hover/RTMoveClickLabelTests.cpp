@@ -1,26 +1,18 @@
-// #4199, fetta 2 di #4191 -- **l'etichetta del click**: accanto alla cella sotto il cursore, che cosa farebbe il click. Il profilo che
-// il piano produrrebbe, gli AP dell'intero movimento, che cosa il profilo comporta, e nella fascia silenziosa il tasto che dichiara
+// #4199, fetta 2 di #4191 -- **l'etichetta del click**, il giudizio puro (`RTMoveClickLabel::Build`): dagli ingressi alle righe. Il profilo
+// che il piano produrrebbe, gli AP dell'intero movimento, che cosa il profilo comporta, e nella fascia silenziosa il tasto che dichiara
 // `Sneak`.
 //
-// L'oracolo del profilo e della spesa e' il piano DOPO il click vero (`HandleClickOnCellForTest`, poi `MakePlanFor`), non un numero
-// scritto qui. Nomi di stato, durate e reazione si leggono dall'azione del catalogo e dal glossario: un test che li scrivesse passerebbe
-// anche col catalogo cambiato.
+// Qui niente mondo: gli ingressi si costruiscono a mano. Nomi di stato, durate e reazione si leggono dall'azione del catalogo e dal
+// glossario: un test che li scrivesse passerebbe anche col catalogo cambiato. I test che confrontano l'etichetta col piano dopo il click
+// vero, sul banco di Gadget, stanno in `RTMoveClickLabelBenchTests.cpp`.
 
 #include "Misc/AutomationTest.h"
 #include "Ability/RTMovementProfileLibrary.h"
-#include "Map/RTCellId.h"
-#include "Map/RTHexCellData.h"
-#include "Map/RTHexLibrary.h"
-#include "Map/RTHexMapAsset.h"
-#include "Map/Actor/RTHexMapActor.h"
+#include "Core/RTGameplayTags.h"
+#include "GameplayTagsManager.h"
 #include "Map/Overlay/RTMovementFan.h"
-#include "Player/RTPlayerController.h"
-#include "Turn/Actions/RTPlanValidationLibrary.h"
 #include "UI/HUD/Hover/RTMoveClickLabel.h"
 #include "UI/Inspect/RTGlossary.h"
-#include "Unit/RTUnit.h"
-#include "Tests/Shared/RTAbilityFixtures.h"
-#include "Tests/UI/HUD/RTApPreviewBenchSupport.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -56,183 +48,36 @@ namespace
 		return View.Lines.ContainsByPredicate([Prefix](const FString& Line) { return Line.StartsWith(Prefix); });
 	}
 
-	/** Il movimento del piano composto: il profilo della prima voce di movimento e gli AP di tutte. */
-	struct FClickLabelPlannedMove
+	/** Il nome di uno stato nel glossario, vuoto se non ha una voce. */
+	FString ClickLabelGlossaryName(const FGameplayTag& Tag)
 	{
-		FName ProfileId;
-		int32 ActionPoints = 0;
-		int32 Entries = 0;
-	};
+		return RTGlossary::NameFor(RTGlossary::KeyForStatus(Tag)).ToString();
+	}
 
-	FClickLabelPlannedMove ClickLabelPlannedMove(const ARTUnit* Unit)
+	/**
+	 * Un tag registrato che il glossario non nomina: il primo, in ordine di nome, fra quelli con piu' di un segmento; se non ce n'e', il
+	 * primo senza segmenti. Non vuoto se il gioco ne registra almeno uno.
+	 */
+	FGameplayTag ClickLabelTagMissingFromTheGlossary()
 	{
-		FClickLabelPlannedMove Out;
-		for (const FRTPlannedAction& Entry : URTPlanValidationLibrary::MakePlanFor(Unit))
+		FGameplayTagContainer All;
+		UGameplayTagsManager::Get().RequestAllGameplayTags(All, /*OnlyIncludeDictionaryTags=*/ false);
+		TArray<FGameplayTag> Tags;
+		All.GetGameplayTagArray(Tags);
+		Tags.Sort([](const FGameplayTag& A, const FGameplayTag& B) { return A.GetTagName().LexicalLess(B.GetTagName()); });
+		const FGameplayTag* Dotted = Tags.FindByPredicate([](const FGameplayTag& Tag)
 		{
-			if (Entry.Def.MovementProfileId.IsNone())
-			{
-				continue;
-			}
-			if (Out.Entries == 0)
-			{
-				Out.ProfileId = Entry.Def.MovementProfileId;
-			}
-			Out.ActionPoints += FMath::Max(0, Entry.Def.ActionPointCost);
-			++Out.Entries;
-		}
-		return Out;
+			return Tag.GetTagName().ToString().Contains(TEXT(".")) && ClickLabelGlossaryName(Tag).IsEmpty();
+		});
+		const FGameplayTag* Plain = Tags.FindByPredicate([](const FGameplayTag& Tag) { return ClickLabelGlossaryName(Tag).IsEmpty(); });
+		return Dotted ? *Dotted : (Plain ? *Plain : FGameplayTag());
 	}
-
-	/** La cella a `Steps` passi verso est da `From`. */
-	FRTCellId ClickLabelEastOf(const FRTCellId& From, const int32 Steps)
-	{
-		FRTCellId Cell = From;
-		for (int32 k = 0; k < Steps; ++k)
-		{
-			Cell = URTHexLibrary::Neighbor(Cell, ERTHexDirection::E);
-		}
-		return Cell;
-	}
-
-	/** L'etichetta di una cella del ventaglio dell'attore, come `ForHoveredCell` la comporrebbe senza le guardie del cursore. */
-	FRTMoveClickLabelView ClickLabelOfFanCell(const ARTUnit& Unit, const FRTMovementFan& Fan, const FRTCellId& Cell)
-	{
-		const TOptional<ERTMoveBand> Band = Fan.BandOf(Cell);
-		return Band.IsSet() ? RTMoveClickLabel::Build(RTMoveClickLabel::InputsFor(Unit, Band.GetValue(), Fan.CostOf(Cell)))
-			: FRTMoveClickLabelView();
-	}
-}
-
-/**
- * **L'etichetta nomina il profilo che il piano produce, e la spesa del movimento in quel piano.** Su ogni cella pagata del ventaglio
- * l'etichetta si compone prima del click; poi il click vero posa il percorso, e il piano composto e' l'oracolo. Il piano si azzera fra
- * una cella e l'altra.
- *
- * Il sovrapprezzo di occupazione sulla cella al tetto di `Move` separa passi e Movement Point: a passi la cella e' `Move`, a Movement
- * Point e' oltre il tetto, e il piano la legge `Sprint` ([D-629]). Un'etichetta che leggesse la distanza la direbbe `Move`.
- *
- * Sul banco senza riserva fascia e profilo dicono la stessa cosa in ogni cella, quindi un secondo passaggio arma l'Overwatch: la fascia
- * e' `Move` ovunque, il piano produce `Withdraw`, e un profilo letto dalla fascia sbaglierebbe ogni cella.
- */
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTMoveClickLabelNamesTheProfileThePlanProducesTest,
-	"RefactorTactics.MoveClickLabel.NamesTheProfileThePlanProduces",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-bool FRTMoveClickLabelNamesTheProfileThePlanProducesTest::RunTest(const FString&)
-{
-	using namespace RTApPreviewBench;
-	using Lib = URTMovementProfileLibrary;
-	FApPreviewBench B = MakeApPreviewBench();
-	if (!TestTrue(TEXT("il banco esiste"), B.IsValid()) || !TestNotNull(TEXT("la mappa ha l'asset"), B.Map->MapAsset.Get()))
-	{
-		DestroyApPreviewBench(B);
-		return false;
-	}
-	const int32 Raggio = B.Unit->GetEffectiveMoveRange();
-	const int32 Walk = Lib::FindProfile(Lib::ProfileMove).ResolveMoveBudget(Raggio);
-	const FRTCellId Cara = ClickLabelEastOf(B.Unit->Cell, Walk);
-	const FRTHexCellData* Dati = B.Map->MapAsset->FindCell(Cara);
-	if (!TestTrue(TEXT("premessa: il tetto di Move e' positivo"), Walk > 0)
-		|| !TestNotNull(TEXT("premessa: la cella al tetto di Move e' nell'arena"), Dati)
-		|| !TestEqual(TEXT("premessa: a passi la cella al tetto di Move e' Move"),
-			Lib::ProfileForPlannedSteps(Walk, Raggio, NAME_None, NAME_None).Id, Lib::ProfileMove)
-		|| !TestEqual(TEXT("premessa: un Movement Point in piu' e' Sprint"),
-			Lib::ProfileForPlannedSteps(Walk + 1, Raggio, NAME_None, NAME_None).Id, Lib::ProfileSprint))
-	{
-		DestroyApPreviewBench(B);
-		return false;
-	}
-	FRTHexCellData Stretta = *Dati;
-	Stretta.OccupancySurcharge = 1;
-	B.Map->MapAsset->AddOrUpdateCell(Stretta);
-	B.PC->RefreshPlanningOverlay(B.Unit);
-
-	// Una copia: ogni click rinfresca il ventaglio dell'attore, e la cella dopo deve leggere quello del piano vuoto.
-	const FRTMovementFan Fan = B.Map->GetPreviewMovementFan();
-	if (!TestEqual(TEXT("premessa: la cella cara costa il tetto di Move piu' uno"), Fan.CostOf(Cara), Walk + 1)
-		|| !TestEqual(TEXT("premessa: e sta a passi pari al tetto"), URTHexLibrary::HexDistance(B.Unit->Cell, Cara), Walk)
-		|| !TestTrue(TEXT("premessa: il ventaglio ha celle pagate"), Fan.PaidCells().Num() > 1))
-	{
-		DestroyApPreviewBench(B);
-		return false;
-	}
-
-	// Ogni cella pagata di `Ventaglio`: l'etichetta prima del click, il piano dopo. Torna i profili che il piano ha prodotto.
-	FName ProfiloDellaCara;
-	const auto OgniCellaPagata = [this, &B, &Cara, &ProfiloDellaCara](const TCHAR* Caso, const FRTMovementFan& Ventaglio)
-	{
-		TSet<FName> Visti;
-		int32 Sbagliate = 0;
-		int32 Cliccate = 0;
-		for (const FRTCellId& Cella : Ventaglio.PaidCells())
-		{
-			const int32 Costo = Ventaglio.CostOf(Cella);
-			const FRTMoveClickLabelView Vista = ClickLabelOfFanCell(*B.Unit, Ventaglio, Cella);
-			if (Cella == B.Unit->Cell)
-			{
-				// La cella da cui si parte: il click apre il verso e non muove. Il piano non ha un movimento da confrontare.
-				continue;
-			}
-
-			B.PC->HandleClickOnCellForTest(Cella);
-			++Cliccate;
-			const FClickLabelPlannedMove Piano = ClickLabelPlannedMove(B.Unit);
-			const int32 CostoPosato = B.Unit->GetPlan().PlannedPathCost();
-			const bool bGiusta = Piano.Entries > 0 && CostoPosato == Costo && Vista.ProfileId == Piano.ProfileId
-				&& Vista.ActionPoints == Piano.ActionPoints && Vista.Lines.Num() > 0;
-			if (!bGiusta && ++Sbagliate <= 5)
-			{
-				AddError(FString::Printf(TEXT("%s: %s a costo %d (posato %d): etichetta %s, %d AP [%s]; piano %s, %d AP in %d voci"),
-					Caso, *Cella.ToString(), Costo, CostoPosato, *Vista.ProfileId.ToString(), Vista.ActionPoints,
-					*ClickLabelText(Vista), *Piano.ProfileId.ToString(), Piano.ActionPoints, Piano.Entries));
-			}
-			Visti.Add(Piano.ProfileId);
-			if (Cella == Cara)
-			{
-				ProfiloDellaCara = Vista.ProfileId;
-			}
-			B.Unit->ClearPlannedMove();
-		}
-		TestTrue(*FString::Printf(TEXT("%s: premessa, il test ha cliccato delle celle"), Caso), Cliccate > 0);
-		TestEqual(*FString::Printf(TEXT("%s: su ogni cella pagata l'etichetta nomina il profilo e la spesa del piano dopo il click"), Caso),
-			Sbagliate, 0);
-		return Visti;
-	};
-
-	const TSet<FName> Visti = OgniCellaPagata(TEXT("senza riserva"), Fan);
-	TestTrue(TEXT("il profilo Move compare"), Visti.Contains(Lib::ProfileMove));
-	TestTrue(TEXT("il profilo Sprint compare"), Visti.Contains(Lib::ProfileSprint));
-	TestEqual(TEXT("la cella cara si legge a Movement Point: Sprint"), ProfiloDellaCara, Lib::ProfileSprint);
-
-	// Il profilo non e' la fascia: con il ripiegamento riservato dall'Overwatch ogni cella e' nella fascia `Move` (#4199), e il piano
-	// produce `Withdraw`. Un'etichetta che leggesse il profilo dal colore della cella direbbe `Move`.
-	const int32 Sentinella = RTAbilityFixtures::AddCoreAbilityInSlot(B.Unit, TEXT("Action.Overwatch"), B.Guardia);
-	if (!TestTrue(TEXT("premessa: l'Overwatch e' nel kit"), Sentinella != INDEX_NONE))
-	{
-		DestroyApPreviewBench(B);
-		return false;
-	}
-	B.PC->SelectAbilityForCurrentForTest(Sentinella);
-	B.Unit->SelectAbility(INDEX_NONE);
-	B.PC->RefreshPlanningOverlay(B.Unit);
-	const FRTMovementFan Riservato = B.Map->GetPreviewMovementFan();
-	if (!TestEqual(TEXT("premessa: l'Overwatch riserva il ripiegamento"),
-			Lib::ReservedProfileForPlan(URTPlanValidationLibrary::MakePlanFor(B.Unit)), Lib::ProfileWithdraw)
-		|| !TestTrue(TEXT("premessa: il ventaglio riservato ha celle pagate oltre quella dell'unita'"), Riservato.PaidCells().Num() > 1)
-		|| !TestEqual(TEXT("premessa: ogni cella pagata e' nella fascia Move"), Riservato.CellsOf(ERTMoveBand::Move).Num(),
-			Riservato.PaidCells().Num()))
-	{
-		DestroyApPreviewBench(B);
-		return false;
-	}
-	TestTrue(TEXT("con la riserva il profilo Withdraw compare"), OgniCellaPagata(TEXT("con la riserva"), Riservato).Contains(Lib::ProfileWithdraw));
-	DestroyApPreviewBench(B);
-	return true;
 }
 
 /**
  * **La corsa dice che cosa costa, dai dati**: la seconda riga dell'etichetta di `Sprint` nomina lo stato del primo effetto col nome del
- * glossario, la sua durata e la reazione negata. Una copia dell'azione con un'altra durata e la reazione permessa cambia la riga: la
- * vista legge l'azione, non la ricorda.
+ * glossario, la sua durata e la reazione negata. Una copia dell'azione con un altro stato, un'altra durata e la reazione permessa cambia
+ * la riga: la vista legge l'azione, non la ricorda.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTMoveClickLabelTheRunSaysWhatItCostsFromTheDataTest,
 	"RefactorTactics.MoveClickLabel.TheRunSaysWhatItCostsFromTheData",
@@ -249,7 +94,7 @@ bool FRTMoveClickLabelTheRunSaysWhatItCostsFromTheDataTest::RunTest(const FStrin
 		return false;
 	}
 	const FRTActionEffectSpec& Effetto = In.ProfileAction.Effects[0];
-	const FString Nome = RTGlossary::NameFor(RTGlossary::KeyForStatus(Effetto.StatusTag)).ToString();
+	const FString Nome = ClickLabelGlossaryName(Effetto.StatusTag);
 	if (!TestFalse(TEXT("premessa: lo stato ha un nome nel glossario"), Nome.IsEmpty()))
 	{
 		return false;
@@ -265,13 +110,24 @@ bool FRTMoveClickLabelTheRunSaysWhatItCostsFromTheDataTest::RunTest(const FStrin
 		TestTrue(*FString::Printf(TEXT("e la reazione negata: %s"), *Riga), Riga.Contains(TEXT("nessuna reazione")));
 	}
 
-	// La copia: durata 5, reazione permessa.
+	// La copia: un altro stato che il glossario nomina, durata 5, reazione permessa. Un nome scritto nel codice dell'etichetta direbbe
+	// ancora quello di prima.
+	const FGameplayTag Altro = TAG_Status_Unbalanced;
+	const FString AltroNome = ClickLabelGlossaryName(Altro);
+	if (!TestFalse(TEXT("premessa: l'altro stato ha un nome nel glossario"), AltroNome.IsEmpty())
+		|| !TestFalse(TEXT("premessa: ed e' un altro nome"), AltroNome.Equals(Nome, ESearchCase::CaseSensitive)))
+	{
+		return false;
+	}
+	In.ProfileAction.Effects[0].StatusTag = Altro;
 	In.ProfileAction.Effects[0].StatusDuration = 5;
 	In.ProfileAction.bAllowsReaction = true;
 	const FRTMoveClickLabelView Copia = RTMoveClickLabel::Build(In);
 	if (TestTrue(*FString::Printf(TEXT("copia: ci sono due righe: %s"), *ClickLabelText(Copia)), Copia.Lines.Num() >= 2))
 	{
 		const FString& Riga = Copia.Lines[1];
+		TestTrue(*FString::Printf(TEXT("copia: la riga nomina l'altro stato: %s"), *Riga), Riga.StartsWith(AltroNome));
+		TestFalse(*FString::Printf(TEXT("copia: e non quello di prima: %s"), *Riga), Riga.Contains(Nome));
 		TestTrue(*FString::Printf(TEXT("copia: la riga dice 5 turni: %s"), *Riga), Riga.Contains(TEXT("per 5 turni")));
 		TestFalse(*FString::Printf(TEXT("copia: e non dice la reazione negata: %s"), *Riga), Riga.Contains(TEXT("nessuna reazione")));
 	}
@@ -282,6 +138,114 @@ bool FRTMoveClickLabelTheRunSaysWhatItCostsFromTheDataTest::RunTest(const FStrin
 	if (TestTrue(*FString::Printf(TEXT("un turno: ci sono due righe: %s"), *ClickLabelText(UnTurno)), UnTurno.Lines.Num() >= 2))
 	{
 		TestTrue(*FString::Printf(TEXT("un turno: %s"), *UnTurno.Lines[1]), UnTurno.Lines[1].EndsWith(TEXT("per 1 turno")));
+	}
+	return true;
+}
+
+/**
+ * **Un effetto senza uno stato valido non si dice, e uno stato che il glossario non conosce si dice col suo tag**: un effetto di stato
+ * col tag non valido non entra nella riga (direbbe "None per N turni"); uno con un tag valido senza voce nel glossario si dice con
+ * l'ultimo segmento del tag. Il controllo e' l'effetto dello Sprint, che il glossario nomina, accanto a quello senza tag.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTMoveClickLabelAStatusIsNamedByTheGlossaryOrItsTagTest,
+	"RefactorTactics.MoveClickLabel.AStatusIsNamedByTheGlossaryOrItsTag",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTMoveClickLabelAStatusIsNamedByTheGlossaryOrItsTagTest::RunTest(const FString&)
+{
+	FRTMoveClickLabelInputs In = ClickLabelInputs(ERTMoveBand::Run, URTMovementProfileLibrary::ProfileSprint);
+	if (!TestTrue(TEXT("premessa: l'azione dello Sprint ha effetti"), In.ProfileAction.Effects.Num() > 0)
+		|| !TestEqual(TEXT("premessa: il primo e' uno stato"), static_cast<int32>(In.ProfileAction.Effects[0].Effect),
+			static_cast<int32>(ERTActionEffect::Status))
+		|| !TestTrue(TEXT("premessa: con una durata oltre un turno"), In.ProfileAction.Effects[0].StatusDuration > 1))
+	{
+		return false;
+	}
+	const FRTActionEffectSpec Noto = In.ProfileAction.Effects[0];
+	const FString NomeNoto = ClickLabelGlossaryName(Noto.StatusTag);
+	const FGameplayTag Ignoto = ClickLabelTagMissingFromTheGlossary();
+	if (!TestFalse(TEXT("premessa: lo stato dello Sprint ha un nome nel glossario"), NomeNoto.IsEmpty())
+		|| !TestTrue(TEXT("premessa: un tag registrato non ha una voce nel glossario"), Ignoto.IsValid()))
+	{
+		return false;
+	}
+	AddInfo(FString::Printf(TEXT("il tag senza voce: %s"), *Ignoto.GetTagName().ToString()));
+
+	FRTActionEffectSpec SenzaTag = Noto;
+	SenzaTag.StatusTag = FGameplayTag();
+	FRTActionEffectSpec SenzaVoce = Noto;
+	SenzaVoce.StatusTag = Ignoto;
+	// La reazione permessa: la riga delle conseguenze dice solo gli stati, e senza stati non c'e'.
+	In.ProfileAction.bAllowsReaction = true;
+
+	In.ProfileAction.Effects = { SenzaTag };
+	const FRTMoveClickLabelView SoloSenzaTag = RTMoveClickLabel::Build(In);
+	TestEqual(*FString::Printf(TEXT("un effetto senza tag non da' una riga: %s"), *ClickLabelText(SoloSenzaTag)), SoloSenzaTag.Lines.Num(), 1);
+	TestFalse(*FString::Printf(TEXT("e nessuna riga dice None: %s"), *ClickLabelText(SoloSenzaTag)),
+		ClickLabelText(SoloSenzaTag).Contains(TEXT("None"), ESearchCase::CaseSensitive));
+
+	In.ProfileAction.Effects = { SenzaTag, Noto };
+	const FRTMoveClickLabelView ConIlNoto = RTMoveClickLabel::Build(In);
+	if (TestEqual(*FString::Printf(TEXT("controllo: con lo stato noto la riga c'e': %s"), *ClickLabelText(ConIlNoto)), ConIlNoto.Lines.Num(), 2))
+	{
+		TestEqual(TEXT("e dice solo lo stato noto"), ConIlNoto.Lines[1],
+			FString::Printf(TEXT("%s per %d turni"), *NomeNoto, Noto.StatusDuration));
+	}
+
+	// Il ripiego e' l'ultimo segmento del tag: dopo l'ultimo punto, o il nome intero se non ne ha.
+	const FString Percorso = Ignoto.GetTagName().ToString();
+	int32 UltimoPunto = INDEX_NONE;
+	const FString Segmento = Percorso.FindLastChar(TEXT('.'), UltimoPunto) ? Percorso.RightChop(UltimoPunto + 1) : Percorso;
+	In.ProfileAction.Effects = { SenzaVoce };
+	const FRTMoveClickLabelView ConIlTag = RTMoveClickLabel::Build(In);
+	if (TestEqual(*FString::Printf(TEXT("uno stato senza voce da' la riga: %s"), *ClickLabelText(ConIlTag)), ConIlTag.Lines.Num(), 2))
+	{
+		TestTrue(*FString::Printf(TEXT("e lo dice con l'ultimo segmento del tag (%s): %s"), *Segmento, *ConIlTag.Lines[1]),
+			ConIlTag.Lines[1].Equals(FString::Printf(TEXT("%s per %d turni"), *Segmento, SenzaVoce.StatusDuration), ESearchCase::CaseSensitive));
+	}
+	return true;
+}
+
+/**
+ * **Uno stato senza una durata positiva si dice col nome solo**: "per 0 turni" sarebbe falso. Durata 0 e durata negativa danno il nome
+ * dello stato e basta; il controllo e' la stessa azione con durata 2.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTMoveClickLabelANonPositiveDurationNamesTheStatusAloneTest,
+	"RefactorTactics.MoveClickLabel.ANonPositiveDurationNamesTheStatusAlone",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTMoveClickLabelANonPositiveDurationNamesTheStatusAloneTest::RunTest(const FString&)
+{
+	FRTMoveClickLabelInputs In = ClickLabelInputs(ERTMoveBand::Run, URTMovementProfileLibrary::ProfileSprint);
+	if (!TestTrue(TEXT("premessa: l'azione dello Sprint ha effetti"), In.ProfileAction.Effects.Num() > 0)
+		|| !TestEqual(TEXT("premessa: il primo e' uno stato"), static_cast<int32>(In.ProfileAction.Effects[0].Effect),
+			static_cast<int32>(ERTActionEffect::Status)))
+	{
+		return false;
+	}
+	const FString Nome = ClickLabelGlossaryName(In.ProfileAction.Effects[0].StatusTag);
+	if (!TestFalse(TEXT("premessa: lo stato ha un nome nel glossario"), Nome.IsEmpty()))
+	{
+		return false;
+	}
+	In.ProfileAction.Effects.SetNum(1);
+	In.ProfileAction.bAllowsReaction = true; // la riga dice il solo stato
+
+	for (const int32 Durata : { 0, -1 })
+	{
+		In.ProfileAction.Effects[0].StatusDuration = Durata;
+		const FRTMoveClickLabelView Vista = RTMoveClickLabel::Build(In);
+		if (TestEqual(*FString::Printf(TEXT("durata %d: ci sono due righe: %s"), Durata, *ClickLabelText(Vista)), Vista.Lines.Num(), 2))
+		{
+			TestTrue(*FString::Printf(TEXT("durata %d: la riga e' il nome dello stato, da solo: %s"), Durata, *Vista.Lines[1]),
+				Vista.Lines[1].Equals(Nome, ESearchCase::CaseSensitive));
+		}
+	}
+
+	In.ProfileAction.Effects[0].StatusDuration = 2;
+	const FRTMoveClickLabelView Controllo = RTMoveClickLabel::Build(In);
+	if (TestEqual(*FString::Printf(TEXT("controllo, durata 2: ci sono due righe: %s"), *ClickLabelText(Controllo)), Controllo.Lines.Num(), 2))
+	{
+		TestTrue(*FString::Printf(TEXT("controllo, durata 2: la riga dice la durata: %s"), *Controllo.Lines[1]),
+			Controllo.Lines[1].Equals(FString::Printf(TEXT("%s per 2 turni"), *Nome), ESearchCase::CaseSensitive));
 	}
 	return true;
 }
@@ -352,150 +316,6 @@ bool FRTMoveClickLabelAnUnpaidCellHasNoLabelTest::RunTest(const FString&)
 
 	const FRTMoveClickLabelView Ferma = RTMoveClickLabel::Build(ClickLabelInputs(ERTMoveBand::Move, Lib::ProfileStill));
 	TestEqual(*FString::Printf(TEXT("Still: nessuna riga: %s"), *ClickLabelText(Ferma)), Ferma.Lines.Num(), 0);
-	return true;
-}
-
-/**
- * **Con un movimento base di 1 il silenzio non si offre**: il tetto di `Sneak` si tronca a 0, e il promemoria prometterebbe un movimento
- * che non esiste. Su ogni cella del ventaglio nessuna riga comincia con "In silenzio". Il controllo e' lo stesso banco col movimento base
- * di Gadget, dove il promemoria c'e'.
- */
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTMoveClickLabelATinyRangeNeverOffersSilenceTest,
-	"RefactorTactics.MoveClickLabel.ATinyRangeNeverOffersSilence",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-bool FRTMoveClickLabelATinyRangeNeverOffersSilenceTest::RunTest(const FString&)
-{
-	using namespace RTApPreviewBench;
-	FApPreviewBench B = MakeApPreviewBench();
-	if (!TestTrue(TEXT("il banco esiste"), B.IsValid()))
-	{
-		DestroyApPreviewBench(B);
-		return false;
-	}
-	const auto CelleCheOffronoIlSilenzio = [&B]()
-	{
-		const FRTMovementFan& Fan = B.Map->GetPreviewMovementFan();
-		int32 Offerte = 0;
-		for (int32 Index = 0; Index < static_cast<int32>(ERTMoveBand::Count); ++Index)
-		{
-			for (const FRTCellId& Cell : Fan.CellsOf(static_cast<ERTMoveBand>(Index)))
-			{
-				Offerte += ClickLabelHasLineStartingWith(ClickLabelOfFanCell(*B.Unit, Fan, Cell), TEXT("In silenzio")) ? 1 : 0;
-			}
-		}
-		return Offerte;
-	};
-
-	B.PC->RefreshPlanningOverlay(B.Unit);
-	TestTrue(TEXT("controllo: col movimento base di Gadget il silenzio si offre"), CelleCheOffronoIlSilenzio() > 0);
-
-	// `MoveRange` e' il movimento base dell'unita', pubblico come lo scrivono `RTUnbalancedProneTests`.
-	B.Unit->MoveRange = 1;
-	if (!TestEqual(TEXT("premessa: il movimento base e' 1"), B.Unit->GetEffectiveMoveRange(), 1)
-		|| !TestEqual(TEXT("premessa: il tetto di Sneak si tronca a 0"),
-			URTMovementProfileLibrary::FindProfile(URTMovementProfileLibrary::ProfileSneak).ResolveMoveBudget(1), 0))
-	{
-		DestroyApPreviewBench(B);
-		return false;
-	}
-	B.PC->RefreshPlanningOverlay(B.Unit);
-	const FRTMovementFan& Fan = B.Map->GetPreviewMovementFan();
-	if (!TestTrue(TEXT("premessa: il ventaglio ha celle pagate oltre quella dell'unita'"), Fan.PaidCells().Num() > 1))
-	{
-		DestroyApPreviewBench(B);
-		return false;
-	}
-	TestEqual(TEXT("con movimento base 1 nessuna cella offre il silenzio"), CelleCheOffronoIlSilenzio(), 0);
-	DestroyApPreviewBench(B);
-	return true;
-}
-
-/**
- * **Nessuna etichetta dove il click non muove**, con le guardie di `ARTPlayerController::HoveredMoveRefusal`: nessuna unita' selezionata,
- * il cursore fuori dal ventaglio, sulla cella dell'unita', sulla cella finale del percorso pianificato (apre il verso), uno scatto armato
- * (la cella e' la sua meta). Dove la cella e' nel ventaglio, la premessa e' che senza la guardia l'etichetta ci sarebbe. Il controllo
- * positivo e' una cella pagata del ventaglio, che l'etichetta ce l'ha.
- */
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTMoveClickLabelNoLabelWhereTheClickDoesNotMoveTest,
-	"RefactorTactics.MoveClickLabel.NoLabelWhereTheClickDoesNotMove",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-bool FRTMoveClickLabelNoLabelWhereTheClickDoesNotMoveTest::RunTest(const FString&)
-{
-	using namespace RTApPreviewBench;
-	FApPreviewBench B = MakeApPreviewBench();
-	if (!TestTrue(TEXT("il banco esiste"), B.IsValid()))
-	{
-		DestroyApPreviewBench(B);
-		return false;
-	}
-	const FRTCellId Pagata(2, 0, 0);
-	const auto Etichetta = [&B](const FRTCellId& Cell)
-	{
-		B.Map->SetHoveredCell(Cell, /*bValid=*/ true);
-		return RTMoveClickLabel::ForHoveredCell(*B.PC, *B.Map);
-	};
-	/** Senza le guardie del cursore: cio' che la cella direbbe se il click la' muovesse. */
-	const auto SenzaGuardie = [&B](const FRTCellId& Cell)
-	{
-		return ClickLabelOfFanCell(*B.Unit, B.Map->GetPreviewMovementFan(), Cell).Lines.Num();
-	};
-
-	B.PC->RefreshPlanningOverlay(B.Unit);
-	const TOptional<ERTMoveBand> Fascia = B.Map->GetPreviewMovementFan().BandOf(Pagata);
-	if (!TestTrue(TEXT("premessa: la cella e' in una fascia pagata"), Fascia.IsSet() && Fascia.GetValue() != ERTMoveBand::Unpaid))
-	{
-		DestroyApPreviewBench(B);
-		return false;
-	}
-
-	// --- Il controllo positivo: una cella pagata del ventaglio ------------------------------------------------------------
-	const FRTMoveClickLabelView Positiva = Etichetta(Pagata);
-	TestTrue(*FString::Printf(TEXT("controllo: sulla cella pagata l'etichetta c'e': %s"), *ClickLabelText(Positiva)), Positiva.Lines.Num() > 0);
-
-	// --- Nessuna unita' selezionata --------------------------------------------------------------------------------------
-	B.PC->SelectActorForTest(nullptr);
-	TestEqual(TEXT("senza unita' selezionata: nessuna riga"), Etichetta(Pagata).Lines.Num(), 0);
-	B.PC->SelectActorForTest(B.Unit);
-	TestTrue(TEXT("controllo: riselezionata, l'etichetta torna"), Etichetta(Pagata).Lines.Num() > 0);
-
-	// --- Il cursore fuori dal ventaglio ----------------------------------------------------------------------------------
-	const FRTCellId Fuori(30, 0, 0);
-	TestFalse(TEXT("premessa: la cella e' fuori dal ventaglio"), B.Map->GetPreviewMovementFan().Contains(Fuori));
-	TestEqual(TEXT("fuori dal ventaglio: nessuna riga"), Etichetta(Fuori).Lines.Num(), 0);
-
-	// --- La cella dell'unita' --------------------------------------------------------------------------------------------
-	// Con `Sneak` dichiarato la cella da cui si parte ha un profilo, `Sneak`, e senza la guardia avrebbe un'etichetta.
-	B.Unit->SetPlannedMovementProfile(URTMovementProfileLibrary::ProfileSneak);
-	B.PC->RefreshPlanningOverlay(B.Unit);
-	TestTrue(TEXT("premessa: con Sneak la cella dell'unita' avrebbe un'etichetta"), SenzaGuardie(B.Unit->Cell) > 0);
-	TestEqual(TEXT("sulla cella dell'unita': nessuna riga"), Etichetta(B.Unit->Cell).Lines.Num(), 0);
-	TestTrue(TEXT("controllo: con Sneak una cella pagata ha l'etichetta"), Etichetta(FRTCellId(1, 0, 0)).Lines.Num() > 0);
-	B.Unit->SetPlannedMovementProfile(NAME_None);
-	B.PC->RefreshPlanningOverlay(B.Unit);
-
-	// --- La cella finale del percorso pianificato ------------------------------------------------------------------------
-	B.PC->HandleClickOnCellForTest(Pagata);
-	if (TestEqual(TEXT("premessa: il waypoint si posa"), B.Unit->GetPlan().PlannedWaypoints().Num(), 1))
-	{
-		B.PC->RefreshPlanningOverlay(B.Unit);
-		TestTrue(TEXT("premessa: senza la guardia la cella finale avrebbe un'etichetta"), SenzaGuardie(Pagata) > 0);
-		TestEqual(TEXT("sulla cella finale del percorso: nessuna riga"), Etichetta(Pagata).Lines.Num(), 0);
-		TestTrue(TEXT("controllo: una cella oltre la finale ha l'etichetta"), Etichetta(FRTCellId(4, 0, 0)).Lines.Num() > 0);
-	}
-	B.Unit->ClearPlannedMove();
-	B.PC->RefreshPlanningOverlay(B.Unit);
-
-	// --- Uno scatto armato: la cella e' la sua meta ------------------------------------------------------------------------
-	B.Unit->SelectAbility(B.Scatto);
-	B.PC->UpdatePlanningOverlay(B.Map);
-	TestFalse(TEXT("premessa: con lo scatto armato il click non posa un waypoint"), B.Unit->WaypointClickIsOpen());
-	TestTrue(TEXT("premessa: senza la guardia la cella avrebbe un'etichetta"), SenzaGuardie(Pagata) > 0);
-	TestEqual(TEXT("scatto armato: nessuna riga"), Etichetta(Pagata).Lines.Num(), 0);
-	B.Unit->SelectAbility(INDEX_NONE);
-	B.PC->UpdatePlanningOverlay(B.Map);
-	TestTrue(TEXT("controllo: disarmato lo scatto l'etichetta torna"), Etichetta(Pagata).Lines.Num() > 0);
-
-	DestroyApPreviewBench(B);
 	return true;
 }
 

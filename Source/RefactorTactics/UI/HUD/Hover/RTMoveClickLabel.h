@@ -28,7 +28,7 @@ namespace RTMoveClickLabel
 	{
 		ERTMoveBand Band = ERTMoveBand::Move;  // dal ventaglio disegnato
 		FName ProfileId;                       // ProfileForPlannedSteps(costo, ...).Id: cio' che il piano produrra'
-		FRTActionDef ProfileAction;            // FindActionForProfile(ProfileId): effetti e reazione
+		FRTActionDef ProfileAction;            // FindActionForProfile(ProfileId), o Action.Move come in MakePlanFor: effetti e reazione
 		int32 Legs = 1;                        // ARTUnit::MoveLegsForCost(costo)
 		int32 ActionPointsPerLeg = 0;          // il costo di Action.Move
 		FString SneakKey;                      // il nome del tasto che dichiara Sneak
@@ -49,7 +49,9 @@ namespace RTMoveClickLabel
 	 *    `"<Nome>: <N> AP (<Legs> tratti)"`. Il nome e' del profilo: `Move` "Movimento", `Sprint` "Corsa", `Sneak` "Silenzioso",
 	 *    `Withdraw` "Ripiegamento";
 	 * 2. cio' che il profilo comporta, letto da `ProfileAction`: per ogni effetto di stato `"<nome> per <durata> turni"` ("turno" con
-	 *    durata 1), poi `"nessuna reazione"` se la reazione e' negata, uniti da `", "`; senza niente da dire la riga non c'e';
+	 *    durata 1, il nome solo con una durata non positiva; il nome dal glossario, o l'ultimo segmento del tag se il glossario non lo
+	 *    conosce; un effetto col tag non valido non si dice), poi `"nessuna reazione"` se la reazione e' negata, uniti da `", "`; senza
+	 *    niente da dire la riga non c'e';
 	 * 3. solo nella fascia `Silent` col profilo `Move`: `"In silenzio con <SneakKey>"`.
 	 *
 	 * Nessuna riga nella fascia `Unpaid` (li' parla il motivo `OverBudget`, [D-631]) ne' con un profilo che non e' uno dei quattro

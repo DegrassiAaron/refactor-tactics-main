@@ -12,7 +12,7 @@ namespace
 {
 	/**
 	 * Il nome di un profilo nell'etichetta, vuoto per un profilo che non si nomina (`Still`). Sono le parole del design ("silenzioso,
-	 * movimento, corsa"); `ARTHUD::DescribeMovementProfile` ne usa altre per le righe degli slot, e le due non devono coincidere.
+	 * movimento, corsa"); `ARTHUD::DescribeMovementProfile` ne usa altre per le righe degli slot: oggi i due vocabolari sono separati.
 	 */
 	FString ClickLabelProfileName(const FName ProfileId)
 	{
@@ -24,7 +24,10 @@ namespace
 		return FString();
 	}
 
-	/** Il nome di uno stato dal glossario; senza una voce, l'ultimo segmento del tag (`Status.Exposed` -> `Exposed`). */
+	/**
+	 * Il nome di uno stato dal glossario; senza una voce, l'ultimo segmento del tag (`Status.Exposed` -> `Exposed`). Il tag e' valido:
+	 * quello non valido lo scarta chi chiama, perche' qui diventerebbe "None".
+	 */
 	FString ClickLabelStatusName(const FGameplayTag& Tag)
 	{
 		const FString Name = RTGlossary::NameFor(RTGlossary::KeyForStatus(Tag)).ToString();
@@ -43,11 +46,16 @@ namespace
 		TArray<FString> Parts;
 		for (const FRTActionEffectSpec& Effect : Action.Effects)
 		{
-			if (Effect.Effect == ERTActionEffect::Status)
+			// Un effetto di stato senza uno stato valido non ha niente da nominare: "None per 2 turni" non direbbe niente a chi guarda.
+			if (Effect.Effect != ERTActionEffect::Status || !Effect.StatusTag.IsValid())
 			{
-				Parts.Add(FString::Printf(TEXT("%s per %d %s"), *ClickLabelStatusName(Effect.StatusTag), Effect.StatusDuration,
-					Effect.StatusDuration == 1 ? TEXT("turno") : TEXT("turni")));
+				continue;
 			}
+			const FString Name = ClickLabelStatusName(Effect.StatusTag);
+			// Senza una durata positiva "per 0 turni" sarebbe falso: si dice lo stato, da solo.
+			Parts.Add(Effect.StatusDuration > 0
+				? FString::Printf(TEXT("%s per %d %s"), *Name, Effect.StatusDuration, Effect.StatusDuration == 1 ? TEXT("turno") : TEXT("turni"))
+				: Name);
 		}
 		if (!Action.bAllowsReaction)
 		{
@@ -62,6 +70,22 @@ namespace
 		// `static const`: `FindCoreAction` costruisce il catalogo a ogni chiamata, e l'etichetta si chiede a ogni fotogramma.
 		static const int32 Cost = FMath::Max(0, URTCatalogLibrary::FindCoreAction(TEXT("Action.Move")).ActionPointCost);
 		return Cost;
+	}
+
+	/**
+	 * L'azione di un profilo come la compone il piano: la sua (`FindActionForProfile`), o `Action.Move` per un profilo che non ne ha una
+	 * (`Sneak`, [D-425]), lo stesso ripiego di `URTPlanValidationLibrary::MakePlanFor`. Sono effetti e reazione della voce che il piano terra'.
+	 */
+	FRTActionDef ClickLabelActionForProfile(const FName ProfileId)
+	{
+		FRTActionDef Action = URTMovementProfileLibrary::FindActionForProfile(ProfileId);
+		if (Action.ActionId.IsNone())
+		{
+			// `static const` per la stessa ragione di `ClickLabelActionPointsPerLeg`.
+			static const FRTActionDef CoreMove = URTCatalogLibrary::FindCoreAction(TEXT("Action.Move"));
+			Action = CoreMove;
+		}
+		return Action;
 	}
 }
 
@@ -106,7 +130,7 @@ RTMoveClickLabel::FRTMoveClickLabelInputs RTMoveClickLabel::InputsFor(const ARTU
 	// Il profilo che il piano produrra' dopo il click: la stessa funzione di `MakePlanFor`, sul costo che il piano portera' ([D-629]).
 	In.ProfileId = URTMovementProfileLibrary::ProfileForPlannedSteps(PathCost, Ingredients.UnitMoveRange, Ingredients.DeclaredProfileId,
 		Ingredients.ReservedProfileId, Ingredients.bRunDenied).Id;
-	In.ProfileAction = URTMovementProfileLibrary::FindActionForProfile(In.ProfileId);
+	In.ProfileAction = ClickLabelActionForProfile(In.ProfileId);
 	In.Legs = Unit.MoveLegsForCost(PathCost);
 	In.ActionPointsPerLeg = ClickLabelActionPointsPerLeg();
 	In.SneakKey = RTInputKeys::SneakHotkey().GetDisplayName(/*bLongDisplayName=*/ false).ToString();
