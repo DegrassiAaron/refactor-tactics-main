@@ -36,7 +36,8 @@ namespace RTAreaBorderPlates
 	void AddGameStateScenes(TArray<FRTPlateScene>& Scenes);
 
 	/**
-	 * Le tavole del ventaglio diviso in fasce (#4199), in `RTAreaBorderPlateCatalogGame.cpp`: le sei fasce annidate (`M1`), le stesse col
+	 * Le tavole del ventaglio diviso in fasce (#4199), in `RTAreaBorderPlateCatalogGame.cpp`: le fasce annidate, dal silenzioso all'anello
+	 * oltre il residuo (`M1`), le stesse col
 	 * tasto (`M2`), lo Sneak dichiarato (`M3`). Stanno su una mappa piu' larga (`MapRadius`) perche' le fasce ci stiano tutte.
 	 */
 	void AddMovementBandScenes(TArray<FRTPlateScene>& Scenes);

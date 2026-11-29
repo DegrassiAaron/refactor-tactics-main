@@ -179,14 +179,20 @@ FRTPlateBoardFacts RTAreaBorderPlates::ReadBoard(const ARTHexMapActor& Board, co
 
 	// Il ventaglio di movimento, una riga per fascia (#4199): le celle che la tavola da' alla fascia contro quelle che il ventaglio della
 	// board vi ha messo. Non `GetPreviewReachableCells`, che risponde con tutte le pagate: la riga verde confronterebbe una fascia con
-	// cinque. Il significato, e quindi il colore che reclama le istanze, e' quello che la tabella degli slot da' alla fascia
-	// (`MeaningForBand`): cosi' le istanze blu della corsa e dei due tratti in piu' hanno ciascuna la sua riga, e una riga sola per tutte e
-	// tre direbbe "tratteggiato" anche della corsa, che non lo e'.
+	// tutte le altre pagate. Il significato, e quindi il colore che reclama le istanze, e' quello che la tabella degli slot da' alla fascia
+	// (`MeaningForBand`): cosi' le istanze blu della corsa e dei tratti in piu' hanno ciascuna la sua riga, e una riga sola per la corsa e
+	// i tratti in piu' direbbe "tratteggiato" anche della corsa, che non lo e'. Che cosa siano i tratti in piu' (corsa o movimento) lo dice
+	// la scena, non la board: la riga attende il valore che la tavola ha dato, e una board che ne riporta un altro e' un disaccordo.
 	const FRTMovementFan& Fan = Board.GetPreviewMovementFan();
+	if (Fan.bChainedIsRun != Scene.bChainedIsRun)
+	{
+		Facts.Mismatches.Add(FString::Printf(TEXT("ventaglio: la tavola dice i tratti in piu' %s, la board li riporta %s"),
+			Scene.bChainedIsRun ? TEXT("di corsa") : TEXT("di movimento"), Fan.bChainedIsRun ? TEXT("di corsa") : TEXT("di movimento")));
+	}
 	for (int32 Index = 0; Index < static_cast<int32>(ERTMoveBand::Count); ++Index)
 	{
 		const ERTMoveBand Band = static_cast<ERTMoveBand>(Index);
-		AddRow(BandText(Band), RTAreaBorderSlots::MeaningForBand(Band, Fan.bChainedIsRun), Scene.CellsOfBand(Band), Fan.CellsOf(Band),
+		AddRow(BandText(Band), RTAreaBorderSlots::MeaningForBand(Band, Scene.bChainedIsRun), Scene.CellsOfBand(Band), Fan.CellsOf(Band),
 			/*bCellsKnown=*/ true, INDEX_NONE, Band);
 	}
 	AddRow(TEXT("portata armata"), ERTOverlayMeaning::AbilityRange, Scene.Range, Board.GetPreviewRangeCells());

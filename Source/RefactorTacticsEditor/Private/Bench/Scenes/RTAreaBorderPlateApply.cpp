@@ -47,6 +47,7 @@ void RTAreaBorderPlates::Apply(ARTHexMapActor& Board, const FRTPlateScene& Scene
 				Fan.Add(Band, Cell);
 			}
 		}
+		Fan.bChainedIsRun = Scene.bChainedIsRun;
 		Board.SetPreviewMovementFan(Fan);
 	}
 	else

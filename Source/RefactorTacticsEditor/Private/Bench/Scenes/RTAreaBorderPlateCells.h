@@ -46,6 +46,21 @@ namespace RTAreaBorderPlates
 		return PlateBand(Center, 0, Radius, bTwoLayers, MapRadius);
 	}
 
+	/**
+	 * `PlateBand` sul raggio e sui piani della SCENA (`MapRadius`, `bTwoLayers`): le tavole che allargano la mappa compongono le aree da
+	 * qui. Con `PlateBand` il raggio va ripetuto a ogni chiamata, e uno dimenticato ricade su `FlatRadius` e taglia l'anello esterno a
+	 * niente, in silenzio.
+	 */
+	inline TArray<FRTCellId> PlateSceneBand(const FRTPlateScene& Scene, const FRTCellId& Center, const int32 Min, const int32 Max)
+	{
+		return PlateBand(Center, Min, Max, Scene.bTwoLayers, Scene.MapRadius);
+	}
+
+	inline TArray<FRTCellId> PlateSceneDisk(const FRTPlateScene& Scene, const FRTCellId& Center, const int32 Radius)
+	{
+		return PlateSceneBand(Scene, Center, 0, Radius);
+	}
+
 	inline TArray<FRTCellId> PlateUnion(const TArray<FRTCellId>& A, const TArray<FRTCellId>& B)
 	{
 		TArray<FRTCellId> Out = A;

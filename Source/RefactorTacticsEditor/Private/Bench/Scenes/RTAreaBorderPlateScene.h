@@ -65,8 +65,9 @@ struct FRTPlateScene
 	bool bTwoLayers = false;
 
 	/**
-	 * Il raggio dell'esagono del piano 0. Le tavole delle fasce (`M`) lo allargano: sei fasce annidate attorno a un'unita' al centro
-	 * arrivano a distanza 6, e su `FlatRadius` l'ultima non ci starebbe.
+	 * Il raggio dell'esagono del piano 0. Le tavole delle fasce (`M`) lo allargano: le fasce annidate attorno a un'unita' al centro, dal
+	 * silenzioso all'anello oltre il residuo, arrivano a distanza 6, e su `FlatRadius` l'ultima non ci starebbe. Le loro aree si compongono
+	 * con `PlateSceneBand` e `PlateSceneDisk`, che leggono questo raggio dalla scena.
 	 */
 	int32 MapRadius = RTAreaBorderPlates::FlatRadius;
 
@@ -89,14 +90,22 @@ struct FRTPlateScene
 	TArray<FRTCellId> OverBudget;
 
 	/**
-	 * Le altre quattro fasce del ventaglio (#4199). Se una non e' vuota, `Apply` costruisce il ventaglio intero dalle sei liste e lo
-	 * da' a `SetPreviewMovementFan`, il setter che usa il gioco; `Reachable` resta la fascia `Move` e `OverBudget` la `Unpaid`.
-	 * `ReachableChained` sono i tratti in piu' secondo, quarto...; `ReachableChainedAlt` il terzo, il quinto...
+	 * Le fasce del ventaglio oltre `Move` e `Unpaid` (#4199): il silenzioso, la corsa e i tratti in piu'. Se una non e' vuota, `Apply`
+	 * costruisce il ventaglio intero dalle liste di tutte le fasce (`CellsOfBand`) e lo da' a `SetPreviewMovementFan`, il setter che usa il
+	 * gioco; `Reachable` resta la fascia `Move` e `OverBudget` la `Unpaid`. `ReachableChained` sono i tratti in piu' secondo, quarto...;
+	 * `ReachableChainedAlt` il terzo, il quinto...
 	 */
 	TArray<FRTCellId> ReachableSilent;
 	TArray<FRTCellId> ReachableRun;
 	TArray<FRTCellId> ReachableChained;
 	TArray<FRTCellId> ReachableChainedAlt;
+
+	/**
+	 * Che cosa la tavola dice dei tratti in piu': corsa (vero) o movimento, con la corsa negata. `Apply` lo da' al ventaglio, e i fatti
+	 * attendono questo valore, non quello che la board riporta: chi e' sotto prova non fornisce la propria attesa. Se la board ne riporta un
+	 * altro, la tavola fallisce.
+	 */
+	bool bChainedIsRun = true;
 
 	/** Il ventaglio ha una fascia di #4199 (silenzioso, corsa, tratti in piu'), e non solo le due di prima. */
 	bool HasMovementBands() const

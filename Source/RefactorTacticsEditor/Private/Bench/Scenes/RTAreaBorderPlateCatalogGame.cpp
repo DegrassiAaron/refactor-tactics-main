@@ -30,7 +30,7 @@ FString RTAreaBorderPlates::AimGameStateText()
 		TEXT("Come ci si arriva nel gioco: un'azione a bersaglio e' ARMATA e il suo bersaglio e' gia' nel piano (l'azione armata resta nel piano finche' il Back\n")
 		TEXT("non la disarma). `RTPlanningPreview::Refresh`, ramo del piano (nessuna sorgente di fuoco ne' di hover su una skill): spegne le aree del fuoco\n")
 		TEXT("e la portata a tre stati (`SetPreviewFocusAreas`, `SetPreviewSkillRange` vuoti); con la skill armata (`bMira`) spegne anche il ventaglio\n")
-		TEXT("(`SetPreviewReachableCells` vuoto) e accende la portata armata (`SetPreviewRangeCells`), le colpite e le alleate (`SetPreviewHitCells`), l'origine\n")
+		TEXT("(`SetPreviewMovementFan` vuoto) e accende la portata armata (`SetPreviewRangeCells`), le colpite e le alleate (`SetPreviewHitCells`), l'origine\n")
 		TEXT("e la mira (`SetPreviewAttack`). Il percorso e' quello del piano (`SetPreviewPath`): qui nessun movimento pianificato. Il cursore non e' di\n")
 		TEXT("questo ramo: lo scrive il controller a ogni fotogramma (`SetHoveredCell`). L'area colpita vive nel ramo del piano e la portata a tre stati\n")
 		TEXT("nel ramo della skill in hover: nel gioco non compaiono insieme, e qui non ci sono."));
@@ -128,7 +128,7 @@ void RTAreaBorderPlates::AddGameStateScenes(TArray<FRTPlateScene>& Scenes)
 		}
 	}
 	L.GameState = FString(
-		TEXT("Come ci si arriva nel gioco: un ventaglio (`SetPreviewReachableCells`, ramo del piano di `RTPlanningPreview::Refresh`) su una mappa che ha\n")
+		TEXT("Come ci si arriva nel gioco: un ventaglio (`SetPreviewMovementFan`, ramo del piano di `RTPlanningPreview::Refresh`) su una mappa che ha\n")
 		TEXT("coperture sul bordo (`URTHexCoverLibrary::AddCover`): l'attore posa un pannello per ogni copertura (`EdgeFeatures`). Il ventaglio qui e'\n")
 		TEXT("un disco di raggio 2 scelto dal banco, non il risultato del calcolo dei costi del gioco: i pannelli stanno su una parte dei suoi lati esterni."));
 	Scenes.Add(L);
@@ -141,7 +141,7 @@ void RTAreaBorderPlates::AddGameStateScenes(TArray<FRTPlateScene>& Scenes)
 	LNoWalls.Title = TEXT("la stessa tavola dei muri, senza i pannelli di bordo: il confronto per vedere quanto della riga i muri nascondono");
 	LNoWalls.Walls.Reset();
 	LNoWalls.GameState = FString(
-		TEXT("Come ci si arriva nel gioco: un ventaglio (`SetPreviewReachableCells`, ramo del piano di `RTPlanningPreview::Refresh`) su una mappa piatta,\n")
+		TEXT("Come ci si arriva nel gioco: un ventaglio (`SetPreviewMovementFan`, ramo del piano di `RTPlanningPreview::Refresh`) su una mappa piatta,\n")
 		TEXT("senza coperture sul bordo. E' il riferimento di L1: stesso ventaglio, stessa unita', nessun pannello."));
 	Scenes.Add(LNoWalls);
 }
@@ -153,19 +153,20 @@ void RTAreaBorderPlates::AddMovementBandScenes(TArray<FRTPlateScene>& Scenes)
 	// movimento, la corsa, due tratti in piu' alternati e l'anello oltre il residuo, una cella di spessore ciascuno. La domanda della tavola
 	// sono i confini: su quale delle due celle sta la riga fra due fasce, e se fra i due tratti tratteggiati ce n'e' una. Il cursore sta su
 	// una cella della corsa, in alto a destra nell'immagine; un'unita' neutra sta a cavallo del lato fra la cella (0,2) del movimento e la
-	// (-1,3) della corsa, in basso, dalla parte della camera obliqua. Sei fasce arrivano a distanza 6: la mappa ha raggio 7, e l'anello
-	// oltre il residuo ha ancora griglia fuori.
+	// (-1,3) della corsa, in basso, dalla parte della camera obliqua. Dal silenzioso all'anello oltre il residuo le fasce arrivano a
+	// distanza 6: la mappa ha raggio 7, e l'anello oltre il residuo ha ancora griglia fuori. Le aree leggono il raggio dalla scena
+	// (`PlateSceneBand`), che quindi si fissa per primo.
 	const FRTCellId Center(0, 0);
 	constexpr int32 BandsMapRadius = 7;
 	FRTPlateScene M1 = PlateNew(TEXT("M1"), TEXT("fasce"),
 		TEXT("le fasce del ventaglio: silenzioso, movimento e corsa annidati, due tratti in piu' tratteggiati, l'anello oltre il residuo; cursore su una cella della corsa"));
 	M1.MapRadius = BandsMapRadius;
-	M1.ReachableSilent = PlateDisk(Center, 1, /*bTwoLayers=*/ false, BandsMapRadius);
-	M1.Reachable = PlateBand(Center, 2, 2, /*bTwoLayers=*/ false, BandsMapRadius);
-	M1.ReachableRun = PlateBand(Center, 3, 3, /*bTwoLayers=*/ false, BandsMapRadius);
-	M1.ReachableChained = PlateBand(Center, 4, 4, /*bTwoLayers=*/ false, BandsMapRadius);
-	M1.ReachableChainedAlt = PlateBand(Center, 5, 5, /*bTwoLayers=*/ false, BandsMapRadius);
-	M1.OverBudget = PlateBand(Center, 6, 6, /*bTwoLayers=*/ false, BandsMapRadius);
+	M1.ReachableSilent = PlateSceneDisk(M1, Center, 1);
+	M1.Reachable = PlateSceneBand(M1, Center, 2, 2);
+	M1.ReachableRun = PlateSceneBand(M1, Center, 3, 3);
+	M1.ReachableChained = PlateSceneBand(M1, Center, 4, 4);
+	M1.ReachableChainedAlt = PlateSceneBand(M1, Center, 5, 5);
+	M1.OverBudget = PlateSceneBand(M1, Center, 6, 6);
 	M1.bHover = true;
 	M1.Hover = FRTCellId(3, -2);
 	M1.Units = { { Center, ERTPlateUnitKind::Friend },
@@ -193,7 +194,7 @@ void RTAreaBorderPlates::AddMovementBandScenes(TArray<FRTPlateScene>& Scenes)
 	FRTPlateScene M3 = PlateNew(TEXT("M3"), TEXT("sneak-dichiarato"),
 		TEXT("Sneak dichiarato: ogni cella pagata cade nella fascia del silenzioso, la sola area gialla"));
 	M3.MapRadius = BandsMapRadius;
-	M3.ReachableSilent = PlateDisk(Center, 2, /*bTwoLayers=*/ false, BandsMapRadius);
+	M3.ReachableSilent = PlateSceneDisk(M3, Center, 2);
 	M3.Units = { { Center, ERTPlateUnitKind::Friend } };
 	M3.GameState = FString(
 		TEXT("Come ci si arriva nel gioco: l'unita' ha dichiarato lo Sneak (`PlannedMovementProfileId`), e `RTMovementBands::BuildFan` mette ogni cella\n")
