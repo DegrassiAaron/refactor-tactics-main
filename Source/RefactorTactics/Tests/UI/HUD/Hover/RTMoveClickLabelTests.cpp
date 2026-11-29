@@ -3,8 +3,8 @@
 // `Sneak`.
 //
 // Qui niente mondo: gli ingressi si costruiscono a mano. Nomi di stato, durate e reazione si leggono dall'azione del catalogo e dal
-// glossario: un test che li scrivesse passerebbe anche col catalogo cambiato. I test che confrontano l'etichetta col piano dopo il click
-// vero, sul banco di Gadget, stanno in `RTMoveClickLabelBenchTests.cpp`.
+// glossario: un test che li scrivesse passerebbe anche col catalogo cambiato. Sul banco di Gadget, i test che confrontano l'etichetta col
+// piano dopo il click vero stanno in `RTMoveClickLabelBenchTests.cpp`, le guardie e il nemico nascosto in `RTMoveClickLabelGuardTests.cpp`.
 
 #include "Misc/AutomationTest.h"
 #include "Ability/RTMovementProfileLibrary.h"

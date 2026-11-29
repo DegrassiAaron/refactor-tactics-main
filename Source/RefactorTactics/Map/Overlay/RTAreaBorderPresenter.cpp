@@ -91,7 +91,7 @@ bool FRTAreaBorderPresenter::ClearSlot(const ERTAreaBorderSlot Slot)
 
 bool FRTAreaBorderPresenter::SetMovementFan(const FRTMovementFan& Fan)
 {
-	// Le sei richieste prima, la composizione dopo: lo slot di ogni fascia e il suo significato li dice la tabella, qui si posa.
+	// Prima la richiesta di ogni fascia, poi la composizione: lo slot e il significato li dice la tabella, qui si posa.
 	bool bChanged = false;
 	for (int32 Index = 0; Index < static_cast<int32>(ERTMoveBand::Count); ++Index)
 	{

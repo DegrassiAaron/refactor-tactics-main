@@ -38,10 +38,10 @@ public:
 	bool ClearSlot(ERTAreaBorderSlot Slot);
 
 	/**
-	 * Il ventaglio di movimento diviso per fasce (#4199): scrive i sei slot delle fasce, ciascuno con l'area delle celle della
-	 * fascia nel significato `RTAreaBorderSlots::MeaningForBand`, e ricompone UNA volta sola, e solo se almeno uno e' cambiato.
-	 * Sei `SetSlotArea` di seguito ricomporrebbero sei volte, e riscriverebbero la famiglia a ogni fascia. `true` se almeno uno slot
-	 * e' cambiato, come `SetSlot`: e' cio' che rende osservabile la guardia.
+	 * Il ventaglio di movimento diviso per fasce (#4199): scrive lo slot di ogni fascia (`RTAreaBorderSlots::SlotForBand`, dal
+	 * silenzioso a quella che il residuo non paga), con l'area delle celle della fascia nel significato `MeaningForBand`, e ricompone
+	 * UNA volta sola, e solo se almeno uno e' cambiato. Un `SetSlotArea` per fascia ricomporrebbe e riscriverebbe la famiglia a ogni
+	 * fascia. `true` se almeno uno slot e' cambiato, come `SetSlot`: e' cio' che rende osservabile la guardia.
 	 */
 	bool SetMovementFan(const FRTMovementFan& Fan);
 

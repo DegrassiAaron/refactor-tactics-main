@@ -19,8 +19,9 @@
 
 /**
  * Il banco dei test dell'anteprima del costo (#4155, HUD-AP.3) e del ventaglio diviso in fasce (#4199): un'arena piatta, il manager
- * del turno, un controller e Gadget al centro, selezionata. Lo usano `RTActionPointPreviewTests.cpp`, dove e' nato, e
- * `Tests/Player/Overlay/RTMovementFanPreviewTests.cpp`.
+ * del turno, un controller e Gadget al centro, selezionata. Lo usano `RTActionPointPreviewTests.cpp`, dove e' nato, i test del
+ * ventaglio in `Tests/Player/Overlay/` (`RTMovementFanPreviewTests.cpp`, `RTMovementFanStateTests.cpp`) e quelli dell'etichetta del
+ * click sul banco in `Tests/UI/HUD/Hover/` (`RTMoveClickLabelBenchTests.cpp`, `RTMoveClickLabelGuardTests.cpp`).
  *
  * Un namespace NOMINATO con funzioni `inline`, come `RTAreaBorderPlanningTest`: nella unity build due namespace anonimi con lo
  * stesso nome collidono, un'entita' sola no.
