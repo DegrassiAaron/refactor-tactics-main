@@ -1,5 +1,7 @@
 #include "Content/Materials/RTMaterialShaderCompile.h"
 
+#include "Async/TaskGraphInterfaces.h"
+#include "HAL/IConsoleManager.h"
 #include "HAL/PlatformProcess.h"
 #include "HAL/PlatformTime.h"
 #include "Interfaces/ITargetPlatform.h"
@@ -11,6 +13,7 @@
 #include "Misc/CoreMisc.h"
 #include "RHIShaderPlatform.h"
 #include "RHIStrings.h"
+#include "RenderCommandFence.h"
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
 
@@ -18,14 +21,131 @@ DEFINE_LOG_CATEGORY_STATIC(LogRTMaterialShaderCompile, Log, All);
 
 namespace
 {
-	/**
-	 * Il tetto oltre il quale la compilazione si dichiara non finita: una difesa dal worker di shader appeso, non un
-	 * tempo da aspettare. Un materiale a ricetta compila in pochi secondi (misurato, vedi il rapporto del Task 4b).
-	 */
-	constexpr double RTCompileCeilingSeconds = 300.0;
-
 	/** Ogni quanto si pompa la coda del gestore di compilazione mentre si aspetta: un sondaggio, non un'attesa a tempo. */
 	constexpr float RTCompilePollSeconds = 0.01f;
+
+	/**
+	 * La scadenza che il MOTORE mette all'attesa dei lavori falliti non scende sotto questo valore, qualunque tetto passi
+	 * il chiamante. Misurato (Task 4c): quell'attesa dura da 0,2 s fino a 11,6 s per UN lavoro fallito su una macchina carica.
+	 * Un tetto da test piccolo (un millisecondo) farebbe cadere il processo su una compilazione sana.
+	 */
+	constexpr double RTEngineHangFloorSeconds = 30.0;
+
+	/**
+	 * Dopo la rinuncia, o a compilazione finita, il rilascio ha comunque bisogno del render thread: gli si da' questo
+	 * tempo, indipendente dal tetto della compilazione (che puo' essere gia' scaduto).
+	 */
+	constexpr double RTReleaseGraceSeconds = 10.0;
+
+	/**
+	 * Porta una variabile di console a un valore per la durata dello scope, poi la rimette. Non fa niente se il motore non
+	 * l'ha. ⚠️ `Set(..., ECVF_SetByCode)` esplicito: `SetWithCurrentPriority` su una variabile "SetByConstructor" il motore
+	 * lo RIFIUTA (e lo scrive nel log) senza cambiare il valore, ed e' proprio il caso di queste. Dopo il ripristino il valore
+	 * e' quello di prima, la priorita' resta quella del codice.
+	 */
+	class FRTScopedConsoleInt
+	{
+	public:
+		FRTScopedConsoleInt(const TCHAR* Name, const int32 Value)
+			: Variable(IConsoleManager::Get().FindConsoleVariable(Name))
+		{
+			if (Variable != nullptr)
+			{
+				Previous = Variable->GetInt();
+				Variable->Set(Value, ECVF_SetByCode);
+			}
+		}
+
+		~FRTScopedConsoleInt()
+		{
+			if (Variable != nullptr)
+			{
+				Variable->Set(Previous, ECVF_SetByCode);
+			}
+		}
+
+		FRTScopedConsoleInt(const FRTScopedConsoleInt&) = delete;
+		FRTScopedConsoleInt& operator=(const FRTScopedConsoleInt&) = delete;
+
+	private:
+		IConsoleVariable* Variable = nullptr;
+		int32 Previous = 0;
+	};
+
+	/**
+	 * 🔑 La scadenza del motore sull'attesa che il sondaggio NON controlla.
+	 *
+	 * Quando un lavoro di shader fallisce (il controllo positivo, un materiale rotto) `ProcessAsyncResults` lo RIEMETTE per
+	 * scriverne le informazioni di debug (`HandlePotentialRetry`) e aspetta il risultato dentro la stessa chiamata, con
+	 * `BlockOnShaderMapCompletion`: un ciclo con `Sleep(0.01)` che non ha tetto, e dal quale il tetto di `Compile`, controllato
+	 * fra una chiamata e l'altra, non puo' scattare. Lo si e' misurato: ogni compilazione lenta del controllo positivo era UNA
+	 * chiamata a `ProcessAsyncResults` da 2,4 a 11,6 s, con i sondaggi prima e dopo da 10 ms.
+	 *
+	 * Non si evita con una variabile: misurato, con `r.DumpShaderDebugInfo=0` l'errore porta ancora il percorso del dump
+	 * («Shader debug info dumped to», 40 compilazioni su 40), cioe' la riemissione c'e' ancora; il codice la forza dal
+	 * compilatore D3D (`Output.bForceDumpDebugInfo`, `D3DShaderCompiler.cpp`) quando FXC fallisce. Ma quel ciclo ha una
+	 * scadenza sua, quella che il motore usa sulle macchine di build per non girare per giorni:
+	 * `r.ShaderCompiler.ShadermapCompilationTimeout` (default due ore) e `r.ShaderCompiler.CrashOnHungShaderMaps`. Scaduta,
+	 * scrive `Hung shadermap detected` con i lavori ancora in attesa e fa cadere il processo: un esito rumoroso e con il nome
+	 * del lavoro, invece del silenzio. Provato: con la scadenza forzata a zero, il controllo positivo cade al primo controllo
+	 * del ciclo con «Hung shadermap detected ... NumPendingJobs: 4».
+	 *
+	 * Vale solo per la durata di `Compile` e non scende sotto `RTEngineHangFloorSeconds`.
+	 */
+	class FRTEngineHangDeadline
+	{
+	public:
+		explicit FRTEngineHangDeadline(const double CapSeconds)
+			: Timeout(TEXT("r.ShaderCompiler.ShadermapCompilationTimeout"), FMath::CeilToInt(FMath::Max(CapSeconds, RTEngineHangFloorSeconds)))
+			, Crash(TEXT("r.ShaderCompiler.CrashOnHungShaderMaps"), 1)
+		{
+		}
+
+	private:
+		FRTScopedConsoleInt Timeout;
+		FRTScopedConsoleInt Crash;
+	};
+
+	/**
+	 * Vero se il render thread risponde a un fence entro la scadenza. `FlushRenderingCommands` aspetta senza tetto (il
+	 * timeout del render thread e' compilato fuori dall'Editor: `RenderingThread.cpp`, `#if !WITH_EDITOR`), quindi la si
+	 * chiama solo dopo che il render thread ha dimostrato di rispondere. `IsFenceComplete` non blocca.
+	 */
+	bool RTRenderThreadAnswersBefore(const double DeadlineSeconds)
+	{
+		FRenderCommandFence Fence;
+		Fence.BeginFence();
+		while (!Fence.IsFenceComplete())
+		{
+			if (FPlatformTime::Seconds() >= DeadlineSeconds)
+			{
+				return false;
+			}
+			// Come l'attesa del motore: i comandi del render thread possono lasciare lavoro al thread di gioco.
+			if (!FTaskGraphInterface::Get().IsThreadProcessingTasks(ENamedThreads::GameThread))
+			{
+				FTaskGraphInterface::Get().ProcessThreadUntilIdle(ENamedThreads::GameThread);
+			}
+			FPlatformProcess::SleepNoStats(RTCompilePollSeconds);
+		}
+		return true;
+	}
+
+	FString RTReleaseTimeoutMessage()
+	{
+		return FString::Printf(TEXT("il render thread non ha risposto entro %g secondi mentre si rilasciava la risorsa"), RTReleaseGraceSeconds);
+	}
+
+	/** Che cosa aspetta una risorsa che non ha finito: per l'errore della scadenza, che dice cosa stava aspettando. */
+	FString RTDescribeWait(const FMaterialResource& Resource)
+	{
+		if (Resource.IsCachingShaders())
+		{
+			return TEXT("la traduzione del grafo o la cache dei dati di piattaforma");
+		}
+		return FString::Printf(TEXT("i lavori di shader nel gestore: %d in attesa di un worker, %d in tutto"),
+			GShaderCompilingManager->GetNumPendingJobs(), GShaderCompilingManager->GetNumOutstandingJobs());
+	}
 
 	/** Il target platform di Windows come lo usa il cook di un pacchetto Windows (non l'Editor che ci sta girando). */
 	ITargetPlatform* FindRTWindowsTargetPlatform()
@@ -75,11 +195,12 @@ TArray<EShaderPlatform> RTMaterialShaderCompile::PlatformsToProve()
 	return Platforms;
 }
 
-bool RTMaterialShaderCompile::Compile(UMaterial& Material, EShaderPlatform Platform, TArray<FString>& OutErrors, FReport* OutReport)
+bool RTMaterialShaderCompile::Compile(UMaterial& Material, EShaderPlatform Platform, TArray<FString>& OutErrors, FReport* OutReport, const double TimeoutSeconds)
 {
 	OutErrors.Reset();
 	FReport Report;
 	const double StartTime = FPlatformTime::Seconds();
+	const double Deadline = StartTime + TimeoutSeconds;
 
 	const auto Finish = [&](const bool bCompiled)
 	{
@@ -110,6 +231,13 @@ bool RTMaterialShaderCompile::Compile(UMaterial& Material, EShaderPlatform Platf
 		return Fail(TEXT("la compilazione degli shader e' spenta in questo processo (-NoShaderCompile?)"));
 	}
 
+	// Un'unica riga all'inizio: se un giorno il processo si appende DENTRO una chiamata del motore che il tetto non controlla,
+	// il log si ferma qui, senza la riga di riepilogo in fondo, ed e' cosi' che lo si riconosce.
+	UE_LOG(LogRTMaterialShaderCompile, Log, TEXT("%s per %s: avvio, tetto %g s"), *Material.GetName(), *LexToString(Platform), TimeoutSeconds);
+
+	// La scadenza del motore sulle attese che questa funzione non puo' controllare (vedi la classe): per tutta la durata.
+	const FRTEngineHangDeadline EngineHangDeadline(TimeoutSeconds);
+
 	// Una risorsa nostra, come quelle che il cook alloca per il materiale: l'unico modo di leggerne gli errori, perche'
 	// quelle del cook (`CachedMaterialResourcesForCooking`) sono protette. Qualita' di default, come il cook quando il
 	// materiale non ha un'uscita per qualita'.
@@ -118,17 +246,34 @@ bool RTMaterialShaderCompile::Compile(UMaterial& Material, EShaderPlatform Platf
 	FMaterialResource& Resource = *Owned[0];
 	Resource.SetMaterial(&Material, nullptr, Platform);
 
-	// ⚠️ Si rilascia dopo aver svuotato la coda del render thread: i suoi comandi tengono un puntatore alla risorsa.
-	const auto Release = [&Owned]()
+	// ⚠️ Si rilascia dopo aver svuotato la coda del render thread: i suoi comandi tengono un puntatore alla risorsa. Vero se
+	// il render thread ha risposto entro la grazia. Se non risponde, la risorsa si LASCIA VIVA (una perdita voluta): cancellare
+	// cio' che il render thread puo' ancora toccare e' peggio, e `FlushRenderingCommands` aspetterebbe senza tetto.
+	const auto Release = [&Owned]() -> bool
 	{
+		const double ReleaseDeadline = FPlatformTime::Seconds() + RTReleaseGraceSeconds;
+		if (!RTRenderThreadAnswersBefore(ReleaseDeadline))
+		{
+			new TArray<TRefCountPtr<FMaterialResource>>(MoveTemp(Owned));
+			return false;
+		}
 		FlushRenderingCommands();
 		FMaterial::DeferredDeleteArray(Owned);
+		if (!RTRenderThreadAnswersBefore(ReleaseDeadline))
+		{
+			return false;
+		}
 		FlushRenderingCommands();
+		return true;
 	};
 
 	// `Background` come il cook (`CacheResourceShadersForCooking`): parte la traduzione del grafo e i lavori di shader
-	// vanno ai worker. Falso solo se la TRADUZIONE e' fallita; gli errori del compilatore arrivano dopo.
-	const bool bTranslated = Resource.CacheShaders(EMaterialShaderPrecompileMode::Background, TargetPlatform);
+	// vanno ai worker. ASINCRONO: `CacheShaders` e' `BeginCacheShaders` + `FinishCacheShaders`, e la seconda meta' aspetta
+	// senza tetto la cache dei dati di piattaforma. Qui si comincia soltanto; la seconda meta' la fa `IsCompilationFinished`
+	// dentro il sondaggio, come fa il cook (`UMaterial::IsCachedCookedPlatformDataLoaded`), e solo quando e' pronta.
+	// `bTranslated` e' falso solo se la TRADUZIONE e' fallita; gli errori del compilatore arrivano dopo.
+	bool bTranslated = false;
+	Resource.BeginCacheShaders(EMaterialShaderPrecompileMode::Background, TargetPlatform, [&bTranslated](const bool bSuccess) { bTranslated = bSuccess; });
 
 	bool bFinished = false;
 	while (true)
@@ -139,7 +284,7 @@ bool RTMaterialShaderCompile::Compile(UMaterial& Material, EShaderPlatform Platf
 			bFinished = true;
 			break;
 		}
-		if (FPlatformTime::Seconds() - StartTime > RTCompileCeilingSeconds)
+		if (FPlatformTime::Seconds() >= Deadline)
 		{
 			break;
 		}
@@ -147,9 +292,19 @@ bool RTMaterialShaderCompile::Compile(UMaterial& Material, EShaderPlatform Platf
 	}
 	if (!bFinished)
 	{
+		// Annulla e rilascia: i lavori ancora in coda escono dal gestore, quelli gia' in mano a un worker finiscono e il loro
+		// risultato viene buttato (la mappa non e' piu' in compilazione). Poi risponde falso con un errore leggibile.
+		Report.bTimedOut = true;
+		const FString Waiting = RTDescribeWait(Resource);
 		Resource.CancelCompilation();
-		Release();
-		return Fail(FString::Printf(TEXT("la compilazione non e' finita entro %.0f secondi: annullata"), RTCompileCeilingSeconds));
+		const bool bReleased = Release();
+		FString Message = FString::Printf(TEXT("la compilazione non ha finito entro %g secondi (stava aspettando: %s): annullata"), TimeoutSeconds, *Waiting);
+		if (!bReleased)
+		{
+			Message += TEXT("; ") + RTReleaseTimeoutMessage();
+		}
+		UE_LOG(LogRTMaterialShaderCompile, Display, TEXT("%s per %s: %s"), *Material.GetName(), *LexToString(Platform), *Message);
+		return Fail(Message);
 	}
 
 	OutErrors = Resource.GetCompileErrors();
@@ -166,7 +321,10 @@ bool RTMaterialShaderCompile::Compile(UMaterial& Material, EShaderPlatform Platf
 	// Materials == 0 && (IsMaterialMapDDCEnabled() || bRequiredComplete))`): misurato, una mappa completa e senza errori
 	// li ha entrambi falsi. Una compilazione fallita non lascia dubbi: errori e nessuna mappa.
 	const bool bCompleteMap = ShaderMap != nullptr && Resource.IsGameThreadShaderMapComplete();
-	Release();
+	if (!Release())
+	{
+		OutErrors.Add(RTReleaseTimeoutMessage());
+	}
 
 	// Un esito senza errori ne' mappa non e' un esito verde: il test non deve poter confondere "non ha compilato" con "ha compilato".
 	if (OutErrors.IsEmpty() && !bCompleteMap)

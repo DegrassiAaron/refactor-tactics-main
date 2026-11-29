@@ -13,12 +13,18 @@
 // primi due e dia errori, e che un errore nomini l'identificatore sbagliato: e' il compilatore che ha parlato, non un
 // puntatore nullo o un caricamento fallito.
 //
+// ⏱ **E la scadenza.** Una compilazione appesa non e' rossa, e' muta: `Compile` ha sempre un tetto di orologio. Il quarto test,
+// `CompileGivesUpAfterItsCap`, esercita il ramo che scade: tetto minuscolo su un codice mai compilato, rinuncia leggibile, e la
+// stessa copia che compila subito dopo.
+//
 // ⚠️ **Che cosa NON provano.** Che il bordo si disegni come voluto a schermo (resta della tavola), e le piattaforme di
 // shader che non sono nell'insieme (mobile, Vulkan, Linux, Mac). Il controllo positivo gira su una piattaforma sola.
 
 #include "Misc/AutomationTest.h"
 
+#include "HAL/IConsoleManager.h"
 #include "Materials/Material.h"
+#include "Misc/Guid.h"
 #include "RHIShaderPlatform.h"
 #include "RHIStrings.h"
 #include "UObject/Package.h"
@@ -197,6 +203,125 @@ bool FRTHexAreaBorderShaderBrokenTest::RunTest(const FString&)
 	// Il motivo giusto: un errore del compilatore sulla NOSTRA riga, non un puntatore nullo o un caricamento fallito.
 	TestTrue(TEXT("e un errore nomina l'identificatore rotto: ha parlato il compilatore, sulla riga che abbiamo rotto"),
 		Outcome.Errors.ContainsByPredicate([&Marker](const FString& Error) { return Error.Contains(Marker); }));
+	return true;
+}
+
+/**
+ * 🔴 **Il ramo della scadenza ha il suo test.** Un tetto che non e' mai scattato non e' un tetto: e' una speranza. Qui `Compile`
+ * riceve un tetto di un millisecondo su un materiale che nessun lavoro di shader gia' compilato puo' rispondere, e deve
+ * rinunciare: falso, UN errore che dice «non ha finito entro N secondi» e che cosa stava aspettando, compilazione annullata
+ * e risorsa rilasciata. Poi la stessa copia, con il tetto di default, deve compilare: la rinuncia non lascia stato sporco
+ * nel gestore dei lavori.
+ *
+ * 🔑 **Il "sale".** Una costante diversa a ogni giro nel codice del nodo: la sorgente HLSL preprocessata cambia, quindi la chiave
+ * della cache dei lavori (l'intero input del lavoro) non e' mai stata vista e nessuna risposta puo' arrivare dalla cache. Senza,
+ * un lavoro gia' compilato risponderebbe subito e la compilazione finirebbe prima del primo controllo del tetto.
+ *
+ * ⚠️ Un commento col GUID NON basta: misurato, il preprocessore lo toglie prima della chiave e `Compile` ha risposto vero in
+ * 0,05 s, dalla cache, col tetto di un millisecondo. La costante sta nell'inizializzatore di `Alpha`, moltiplicata per zero:
+ * il valore del materiale non cambia.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHexAreaBorderShaderGivesUpTest,
+	"RefactorTactics.HexAreaBorder.CompileGivesUpAfterItsCap",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FRTHexAreaBorderShaderGivesUpTest::RunTest(const FString&)
+{
+	const TArray<EShaderPlatform> Platforms = HascPlatforms(*this);
+	if (!TestTrue(TEXT("l'insieme delle piattaforme non e' vuoto"), Platforms.Num() > 0))
+	{
+		return false;
+	}
+	const EShaderPlatform Platform = Platforms[0];
+
+	const FString GoodCode = RTHexAreaBorderMaterial::CustomCode();
+	const FString SaltAnchor = TEXT("float Alpha = 0.0;");
+	if (!TestTrue(TEXT("il codice della ricetta ha l'ancora dove si inserisce il sale"), GoodCode.Contains(SaltAnchor, ESearchCase::CaseSensitive)))
+	{
+		return false;
+	}
+	// Un numero nuovo a ogni giro, per zero: `Alpha` parte da 0 come prima, ma la sorgente HLSL non e' mai stata compilata.
+	const FString SaltedCode = GoodCode.Replace(*SaltAnchor, *FString::Printf(TEXT("float Alpha = 0.0 * %u.0;"), FGuid::NewGuid().A), ESearchCase::CaseSensitive);
+	if (!TestTrue(TEXT("il codice salato differisce da quello della ricetta"), SaltedCode != GoodCode))
+	{
+		return false;
+	}
+	// 🔑 Tenuto vivo per la durata del test: la stessa copia si compila due volte.
+	TStrongObjectPtr<UMaterial> Material(NewObject<UMaterial>(GetTransientPackage(), NAME_None, RF_Transient));
+	if (!TestTrue(TEXT("la ricetta costruisce il grafo con il codice salato"), RTHexAreaBorderMaterial::BuildGraph(Material.Get(), /*bFront=*/ false, SaltedCode)))
+	{
+		return false;
+	}
+
+	// Le due variabili del motore che `Compile` porta con se' mentre compila (la scadenza del motore sull'attesa dei lavori
+	// falliti): al ritorno devono avere il valore di prima, qualunque strada abbia preso.
+	IConsoleVariable* EngineTimeout = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ShaderCompiler.ShadermapCompilationTimeout"));
+	IConsoleVariable* EngineCrash = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ShaderCompiler.CrashOnHungShaderMaps"));
+	if (!TestNotNull(TEXT("il motore ha la variabile della scadenza sulle mappe di shader"), EngineTimeout)
+		|| !TestNotNull(TEXT("il motore ha la variabile che fa cadere il processo su una mappa appesa"), EngineCrash))
+	{
+		return false;
+	}
+	const int32 EngineTimeoutBefore = EngineTimeout->GetInt();
+	const int32 EngineCrashBefore = EngineCrash->GetInt();
+
+	// Si guardano le due variabili MENTRE `Compile` gira: il motore avvisa a ogni cambio. Il valore piu' basso della scadenza
+	// che `Compile` ha impostato, e se ha acceso la caduta del processo.
+	int32 EngineTimeoutLowestSet = MAX_int32;
+	bool bEngineCrashWasSwitchedOn = false;
+	const FDelegateHandle TimeoutWatch = EngineTimeout->OnChangedDelegate().AddLambda([&EngineTimeoutLowestSet, EngineTimeoutBefore](IConsoleVariable* Variable)
+	{
+		if (Variable->GetInt() != EngineTimeoutBefore)
+		{
+			EngineTimeoutLowestSet = FMath::Min(EngineTimeoutLowestSet, Variable->GetInt());
+		}
+	});
+	const FDelegateHandle CrashWatch = EngineCrash->OnChangedDelegate().AddLambda([&bEngineCrashWasSwitchedOn](IConsoleVariable* Variable)
+	{
+		bEngineCrashWasSwitchedOn |= Variable->GetInt() == 1;
+	});
+
+	// 1. Il tetto minuscolo: un millisecondo non basta a nessun lavoro di shader.
+	constexpr double TinyCapSeconds = 0.001;
+	TArray<FString> GiveUpErrors;
+	RTMaterialShaderCompile::FReport GiveUpReport;
+	const bool bGaveUpCompiled = RTMaterialShaderCompile::Compile(*Material, Platform, GiveUpErrors, &GiveUpReport, TinyCapSeconds);
+	EngineTimeout->OnChangedDelegate().Remove(TimeoutWatch);
+	EngineCrash->OnChangedDelegate().Remove(CrashWatch);
+	AddInfo(FString::Printf(TEXT("tetto di %g s su %s: %s, %.2f s, %d errori: %s"), TinyCapSeconds, *LexToString(Platform),
+		bGaveUpCompiled ? TEXT("compilato") : TEXT("NON compilato"), GiveUpReport.Seconds, GiveUpErrors.Num(),
+		GiveUpErrors.IsEmpty() ? TEXT("nessuno") : *GiveUpErrors[0]));
+	TestFalse(TEXT("con un tetto di un millisecondo Compile rinuncia e risponde falso"), bGaveUpCompiled);
+	TestTrue(TEXT("il rapporto dice che la scadenza e' scattata"), GiveUpReport.bTimedOut);
+	TestEqual(TEXT("e porta un solo errore: la scadenza"), GiveUpErrors.Num(), 1);
+	const FString GiveUpMessage = GiveUpErrors.IsEmpty() ? FString() : GiveUpErrors[0];
+	TestTrue(TEXT("l'errore dice «non ha finito entro»"), GiveUpMessage.Contains(TEXT("non ha finito entro")));
+	TestTrue(TEXT("e nomina il tetto, in secondi"), GiveUpMessage.Contains(TEXT("0.001 secondi")));
+	TestTrue(TEXT("e dice che cosa stava aspettando"), GiveUpMessage.Contains(TEXT("stava aspettando")));
+	TestEqual(TEXT("la mappa di shader di una compilazione annullata e' vuota"), GiveUpReport.NumShaders, 0u);
+	// La scadenza del motore c'era mentre compilava, e non e' scesa sotto il pavimento nemmeno con un tetto di un millisecondo:
+	// su una compilazione sana, un lavoro fallito che aspetta 11 s non deve far cadere il processo.
+	TestTrue(TEXT("mentre compilava, Compile ha messo la scadenza del motore a non meno di 30 secondi"),
+		EngineTimeoutLowestSet != MAX_int32 && EngineTimeoutLowestSet >= 30);
+	TestTrue(TEXT("e ha acceso la caduta del processo sulle mappe appese"), bEngineCrashWasSwitchedOn);
+	TestEqual(TEXT("la scadenza del motore e' tornata al valore di prima"), EngineTimeout->GetInt(), EngineTimeoutBefore);
+	TestEqual(TEXT("e cosi' la variabile che lo fa cadere"), EngineCrash->GetInt(), EngineCrashBefore);
+
+	// 2. La rinuncia non lascia stato sporco: la stessa copia, col tetto di default, compila.
+	TArray<FString> AfterErrors;
+	RTMaterialShaderCompile::FReport AfterReport;
+	const bool bAfterCompiled = RTMaterialShaderCompile::Compile(*Material, Platform, AfterErrors, &AfterReport);
+	AddInfo(FString::Printf(TEXT("dopo la rinuncia, tetto di default (%g s): %s, %u shader, %.2f s, %d errori"), RTMaterialShaderCompile::DefaultTimeoutSeconds,
+		bAfterCompiled ? TEXT("compilato") : TEXT("NON compilato"), AfterReport.NumShaders, AfterReport.Seconds, AfterErrors.Num()));
+	for (const FString& Error : AfterErrors)
+	{
+		AddError(FString::Printf(TEXT("dopo la rinuncia: errore: %s"), *Error));
+	}
+	TestTrue(TEXT("dopo la rinuncia, una compilazione normale dello stesso materiale riesce"), bAfterCompiled);
+	TestFalse(TEXT("senza scadenza"), AfterReport.bTimedOut);
+	TestTrue(TEXT("con una mappa di shader"), AfterReport.NumShaders > 0);
+	TestEqual(TEXT("la scadenza del motore e' tornata al valore di prima anche dopo una compilazione normale"), EngineTimeout->GetInt(), EngineTimeoutBefore);
+	TestEqual(TEXT("e la variabile che lo fa cadere"), EngineCrash->GetInt(), EngineCrashBefore);
 	return true;
 }
 
