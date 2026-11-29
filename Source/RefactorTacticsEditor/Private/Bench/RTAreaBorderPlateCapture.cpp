@@ -2,7 +2,6 @@
 
 #include "Bench/RTAreaBorderPlateCamera.h"
 #include "Bench/RTAreaBorderPlateImage.h"
-#include "Bench/RTAreaBorderPlateMesh.h"
 #include "Bench/RTAreaBorderPlateReport.h"
 #include "Bench/RTAreaBorderPlates.h"
 
@@ -24,7 +23,6 @@
 #include "HAL/PlatformTime.h"
 #include "Map/Actor/RTHexMapActor.h"
 #include "Map/Actor/RTMapVisuals.h"
-#include "Map/Overlay/RTAreaBorderComponent.h"
 #include "Map/RTHexLibrary.h"
 #include "Map/RTHexMapAsset.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -314,23 +312,6 @@ bool FRTAreaBorderPlateCapture::CaptureView(const FString& Path, const float Pit
 	return true;
 }
 
-void FRTAreaBorderPlateCapture::ApplyMeshOverrides(const FRTPlateScene& Scene)
-{
-	URTAreaBorderComponent* Behind = Board->GetAreaBorderFamily(/*bFront=*/ false);
-	URTAreaBorderComponent* Front = Board->GetAreaBorderFamily(/*bFront=*/ true);
-	if (Scene.bProbeEnginePlane)
-	{
-		// Il piano del motore guarda in su: stesso materiale e stessi dati per istanza, mesh diversa.
-		Behind->SetStaticMesh(PlaneMesh.Get());
-	}
-	else if (Options.bPlaneFacingUp)
-	{
-		UStaticMesh* FacingUp = RTAreaBorderPlateMesh::FacingUp();
-		Behind->SetStaticMesh(FacingUp);
-		Front->SetStaticMesh(FacingUp);
-	}
-}
-
 bool FRTAreaBorderPlateCapture::RenderScene(const FRTPlateScene& Scene, TArray<FString>& OutFiles, FString& OutError)
 {
 	if (!bStarted)
@@ -368,7 +349,6 @@ bool FRTAreaBorderPlateCapture::RenderScene(const FRTPlateScene& Scene, TArray<F
 	RTAreaBorderPlates::Apply(*Board, Scene);
 	// Le linee (percorso, mira, tiro interrotto) l'attore le emette nel suo Tick: qui il mondo non ha un game loop.
 	static_cast<AActor*>(Board)->Tick(0.f);
-	ApplyMeshOverrides(Scene);
 	SettleRendering(*Scene.Id);
 
 	// Il controllo del banco su se' stesso: una board senza un solo proxy di rendering da' immagini nere, e nere vuol dire "il banco
@@ -411,9 +391,7 @@ bool FRTAreaBorderPlateCapture::RenderScene(const FRTPlateScene& Scene, TArray<F
 	Text += TEXT("\nDiagnostica del banco (che cosa la board aveva al momento dello scatto):\n");
 	Text += RTAreaBorderPlateReport::Materials(*Board);
 	Text += RTAreaBorderPlateReport::Families(*Board);
-	Text += FString::Printf(TEXT("  - piano delle aree: %s\n"),
-		Scene.bProbeEnginePlane ? TEXT("quello del motore (prova)")
-			: (Options.bPlaneFacingUp ? TEXT("quello del BANCO, a triangoli girati (-PlaneFacingUp): NON e' il gioco") : TEXT("quello del gioco, com'e'")));
+	Text += TEXT("  - piano delle aree: quello del gioco, com'e'\n");
 	Text += TEXT("  - immagini:\n") + Diagnostics;
 	Text += FString::Printf(TEXT("  - risoluzione %dx%d, cattura a %dx, angolo di campo %.0f gradi, aspetto %s\n"), Options.Width, Options.Height,
 		Options.SuperSample, Options.FovDegrees,

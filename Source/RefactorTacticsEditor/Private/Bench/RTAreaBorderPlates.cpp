@@ -224,28 +224,13 @@ TArray<FRTPlateScene> RTAreaBorderPlates::MakeScenes()
 	Scenes.Add(I);
 
 	// --- Z: il controllo positivo delle famiglie ---------------------------------------------------------------------
-	// Tre istanze posate a mano, senza presentatore ne' composizione, nelle due famiglie. `Z` e' la mesh delle aree com'e'; `Z2` la stessa
-	// prova sul piano del motore (rivolto in su), `Z3` sulla mesh delle aree con le istanze specchiate: separano la mesh dal resto.
+	// Tre istanze posate a mano, senza presentatore ne' composizione, nelle due famiglie, sulla mesh delle aree com'e'. Se queste si vedono
+	// e le aree no, il difetto sta a monte (presentatore o composizione); se non si vedono, la famiglia (mesh, materiale, dati) non disegna.
 	FRTPlateScene Z = PlateNew(TEXT("Z"), TEXT("prova-famiglie"),
 		TEXT("controllo positivo: tre istanze posate a mano nelle due famiglie, senza il presentatore ne' la composizione"));
 	Z.bProbeFamilies = true;
 	Z.Units = { { FRTCellId(2, 0), ERTPlateUnitKind::Friend } };
 	Scenes.Add(Z);
-
-	FRTPlateScene Z2 = Z;
-	Z2.Id = TEXT("Z2");
-	Z2.Slug = TEXT("prova-famiglie-piano-motore");
-	Z2.Title = TEXT("controllo positivo: come Z, ma la famiglia dietro usa il piano del motore (rivolto in su) con il materiale dei lati. Le UV del piano del motore "
-		"vanno da 0 a 1, quindi la forma e' sbagliata: serve solo a dire se materiale e dati disegnano");
-	Z2.bProbeEnginePlane = true;
-	Scenes.Add(Z2);
-
-	FRTPlateScene Z3 = Z;
-	Z3.Id = TEXT("Z3");
-	Z3.Slug = TEXT("prova-famiglie-specchiate");
-	Z3.Title = TEXT("controllo positivo: come Z, ma le istanze si posano con la scala Y negativa (specchia il piano e ne inverte il verso: con sei lati accesi la forma resta la stessa)");
-	Z3.bProbeMirroredPose = true;
-	Scenes.Add(Z3);
 
 	return Scenes;
 }
@@ -326,15 +311,9 @@ void RTAreaBorderPlates::Apply(ARTHexMapActor& Board, const FRTPlateScene& Scene
 	if (Scene.bProbeFamilies)
 	{
 		// Tre istanze a mano: lati luminosi (rosso, dietro), lati sottili (verde, dietro), tutti e due (blu, davanti, su una unita').
-		const bool bFlip = Scene.bProbeMirroredPose;
-		const auto Pose = [&Board, bFlip](const FRTCellId& Cell, const ERTAreaBorderLayer Layer, FTransform& Out)
+		const auto Pose = [&Board](const FRTCellId& Cell, const ERTAreaBorderLayer Layer, FTransform& Out)
 		{
-			const bool bOk = Board.PoseAreaBorderCell(Cell, Layer, Out);
-			if (bOk && bFlip)
-			{
-				Out.SetScale3D(FVector(Out.GetScale3D().X, -Out.GetScale3D().Y, Out.GetScale3D().Z));
-			}
-			return bOk;
+			return Board.PoseAreaBorderCell(Cell, Layer, Out);
 		};
 		const auto Make = [](const FRTCellId& Cell, const FLinearColor& Color, const uint8 Glow, const uint8 Thin, const bool bFront)
 		{

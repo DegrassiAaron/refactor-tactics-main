@@ -43,13 +43,6 @@ struct FRTPlateCaptureOptions
 	 */
 	bool bGameLook = false;
 
-	/**
-	 * Vero: le due famiglie delle aree usano il piano del banco (`RTAreaBorderPlateMesh`, stesse posizioni e UV, triangoli girati) invece
-	 * di quello del gioco. NON e' il gioco: serve a vedere il disegno com'e' pensato, perche' il piano del gioco, guardato dall'alto,
-	 * non si disegna. Falso (default): il piano del gioco com'e'.
-	 */
-	bool bPlaneFacingUp = false;
-
 	/** L'angolo di campo orizzontale, uguale per tutte le tavole. */
 	float FovDegrees = 40.f;
 };
@@ -85,9 +78,6 @@ private:
 
 	void SpawnUnits(const FRTPlateScene& Scene);
 	AActor* SpawnCylinder(const FVector& BaseCenter, const FLinearColor& Color);
-
-	/** Le sostituzioni di mesh del banco (`-PlaneFacingUp`, la prova sul piano del motore), dopo che la board e' costruita. */
-	void ApplyMeshOverrides(const FRTPlateScene& Scene);
 
 	UMaterialInstanceDynamic* MakeColorMaterial(const FLinearColor& Color, bool bUnlit = false);
 

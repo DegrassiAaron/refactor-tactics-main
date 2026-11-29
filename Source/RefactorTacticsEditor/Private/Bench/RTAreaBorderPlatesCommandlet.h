@@ -18,8 +18,7 @@
  *         -unattended -nopause -nosplash -NoSound -abslog=<log nello scratchpad della sessione>
  *
  * Opzioni: `-Scenes=A,C1` per scattare solo alcune tavole; `-GameLook` per l'immagine finita del motore (tonemapper e bagliore)
- * invece del colore della scena tale e quale; `-SuperSample=N` (default 2); `-PlaneFacingUp` per sostituire il piano delle aree del gioco con
- * una copia del banco a triangoli girati (NON e' il gioco: serve a vedere il disegno com'e' pensato).
+ * invece del colore della scena tale e quale; `-SuperSample=N` (default 2).
  *
  * Codici di uscita: 0 tutte le tavole scritte; 1 una tavola e' fallita; 2 il banco non puo' partire (niente `-Out`, niente RHI vero).
  */

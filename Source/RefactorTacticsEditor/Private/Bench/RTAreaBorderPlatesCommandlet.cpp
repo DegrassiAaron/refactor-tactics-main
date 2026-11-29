@@ -53,7 +53,6 @@ int32 URTAreaBorderPlatesCommandlet::Main(const FString& Params)
 	}
 	FPaths::NormalizeDirectoryName(Options.OutDir);
 	Options.bGameLook = FParse::Param(*Params, TEXT("GameLook"));
-	Options.bPlaneFacingUp = FParse::Param(*Params, TEXT("PlaneFacingUp"));
 	FParse::Value(*Params, TEXT("SuperSample="), Options.SuperSample);
 	Options.SuperSample = FMath::Clamp(Options.SuperSample, 1, 4);
 

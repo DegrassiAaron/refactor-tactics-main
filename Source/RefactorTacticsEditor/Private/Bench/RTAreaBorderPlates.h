@@ -103,12 +103,6 @@ struct FRTPlateScene
 	 */
 	bool bProbeFamilies = false;
 
-	/** Nella prova: la famiglia dietro usa il piano del motore (`/Engine/BasicShapes/Plane`, rivolto in su) invece della mesh delle aree. */
-	bool bProbeEnginePlane = false;
-
-	/** Nella prova: le istanze si posano con la scala Y negativa: specchia il piano e ne inverte il verso (con i sei lati accesi la forma resta la stessa). */
-	bool bProbeMirroredPose = false;
-
 	/** `ApplyKnowledgeVeil`: la squadra vede `Visible`, ricorda `Explored`. */
 	bool bVeil = false;
 	TArray<FRTCellId> Visible;
