@@ -132,7 +132,7 @@ Sui lati senza pannello la vista obliqua non dà 100%: i lati est e ovest in bas
 - Gli stati di C1, C2, J e K sono **composti leggendo il codice**, non osservati in partita: in particolare che l'azione resti armata dopo il click sul bersaglio (`RTPlayerController.cpp`, `bPrincipaleNelPiano`) e che il cursore sulla barra lasci la mappa senza cursore (la fascia bassa dell'HUD).
 - **Packaged**: `NOT RUN`.
 
-**La voce `PIE-MAP-AREE-BORDO` resta ⏳, in attesa del giudizio dell'autore.** Questa nota non cambia lo stato di nessuna voce.
+**La voce `PIE-MAP-AREE-BORDO` resta ⏳, in attesa di una seduta in partita.** Questa nota non cambia lo stato di nessuna voce; il giudizio dell'autore sulle tavole è più sotto.
 
 ## La storia, in tre righe
 
@@ -140,9 +140,19 @@ Sui lati senza pannello la vista obliqua non dà 100%: i lati est e ovest in bas
 2. La correzione è nel commit `d9d1ccfc9` («il piano delle aree guarda in su, e la famiglia davanti si disegna dopo»).
 3. Il banco ora **fa fallire la tavola se un'area non si vede**. Provato il 2026-11-29 rimettendo in locale la mesh di prima (poi tolta): ogni tavola con aree fallisce, nominando l'area e l'immagine, e `G`, che non ne ha, passa.
 
+## Il giudizio dell'autore sulle tavole (2026-11-29)
+
+Il 2026-11-29, a fetta unita, l'assistente ha scritto all'autore: "Tu guardi le tavole della fetta 1. [...] Le tre che pesano sulla fetta 2 sono i muri (`L1`, `L2`), la mira (`J`) e l'origine dell'attacco (`C1`, `C2`)." E in chiusura: "Se le tavole ti vanno bene, o mi dici che cosa cambiare, basta un «via fetta 2» e parto dal piano." **Risposta dell'autore, alla lettera: "vanno bnene".**
+
+Che cosa copre, e che cosa no:
+
+- **Copre le tavole di questa nota**, e con loro le scelte 1–9 dell'elenco qui sotto, così come le tavole le mostrano. Restano come sono.
+- **Non è la PIE.** Il giudizio riguarda immagini di un banco senza finestra. La voce `PIE-MAP-AREE-BORDO` resta ⏳ finché non c'è una seduta in partita, e la sua domanda non ha ancora una risposta data guardando il gioco.
+- **La scelta 10 (i pannelli di bordo) è un limite, non una resa da approvare.** Nello stesso messaggio l'assistente ha proposto di correggerlo nella fetta 2 dell'epic [#4191](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4191). La revisione del piano di quella fetta ha poi trovato che il rimedio pensato poteva rivelare un pannello mai visto e disegnare la riga sopra le unità: il limite ha una issue sua, [#4200](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4200), con i due rimedi considerati.
+
 ## Le scelte prese in esecuzione che aspettano il giudizio dell'autore
 
-Sono letture dell'assistente, non decisioni dell'autore. Per ciascuna, la tavola in cui si vede.
+Sono letture dell'assistente. Il titolo è quello di quando la nota è stata scritta: il 2026-11-29 l'autore ha giudicato le tavole (sezione qui sopra), e la partita non le ha ancora viste. Per ciascuna, la tavola in cui si vede.
 
 1. **L'origine dell'attacco è un esagono a sei lati luminosi, disegnato attraverso le unità**: il suo alone copre la base dell'unità che ci sta sopra. Tavole C1, C2 e J, vista obliqua.
 2. **Il cursore e l'origine differiscono per forma, non per tono.** Il cursore è un bordo di cella sottile e bianco (`#FFFFFF`); l'origine è un esagono a sei lati luminosi, con alone, lavanda quasi bianco (`#DCDCFF`): due colori vicini, due forme diverse (bordo sottile contro esagono con alone). **Se si distinguono lo giudica l'autore.** Tavole C1, C2 e J, dove stanno su celle vicine o a poca distanza.
