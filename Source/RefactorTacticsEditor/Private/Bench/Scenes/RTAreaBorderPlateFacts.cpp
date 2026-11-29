@@ -5,6 +5,7 @@
 #include "Map/Actor/RTHexMapActor.h"
 #include "Map/Actor/RTOverlayPalette.h"
 #include "Map/Overlay/RTAreaBorderComponent.h"
+#include "Map/Overlay/RTAreaBorderSlots.h"
 #include "Map/RTHexLibrary.h"
 #include "Map/RTHexMapAsset.h"
 #include "Perception/RTEnemyArcLibrary.h"
@@ -152,7 +153,8 @@ FRTPlateBoardFacts RTAreaBorderPlates::ReadBoard(const ARTHexMapActor& Board, co
 	// Una riga per area: cio' che la tavola ha richiesto, cio' che la board riporta, e il significato che dice il colore. Se le due liste
 	// non coincidono la tavola direbbe una cosa e la board un'altra: lo si registra, e la tavola fallisce.
 	const auto AddRow = [&Facts](const TCHAR* Label, const ERTOverlayMeaning Meaning, const TArray<FRTCellId>& Requested,
-		const TArray<FRTCellId>& Reported, const bool bCellsKnown = true, const int32 ReportedCount = INDEX_NONE)
+		const TArray<FRTCellId>& Reported, const bool bCellsKnown = true, const int32 ReportedCount = INDEX_NONE,
+		const TOptional<ERTMoveBand> Band = TOptional<ERTMoveBand>())
 	{
 		const int32 Count = ReportedCount == INDEX_NONE ? Reported.Num() : ReportedCount;
 		if (Requested.IsEmpty() && Count == 0)
@@ -166,6 +168,7 @@ FRTPlateBoardFacts RTAreaBorderPlates::ReadBoard(const ARTHexMapActor& Board, co
 		Fact.Requested = Requested;
 		Fact.Reported = Reported;
 		Fact.bCellsKnown = bCellsKnown;
+		Fact.Band = Band;
 		if (!FactsSameCells(Requested, Reported) || Count != Requested.Num())
 		{
 			Facts.Mismatches.Add(FString::Printf(TEXT("%s: la tavola ha dato %d celle (%s), la board ne riporta %d (%s)"), Label,
@@ -174,8 +177,24 @@ FRTPlateBoardFacts RTAreaBorderPlates::ReadBoard(const ARTHexMapActor& Board, co
 		Facts.Areas.Add(Fact);
 	};
 
-	AddRow(TEXT("raggiungibili"), ERTOverlayMeaning::Movement, Scene.Reachable, Board.GetPreviewReachableCells());
-	AddRow(TEXT("oltre il residuo"), ERTOverlayMeaning::MovementOverBudget, Scene.OverBudget, Board.GetPreviewOverBudgetCells());
+	// Il ventaglio di movimento, una riga per fascia (#4199): le celle che la tavola da' alla fascia contro quelle che il ventaglio della
+	// board vi ha messo. Non `GetPreviewReachableCells`, che risponde con tutte le pagate: la riga verde confronterebbe una fascia con
+	// tutte le altre pagate. Il significato, e quindi il colore che reclama le istanze, e' quello che la tabella degli slot da' alla fascia
+	// (`MeaningForBand`): cosi' le istanze blu della corsa e dei tratti in piu' hanno ciascuna la sua riga, e una riga sola per la corsa e
+	// i tratti in piu' direbbe "tratteggiato" anche della corsa, che non lo e'. Che cosa siano i tratti in piu' (corsa o movimento) lo dice
+	// la scena, non la board: la riga attende il valore che la tavola ha dato, e una board che ne riporta un altro e' un disaccordo.
+	const FRTMovementFan& Fan = Board.GetPreviewMovementFan();
+	if (Fan.bChainedIsRun != Scene.bChainedIsRun)
+	{
+		Facts.Mismatches.Add(FString::Printf(TEXT("ventaglio: la tavola dice i tratti in piu' %s, la board li riporta %s"),
+			Scene.bChainedIsRun ? TEXT("di corsa") : TEXT("di movimento"), Fan.bChainedIsRun ? TEXT("di corsa") : TEXT("di movimento")));
+	}
+	for (int32 Index = 0; Index < static_cast<int32>(ERTMoveBand::Count); ++Index)
+	{
+		const ERTMoveBand Band = static_cast<ERTMoveBand>(Index);
+		AddRow(BandText(Band), RTAreaBorderSlots::MeaningForBand(Band, Scene.bChainedIsRun), Scene.CellsOfBand(Band), Fan.CellsOf(Band),
+			/*bCellsKnown=*/ true, INDEX_NONE, Band);
+	}
 	AddRow(TEXT("portata armata"), ERTOverlayMeaning::AbilityRange, Scene.Range, Board.GetPreviewRangeCells());
 	AddRow(TEXT("fuoco, movimento normale"), ERTOverlayMeaning::Movement, Scene.FocusNormal, Board.GetPreviewFocusNormalCells());
 	AddRow(TEXT("fuoco, solo correndo"), ERTOverlayMeaning::Movement, Scene.FocusRunOnly, Board.GetPreviewFocusRunOnlyCells());

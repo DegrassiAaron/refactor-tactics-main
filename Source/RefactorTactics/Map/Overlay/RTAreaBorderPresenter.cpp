@@ -3,6 +3,7 @@
 #include "Map/Overlay/RTAreaBorderComponent.h"
 #include "Map/Overlay/RTAreaBorderComposer.h"
 #include "Map/Overlay/RTAreaBorderSlots.h"
+#include "Map/Overlay/RTMovementFan.h"
 
 namespace
 {
@@ -11,6 +12,17 @@ namespace
 	{
 		const int32 Index = static_cast<int32>(Slot);
 		return Index < static_cast<int32>(ERTAreaBorderSlot::Count) ? Index : INDEX_NONE;
+	}
+
+	/** Mette `Request` nello slot; `true` se cambia quello che c'era. Non ricompone: lo fa chi chiama, una volta. */
+	bool AreaBorderPresenterStore(TOptional<FRTAreaBorderRequest>& Stored, const FRTAreaBorderRequest& Request)
+	{
+		if (Stored.IsSet() && Stored.GetValue() == Request)
+		{
+			return false;
+		}
+		Stored = Request;
+		return true;
 	}
 
 	/** Posa `Instances` sulla famiglia, se c'e' e se c'e' chi sa posare; solo allora la famiglia risulta posata. */
@@ -52,16 +64,10 @@ void FRTAreaBorderPresenter::Bind(URTAreaBorderComponent* InBehind, URTAreaBorde
 bool FRTAreaBorderPresenter::SetSlot(const ERTAreaBorderSlot Slot, const FRTAreaBorderRequest& Request)
 {
 	const int32 Index = AreaBorderPresenterIndex(Slot);
-	if (Index == INDEX_NONE)
+	if (Index == INDEX_NONE || !AreaBorderPresenterStore(Slots[Index], Request))
 	{
 		return false;
 	}
-	TOptional<FRTAreaBorderRequest>& Stored = Slots[Index];
-	if (Stored.IsSet() && Stored.GetValue() == Request)
-	{
-		return false;
-	}
-	Stored = Request;
 	Recompose();
 	return true;
 }
@@ -81,6 +87,31 @@ bool FRTAreaBorderPresenter::ClearSlot(const ERTAreaBorderSlot Slot)
 	Slots[Index].Reset();
 	Recompose();
 	return true;
+}
+
+bool FRTAreaBorderPresenter::SetMovementFan(const FRTMovementFan& Fan)
+{
+	// Prima la richiesta di ogni fascia, poi la composizione: lo slot e il significato li dice la tabella, qui si posa.
+	bool bChanged = false;
+	for (int32 Index = 0; Index < static_cast<int32>(ERTMoveBand::Count); ++Index)
+	{
+		const ERTMoveBand Band = static_cast<ERTMoveBand>(Index);
+		const ERTAreaBorderSlot Slot = RTAreaBorderSlots::SlotForBand(Band);
+		const int32 SlotIndex = AreaBorderPresenterIndex(Slot);
+		if (SlotIndex == INDEX_NONE)
+		{
+			continue;
+		}
+		FRTOverlayArea Area;
+		Area.Cells = Fan.CellsOf(Band);
+		Area.Meaning = RTAreaBorderSlots::MeaningForBand(Band, Fan.bChainedIsRun);
+		bChanged |= AreaBorderPresenterStore(Slots[SlotIndex], RTAreaBorderSlots::RequestFor(Slot, Area));
+	}
+	if (bChanged)
+	{
+		Recompose();
+	}
+	return bChanged;
 }
 
 void FRTAreaBorderPresenter::SetShowEveryCell(const bool bShow)

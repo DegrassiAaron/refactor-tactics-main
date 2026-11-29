@@ -7,6 +7,7 @@
 #include "Map/RTHexMapAsset.h"
 #include "Map/Actor/RTHexMapActor.h"
 #include "Player/Overlay/RTFocusArea.h"
+#include "Player/Overlay/RTMovementBands.h"   // #4199: il ventaglio diviso per fasce
 #include "Player/Planning/RTPlanningSnapshot.h"
 #include "Player/RTPointerInteraction.h"
 #include "Turn/Playback/RTPlanPreview.h"
@@ -149,9 +150,7 @@ void RTPlanningPreview::Refresh(const UWorld* World, const ARTUnit* Unit, ARTHex
 	FRTHexSnapshot Snapshot;
 	int32 UnitId = INDEX_NONE;
 	TArray<ARTUnit*> Units;
-	TArray<FRTCellId> Reachable;
-	TArray<FRTCellId> OltreIlResiduo;
-	TMap<FRTCellId, int32> CostiDelPercorso;
+	FRTMovementFan Fan;
 	bool bHasSnapshot = false;
 	if (RTPlanningSnapshot::For(World, Unit, Snapshot, UnitId, &Units))
 	{
@@ -160,7 +159,7 @@ void RTPlanningPreview::Refresh(const UWorld* World, const ARTUnit* Unit, ARTHex
 		// copia: lo snapshot serve piu' sotto anche alla mira, che legge la posizione di adesso.
 		FRTHexSnapshot DalMove = Snapshot;
 		RTPlanningSnapshot::StartMovementFromPlannedDash(DalMove, UnitId, Unit);
-		// E38 CP 38.16, [D-628] (3): in verde le celle dei tratti che il residuo paga, in rosso cupo quelle del tratto successivo, e oltre
+		// E38 CP 38.16, [D-628] (3): accese le celle dei tratti che il residuo paga, in rosso cupo quelle del tratto successivo, e oltre
 		// niente. Il ventaglio si calcola fino al tratto successivo, e ogni cella si divide sul costo del percorso che il click comporrebbe:
 		// i waypoint gia' posati piu' il passo fino a lei, la stessa somma che il click paga (`ARTUnit::CanAffordMoving`). Dove il click
 		// non posa un waypoint (scatto armato, verso dichiarato) il rosso mentirebbe: il ventaglio e' quello dei tratti pianificati.
@@ -180,12 +179,10 @@ void RTPlanningPreview::Refresh(const UWorld* World, const ARTUnit* Unit, ARTHex
 			const FRTHexPathResult Posati = URTHexSimLibrary::BuildCompositeHexPath(DalMove, UnitId, Waypoints);
 			CostoDeiWaypoint = Posati.Status == ERTHexPathStatus::Success ? Posati.TotalCost : 0;
 		}
-		for (const FRTHexReachableCell& R : URTHexSimLibrary::ReachableCellsAfterPlan(DalMove, UnitId, Waypoints))
-		{
-			const int32 Costo = CostoDeiWaypoint + R.Cost;
-			(Costo <= BudgetPagato ? Reachable : OltreIlResiduo).Add(R.Cell);
-			CostiDelPercorso.Add(R.Cell, Costo);
-		}
+		// #4199, [D-635] (3): dentro i tratti pagati ogni cella cade nella fascia del suo costo, silenzioso, movimento, corsa e i tratti
+		// in piu' alternati, coi tetti dei profili dell'unita'. Il giudizio e' di `RTMovementBands::BuildFan`, puro: qui si traduce.
+		Fan = RTMovementBands::BuildFan(URTHexSimLibrary::ReachableCellsAfterPlan(DalMove, UnitId, Waypoints), CostoDeiWaypoint,
+			RTMovementBands::InputsFor(*Unit, BudgetPagato));
 	}
 
 	// 🔑 **In targeting la PORTATA prende il posto del ventaglio** (`#3507`, decisione d'autore del 2026-10-06): con
@@ -207,9 +204,9 @@ void RTPlanningPreview::Refresh(const UWorld* World, const ARTUnit* Unit, ARTHex
 		}
 	}
 	// [D-625] (2), #4155: le celle che il residuo di Action Point non paga restano visibili, nel colore di rifiuto ([D-627]); da CP 38.16
-	// sono quelle del tratto successivo ([D-628] (3)), divise piu' sopra. Con i costi, che dicono all'hover quanti tratti la cella apre.
-	HexMap->SetPreviewReachableCells(bMira ? TArray<FRTCellId>() : Reachable, bMira ? TArray<FRTCellId>() : OltreIlResiduo,
-		bMira ? TMap<FRTCellId, int32>() : CostiDelPercorso);
+	// sono quelle del tratto successivo ([D-628] (3)), divise piu' sopra insieme alle fasce delle pagate (#4199). Con i costi, che dicono
+	// all'hover quanti tratti la cella apre.
+	HexMap->SetPreviewMovementFan(bMira ? FRTMovementFan() : Fan);
 	HexMap->SetPreviewRangeCells(Portata);
 
 	// Da dove agira' e su cosa. La derivazione sta in `URTHexCombatLibrary::MakeBlastPreview`, che e'

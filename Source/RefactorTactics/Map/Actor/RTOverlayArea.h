@@ -99,7 +99,22 @@ enum class ERTOverlayMeaning : uint8
 	 * significato (`Certainty` muove solo l'opacita'). ⛔ Non e' `AbilityRangeBlocked` (qui non si puo' TIRARE) ne' il marcatore di
 	 * blocco (qui non si puo' ENTRARE): la cella si raggiunge, e' il piano che non la paga.
 	 */
-	MovementOverBudget
+	MovementOverBudget,
+
+	/**
+	 * La fascia del ventaglio che il costo del percorso tiene entro il tetto di `Sneak` (#4199, [D-635] (3)): li' si arriva anche in
+	 * silenzio. Giallo. ⛔ Informa, non dichiara: il movimento e' silenzioso solo se `Sneak` e' dichiarato.
+	 *
+	 * 🔑 **Un significato a se' e non `Movement` in un'altra tinta**, per la ragione di `MovementOverBudget`: il colore appartiene al
+	 * significato. Priorita', scala e profondita' sono quelle di `Movement`, perche' il ventaglio e' uno.
+	 */
+	MovementSilent,
+
+	/**
+	 * La fascia del ventaglio oltre il tetto di `Move`, che si raggiunge correndo (#4199, [D-635] (3)), e i tratti in piu' oltre il
+	 * primo che il residuo paga. Blu. Con la corsa negata i tratti in piu' tornano `Movement`.
+	 */
+	MovementRun
 };
 
 /**

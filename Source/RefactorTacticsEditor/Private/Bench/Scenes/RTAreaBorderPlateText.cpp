@@ -4,6 +4,7 @@
 #include "Bench/Scenes/RTAreaBorderPlateFacts.h"
 #include "Map/Actor/RTOverlayArea.h"
 #include "Map/Actor/RTOverlayPalette.h"
+#include "Map/Overlay/RTAreaEdgeLibrary.h"
 #include "Map/RTHexLibrary.h"
 
 // Il testo accanto ai PNG: che cosa contiene la tavola, per significato e per cella, e che cosa si vede. Tutto cio' che afferma sulla board
@@ -137,6 +138,69 @@ namespace
 		}
 		return FString::Printf(TEXT("bordo sottile di cella, su %d/%d celle"), Thin, Cells);
 	}
+
+	/** Quanti lati fra una cella di `From` e una di `To` le istanze di `From` accendono luminosi. */
+	int32 PlateSeamSidesLitBy(const FRTPlateAreaFact& From, const FRTPlateAreaFact& To)
+	{
+		int32 Lit = 0;
+		for (const FRTAreaBorderInstance& Instance : From.Instances)
+		{
+			for (const ERTHexDirection Direction : { ERTHexDirection::E, ERTHexDirection::NE, ERTHexDirection::NW, ERTHexDirection::W,
+				ERTHexDirection::SW, ERTHexDirection::SE })
+			{
+				const bool bLit = (Instance.GlowMask & URTAreaEdgeLibrary::EdgeBit(Direction)) != 0;
+				Lit += bLit && To.Reported.Contains(URTHexLibrary::Neighbor(Instance.Cell, Direction)) ? 1 : 0;
+			}
+		}
+		return Lit;
+	}
+
+	/** Quanti lati separano le celle di `A` da quelle di `B`. */
+	int32 PlateSeamSides(const FRTPlateAreaFact& A, const FRTPlateAreaFact& B)
+	{
+		int32 Sides = 0;
+		for (const FRTCellId& Cell : A.Reported)
+		{
+			for (const FRTCellId& Neighbor : URTHexLibrary::Neighbors(Cell))
+			{
+				Sides += B.Reported.Contains(Neighbor) ? 1 : 0;
+			}
+		}
+		return Sides;
+	}
+
+	/**
+	 * I confini fra le fasce del ventaglio (#4199): per ogni coppia di fasce che si toccano, quanti lati le separano e quanti ne accendono
+	 * le istanze mostrate di ciascuna. Il compositore da' un lato in comune a una sola delle due: qui si legge a quale, dalle istanze, e non
+	 * lo si ricalcola. Vuoto se il ventaglio ha meno di due fasce che si toccano.
+	 */
+	FString PlateBandSeamsText(const FRTPlateBoardFacts& Facts)
+	{
+		TArray<const FRTPlateAreaFact*> Bands;
+		for (const FRTPlateAreaFact& Area : Facts.Areas)
+		{
+			if (Area.Band.IsSet())
+			{
+				Bands.Add(&Area);
+			}
+		}
+		FString Out;
+		for (int32 I = 0; I < Bands.Num(); ++I)
+		{
+			for (int32 J = I + 1; J < Bands.Num(); ++J)
+			{
+				const int32 Shared = PlateSeamSides(*Bands[I], *Bands[J]);
+				if (Shared == 0)
+				{
+					continue;
+				}
+				Out += FString::Printf(TEXT("  - fra %s e %s: %d lati in comune; ne accendono %d le celle di %s e %d quelle di %s\n"),
+					*Bands[I]->Label, *Bands[J]->Label, Shared, PlateSeamSidesLitBy(*Bands[I], *Bands[J]), *Bands[I]->Label,
+					PlateSeamSidesLitBy(*Bands[J], *Bands[I]), *Bands[J]->Label);
+			}
+		}
+		return Out;
+	}
 }
 
 FString RTAreaBorderPlates::CellText(const FRTCellId& Cell)
@@ -157,8 +221,8 @@ FString RTAreaBorderPlates::Describe(const FRTPlateScene& Scene, const FRTPlateB
 	}
 	Out += FString::Printf(TEXT("Mappa: %s.\n"), Scene.bTwoLayers
 		? *FString::Printf(TEXT("esagono pieno di raggio %d sul piano 0 e un mezzanino di raggio %d attorno a %s sul piano 1"),
-			RTAreaBorderPlates::FlatRadius, RTAreaBorderPlates::MezzanineRadius, *PlateCellTextLocal(RTAreaBorderPlates::MezzanineCenter))
-		: *FString::Printf(TEXT("esagono pieno di raggio %d, un solo piano"), RTAreaBorderPlates::FlatRadius));
+			Scene.MapRadius, RTAreaBorderPlates::MezzanineRadius, *PlateCellTextLocal(RTAreaBorderPlates::MezzanineCenter))
+		: *FString::Printf(TEXT("esagono pieno di raggio %d, un solo piano"), Scene.MapRadius));
 	if (!Facts.Walls.IsEmpty())
 	{
 		Out += FString::Printf(TEXT("Pannelli di bordo (muri e coperture), letti dall'asset della mappa; l'attore ne ha posato %d (famiglia EdgeFeatures):\n"), Facts.PanelInstances);
@@ -233,6 +297,13 @@ FString RTAreaBorderPlates::Describe(const FRTPlateScene& Scene, const FRTPlateB
 				Standing ? RTAreaBorderPlates::UnitKindText(Standing->Kind) : TEXT("qui nessuna"));
 			Out += TEXT("      e' cosi' che il gioco disegna questo segno, non un artefatto del banco.\n");
 		}
+	}
+
+	const FString Seams = PlateBandSeamsText(Facts);
+	if (!Seams.IsEmpty())
+	{
+		Out += TEXT("\nConfini fra le fasce del ventaglio, dai lati luminosi delle istanze mostrate (quale delle due fasce accende i lati che le dividono):\n");
+		Out += Seams;
 	}
 
 	if (!Facts.Unclaimed.IsEmpty())

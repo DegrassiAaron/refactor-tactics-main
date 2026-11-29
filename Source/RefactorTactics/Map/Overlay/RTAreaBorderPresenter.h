@@ -5,6 +5,7 @@
 #include "UObject/WeakObjectPtrTemplates.h"
 
 class URTAreaBorderComponent;
+struct FRTMovementFan;
 
 /**
  * Chi tiene le richieste del disegno a bordo (#4192): una per slot (`ERTAreaBorderSlot`). Quando una cambia ricompone
@@ -35,6 +36,14 @@ public:
 
 	/** `true` se lo slot aveva una richiesta; in quel caso ricompone e posa. */
 	bool ClearSlot(ERTAreaBorderSlot Slot);
+
+	/**
+	 * Il ventaglio di movimento diviso per fasce (#4199): scrive lo slot di ogni fascia (`RTAreaBorderSlots::SlotForBand`, dal
+	 * silenzioso a quella che il residuo non paga), con l'area delle celle della fascia nel significato `MeaningForBand`, e ricompone
+	 * UNA volta sola, e solo se almeno uno e' cambiato. Un `SetSlotArea` per fascia ricomporrebbe e riscriverebbe la famiglia a ogni
+	 * fascia. `true` se almeno uno slot e' cambiato, come `SetSlot`: e' cio' che rende osservabile la guardia.
+	 */
+	bool SetMovementFan(const FRTMovementFan& Fan);
 
 	/** Il tasto "mostra ogni cella": ricompone solo se cambia. */
 	void SetShowEveryCell(bool bShow);

@@ -37,6 +37,7 @@
 #include "UI/HUD/RTUIPalette.h"        // `#3748`: la resa di Conferma si confronta coi token
 #include "Tests/Turn/RTLockInCommittedProbeForTest.h"
 #include "Map/Actor/RTOverlayPalette.h" // `#3511`: AllMeanings, l'oracolo del reset
+#include "Map/Overlay/RTMovementFan.h"  // #4199: il ventaglio diviso, che accende il silenzioso e la corsa
 #include "Frontend/RTFrontendNavigator.h" // `#3511`: la pausa e' l'uscita `Modal`
 #include "Engine/GameInstance.h"
 #include "Core/RTGameplayTags.h"     // `#3750`: Slow e Unbalanced, gli stati pubblici che l'area del fuoco riporta
@@ -3255,8 +3256,16 @@ namespace
 	void PlanOverlayLightEverything(const FRTLockInPreviewBench& B)
 	{
 		const FRTCellId Origine = B.Mine->Cell;
-		const FRTCellId Vicino = URTHexLibrary::Neighbors(Origine)[0];
-		B.HexMap->SetPreviewReachableCells({ Origine }, { Vicino }); // E38 CP 38.16: il pagato e il tratto dopo, due aree
+		const TArray<FRTCellId> Vicini = URTHexLibrary::Neighbors(Origine);
+		const FRTCellId Vicino = Vicini[0];
+		// #4199: il ventaglio diviso, una cella per ognuno dei suoi quattro significati (E38 CP 38.16: il pagato e il tratto dopo).
+		// Senza il silenzioso e la corsa `AllMeanings` conterebbe due significati che nessuno accende.
+		FRTMovementFan Ventaglio;
+		Ventaglio.Add(ERTMoveBand::Silent, Origine);
+		Ventaglio.Add(ERTMoveBand::Move, Vicino);
+		Ventaglio.Add(ERTMoveBand::Run, Vicini[1]);
+		Ventaglio.Add(ERTMoveBand::Unpaid, Vicini[2]);
+		B.HexMap->SetPreviewMovementFan(Ventaglio);
 		B.HexMap->SetPreviewPath({ Origine, Vicino });
 		B.HexMap->SetPreviewHitCells({ Vicino }, { Origine });
 		B.HexMap->SetPreviewRangeCells({ Vicino });

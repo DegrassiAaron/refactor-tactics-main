@@ -4,6 +4,9 @@
 #include "Ability/RTEquipmentData.h"
 #include "UI/HUD/RTHudViewModel.h"
 #include "UI/HUD/RTHudLayout.h" // #3795: la fascia bassa e la scala, per posare la riga del banco sopra il dock
+#include "UI/HUD/Hover/RTHudTextBox.h"     // #4199: la scatola dello sguardo, che ospita anche l'etichetta del click
+#include "UI/HUD/Hover/RTMoveClickLabel.h"
+#include "Map/Overlay/RTAreaBorderSlots.h" // MeaningForBand: il colore della fascia nella prima riga dell'etichetta
 #include "UI/Feed/RTUnitOverlayWidget.h" // la sovrapposizione e' un widget, non piu' canvas (#2288)
 #include "RTGameMode.h"
 #include "Unit/RTUnit.h"
@@ -1155,7 +1158,8 @@ void ARTHUD::DrawHUD()
 	// Unificare i due meccanismi non e' compito di questa riga — ma nominarli entrambi si', perche' chi
 	// cercasse «dove si prende la mappa» seguendo la vecchia frase ne troverebbe uno solo.
 	// I tre ripieghi vivono in `ComposeHexGeometry` (#2184); le locali restano per i venti siti sotto.
-	const FRTHudHexGeometry Geo = ComposeHexGeometry(ARTHexMapActor::FindInWorld(GetWorld()));
+	const ARTHexMapActor* const HexActor = ARTHexMapActor::FindInWorld(GetWorld()); // #4199: lo legge anche l'etichetta del click
+	const FRTHudHexGeometry Geo = ComposeHexGeometry(HexActor);
 	const FVector Origin = Geo.Origin;
 	const float HexSize = Geo.HexSize;
 	const float LayerH = Geo.LayerH;
@@ -1624,6 +1628,13 @@ void ARTHUD::DrawHUD()
 	// (`PlaybackKnowledgeForTeam`, P11), decide se si dice l'unita', la cella o niente. Canvas, non DrawDebug*.
 	if (const ARTPlayerController* GlancePC = Cast<ARTPlayerController>(GetOwningPlayerController()))
 	{
+		// #4199: l'etichetta del click, subito e una volta per fotogramma (compone il piano); dove sta lo dice `RTHudTextBox`.
+		const RTMoveClickLabel::FRTMoveClickLabelView Click =
+			HexActor ? RTMoveClickLabel::ForHoveredCell(*GlancePC, *HexActor) : RTMoveClickLabel::FRTMoveClickLabelView();
+		const FLinearColor ClickColor(URTOverlayPalette::ColorFor( // convertito come il rosso di [D-516] piu' su
+			RTAreaBorderSlots::MeaningForBand(Click.Band, !HexActor || HexActor->GetPreviewMovementFan().bChainedIsRun)));
+		const FIntPoint ViewPx(Canvas->SizeX, Canvas->SizeY);
+		bool bOneBox = false;
 		const FRTGlanceTarget& GlanceRaw = GlancePC->GetGlanceTarget();
 		if (GlanceRaw.IsValid() && TurnManager != nullptr && Map != nullptr)
 		{
@@ -1659,27 +1670,16 @@ void ARTHUD::DrawHUD()
 					bForUnit ? GlanceUnit->Cell : GlanceRaw.Cell, GlanceRaw.Cell);
 				const FVector AnchorScreen = Project(HexCellWorld(AnchorCell, Origin, HexSize, LayerH)
 					+ FVector(0.f, 0.f, bForUnit ? WorldHeadOffset : 0.f));
-				if (AnchorScreen.Z > 0.f)
-				{
-					float TextW = 0.f, LineH = 0.f;
-					for (const FString& Line : GlanceLines.Lines)
-					{
-						float W = 0.f, H = 0.f;
-						GetTextSize(Line, W, H, nullptr, GlanceScale);
-						TextW = FMath::Max(TextW, W);
-						LineH = FMath::Max(LineH, H);
-					}
-					const FVector2D BoxSize(TextW + 16.f, LineH * GlanceLines.Lines.Num() + 8.f);
-					const FIntPoint ViewPx(Canvas->SizeX, Canvas->SizeY);
-					const FBox2D SceneRect = RTHudLayout::SceneRectPixels(ViewPx, RTHudLayout::UiScaleFor(ViewPx), RTHudLayout::Bands());
-					const FVector2D Where = RTHudLayout::GlancePlacement(FVector2D(AnchorScreen.X, AnchorScreen.Y), BoxSize, SceneRect, 12.f);
-					DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.72f), Where.X, Where.Y, BoxSize.X, BoxSize.Y);
-					for (int32 i = 0; i < GlanceLines.Lines.Num(); ++i)
-					{
-						DrawText(GlanceLines.Lines[i], FLinearColor::White, Where.X + 8.f, Where.Y + 4.f + LineH * i, nullptr, GlanceScale);
-					}
-				}
+				// La cella dello sguardo e' quella sotto il cursore anche per un'unita' (`FRTGlanceTarget::Cell`): li' l'etichetta sta in testa.
+				bOneBox = HexActor && RTHudTextBox::SharesTheBox(AnchorScreen.Z > 0.f, GlanceRaw.Cell, HexActor->GetHoveredCell());
+				const TArray<FRTHudBoxLine> Box = RTHudTextBox::Compose(bOneBox ? Click.Lines : TArray<FString>(), ClickColor, GlanceLines.Lines, GlanceWrapChars);
+				if (AnchorScreen.Z > 0.f) { RTHudTextBox::Draw(*this, ViewPx, Box, FVector2D(AnchorScreen.X, AnchorScreen.Y), GlanceScale); }
 			}
+		}
+		if (!bOneBox && HexActor && Click.Lines.Num() > 0) // senza lo sguardo, o con quello di un'altra cella: una scatola sua, sulla cella
+		{
+			const FVector At = Project(HexCellWorld(HexActor->GetHoveredCell(), Origin, HexSize, LayerH));
+			if (At.Z > 0.f) { RTHudTextBox::Draw(*this, ViewPx, RTHudTextBox::Compose(Click.Lines, ClickColor, {}, GlanceWrapChars), FVector2D(At.X, At.Y), GlanceScale); }
 		}
 	}
 

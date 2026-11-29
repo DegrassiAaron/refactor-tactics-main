@@ -2,7 +2,9 @@
 #include "Map/RTCellId.h"
 #include "Map/RTHexLibrary.h"
 #include "Map/Overlay/RTAreaBorderComposer.h"
+#include "Map/Overlay/RTAreaBorderSlots.h"
 #include "Map/Overlay/RTAreaBorderTypes.h"
+#include "Map/Overlay/RTMovementFan.h"
 #include "Perception/Veil/RTVisibilityBorder.h"
 #include "Tests/Map/Overlay/RTAreaBorderTestSupport.h"
 
@@ -174,6 +176,74 @@ bool FRTAreaBorderComposeSharedSideIsDrawnOnceTest::RunTest(const FString&)
 		static_cast<int32>(PA->GlowMask & BitOf(ERTHexDirection::E)), 0);
 	TestEqual(TEXT("il bit di W e' spento sulla seconda"),
 		static_cast<int32>(PB->GlowMask & BitOf(ERTHexDirection::W)), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTAreaBorderComposeTheInnerBandOwnsTheSharedSideTest,
+	"RefactorTactics.AreaBorder.Compose.TheInnerBandOwnsTheSharedSide",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTAreaBorderComposeTheInnerBandOwnsTheSharedSideTest::RunTest(const FString&)
+{
+	using namespace RTAreaBorderTest;
+
+	// Cinque celle in fila, una per fascia pagata da `Silent` a `ChainedAlt`, ciascuna nel suo slot e nel suo significato
+	// come li dice la tabella delle fasce. Le richieste vanno al compositore nell'ordine degli slot, come fa il presentatore:
+	// il lato fra due fasce lo tiene la piu' interna, compreso quello fra i due tratti in piu'. Per le sei direzioni della fila,
+	// con la corsa permessa e con la corsa negata, che cambia i significati e non l'ordine.
+	const ERTMoveBand Bands[] = { ERTMoveBand::Silent, ERTMoveBand::Move, ERTMoveBand::Run, ERTMoveBand::Chained,
+		ERTMoveBand::ChainedAlt };
+
+	for (const ERTHexDirection Dir : AllDirections)
+	{
+		TArray<FRTCellId> Row = { FRTCellId(0, 0, 0) };
+		while (Row.Num() < static_cast<int32>(UE_ARRAY_COUNT(Bands)))
+		{
+			Row.Add(URTHexLibrary::Neighbor(Row.Last(), Dir));
+		}
+
+		for (const bool bChainedIsRun : { true, false })
+		{
+			const FString Where = WhereIs(Dir) + (bChainedIsRun ? TEXT(", corsa permessa") : TEXT(", corsa negata"));
+			TArray<FRTAreaBorderRequest> Requests;
+			for (int32 Index = 0; Index < Row.Num(); ++Index)
+			{
+				FRTOverlayArea Area;
+				Area.Cells = { Row[Index] };
+				Area.Meaning = RTAreaBorderSlots::MeaningForBand(Bands[Index], bChainedIsRun);
+				Requests.Add(RTAreaBorderSlots::RequestFor(RTAreaBorderSlots::SlotForBand(Bands[Index]), Area));
+
+				// Le premesse: gli slot vengono nell'ordine delle fasce, e le fasce sono a pari priorita'. Senza la seconda il
+				// lato lo deciderebbe la priorita' e non l'ordine, e il test proverebbe un'altra regola.
+				if (Index > 0
+					&& (!TestTrue(*FString::Printf(TEXT("%s: premessa, lo slot della fascia %d viene dopo"), *Where, Index),
+							RTAreaBorderSlots::SlotForBand(Bands[Index]) > RTAreaBorderSlots::SlotForBand(Bands[Index - 1]))
+						|| !TestEqual(*FString::Printf(TEXT("%s: premessa, la fascia %d ha la priorita' della prima"), *Where, Index),
+							URTOverlayPalette::PriorityFor(Area.Meaning), URTOverlayPalette::PriorityFor(Requests[0].Area.Meaning))))
+				{
+					return false;
+				}
+			}
+
+			const TArray<FRTAreaBorderInstance> Out = URTAreaBorderComposer::Compose(Requests, false);
+			if (!TestEqual(*(Where + TEXT(": una istanza per fascia")), Out.Num(), Row.Num()))
+			{
+				return false;
+			}
+			for (int32 Index = 0; Index < Row.Num(); ++Index)
+			{
+				const FRTAreaBorderInstance* Instance = FindInstance(Out, Row[Index]);
+				if (!Instance)
+				{
+					AddError(*FString::Printf(TEXT("%s: la cella della fascia %d deve avere un'istanza"), *Where, Index));
+					return false;
+				}
+				// La piu' interna tiene tutti i lati; ogni altra cede alla precedente il lato che guarda indietro lungo la fila,
+				// e tiene quello verso la fascia successiva.
+				TestMask(*this, FString::Printf(TEXT("%s, fascia %d"), *Where, Index), Instance->GlowMask,
+					Index == 0 ? AllSides : AllSidesBut(URTHexLibrary::OppositeDirection(Dir)));
+			}
+		}
+	}
 	return true;
 }
 

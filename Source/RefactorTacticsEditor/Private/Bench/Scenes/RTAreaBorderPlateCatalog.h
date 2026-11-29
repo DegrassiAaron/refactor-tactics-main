@@ -35,11 +35,18 @@ namespace RTAreaBorderPlates
 	 */
 	void AddGameStateScenes(TArray<FRTPlateScene>& Scenes);
 
+	/**
+	 * Le tavole del ventaglio diviso in fasce (#4199), in `RTAreaBorderPlateCatalogGame.cpp`: le fasce annidate, dal silenzioso all'anello
+	 * oltre il residuo (`M1`), le stesse col tasto (`M2`), lo Sneak dichiarato (`M3`). Stanno su una mappa piu' larga (`MapRadius`)
+	 * perche' le fasce ci stiano tutte.
+	 */
+	void AddMovementBandScenes(TArray<FRTPlateScene>& Scenes);
+
 	/** Il testo di `GameState` per l'attacco pianificato con l'azione armata: lo stesso per `C1`, `C2` e `J`. */
 	FString AimGameStateText();
 
 	/**
-	 * La mappa di prova di una tavola: un esagono pieno di raggio `FlatRadius`, piu' un mezzanino sul piano 1 per `F`, piu' i pannelli
+	 * La mappa di prova di una tavola: un esagono pieno di raggio `Scene.MapRadius`, piu' un mezzanino sul piano 1 per `F`, piu' i pannelli
 	 * di bordo di `Scene.Walls` (eretti da `URTHexCoverLibrary::AddCover`, la via del gioco). Nullo se la mappa non nasce o se un muro
 	 * e' rifiutato (cella assente, lato non adiacente, bordo gia' riparato).
 	 */

@@ -150,10 +150,14 @@ struct FRTAreaBorderInstance
  * L'ordine dei valori e' l'ordine dell'array che `URTAreaBorderComposer::Compose` riceve, quindi lo spareggio della
  * contesa a parita' di priorita': chi aggiunge uno slot sceglie anche quale delle aree pari vince. `Count` chiude
  * l'enum e non e' uno slot.
+ *
+ * I primi sei sono le fasce del ventaglio (#4199), una per `ERTMoveBand` e nel suo ordine, dalla piu' interna alla piu' esterna:
+ * a pari priorita' il lato che due fasce si dividono va alla piu' interna (`RTAreaBorderSlots::SlotForBand`).
  */
 enum class ERTAreaBorderSlot : uint8
 {
-	Reachable, OverBudget, FocusNormal, FocusRun, SkillFree, SkillBlocked, SkillUnverdicted, Range,
+	ReachableSilent, Reachable, ReachableRun, ReachableChained, ReachableChainedAlt, OverBudget,
+	FocusNormal, FocusRun, SkillFree, SkillBlocked, SkillUnverdicted, Range,
 	PathCells, AttackOrigin, SightBlock, Hit, AllyHit, EnemyArc, Hover, Count
 };
 

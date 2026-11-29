@@ -11,23 +11,27 @@
 
 namespace RTAreaBorderPlates
 {
-	/** La cella esiste nella mappa di `MakeMap`? Il piano 0 e' l'esagono pieno, il piano 1 (se c'e') il mezzanino. */
-	inline bool PlateInMap(const FRTCellId& Cell, const bool bTwoLayers)
+	/**
+	 * La cella esiste nella mappa di `MakeMap`? Il piano 0 e' l'esagono pieno di raggio `MapRadius` (quello della scena), il piano 1 (se
+	 * c'e') il mezzanino.
+	 */
+	inline bool PlateInMap(const FRTCellId& Cell, const bool bTwoLayers, const int32 MapRadius = FlatRadius)
 	{
 		if (Cell.Layer == 0)
 		{
-			return URTHexLibrary::HexDistance(FRTCellId(0, 0, 0), Cell) <= FlatRadius;
+			return URTHexLibrary::HexDistance(FRTCellId(0, 0, 0), Cell) <= MapRadius;
 		}
 		return bTwoLayers && Cell.Layer == 1 && URTHexLibrary::HexDistance(MezzanineCenter, Cell) <= MezzanineRadius;
 	}
 
 	/** Le celle a distanza da `Min` a `Max` da `Center` (sul suo piano) che la mappa ha: un anello, un disco se `Min` e' 0. */
-	inline TArray<FRTCellId> PlateBand(const FRTCellId& Center, const int32 Min, const int32 Max, const bool bTwoLayers = false)
+	inline TArray<FRTCellId> PlateBand(const FRTCellId& Center, const int32 Min, const int32 Max, const bool bTwoLayers = false,
+		const int32 MapRadius = FlatRadius)
 	{
 		TArray<FRTCellId> Out;
 		for (const FRTCellId& Cell : URTHexLibrary::HexArea(Center, Max))
 		{
-			if (URTHexLibrary::HexDistance(Center, Cell) >= Min && PlateInMap(Cell, bTwoLayers))
+			if (URTHexLibrary::HexDistance(Center, Cell) >= Min && PlateInMap(Cell, bTwoLayers, MapRadius))
 			{
 				Out.Add(Cell);
 			}
@@ -36,9 +40,25 @@ namespace RTAreaBorderPlates
 		return Out;
 	}
 
-	inline TArray<FRTCellId> PlateDisk(const FRTCellId& Center, const int32 Radius, const bool bTwoLayers = false)
+	inline TArray<FRTCellId> PlateDisk(const FRTCellId& Center, const int32 Radius, const bool bTwoLayers = false,
+		const int32 MapRadius = FlatRadius)
 	{
-		return PlateBand(Center, 0, Radius, bTwoLayers);
+		return PlateBand(Center, 0, Radius, bTwoLayers, MapRadius);
+	}
+
+	/**
+	 * `PlateBand` sul raggio e sui piani della SCENA (`MapRadius`, `bTwoLayers`): le tavole che allargano la mappa compongono le aree da
+	 * qui. Con `PlateBand` il raggio va ripetuto a ogni chiamata, e uno dimenticato ricade su `FlatRadius` e taglia l'anello esterno a
+	 * niente, in silenzio.
+	 */
+	inline TArray<FRTCellId> PlateSceneBand(const FRTPlateScene& Scene, const FRTCellId& Center, const int32 Min, const int32 Max)
+	{
+		return PlateBand(Center, Min, Max, Scene.bTwoLayers, Scene.MapRadius);
+	}
+
+	inline TArray<FRTCellId> PlateSceneDisk(const FRTPlateScene& Scene, const FRTCellId& Center, const int32 Radius)
+	{
+		return PlateSceneBand(Scene, Center, 0, Radius);
 	}
 
 	inline TArray<FRTCellId> PlateUnion(const TArray<FRTCellId>& A, const TArray<FRTCellId>& B)
@@ -73,7 +93,8 @@ namespace RTAreaBorderPlates
 	 * `Barrier` serve a escludere i lati che confinano con un'altra area (o con un vuoto, come la cella di partenza di una portata). Ordine
 	 * stabile: per cella (`StableLess`) e, a parita', per vicino.
 	 */
-	inline TArray<FRTPlateSide> PlateOuterSides(const TArray<FRTCellId>& Area, const TArray<FRTCellId>& Barrier, const bool bTwoLayers = false)
+	inline TArray<FRTPlateSide> PlateOuterSides(const TArray<FRTCellId>& Area, const TArray<FRTCellId>& Barrier, const bool bTwoLayers = false,
+		const int32 MapRadius = FlatRadius)
 	{
 		TArray<FRTCellId> Sorted = Area;
 		Sorted.Sort([](const FRTCellId& A, const FRTCellId& B) { return URTHexLibrary::StableLess(A, B); });
@@ -83,7 +104,7 @@ namespace RTAreaBorderPlates
 			const FVector From = URTHexLibrary::AxialToWorld(Cell, FVector::ZeroVector, 100.f, 0.f);
 			for (const FRTCellId& Neighbor : URTHexLibrary::Neighbors(Cell))
 			{
-				if (Area.Contains(Neighbor) || Barrier.Contains(Neighbor) || !PlateInMap(Neighbor, bTwoLayers))
+				if (Area.Contains(Neighbor) || Barrier.Contains(Neighbor) || !PlateInMap(Neighbor, bTwoLayers, MapRadius))
 				{
 					continue;
 				}

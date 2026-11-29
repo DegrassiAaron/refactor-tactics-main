@@ -978,7 +978,9 @@ rt.Debug.DrawCells 1        contorno = superficie · rosso interno = blocca il m
 rt.Debug.DrawCells 0        spegne (senza argomento fa da interruttore)
 ```
 
-L'**anteprima di pianificazione** è sempre attiva: celle raggiungibili in verde tenue, percorso in ciano,
+L'**anteprima di pianificazione** è sempre attiva: celle raggiungibili divise in fasce (gialla fino al tetto di
+`Sneak`, verde fino a quello di `Move`, blu per la corsa e blu tratteggiato ogni tratto in più, rosso cupo ciò che gli
+Action Point non pagano: [`progettazione-hud.md`](../systems/progettazione-hud.md) §4.2), percorso in ciano,
 zona colpita in **rosso**, alleati dentro l'area in **arancione** (fuoco amico, visibile *prima* del lock-in).
 
 Per una mappa con muri, fango, dislivello e rampa già pronti: `MapSource = GeneratedTestArena` sul

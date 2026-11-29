@@ -34,7 +34,26 @@ void RTAreaBorderPlates::Apply(ARTHexMapActor& Board, const FRTPlateScene& Scene
 		Board.SyncActiveLayerPresentation(0);
 	}
 
-	Board.SetPreviewReachableCells(Scene.Reachable, Scene.OverBudget);
+	if (Scene.HasMovementBands())
+	{
+		// Il ventaglio diviso, come lo posa il gioco (`RTPlanningPreview::Refresh`): ogni lista nella sua fascia, nell'ordine delle fasce.
+		// I costi restano `INDEX_NONE`: la board non li disegna, li legge l'HUD, che il banco non ha.
+		FRTMovementFan Fan;
+		for (int32 Index = 0; Index < static_cast<int32>(ERTMoveBand::Count); ++Index)
+		{
+			const ERTMoveBand Band = static_cast<ERTMoveBand>(Index);
+			for (const FRTCellId& Cell : Scene.CellsOfBand(Band))
+			{
+				Fan.Add(Band, Cell);
+			}
+		}
+		Fan.bChainedIsRun = Scene.bChainedIsRun;
+		Board.SetPreviewMovementFan(Fan);
+	}
+	else
+	{
+		Board.SetPreviewReachableCells(Scene.Reachable, Scene.OverBudget);
+	}
 	Board.SetPreviewRangeCells(Scene.Range);
 	Board.SetPreviewFocusAreas(Scene.FocusNormal, Scene.FocusRunOnly);
 	Board.SetPreviewSkillRange(Scene.SkillFree, Scene.SkillBlocked, Scene.SkillUnverdicted);
@@ -117,8 +136,11 @@ bool RTAreaBorderPlates::AllCellsExist(const ARTHexMapActor& Board, const FRTPla
 		}
 	};
 
-	CheckAll(Scene.Reachable, TEXT("raggiungibili"));
-	CheckAll(Scene.OverBudget, TEXT("oltre il residuo"));
+	for (int32 Index = 0; Index < static_cast<int32>(ERTMoveBand::Count); ++Index)
+	{
+		const ERTMoveBand Band = static_cast<ERTMoveBand>(Index);
+		CheckAll(Scene.CellsOfBand(Band), BandText(Band));
+	}
 	CheckAll(Scene.Range, TEXT("portata armata"));
 	CheckAll(Scene.FocusNormal, TEXT("fuoco normale"));
 	CheckAll(Scene.FocusRunOnly, TEXT("fuoco di corsa"));

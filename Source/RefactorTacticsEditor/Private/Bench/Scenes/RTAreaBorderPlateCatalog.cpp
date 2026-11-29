@@ -204,6 +204,9 @@ TArray<FRTPlateScene> RTAreaBorderPlates::MakeScenes(const bool bControls)
 	// --- J, K, L: gli stati del gioco in cui i segni si contendono lo schermo, e le unita' e i muri che i bordi incontrano ---------
 	AddGameStateScenes(Scenes);
 
+	// --- M: il ventaglio diviso in fasce (#4199) ------------------------------------------------------------------------------
+	AddMovementBandScenes(Scenes);
+
 	// --- Z: il controllo positivo delle famiglie ---------------------------------------------------------------------
 	// Tre istanze posate a mano, senza presentatore ne' composizione, nelle due famiglie, sulla mesh delle aree com'e'. Se queste si vedono
 	// e le aree no, il difetto sta a monte (presentatore o composizione); se non si vedono, la famiglia (mesh, materiale, dati) non disegna.
@@ -222,7 +225,7 @@ TArray<FRTPlateScene> RTAreaBorderPlates::MakeScenes(const bool bControls)
 
 URTHexMapAsset* RTAreaBorderPlates::MakeMap(UObject* Outer, const FRTPlateScene& Scene)
 {
-	URTHexMapAsset* Map = URTMatchSetupLibrary::MakeFlatArena(Outer, FlatRadius);
+	URTHexMapAsset* Map = URTMatchSetupLibrary::MakeFlatArena(Outer, Scene.MapRadius);
 	if (Map && Scene.bTwoLayers)
 	{
 		TArray<FRTHexCellData> Upper;

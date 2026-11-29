@@ -273,6 +273,34 @@ bool FRTOverlayPaletteIsDistinguishableTest::RunTest(const FString&)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+// Le fasce del ventaglio hanno i loro colori ([D-635] (3), #4199)
+// ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTOverlayMovementBandsColoursTest,
+	"RefactorTactics.AreaOverlay.MovementBandsHaveTheirColours",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTOverlayMovementBandsColoursTest::RunTest(const FString&)
+{
+	// I valori del piano della fetta 2, scritti qui e non letti dalla palette: il giallo del silenzioso e il blu della corsa.
+	// Che distino abbastanza da ogni altro colore lo dice `PaletteIsDistinguishable`; qui si fissa che siano QUESTI.
+	TestEqual(TEXT("il silenzioso e' #FFD60A"), URTOverlayPalette::ColorFor(ERTOverlayMeaning::MovementSilent), FColor(255, 214, 10));
+	TestEqual(TEXT("la corsa e' #1464FF"), URTOverlayPalette::ColorFor(ERTOverlayMeaning::MovementRun), FColor(20, 100, 255));
+
+	// Il resto e' quello del ventaglio: tre fasce dello stesso ventaglio si distinguono per colore, non per livello, dimensione
+	// o profondita'. A pari priorita' il lato che due fasce si dividono lo decide l'ordine degli slot.
+	for (const ERTOverlayMeaning Band : { ERTOverlayMeaning::MovementSilent, ERTOverlayMeaning::MovementRun })
+	{
+		const FString Who = StaticEnum<ERTOverlayMeaning>()->GetNameStringByValue(static_cast<int64>(Band));
+		TestEqual(*FString::Printf(TEXT("%s: la priorita' di Movement"), *Who),
+			URTOverlayPalette::PriorityFor(Band), URTOverlayPalette::PriorityFor(ERTOverlayMeaning::Movement));
+		TestEqual(*FString::Printf(TEXT("%s: la scala di Movement"), *Who),
+			URTOverlayPalette::ScaleFor(Band), URTOverlayPalette::ScaleFor(ERTOverlayMeaning::Movement), 0.0001f);
+		TestFalse(*FString::Printf(TEXT("%s: dietro le unita', come il ventaglio"), *Who), URTOverlayPalette::DrawsThroughUnits(Band));
+	}
+	return true;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 // I tre stati della portata in hover si distinguono per COLORE, non per dimensione ([D-561], #3750)
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 

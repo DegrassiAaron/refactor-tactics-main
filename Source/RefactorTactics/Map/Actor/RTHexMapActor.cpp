@@ -1233,16 +1233,10 @@ void ARTHexMapActor::SetPreviewHitCells(const TArray<FRTCellId>& HitCells, const
 	SetActorTickEnabled(HasAnythingToDraw());
 }
 
-void ARTHexMapActor::SetPreviewReachableCells(const TArray<FRTCellId>& ReachableCells, const TArray<FRTCellId>& OverBudgetCells,
-	const TMap<FRTCellId, int32>& PathCosts)
+void ARTHexMapActor::SetPreviewMovementFan(const FRTMovementFan& Fan)
 {
-	PreviewReachableArea.Cells = ReachableCells;
-	PreviewReachableArea.Meaning = ERTOverlayMeaning::Movement;
-	PreviewOverBudgetArea.Cells = OverBudgetCells;
-	PreviewOverBudgetArea.Meaning = ERTOverlayMeaning::MovementOverBudget;
-	PreviewMoveCosts = PathCosts;
-	AreaBorderPresenter.SetSlotArea(ERTAreaBorderSlot::Reachable, PreviewReachableArea);
-	AreaBorderPresenter.SetSlotArea(ERTAreaBorderSlot::OverBudget, PreviewOverBudgetArea);
+	PreviewFan = Fan;
+	AreaBorderPresenter.SetMovementFan(PreviewFan);
 	SetActorTickEnabled(HasAnythingToDraw());
 }
 
@@ -1344,10 +1338,13 @@ int32 ARTHexMapActor::NumPlanningPreviewCells(ERTOverlayMeaning Meaning) const
 	// Il ventaglio E le due aree del fuoco (#3750): hanno lo stesso significato, e un'area di fuoco rimasta accesa dopo
 	// un'uscita deve vedersi nel conto di chi verifica che l'anteprima sia spenta.
 	case ERTOverlayMeaning::Movement:
-		return PreviewReachableArea.Cells.Num() + PreviewFocusNormalArea.Cells.Num() + PreviewFocusRunArea.Cells.Num();
-	// Il tratto del ventaglio che il residuo non paga (#4155, E38 CP 38.16): un'area accanto a quella pagata.
+		return RTAreaBorderSlots::NumCellsWithMeaning(PreviewFan, Meaning) + PreviewFocusNormalArea.Cells.Num()
+			+ PreviewFocusRunArea.Cells.Num();
+	// Le altre fasce del ventaglio (#4199) e il tratto che il residuo non paga (#4155, E38 CP 38.16): ognuna nel suo significato.
+	case ERTOverlayMeaning::MovementSilent:
+	case ERTOverlayMeaning::MovementRun:
 	case ERTOverlayMeaning::MovementOverBudget:
-		return PreviewOverBudgetArea.Cells.Num();
+		return RTAreaBorderSlots::NumCellsWithMeaning(PreviewFan, Meaning);
 	case ERTOverlayMeaning::PathTrace:       return PreviewPathArea.Cells.Num();
 	case ERTOverlayMeaning::Attack:          return PreviewHitArea.Cells.Num();
 	case ERTOverlayMeaning::FriendlyFire:    return PreviewAllyHitArea.Cells.Num();
