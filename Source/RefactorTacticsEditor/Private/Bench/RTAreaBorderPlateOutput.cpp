@@ -25,23 +25,6 @@ namespace
 		OutText.TrimStartAndEndInline();
 		return true;
 	}
-
-	/** Le opzioni che il nome dei file puo' portare: tutte le combinazioni, per riconoscere i file del banco quando si ripulisce. */
-	TArray<FRTPlateCaptureOptions> OutputAllNameOptions()
-	{
-		TArray<FRTPlateCaptureOptions> All;
-		for (const bool bGameLook : { false, true })
-		{
-			for (int32 SuperSample = 1; SuperSample <= 4; ++SuperSample)
-			{
-				FRTPlateCaptureOptions Options;
-				Options.bGameLook = bGameLook;
-				Options.SuperSample = SuperSample;
-				All.Add(Options);
-			}
-		}
-		return All;
-	}
 }
 
 FString RTAreaBorderPlateOutput::BaseName(const FRTPlateScene& Scene, const FRTPlateCaptureOptions& Options)
@@ -59,21 +42,23 @@ FString RTAreaBorderPlateOutput::TextName(const FRTPlateScene& Scene, const FRTP
 	return FString::Printf(TEXT("%s%s.txt"), *BaseName(Scene, Options), bFailed ? TEXT("-FALLITA") : TEXT(""));
 }
 
-TArray<FString> RTAreaBorderPlateOutput::CleanOutputDir(const FString& OutDir, const TArray<FRTPlateScene>& AllScenes)
+FString RTAreaBorderPlateOutput::ManifestName(const FRTPlateCaptureOptions& Options)
+{
+	return FString::Printf(TEXT("manifest%s.txt"), *Options.NameSuffix());
+}
+
+TArray<FString> RTAreaBorderPlateOutput::CleanOutputDir(const FString& OutDir, const TArray<FRTPlateScene>& AllScenes, const FRTPlateCaptureOptions& Options)
 {
 	TSet<FString> Known;
-	Known.Add(ManifestName);
+	Known.Add(ManifestName(Options));
 	for (const FRTPlateScene& Scene : AllScenes)
 	{
-		for (const FRTPlateCaptureOptions& Options : OutputAllNameOptions())
+		for (const RTAreaBorderPlateCamera::FView& View : RTAreaBorderPlateCamera::Views())
 		{
-			for (const RTAreaBorderPlateCamera::FView& View : RTAreaBorderPlateCamera::Views())
-			{
-				Known.Add(PngName(Scene, Options, View.Suffix));
-			}
-			Known.Add(TextName(Scene, Options, /*bFailed=*/ false));
-			Known.Add(TextName(Scene, Options, /*bFailed=*/ true));
+			Known.Add(PngName(Scene, Options, View.Suffix));
 		}
+		Known.Add(TextName(Scene, Options, /*bFailed=*/ false));
+		Known.Add(TextName(Scene, Options, /*bFailed=*/ true));
 	}
 
 	TArray<FString> Removed;
@@ -123,8 +108,18 @@ FString RTAreaBorderPlateOutput::ManifestText(const FRTPlateCaptureOptions& Opti
 		{
 			Out += FString::Printf(TEXT("      %s\n"), *Error);
 		}
+		for (const FString& Check : Outcome.Checks)
+		{
+			Out += FString::Printf(TEXT("      - %s\n"), *Check);
+		}
 		Files.Append(Outcome.Files);
 	}
+
+	Out += TEXT("\nChe cosa il banco NON prova (vale per ogni tavola, anche quando e' riuscita):\n");
+	Out += TEXT("  - l'orientamento dei lati: il controllo dei pixel conferma che un'area si vede, non che i lati accesi siano quelli giusti. Una maschera\n");
+	Out += TEXT("    ruotata di 60 gradi lascerebbe le tavole verdi: l'orientamento dei lati lo verifica chi guarda.\n");
+	Out += TEXT("  - nell'aspetto -GameLook il controllo dei pixel non gira (riga per riga, qui sopra), e le linee non sono verificate a pixel in nessun aspetto.\n");
+	Out += TEXT("  - la resa nel gioco: HUD, camera di gioco, luci e post-processo del livello, unita' vere, input. Non e' la PIE e non ne sostituisce una voce.\n");
 
 	Out += TEXT("\nFile prodotti:\n");
 	for (const FString& File : Files)

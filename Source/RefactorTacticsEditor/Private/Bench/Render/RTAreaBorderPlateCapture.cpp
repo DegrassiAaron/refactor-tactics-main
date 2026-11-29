@@ -177,6 +177,8 @@ FRTPlateRender FRTAreaBorderPlateCapture::RenderScene(const FRTPlateScene& Scene
 		Result.Errors.Add(FString::Printf(TEXT("la board mostra %d istanze che nessuna area della tavola spiega"), Result.Facts.Unclaimed.Num()));
 	}
 	RTAreaBorderPlateChecks::VerifyFamilies(*Board, Result.Facts, Result.Errors);
+	Result.CheckLines.Add(TEXT("coerenza fra la tavola e la board (celle di ogni area, famiglie, strati, muri): eseguita"));
+	Result.CheckLines.Add(TEXT("struttura delle famiglie (istanze, materiale, mappa di shader completa, proxy di rendering): eseguita"));
 
 	FString ViewLines;
 	FString PixelLines;
@@ -203,6 +205,29 @@ FRTPlateRender FRTAreaBorderPlateCapture::RenderScene(const FRTPlateScene& Scene
 		}
 		Result.Views.Add(MoveTemp(Shot));
 	}
+
+	// Il manifest dice, tavola per tavola, che cosa il banco ha controllato e che cosa no: nell'aspetto di gioco il controllo dei pixel non gira.
+	if (Options.bGameLook)
+	{
+		Result.CheckLines.Add(TEXT("controllo dei pixel per area: NON ESEGUITO (aspetto -GameLook: il tonemapper e il bagliore spostano i colori, e il confronto con la palette non vale)"));
+	}
+	else
+	{
+		int32 AreasWithInstances = 0;
+		for (const FRTPlateAreaFact& Area : Result.Facts.Areas)
+		{
+			AreasWithInstances += Area.Instances.IsEmpty() ? 0 : 1;
+		}
+		Result.CheckLines.Add(FString::Printf(TEXT("controllo dei pixel per area: eseguito (aree controllate: %d, immagini: %d; tolleranza %d per canale, almeno %d pixel per area)"),
+			AreasWithInstances, RTAreaBorderPlateCamera::Views().Num(), RTAreaBorderPlateChecks::ColorTolerance, RTAreaBorderPlateChecks::MinMatchingPixels));
+	}
+	if (Scene.HasLines())
+	{
+		Result.CheckLines.Add(Options.bGameLook
+			? TEXT("linee (percorso, mira, tiro interrotto): impostate, compaiono nell'immagine; NON verificate a pixel (le guarda chi guarda)")
+			: TEXT("linee (percorso, mira, tiro interrotto): impostate, NON compaiono nell'immagine neutra e non sono verificate a pixel"));
+	}
+	Result.CheckLines.Add(TEXT("orientamento dei lati accesi: NON verificato dal banco (il controllo dei pixel dice che un'area si vede, non che i lati accesi siano quelli giusti): lo verifica chi guarda"));
 
 	Result.Diagnostics += RTAreaBorderPlateReport::Materials(*Board);
 	Result.Diagnostics += RTAreaBorderPlateReport::Families(*Board);

@@ -22,9 +22,11 @@
  * `-SuperSample=N` (default 2); `-Controls` per aggiungere le scene di controllo, che scrivono istanze a mano e portano il prefisso
  * `controllo-` nei nomi dei file.
  *
- * Ogni lancio svuota la cartella dei soli file che il banco produce (riconosciuti per nome), scrive un PNG solo per una tavola che ha
- * superato i controlli, e lascia un `manifest.txt` con il commit, l'albero, il ramo, l'ora, la riga di comando e l'esito di ogni tavola.
- * Le opzioni che cambiano che cosa si vede (`-GameLook`, `-SuperSample` diverso da 2) entrano nel nome dei file.
+ * Ogni lancio svuota la cartella dei soli file che QUESTO lancio produce (riconosciuti per nome, con le stesse opzioni), scrive un PNG solo
+ * per una tavola che ha superato i controlli, e lascia un `manifest.txt` con il commit, l'albero, il ramo, l'ora, la riga di comando,
+ * l'esito di ogni tavola, i controlli eseguiti e quelli NON eseguiti riga per riga, e che cosa il banco non prova. Le opzioni che cambiano
+ * che cosa si vede (`-GameLook`, `-SuperSample` diverso da 2) entrano nel nome dei file e del manifest (`manifest-gamelook.txt`): due
+ * lanci con aspetti diversi nella stessa cartella non si cancellano.
  *
  * Codici di uscita: 0 tutte le tavole scritte; 1 una tavola e' fallita (non supera i controlli, nessun PNG); 2 il banco non puo'
  * partire (niente `-Out`, niente RHI vero, sigla sbagliata, flag di mostra sconosciuto).

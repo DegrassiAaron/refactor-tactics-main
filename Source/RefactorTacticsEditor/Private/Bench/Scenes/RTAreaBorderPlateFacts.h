@@ -11,6 +11,7 @@
 #include "Bench/Scenes/RTAreaBorderPlateScene.h"
 #include "Map/Actor/RTOverlayArea.h"
 #include "Map/Overlay/RTAreaBorderTypes.h"
+#include "Map/RTHexCellData.h"
 
 class ARTHexMapActor;
 
@@ -38,9 +39,22 @@ struct FRTPlateAreaFact
 	TArray<FRTAreaBorderInstance> Instances;
 };
 
+/** Un pannello di bordo come l'asset della mappa lo dichiara (una copertura): la cella, il suo lato e quella dall'altra parte. */
+struct FRTPlateWallFact
+{
+	FRTCellId Cell;
+	ERTHexDirection Edge = ERTHexDirection::E;
+	FRTCellId Toward;
+	ERTHexCoverType Type = ERTHexCoverType::None;
+};
+
 struct FRTPlateBoardFacts
 {
 	TArray<FRTPlateAreaFact> Areas;
+
+	/** I pannelli di bordo che l'asset della mappa dichiara, e quante istanze di pannello l'attore ne ha posato (`EdgeFeatures`). */
+	TArray<FRTPlateWallFact> Walls;
+	int32 PanelInstances = 0;
 
 	/** Tutte le istanze mostrate, per famiglia. */
 	TArray<FRTAreaBorderInstance> Behind;

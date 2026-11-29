@@ -1,10 +1,12 @@
 #include "Bench/Scenes/RTAreaBorderPlateFacts.h"
 
 #include "Bench/Scenes/RTAreaBorderPlateText.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Map/Actor/RTHexMapActor.h"
 #include "Map/Actor/RTOverlayPalette.h"
 #include "Map/Overlay/RTAreaBorderComponent.h"
 #include "Map/RTHexLibrary.h"
+#include "Map/RTHexMapAsset.h"
 #include "Perception/RTEnemyArcLibrary.h"
 
 namespace
@@ -55,6 +57,65 @@ const TCHAR* RTAreaBorderPlates::LayerText(const ERTAreaBorderLayer Layer)
 	return TEXT("?");
 }
 
+namespace
+{
+	/**
+	 * I pannelli di bordo che l'asset della mappa dichiara, e che l'attore ha posato. Si legge l'asset (non la scena) e le istanze della
+	 * famiglia `EdgeFeatures`; se i muri chiesti dalla tavola non sono quelli dell'asset, o le istanze non sono tante quante, e' un
+	 * disaccordo fra cio' che la tavola dice e cio' che la board ha.
+	 */
+	void FactsReadWalls(const ARTHexMapActor& Board, const FRTPlateScene& Scene, FRTPlateBoardFacts& Facts)
+	{
+		if (Board.MapAsset != nullptr)
+		{
+			for (const FRTHexCellData& Cell : Board.MapAsset->Cells)
+			{
+				const TArray<FRTCellId> Ring = URTHexLibrary::Neighbors(Cell.Id);
+				for (const FRTHexCover& Cover : Cell.Covers)
+				{
+					if (Cover.Type == ERTHexCoverType::None)
+					{
+						continue;
+					}
+					FRTPlateWallFact Wall;
+					Wall.Cell = Cell.Id;
+					Wall.Edge = Cover.Edge;
+					Wall.Toward = Ring.IsValidIndex(static_cast<int32>(Cover.Edge)) ? Ring[static_cast<int32>(Cover.Edge)] : Cell.Id;
+					Wall.Type = Cover.Type;
+					Facts.Walls.Add(Wall);
+				}
+			}
+		}
+		Facts.Walls.Sort([](const FRTPlateWallFact& A, const FRTPlateWallFact& B)
+		{
+			return A.Cell == B.Cell ? static_cast<uint8>(A.Edge) < static_cast<uint8>(B.Edge) : URTHexLibrary::StableLess(A.Cell, B.Cell);
+		});
+
+		TArray<UInstancedStaticMeshComponent*> Isms;
+		Board.GetComponents(Isms);
+		const UInstancedStaticMeshComponent* const* Panels = Isms.FindByPredicate(
+			[](const UInstancedStaticMeshComponent* Ism) { return Ism && Ism->GetName() == TEXT("EdgeFeatures"); });
+		Facts.PanelInstances = Panels ? (*Panels)->GetInstanceCount() : 0;
+
+		const bool bSameWalls = Scene.Walls.Num() == Facts.Walls.Num() && !Scene.Walls.ContainsByPredicate([&Facts](const FRTPlateWall& Asked)
+		{
+			return !Facts.Walls.ContainsByPredicate([&Asked](const FRTPlateWallFact& Has)
+			{
+				return Has.Cell == Asked.Cell && Has.Toward == Asked.Toward && Has.Type == Asked.Type;
+			});
+		});
+		if (!bSameWalls)
+		{
+			Facts.Mismatches.Add(FString::Printf(TEXT("muri: la tavola ne ha chiesti %d, l'asset della mappa ne dichiara %d, e non sono gli stessi"), Scene.Walls.Num(), Facts.Walls.Num()));
+		}
+		if (Facts.PanelInstances != Facts.Walls.Num())
+		{
+			Facts.Mismatches.Add(FString::Printf(TEXT("muri: l'asset dichiara %d coperture e l'attore ha posato %d istanze di pannello (EdgeFeatures)"),
+				Facts.Walls.Num(), Facts.PanelInstances));
+		}
+	}
+}
+
 FRTPlateBoardFacts RTAreaBorderPlates::ReadBoard(const ARTHexMapActor& Board, const FRTPlateScene& Scene)
 {
 	FRTPlateBoardFacts Facts;
@@ -66,6 +127,8 @@ FRTPlateBoardFacts RTAreaBorderPlates::ReadBoard(const ARTHexMapActor& Board, co
 	{
 		Facts.Front = Front->GetShown();
 	}
+
+	FactsReadWalls(Board, Scene, Facts);
 
 	// Un controllo scrive le istanze a mano: non c'e' una richiesta da confrontare con i getter, e ogni istanza e' la sua area.
 	if (Scene.IsControl())

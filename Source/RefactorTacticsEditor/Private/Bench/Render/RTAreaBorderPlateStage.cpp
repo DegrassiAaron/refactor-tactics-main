@@ -156,10 +156,10 @@ bool FRTAreaBorderPlateStage::BuildScene(const FRTPlateScene& Scene, FString& Ou
 	ClearScene();
 
 	// Una board nuova per tavola: nessuno stato (velo, aree, tasto) passa da una tavola alla successiva.
-	URTHexMapAsset* Map = RTAreaBorderPlates::MakeMap(GetTransientPackage(), Scene.bTwoLayers);
+	URTHexMapAsset* Map = RTAreaBorderPlates::MakeMap(GetTransientPackage(), Scene);
 	if (Map == nullptr)
 	{
-		OutError = TEXT("MakeMap ha dato nullptr");
+		OutError = TEXT("MakeMap ha dato nullptr (la mappa non nasce, o un muro della tavola non e' accettato)");
 		return false;
 	}
 	Board = World->SpawnActorDeferred<ARTHexMapActor>(ARTHexMapActor::StaticClass(), FTransform::Identity);
@@ -218,6 +218,11 @@ void FRTAreaBorderPlateStage::SpawnUnits(const FRTPlateScene& Scene)
 	{
 		const FRTHexCellData* Data = Map->FindCell(Unit.Cell);
 		FVector Base = URTHexLibrary::AxialToWorld(Unit.Cell, Board->GetActorLocation(), Map->HexSize, Map->LayerHeight);
+		if (Unit.bOnSide)
+		{
+			// A cavallo del lato: il punto medio dei due centri e' il punto medio del lato che le due celle condividono.
+			Base = (Base + URTHexLibrary::AxialToWorld(Unit.SideToward, Board->GetActorLocation(), Map->HexSize, Map->LayerHeight)) * 0.5;
+		}
 		Base.Z += (Data ? static_cast<double>(Data->Height) : 0.0) + RTCellTopZ;
 
 		if (AActor* Spawned = SpawnCylinder(Base, RTAreaBorderPlates::UnitColor(Unit.Kind)))

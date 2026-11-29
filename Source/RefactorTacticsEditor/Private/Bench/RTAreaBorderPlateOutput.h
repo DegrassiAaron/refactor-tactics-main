@@ -15,14 +15,17 @@ struct FRTPlateOutcome
 	bool bPassed = false;
 	TArray<FString> Errors;
 
+	/** Che cosa si e' controllato e che cosa NO su questa tavola (`FRTPlateRender::CheckLines`), una riga per controllo. */
+	TArray<FString> Checks;
+
 	/** I file scritti per questa tavola: i PNG e il testo. Per una tavola fallita, il solo testo del fallimento. */
 	TArray<FString> Files;
 };
 
 namespace RTAreaBorderPlateOutput
 {
-	/** Il nome del manifest, dentro la cartella di uscita. */
-	inline const TCHAR* ManifestName = TEXT("manifest.txt");
+	/** Il nome del manifest, dentro la cartella di uscita: porta le opzioni come i PNG (`manifest.txt`, `manifest-gamelook.txt`), cosi' due lanci con aspetti diversi nella stessa cartella non si cancellano. */
+	FString ManifestName(const FRTPlateCaptureOptions& Options);
 
 	/**
 	 * Il nome dei file di una tavola, senza estensione: `<sigla>-<slug>` piu' le opzioni che cambiano che cosa si vede (`-gamelook`, `-ss4`).
@@ -36,10 +39,11 @@ namespace RTAreaBorderPlateOutput
 	FString TextName(const FRTPlateScene& Scene, const FRTPlateCaptureOptions& Options, bool bFailed);
 
 	/**
-	 * Toglie dalla cartella i file che il banco produce, riconosciuti PER NOME: quelli che il banco puo' scrivere per ogni tavola del
-	 * catalogo, con ogni combinazione di opzioni, piu' il manifest. Un file che il banco non riconosce non si tocca. Ritorna i nomi tolti.
+	 * Toglie dalla cartella i file che QUESTO lancio puo' produrre, riconosciuti PER NOME: quelli che il banco scrive per ogni tavola del
+	 * catalogo con le opzioni di `Options`, piu' il suo manifest. I file di un lancio con altre opzioni (un altro aspetto, un altro
+	 * SuperSample) e quelli che il banco non riconosce non si toccano. Ritorna i nomi tolti.
 	 */
-	TArray<FString> CleanOutputDir(const FString& OutDir, const TArray<FRTPlateScene>& AllScenes);
+	TArray<FString> CleanOutputDir(const FString& OutDir, const TArray<FRTPlateScene>& AllScenes, const FRTPlateCaptureOptions& Options);
 
 	/** Il manifest di un lancio. */
 	FString ManifestText(const FRTPlateCaptureOptions& Options, const FString& SceneFilter, bool bControls,

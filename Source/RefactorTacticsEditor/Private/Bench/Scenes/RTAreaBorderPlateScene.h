@@ -6,6 +6,7 @@
 
 #include "CoreMinimal.h"
 #include "Map/RTCellId.h"
+#include "Map/RTHexCellData.h"
 
 /** Di che squadra e' il cilindro che sta al posto di un'unita': solo il colore, per distinguerle a colpo d'occhio. */
 enum class ERTPlateUnitKind : uint8
@@ -15,11 +16,27 @@ enum class ERTPlateUnitKind : uint8
 	Neutral
 };
 
-/** Un'unita' finta: un cilindro ritto su una cella, per vedere che cosa i disegni a bordo passano davanti e che cosa dietro. */
+/**
+ * Un'unita' finta: un cilindro ritto su una cella, per vedere che cosa i disegni a bordo passano davanti e che cosa dietro.
+ *
+ * Con `bOnSide` il cilindro sta sul LATO fra `Cell` e `SideToward` (sul punto medio dei due centri), cosi' il suo corpo attraversa
+ * la riga di un perimetro che corre su quel lato. Non e' una posizione che il gioco produce (un'unita' sta su una cella): e' una
+ * posa del banco, dichiarata nel testo, per far giudicare a chi guarda che cosa passa davanti al corpo e che cosa dietro.
+ */
 struct FRTPlateUnit
 {
 	FRTCellId Cell;
 	ERTPlateUnitKind Kind = ERTPlateUnitKind::Neutral;
+	bool bOnSide = false;
+	FRTCellId SideToward;
+};
+
+/** Un pannello di bordo (una copertura) sul lato di `Cell` che guarda `Toward`, come lo erige `URTHexCoverLibrary::AddCover`. */
+struct FRTPlateWall
+{
+	FRTCellId Cell;
+	FRTCellId Toward;
+	ERTHexCoverType Type = ERTHexCoverType::High;
 };
 
 /**
@@ -41,6 +58,16 @@ struct FRTPlateScene
 	bool bTwoLayers = false;
 
 	TArray<FRTPlateUnit> Units;
+
+	/** I pannelli di bordo della mappa (muri e coperture): stanno sull'asset, e l'attore li posa da solo. Vuoto per le tavole piatte. */
+	TArray<FRTPlateWall> Walls;
+
+	/**
+	 * Come ci si arriva nel gioco: quali setter l'arbitro delle aree (`RTPlanningOverlayArbiter`, `RTPlanningPreview::Refresh`) e il
+	 * controller chiamano insieme per questo stato, e che cosa spengono. Il testo lo stampa tale e quale: dice che la tavola compone
+	 * uno stato del gioco e non una combinazione di banco.
+	 */
+	FString GameState;
 
 	// --- I setter pubblici dell'attore, nell'ordine in cui il gioco li chiama ---
 

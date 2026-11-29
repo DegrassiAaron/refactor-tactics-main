@@ -133,6 +133,10 @@ bool RTAreaBorderPlates::AllCellsExist(const ARTHexMapActor& Board, const FRTPla
 	for (const FRTPlateUnit& Unit : Scene.Units)
 	{
 		Check(Unit.Cell, TEXT("unita'"));
+		if (Unit.bOnSide)
+		{
+			Check(Unit.SideToward, TEXT("unita', cella dall'altra parte del lato"));
+		}
 	}
 	if (Scene.bAttack)
 	{

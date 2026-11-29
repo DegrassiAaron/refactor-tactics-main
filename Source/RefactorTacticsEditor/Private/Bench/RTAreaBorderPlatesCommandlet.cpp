@@ -173,7 +173,7 @@ int32 URTAreaBorderPlatesCommandlet::Main(const FString& Params)
 	// La cartella si svuota dei SOLI file che il banco produce: quelli di un lancio precedente non si mescolano ai nuovi, e una tavola
 	// che fallisce non lascia in sede il suo PNG di prima.
 	IFileManager::Get().MakeDirectory(*Options.OutDir, /*Tree=*/ true);
-	const TArray<FString> Removed = RTAreaBorderPlateOutput::CleanOutputDir(Options.OutDir, RTAreaBorderPlates::MakeScenes(/*bControls=*/ true));
+	const TArray<FString> Removed = RTAreaBorderPlateOutput::CleanOutputDir(Options.OutDir, RTAreaBorderPlates::MakeScenes(/*bControls=*/ true), Options);
 	UE_LOG(LogRTAreaBorderPlatesCommandlet, Display, TEXT("cartella %s: tolti %d file del banco di un lancio precedente"), *Options.OutDir, Removed.Num());
 
 	TArray<FRTPlateOutcome> Outcomes;
@@ -189,6 +189,7 @@ int32 URTAreaBorderPlatesCommandlet::Main(const FString& Params)
 		}
 		const FRTPlateRender Render = Capture.RenderScene(Scene);
 		Outcome.Errors = Render.Errors;
+		Outcome.Checks = Render.CheckLines;
 		if (Render.Passed())
 		{
 			FString WriteError;
@@ -217,7 +218,7 @@ int32 URTAreaBorderPlatesCommandlet::Main(const FString& Params)
 	Capture.Stop();
 
 	const bool bAllPassed = !Outcomes.ContainsByPredicate([](const FRTPlateOutcome& Outcome) { return !Outcome.bPassed; });
-	const FString ManifestPath = FPaths::Combine(Options.OutDir, RTAreaBorderPlateOutput::ManifestName);
+	const FString ManifestPath = FPaths::Combine(Options.OutDir, RTAreaBorderPlateOutput::ManifestName(Options));
 	if (!FFileHelper::SaveStringToFile(RTAreaBorderPlateOutput::ManifestText(Options, SceneFilter, bControls, Outcomes), *ManifestPath,
 			FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
 	{

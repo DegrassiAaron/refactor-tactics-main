@@ -80,6 +80,9 @@ struct FRTPlateRender
 	/** Un messaggio per causa, col nome dell'area o della famiglia. Vuoto = la tavola ha superato i controlli. */
 	TArray<FString> Errors;
 
+	/** Che cosa si e' controllato e che cosa NO su questa tavola, una riga per controllo: il manifest le riporta tali e quali. */
+	TArray<FString> CheckLines;
+
 	bool Passed() const { return Errors.IsEmpty(); }
 };
 

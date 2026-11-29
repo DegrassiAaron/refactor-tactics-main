@@ -1,59 +1,11 @@
 #include "Bench/Scenes/RTAreaBorderPlateCatalog.h"
 
+#include "Bench/Scenes/RTAreaBorderPlateCells.h"
+#include "Map/Cover/RTHexCoverLibrary.h"
 #include "Map/RTHexCellData.h"
 #include "Map/RTHexLibrary.h"
 #include "Map/RTHexMapAsset.h"
 #include "Turn/Format/RTMatchSetupLibrary.h"
-
-namespace
-{
-	/** La cella esiste nella mappa di `MakeMap`? Il piano 0 e' l'esagono pieno, il piano 1 (se c'e') il mezzanino. */
-	bool PlateInMap(const FRTCellId& Cell, const bool bTwoLayers)
-	{
-		if (Cell.Layer == 0)
-		{
-			return URTHexLibrary::HexDistance(FRTCellId(0, 0, 0), Cell) <= RTAreaBorderPlates::FlatRadius;
-		}
-		return bTwoLayers && Cell.Layer == 1 && URTHexLibrary::HexDistance(RTAreaBorderPlates::MezzanineCenter, Cell) <= RTAreaBorderPlates::MezzanineRadius;
-	}
-
-	/** Le celle a distanza da `Min` a `Max` da `Center` (sul suo piano) che la mappa ha: un anello, un disco se `Min` e' 0. */
-	TArray<FRTCellId> PlateBand(const FRTCellId& Center, const int32 Min, const int32 Max, const bool bTwoLayers = false)
-	{
-		TArray<FRTCellId> Out;
-		for (const FRTCellId& Cell : URTHexLibrary::HexArea(Center, Max))
-		{
-			if (URTHexLibrary::HexDistance(Center, Cell) >= Min && PlateInMap(Cell, bTwoLayers))
-			{
-				Out.Add(Cell);
-			}
-		}
-		Out.Sort([](const FRTCellId& A, const FRTCellId& B) { return URTHexLibrary::StableLess(A, B); });
-		return Out;
-	}
-
-	TArray<FRTCellId> PlateDisk(const FRTCellId& Center, const int32 Radius, const bool bTwoLayers = false)
-	{
-		return PlateBand(Center, 0, Radius, bTwoLayers);
-	}
-
-	TArray<FRTCellId> PlateUnion(const TArray<FRTCellId>& A, const TArray<FRTCellId>& B)
-	{
-		TArray<FRTCellId> Out = A;
-		Out.Append(B);
-		return Out;
-	}
-
-	FRTPlateScene PlateNew(const TCHAR* Id, const TCHAR* Slug, const TCHAR* Title)
-	{
-		FRTPlateScene Scene;
-		Scene.Id = Id;
-		Scene.Slug = Slug;
-		Scene.Title = Title;
-		return Scene;
-	}
-
-}
 
 FLinearColor RTAreaBorderPlates::UnitColor(const ERTPlateUnitKind Kind)
 {
@@ -119,36 +71,36 @@ TArray<FRTPlateScene> RTAreaBorderPlates::MakeScenes(const bool bControls)
 	B.bAllBorders = true;
 	Scenes.Add(B);
 
-	// --- C: l'attacco -----------------------------------------------------------------------------------------------
-	// Le colpite sono sette celle attorno a T, una con un'alleata dentro. L'origine sta al centro (C1: dentro l'area) o su una
-	// cella dell'anello (C2: sul bordo). Il cursore e' adiacente all'origine. Le tre portate stanno su tre gruppi di sette celle
-	// che non si toccano e non toccano le colpite.
+	// --- C: l'attacco pianificato, con l'azione ancora armata -------------------------------------------------------------
+	// E' lo stato del gioco che `AimGameStateText` descrive: portata armata, colpite con un'alleata, origine, mira e cursore; il ventaglio e
+	// la portata a tre stati sono spenti. C1 e C2 variano solo dove sta l'origine (il tiratore) rispetto all'area colpita, che ha raggio 2:
+	// a distanza 1 dal bersaglio sta DENTRO l'area (una cella interna), a distanza 2 sta SUL BORDO (una cella dell'anello esterno).
 	const FRTCellId Target(0, 0);
 	const FRTCellId Ally(1, -1);
+	const FRTCellId ShooterInside(-1, 0);
 	FRTPlateScene C1 = PlateNew(TEXT("C1"), TEXT("attacco-origine-dentro"),
-		TEXT("attacco: portata a tre stati, area colpita con un'alleata, origine DENTRO l'area, mira, cursore adiacente all'origine"));
-	C1.SkillFree = PlateDisk(FRTCellId(-3, -1), 1);
-	C1.SkillBlocked = PlateDisk(FRTCellId(-3, 3), 1);
-	C1.SkillUnverdicted = PlateDisk(FRTCellId(2, 2), 1);
-	C1.Hit = PlateDisk(Target, 1);
+		TEXT("attacco pianificato, azione armata: l'origine (il tiratore) sta DENTRO l'area colpita; portata armata, colpite con un'alleata, mira, cursore adiacente"));
+	C1.Range = PlateBand(ShooterInside, 1, 2);
+	C1.Hit = PlateDisk(Target, 2);
 	C1.HitAllies = { Ally };
 	C1.bAttack = true;
-	C1.AttackOrigin = Target;
-	C1.AttackAim = FRTCellId(3, -2);
+	C1.AttackOrigin = ShooterInside;
+	C1.AttackAim = Target;
 	C1.bHover = true;
-	C1.Hover = FRTCellId(-1, 0);
-	C1.Units = { { Target, ERTPlateUnitKind::Friend }, { Ally, ERTPlateUnitKind::Friend },
-		{ C1.AttackAim, ERTPlateUnitKind::Enemy }, { FRTCellId(-3, -1), ERTPlateUnitKind::Neutral } };
+	C1.Hover = FRTCellId(-2, 0);
+	C1.Units = { { ShooterInside, ERTPlateUnitKind::Friend }, { Ally, ERTPlateUnitKind::Friend }, { Target, ERTPlateUnitKind::Enemy } };
+	C1.GameState = AimGameStateText();
 	Scenes.Add(C1);
 
+	const FRTCellId ShooterEdge(-2, 0);
 	FRTPlateScene C2 = C1;
 	C2.Id = TEXT("C2");
 	C2.Slug = TEXT("attacco-origine-sul-bordo");
-	C2.Title = TEXT("attacco: come C1, ma l'origine sta SUL BORDO dell'area colpita (una cella dell'anello), cursore adiacente fuori");
-	C2.AttackOrigin = FRTCellId(-1, 0);
-	C2.Hover = FRTCellId(-2, 0);
-	C2.Units = { { C2.AttackOrigin, ERTPlateUnitKind::Friend }, { Ally, ERTPlateUnitKind::Friend },
-		{ C2.AttackAim, ERTPlateUnitKind::Enemy }, { FRTCellId(-3, -1), ERTPlateUnitKind::Neutral } };
+	C2.Title = TEXT("attacco pianificato, azione armata: l'origine (il tiratore) sta SUL BORDO dell'area colpita (una cella dell'anello esterno), cursore adiacente fuori");
+	C2.Range = PlateBand(ShooterEdge, 1, 2);
+	C2.AttackOrigin = ShooterEdge;
+	C2.Hover = FRTCellId(-3, 0);
+	C2.Units = { { ShooterEdge, ERTPlateUnitKind::Friend }, { Ally, ERTPlateUnitKind::Friend }, { Target, ERTPlateUnitKind::Enemy } };
 	Scenes.Add(C2);
 
 	// --- D: il nemico a fuoco ---------------------------------------------------------------------------------------
@@ -226,8 +178,8 @@ TArray<FRTPlateScene> RTAreaBorderPlates::MakeScenes(const bool bControls)
 	Scenes.Add(G);
 
 	// --- H e I: due segni che le tavole sopra non mostrano ----------------------------------------------------------
-	// La portata dell'azione armata (`Range`) e il tiro interrotto (la cella che blocca), che il gioco non
-	// mostra insieme alla portata in hover ne' alla mira: stanno su tavole proprie.
+	// La portata dell'azione armata da sola (`Range`, senza un bersaglio pianificato) e il tiro interrotto (la cella che blocca): stanno su
+	// tavole proprie.
 	const FRTCellId Shooter(-1, 0);
 	FRTPlateScene H = PlateNew(TEXT("H"), TEXT("portata-armata"),
 		TEXT("portata dell'azione armata: l'anello 1-3 attorno al tiratore, cursore dentro"));
@@ -249,6 +201,9 @@ TArray<FRTPlateScene> RTAreaBorderPlates::MakeScenes(const bool bControls)
 		{ FRTCellId(3, 0), ERTPlateUnitKind::Enemy } };
 	Scenes.Add(I);
 
+	// --- J, K, L: gli stati del gioco in cui i segni si contendono lo schermo, e le unita' e i muri che i bordi incontrano ---------
+	AddGameStateScenes(Scenes);
+
 	// --- Z: il controllo positivo delle famiglie ---------------------------------------------------------------------
 	// Tre istanze posate a mano, senza presentatore ne' composizione, nelle due famiglie, sulla mesh delle aree com'e'. Se queste si vedono
 	// e le aree no, il difetto sta a monte (presentatore o composizione); se non si vedono, la famiglia (mesh, materiale, dati) non disegna.
@@ -265,10 +220,10 @@ TArray<FRTPlateScene> RTAreaBorderPlates::MakeScenes(const bool bControls)
 	return Scenes;
 }
 
-URTHexMapAsset* RTAreaBorderPlates::MakeMap(UObject* Outer, const bool bTwoLayers)
+URTHexMapAsset* RTAreaBorderPlates::MakeMap(UObject* Outer, const FRTPlateScene& Scene)
 {
 	URTHexMapAsset* Map = URTMatchSetupLibrary::MakeFlatArena(Outer, FlatRadius);
-	if (Map && bTwoLayers)
+	if (Map && Scene.bTwoLayers)
 	{
 		TArray<FRTHexCellData> Upper;
 		for (const FRTCellId& Cell : URTHexLibrary::HexArea(MezzanineCenter, MezzanineRadius))
@@ -276,6 +231,16 @@ URTHexMapAsset* RTAreaBorderPlates::MakeMap(UObject* Outer, const bool bTwoLayer
 			Upper.Add(FRTHexCellData(Cell));
 		}
 		Map->UpdateCells(Upper);
+	}
+	// I muri sull'asset, come li erige il gioco: l'attore li posa da solo come pannelli di bordo. Il numero della direzione e' l'indice del
+	// vicino nell'anello di `Neighbors`, la stessa lettura che `AddCover` fa del suo `Edge`.
+	for (const FRTPlateWall& Wall : Scene.Walls)
+	{
+		const int32 EdgeIndex = Map ? URTHexLibrary::Neighbors(Wall.Cell).IndexOfByKey(Wall.Toward) : INDEX_NONE;
+		if (EdgeIndex == INDEX_NONE || !URTHexCoverLibrary::AddCover(Map, Wall.Cell, static_cast<ERTHexDirection>(EdgeIndex), Wall.Type, /*Integrity=*/ 100))
+		{
+			return nullptr;
+		}
 	}
 	return Map;
 }

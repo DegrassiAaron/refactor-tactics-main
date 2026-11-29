@@ -29,6 +29,19 @@ namespace RTAreaBorderPlates
 	 */
 	TArray<FRTPlateScene> MakeScenes(bool bControls);
 
-	/** La mappa di prova di una tavola: un esagono pieno di raggio `FlatRadius`, piu' un mezzanino sul piano 1 per `F`. */
-	URTHexMapAsset* MakeMap(UObject* Outer, bool bTwoLayers);
+	/**
+	 * Le tavole che compongono uno stato del gioco in cui i segni si contendono lo schermo (la mira, la skill in hover, i muri sul
+	 * perimetro), in `RTAreaBorderPlateCatalogGame.cpp`: ognuna dice in `GameState` quali setter il gioco chiama insieme.
+	 */
+	void AddGameStateScenes(TArray<FRTPlateScene>& Scenes);
+
+	/** Il testo di `GameState` per l'attacco pianificato con l'azione armata: lo stesso per `C1`, `C2` e `J`. */
+	FString AimGameStateText();
+
+	/**
+	 * La mappa di prova di una tavola: un esagono pieno di raggio `FlatRadius`, piu' un mezzanino sul piano 1 per `F`, piu' i pannelli
+	 * di bordo di `Scene.Walls` (eretti da `URTHexCoverLibrary::AddCover`, la via del gioco). Nullo se la mappa non nasce o se un muro
+	 * e' rifiutato (cella assente, lato non adiacente, bordo gia' riparato).
+	 */
+	URTHexMapAsset* MakeMap(UObject* Outer, const FRTPlateScene& Scene);
 }

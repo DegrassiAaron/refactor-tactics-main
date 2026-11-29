@@ -36,6 +36,37 @@ namespace
 		return FString::Printf(TEXT("#%02X%02X%02X"), Color.R, Color.G, Color.B);
 	}
 
+	/** Da che parte guarda un muro nell'immagine, dai centri delle due celle in XY. La Y del mondo va verso il basso dell'immagine, e la camera obliqua sta li'. */
+	FString PlateWallFacingText(const FRTPlateWallFact& Wall)
+	{
+		const FVector From = URTHexLibrary::AxialToWorld(Wall.Cell, FVector::ZeroVector, 100.f, 0.f);
+		const FVector To = URTHexLibrary::AxialToWorld(Wall.Toward, FVector::ZeroVector, 100.f, 0.f);
+		const FVector2D Normal = FVector2D(To.X - From.X, To.Y - From.Y).GetSafeNormal();
+		if (Normal.Y > 0.4)
+		{
+			return TEXT("guarda verso il basso dell'immagine (dalla parte della camera obliqua: il pannello sta fra la camera e la striscia)");
+		}
+		if (Normal.Y < -0.4)
+		{
+			return TEXT("guarda verso l'alto dell'immagine (lontano dalla camera obliqua: la striscia sta fra la camera e il pannello)");
+		}
+		return TEXT("guarda di lato (a sinistra o a destra nell'immagine)");
+	}
+
+	/** Il perimetro di quali aree della tavola corre sul lato di un muro: l'area ha la cella e non ha quella dall'altra parte. */
+	FString PlateWallAreaText(const FRTPlateWallFact& Wall, const FRTPlateBoardFacts& Facts)
+	{
+		TArray<FString> Names;
+		for (const FRTPlateAreaFact& Area : Facts.Areas)
+		{
+			if (Area.Reported.Contains(Wall.Cell) && !Area.Reported.Contains(Wall.Toward))
+			{
+				Names.Add(Area.Label);
+			}
+		}
+		return Names.IsEmpty() ? FString(TEXT("nessuna area della tavola")) : FString::Join(Names, TEXT(", "));
+	}
+
 	/** Dove la board disegna le istanze dell'area: dalle istanze mostrate, non da una tabella. */
 	FString PlateFamilyText(const FRTPlateAreaFact& Fact)
 	{
@@ -128,6 +159,18 @@ FString RTAreaBorderPlates::Describe(const FRTPlateScene& Scene, const FRTPlateB
 		? *FString::Printf(TEXT("esagono pieno di raggio %d sul piano 0 e un mezzanino di raggio %d attorno a %s sul piano 1"),
 			RTAreaBorderPlates::FlatRadius, RTAreaBorderPlates::MezzanineRadius, *PlateCellTextLocal(RTAreaBorderPlates::MezzanineCenter))
 		: *FString::Printf(TEXT("esagono pieno di raggio %d, un solo piano"), RTAreaBorderPlates::FlatRadius));
+	if (!Facts.Walls.IsEmpty())
+	{
+		Out += FString::Printf(TEXT("Pannelli di bordo (muri e coperture), letti dall'asset della mappa; l'attore ne ha posato %d (famiglia EdgeFeatures):\n"), Facts.PanelInstances);
+		for (const FRTPlateWallFact& Wall : Facts.Walls)
+		{
+			Out += FString::Printf(TEXT("  - cella %s, lato %s, verso %s: copertura %s; perimetro di: %s; %s\n"), *PlateCellTextLocal(Wall.Cell),
+				*UEnum::GetValueAsString(Wall.Edge), *PlateCellTextLocal(Wall.Toward), Wall.Type == ERTHexCoverType::High ? TEXT("ALTA") : TEXT("BASSA"),
+				*PlateWallAreaText(Wall, Facts), *PlateWallFacingText(Wall));
+		}
+		Out += TEXT("  Il pannello sta centrato sul lato della cella, lo stesso su cui corre la riga luminosa del perimetro dell'area. Il banco non lo sposta e non\n");
+		Out += TEXT("  corregge la resa: la fa vedere. I lati del perimetro che non sono elencati qui non hanno pannello.\n");
+	}
 	Out += FString::Printf(TEXT("Tasto \"mostra ogni bordo\" (Maiusc sinistro): %s.\n"), Scene.bAllBorders ? TEXT("TENUTO") : TEXT("rilasciato"));
 	if (Scene.bVeil)
 	{
@@ -138,6 +181,13 @@ FString RTAreaBorderPlates::Describe(const FRTPlateScene& Scene, const FRTPlateB
 	else
 	{
 		Out += TEXT("Velo: nessuno (board senza velo). Attesa: griglia accesa ovunque.\n");
+	}
+
+	if (!Scene.GameState.IsEmpty())
+	{
+		Out += TEXT("\n");
+		Out += Scene.GameState;
+		Out += TEXT("\n");
 	}
 
 	if (!Facts.Mismatches.IsEmpty())
@@ -234,6 +284,12 @@ FString RTAreaBorderPlates::Describe(const FRTPlateScene& Scene, const FRTPlateB
 	Out += TEXT("\nUnita' finte (cilindri):\n");
 	for (const FRTPlateUnit& Unit : Scene.Units)
 	{
+		if (Unit.bOnSide)
+		{
+			Out += FString::Printf(TEXT("  - %s a cavallo del lato fra %s e %s (posa del banco, non del gioco: il corpo attraversa la riga del perimetro che corre li')\n"),
+				RTAreaBorderPlates::UnitKindText(Unit.Kind), *PlateCellTextLocal(Unit.Cell), *PlateCellTextLocal(Unit.SideToward));
+			continue;
+		}
 		Out += FString::Printf(TEXT("  - %s su %s\n"), RTAreaBorderPlates::UnitKindText(Unit.Kind), *PlateCellTextLocal(Unit.Cell));
 	}
 	return Out;
