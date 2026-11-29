@@ -70,6 +70,25 @@ struct FRTMovementFan
 
 	int32 Num() const { return Entries.Num(); }
 
+	/**
+	 * Il ventaglio a due fasce di prima della divisione (#4199): `MoveCells` in `Move`, `UnpaidCells` in `Unpaid`, nell'ordine dato,
+	 * col costo di ognuna da `Costs` (`INDEX_NONE` se manca). E' cio' che chiede `ARTHexMapActor::SetPreviewReachableCells`.
+	 */
+	static FRTMovementFan FromMoveAndUnpaid(const TArray<FRTCellId>& MoveCells, const TArray<FRTCellId>& UnpaidCells,
+		const TMap<FRTCellId, int32>& Costs)
+	{
+		FRTMovementFan Fan;
+		for (const FRTCellId& Cell : MoveCells)
+		{
+			Fan.Add(ERTMoveBand::Move, Cell, Costs.FindRef(Cell, INDEX_NONE));
+		}
+		for (const FRTCellId& Cell : UnpaidCells)
+		{
+			Fan.Add(ERTMoveBand::Unpaid, Cell, Costs.FindRef(Cell, INDEX_NONE));
+		}
+		return Fan;
+	}
+
 	/** Falso con la corsa negata: i tratti in piu' sono movimento. */
 	bool bChainedIsRun = true;
 

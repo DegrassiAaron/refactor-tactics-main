@@ -13,8 +13,8 @@ FColor URTOverlayPalette::ColorFor(const ERTOverlayMeaning Meaning)
 	case ERTOverlayMeaning::AttackOriginAim: return FColor(220, 220, 255);
 	case ERTOverlayMeaning::Attack:          return FColor(255, 69, 58);   // #FF453A [D-368]
 	case ERTOverlayMeaning::FriendlyFire:    return FColor(250, 155, 10);  // #FA9B0A [D-368]
-	// Il cursore e' un bordo neutro (#4192): il `#FFD60A` di [D-368] si libera per la fascia del silenzioso. Dista 70 dal piu'
-	// vicino che il gate controlla (`AttackOriginAim`), contro una soglia di 60 in `PaletteIsDistinguishable`. Le due si
+	// Il cursore e' un bordo neutro (#4192): il `#FFD60A` di [D-368] e' ora la fascia del silenzioso (`MovementSilent`, #4199). Dista
+	// 70 dal piu' vicino che il gate controlla (`AttackOriginAim`), contro una soglia di 60 in `PaletteIsDistinguishable`. Le due si
 	// distinguono anche per FORMA, non per la sola tinta (Ruling 17): il cursore ha sei lati sottili, l'origine sei lati luminosi.
 	case ERTOverlayMeaning::Hover:           return FColor(255, 255, 255);
 	case ERTOverlayMeaning::Vision:          return FColor(50, 173, 230);  // #32ADE6 [D-368]
@@ -26,6 +26,10 @@ FColor URTOverlayPalette::ColorFor(const ERTOverlayMeaning Meaning)
 	case ERTOverlayMeaning::AbilityRangeUnverdicted: return FColor(201, 138, 43);  // #C98A2B [D-561]; 65 dalla superficie Fire
 	// [D-627]: scelto dall'autore fra tre candidati che passano `PaletteIsDistinguishable`; dista 74 dal piu' vicino (`Rough`).
 	case ERTOverlayMeaning::MovementOverBudget:      return FColor(139, 30, 63);   // #8B1E3F [D-627]
+	// [D-635] (3), #4199: le famiglie di colore sono dell'autore, i valori li fissa il gate. Il giallo dista 64 dal piu' vicino
+	// (`FriendlyFire`); il blu 85 dalla superficie `ShallowWater` e 128 dall'azzurro della vista, che la spec chiede di tenere lontano.
+	case ERTOverlayMeaning::MovementSilent:          return FColor(255, 214, 10);  // #FFD60A, il giallo che era del cursore
+	case ERTOverlayMeaning::MovementRun:             return FColor(20, 100, 255);  // #1464FF
 	}
 	// Nessun default nello switch: cosi' un significato nuovo rompe la COMPILAZIONE invece di cadere in
 	// silenzio su un colore di ripiego che a schermo sembra una scelta.
@@ -71,6 +75,9 @@ case ERTOverlayMeaning::Vision:       return 20;
 	case ERTOverlayMeaning::AbilityRangeUnverdicted: return 15;
 	// Prende il posto del ventaglio, e il ventaglio e' uno: stesso livello di `Movement`.
 	case ERTOverlayMeaning::MovementOverBudget:      return 10;
+	// Le fasce dello stesso ventaglio (#4199): stesso livello, e il lato fra due fasce lo decide l'ordine degli slot.
+	case ERTOverlayMeaning::MovementSilent:          return 10;
+	case ERTOverlayMeaning::MovementRun:             return 10;
 	}
 	checkNoEntry();
 	return 0;
@@ -93,6 +100,8 @@ case ERTOverlayMeaning::Vision:       return 0.72f;
 	case ERTOverlayMeaning::AbilityRangeUnverdicted: return 0.60f;
 	// La scala del ventaglio: la differenza la porta il colore, come per i tre stati della portata ([D-561]).
 	case ERTOverlayMeaning::MovementOverBudget:      return 0.52f;
+	case ERTOverlayMeaning::MovementSilent:          return 0.52f;
+	case ERTOverlayMeaning::MovementRun:             return 0.52f;
 	}
 	checkNoEntry();
 	return 1.f;
@@ -113,6 +122,8 @@ case ERTOverlayMeaning::Vision:       return false;
 	case ERTOverlayMeaning::AbilityRangeBlocked:     return true;
 	case ERTOverlayMeaning::AbilityRangeUnverdicted: return true;
 	case ERTOverlayMeaning::MovementOverBudget:      return false;
+	case ERTOverlayMeaning::MovementSilent:          return false;
+	case ERTOverlayMeaning::MovementRun:             return false;
 	}
 	checkNoEntry();
 	return false;
@@ -134,7 +145,9 @@ TArray<ERTOverlayMeaning> URTOverlayPalette::AllMeanings()
 		ERTOverlayMeaning::AbilityRange,
 		ERTOverlayMeaning::AbilityRangeBlocked,
 		ERTOverlayMeaning::AbilityRangeUnverdicted,
-		ERTOverlayMeaning::MovementOverBudget
+		ERTOverlayMeaning::MovementOverBudget,
+		ERTOverlayMeaning::MovementSilent,
+		ERTOverlayMeaning::MovementRun
 	};
 }
 

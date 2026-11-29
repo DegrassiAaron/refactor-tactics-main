@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Map/Overlay/RTAreaBorderTypes.h"
+#include "Map/Overlay/RTMovementFan.h"
 
 struct FRTEnemyArcView;
 
@@ -21,8 +22,8 @@ namespace RTAreaBorderSlots
 	 *
 	 * | Slot | Modo | Strato | Tratteggio |
 	 * |---|---|---|---|
-	 * | `Reachable`, `OverBudget`, `Range`, `SkillFree`, `SkillBlocked` | `Perimeter` | `Base` | no |
-	 * | `SkillUnverdicted`, `FocusNormal`, `FocusRun` | `Perimeter` | `Base` | si' |
+	 * | `ReachableSilent`, `Reachable`, `ReachableRun`, `OverBudget`, `Range`, `SkillFree`, `SkillBlocked` | `Perimeter` | `Base` | no |
+	 * | `ReachableChained`, `ReachableChainedAlt`, `SkillUnverdicted`, `FocusNormal`, `FocusRun` | `Perimeter` | `Base` | si' |
 	 * | `Hit`, `AllyHit` | `PerimeterAndCells` | `Cells` | no |
 	 * | `PathCells`, `SightBlock` | `EveryCell` | `Cells` | no |
 	 * | `AttackOrigin` | `Perimeter` | `Cursor` | no |
@@ -57,4 +58,20 @@ namespace RTAreaBorderSlots
 	 * sul solo terreno che la squadra conosce) resta a monte, in `URTEnemyArcLibrary`.
 	 */
 	REFACTORTACTICS_API FRTAreaBorderRequest EnemyArcRequest(const FRTEnemyArcView& Arc, const FRTCellId& OwnerCell);
+
+	/**
+	 * Lo slot di una fascia del ventaglio (#4199): `Silent` -> `ReachableSilent`, `Move` -> `Reachable`, `Run` -> `ReachableRun`,
+	 * `Chained` -> `ReachableChained`, `ChainedAlt` -> `ReachableChainedAlt`, `Unpaid` -> `OverBudget`. L'ordine degli slot segue
+	 * quello delle fasce, ed e' cio' che da' alla fascia piu' interna il lato che due fasce si dividono. `Count` -> `Count`.
+	 */
+	REFACTORTACTICS_API ERTAreaBorderSlot SlotForBand(ERTMoveBand Band);
+
+	/**
+	 * Silent -> MovementSilent, Move -> Movement, Run -> MovementRun, Unpaid -> MovementOverBudget; i due Chained -> MovementRun,
+	 * o Movement se `bChainedIsRun` e' falso.
+	 */
+	REFACTORTACTICS_API ERTOverlayMeaning MeaningForBand(ERTMoveBand Band, bool bChainedIsRun);
+
+	/** Quante celle del ventaglio hanno il significato `Meaning` (`MeaningForBand`, con il `bChainedIsRun` del ventaglio). */
+	REFACTORTACTICS_API int32 NumCellsWithMeaning(const FRTMovementFan& Fan, ERTOverlayMeaning Meaning);
 }

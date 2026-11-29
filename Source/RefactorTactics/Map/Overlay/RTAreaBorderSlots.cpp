@@ -11,7 +11,9 @@ FRTAreaBorderRequest RTAreaBorderSlots::RequestFor(const ERTAreaBorderSlot Slot,
 	// prendere a caso la riga di un altro, e `AreaBorder.Slots.TableMatchesTheSpec`, che gira su tutti gli slot, lo vede.
 	switch (Slot)
 	{
+	case ERTAreaBorderSlot::ReachableSilent:
 	case ERTAreaBorderSlot::Reachable:
+	case ERTAreaBorderSlot::ReachableRun:
 	case ERTAreaBorderSlot::OverBudget:
 	case ERTAreaBorderSlot::Range:
 	case ERTAreaBorderSlot::SkillFree:
@@ -26,6 +28,10 @@ FRTAreaBorderRequest RTAreaBorderSlots::RequestFor(const ERTAreaBorderSlot Slot,
 	case ERTAreaBorderSlot::SkillUnverdicted:
 	case ERTAreaBorderSlot::FocusNormal:
 	case ERTAreaBorderSlot::FocusRun:
+	// I tratti in piu' oltre il primo (#4199, spec §5.2): hanno il colore della corsa, e il tratteggio dice che sono tratti
+	// concatenati e non la corsa. Due slot alternati, perche' fra due tratti consecutivi resti un bordo.
+	case ERTAreaBorderSlot::ReachableChained:
+	case ERTAreaBorderSlot::ReachableChainedAlt:
 		Request.Mode = ERTAreaBorderMode::Perimeter;
 		Request.Layer = ERTAreaBorderLayer::Base;
 		Request.bDashed = true;
@@ -108,4 +114,49 @@ FRTAreaBorderRequest RTAreaBorderSlots::EnemyArcRequest(const FRTEnemyArcView& A
 	Request.ColorOverride = Arc.Color;
 	Request.FrontOverride = true;
 	return Request;
+}
+
+ERTAreaBorderSlot RTAreaBorderSlots::SlotForBand(const ERTMoveBand Band)
+{
+	// Senza `default`, come la tabella: una fascia nuova dimenticata qui esce `Count`, che il presentatore scarta, e
+	// `AreaBorder.Slots.EveryBandHasItsSlot`, che gira su tutte le fasce, lo vede.
+	switch (Band)
+	{
+	case ERTMoveBand::Silent:     return ERTAreaBorderSlot::ReachableSilent;
+	case ERTMoveBand::Move:       return ERTAreaBorderSlot::Reachable;
+	case ERTMoveBand::Run:        return ERTAreaBorderSlot::ReachableRun;
+	case ERTMoveBand::Chained:    return ERTAreaBorderSlot::ReachableChained;
+	case ERTMoveBand::ChainedAlt: return ERTAreaBorderSlot::ReachableChainedAlt;
+	case ERTMoveBand::Unpaid:     return ERTAreaBorderSlot::OverBudget;
+	case ERTMoveBand::Count:      break;
+	}
+	return ERTAreaBorderSlot::Count;
+}
+
+ERTOverlayMeaning RTAreaBorderSlots::MeaningForBand(const ERTMoveBand Band, const bool bChainedIsRun)
+{
+	switch (Band)
+	{
+	case ERTMoveBand::Silent:     return ERTOverlayMeaning::MovementSilent;
+	case ERTMoveBand::Move:       return ERTOverlayMeaning::Movement;
+	case ERTMoveBand::Run:        return ERTOverlayMeaning::MovementRun;
+	// Con la corsa negata (`Unbalanced`) i tratti in piu' sono movimento: verdi, e tratteggiati dal loro slot.
+	case ERTMoveBand::Chained:
+	case ERTMoveBand::ChainedAlt: return bChainedIsRun ? ERTOverlayMeaning::MovementRun : ERTOverlayMeaning::Movement;
+	case ERTMoveBand::Unpaid:     return ERTOverlayMeaning::MovementOverBudget;
+	case ERTMoveBand::Count:      break;
+	}
+	checkNoEntry();
+	return ERTOverlayMeaning::Movement;
+}
+
+int32 RTAreaBorderSlots::NumCellsWithMeaning(const FRTMovementFan& Fan, const ERTOverlayMeaning Meaning)
+{
+	int32 Num = 0;
+	for (int32 Index = 0; Index < static_cast<int32>(ERTMoveBand::Count); ++Index)
+	{
+		const ERTMoveBand Band = static_cast<ERTMoveBand>(Index);
+		Num += MeaningForBand(Band, Fan.bChainedIsRun) == Meaning ? Fan.CellsOf(Band).Num() : 0;
+	}
+	return Num;
 }

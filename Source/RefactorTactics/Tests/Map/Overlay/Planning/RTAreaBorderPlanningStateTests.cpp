@@ -5,6 +5,7 @@
 #include "Map/Overlay/RTAreaBorderPresenter.h"
 #include "Map/Overlay/RTAreaBorderSlots.h"
 #include "Map/Overlay/RTAreaBorderTypes.h"
+#include "Map/Overlay/RTMovementFan.h"
 #include "Perception/RTTeamKnowledge.h"
 #include "Tests/Map/Overlay/Planning/RTAreaBorderPlanningSupport.h"
 
@@ -13,7 +14,8 @@
 /**
  * Le aree di pianificazione passano dai segmenti alle famiglie di istanze (#4192, Task 6): lo STATO. Un'anteprima fatta di
  * sole aree non accende il Tick dell'attore, `ClearPlanningPreview` svuota ogni slot di pianificazione senza toccare il
- * cursore e l'arco di vista, e l'area di una cella sola e' la cella o niente. La resa (istanze e segmenti) e' in
+ * cursore e l'arco di vista, l'area di una cella sola e' la cella o niente, e il ventaglio arriva alla board fascia per fascia
+ * (#4199). La resa (istanze e segmenti) e' in
  * `RTAreaBorderPlanningTests.cpp`; il rig sta in `RTAreaBorderPlanningSupport.h`.
  */
 
@@ -175,6 +177,101 @@ bool FRTAreaBorderPlanningClearLeavesNoPlanningInstancesTest::RunTest(const FStr
 	// I conti dell'attore dicono lo stesso: niente area di pianificazione rimasta nel modello.
 	TestEqual(TEXT("e il modello e' vuoto"), Board->NumPreviewReachableCells() + Board->NumPreviewHitCells()
 		+ Board->NumPreviewAllyHitCells() + Board->NumPreviewPathCells(), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTAreaBorderPlanningTheFanReachesTheBoardBandByBandTest,
+	"RefactorTactics.AreaBorder.Planning.TheFanReachesTheBoardBandByBand",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTAreaBorderPlanningTheFanReachesTheBoardBandByBandTest::RunTest(const FString&)
+{
+	using namespace RTAreaBorderPlanningTest;
+
+	FPlanningRig Rig;
+	if (!TestTrue(TEXT("premessa: la board, le sue due famiglie e i due line batcher"), Rig.IsReady())) { return false; }
+	ARTHexMapActor* Board = Rig.Board;
+
+	// Una cella per fascia, cosi' lontane fra loro che nessuna ha un lato in comune con un'altra: la prova e' del setter, non
+	// della contesa. Il costo di ognuna e' il suo indice, per vedere che il costo arriva al getter dal ventaglio.
+	const FRTCellId Cells[] = { FRTCellId(-5, 0, 0), FRTCellId(5, 0, 0), FRTCellId(0, 5, 0), FRTCellId(0, -5, 0),
+		FRTCellId(5, -5, 0), FRTCellId(-5, 5, 0) };
+	constexpr int32 NumBands = static_cast<int32>(ERTMoveBand::Count);
+	static_assert(static_cast<int32>(UE_ARRAY_COUNT(Cells)) == NumBands, "una cella per fascia");
+	FRTMovementFan Fan;
+	TArray<FPlanningWant> Wants;
+	for (int32 Band = 0; Band < NumBands; ++Band)
+	{
+		const ERTMoveBand MoveBand = static_cast<ERTMoveBand>(Band);
+		Fan.Add(MoveBand, Cells[Band], /*Cost=*/ Band);
+		// Il colore e' quello del significato della fascia; tratteggiati i due tratti in piu' oltre il primo (spec §5.2).
+		const bool bDashed = MoveBand == ERTMoveBand::Chained || MoveBand == ERTMoveBand::ChainedAlt;
+		Wants.Add(MakeWant({ Cells[Band] }, RTAreaBorderSlots::MeaningForBand(MoveBand, Fan.bChainedIsRun),
+			ERTAreaBorderLayer::Base, bDashed));
+	}
+
+	Board->SetPreviewMovementFan(Fan);
+	TestEqual(TEXT("la famiglia dietro ha sei istanze, una per fascia"), Rig.Behind->GetShown().Num(), NumBands);
+	ExpectShown(*this, Rig, TEXT("il ventaglio a sei fasce"), Wants);
+
+	// Il conto per significato: le tre fasce di corsa sono la corsa e i due tratti in piu'.
+	TestEqual(TEXT("una cella silenziosa"), Board->NumPlanningPreviewCells(ERTOverlayMeaning::MovementSilent), 1);
+	TestEqual(TEXT("una cella di movimento"), Board->NumPlanningPreviewCells(ERTOverlayMeaning::Movement), 1);
+	TestEqual(TEXT("tre celle di corsa"), Board->NumPlanningPreviewCells(ERTOverlayMeaning::MovementRun), 3);
+	TestEqual(TEXT("una cella che il residuo non paga"), Board->NumPlanningPreviewCells(ERTOverlayMeaning::MovementOverBudget), 1);
+
+	// I getter del modello leggono il ventaglio: raggiungibile e' ogni fascia, pagata ogni fascia tranne quella che il residuo
+	// non paga.
+	const FRTCellId Unpaid = Cells[static_cast<int32>(ERTMoveBand::Unpaid)];
+	for (int32 Band = 0; Band < NumBands; ++Band)
+	{
+		const FString Who = FString::Printf(TEXT("fascia %d"), Band);
+		TestTrue(*(Who + TEXT(": raggiungibile")), Board->IsPreviewReachableCell(Cells[Band]));
+		TestEqual(*(Who + TEXT(": oltre il residuo solo se e' quella che non si paga")),
+			Board->IsPreviewOverBudgetCell(Cells[Band]), Cells[Band] == Unpaid);
+		TestEqual(*(Who + TEXT(": il costo dal ventaglio")), Board->GetPreviewMoveCost(Cells[Band]), Band);
+	}
+	TestTrue(TEXT("le pagate sono le cinque fasce interne, nell'ordine d'ingresso"),
+		Board->GetPreviewReachableCells() == TArray<FRTCellId>({ Cells[0], Cells[1], Cells[2], Cells[3], Cells[4] }));
+	TestTrue(TEXT("quella oltre il residuo e' la sola che non si paga"),
+		Board->GetPreviewOverBudgetCells() == TArray<FRTCellId>({ Unpaid }));
+	TestEqual(TEXT("il ventaglio conta sei celle"), Board->NumPreviewReachableCells(), NumBands);
+
+	// L'azzeramento spegne ogni fascia, sulla board e nel modello.
+	Board->ClearPlanningPreview();
+	TestEqual(TEXT("dopo l'azzeramento nessuna istanza di pianificazione"), Rig.ShownCount(), 0);
+	TestEqual(TEXT("e il ventaglio e' vuoto"), Board->GetPreviewMovementFan().Num(), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTAreaBorderPlanningTheTwoListFanIsMoveAndUnpaidTest,
+	"RefactorTactics.AreaBorder.Planning.TheTwoListFanIsMoveAndUnpaid",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTAreaBorderPlanningTheTwoListFanIsMoveAndUnpaidTest::RunTest(const FString&)
+{
+	using namespace RTAreaBorderPlanningTest;
+
+	FPlanningRig Rig;
+	if (!TestTrue(TEXT("premessa: la board, le sue due famiglie e i due line batcher"), Rig.IsReady())) { return false; }
+	ARTHexMapActor* Board = Rig.Board;
+
+	// Il setter delle due liste, quello che l'anteprima chiama finche' non divide il ventaglio: le raggiungibili sono `Move`, le
+	// altre `Unpaid`, e i costi arrivano dalla mappa data. Una cella senza costo risponde `INDEX_NONE`.
+	const TArray<FRTCellId> Paid = IslandOf(0);
+	const TArray<FRTCellId> Over = IslandOf(1);
+	const TMap<FRTCellId, int32> Costs = { { Paid[0], 3 }, { Over[0], 7 } };
+	Board->SetPreviewReachableCells(Paid, Over, Costs);
+
+	const FRTMovementFan& Fan = Board->GetPreviewMovementFan();
+	TestTrue(TEXT("le raggiungibili sono la fascia del movimento, nell'ordine dato"), Fan.CellsOf(ERTMoveBand::Move) == Paid);
+	TestTrue(TEXT("le altre sono il tratto che il residuo non paga"), Fan.CellsOf(ERTMoveBand::Unpaid) == Over);
+	TestEqual(TEXT("e nessun'altra fascia"), Fan.Num(), Paid.Num() + Over.Num());
+	TestEqual(TEXT("il costo di una raggiungibile"), Board->GetPreviewMoveCost(Paid[0]), 3);
+	TestEqual(TEXT("il costo di una oltre il residuo"), Board->GetPreviewMoveCost(Over[0]), 7);
+	TestEqual(TEXT("una cella senza costo"), Board->GetPreviewMoveCost(Paid[1]), INDEX_NONE);
+
+	// Sulla board, le due aree di sempre: verde e rosso cupo, ciascuna col suo perimetro.
+	ExpectShown(*this, Rig, TEXT("il ventaglio a due liste"), {
+		MakeWant(Paid, ERTOverlayMeaning::Movement), MakeWant(Over, ERTOverlayMeaning::MovementOverBudget) });
 	return true;
 }
 

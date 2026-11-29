@@ -10,6 +10,7 @@
 #include "Map/RTHexLibrary.h"
 #include "Map/Actor/RTHexMapActor.h"
 #include "Map/Overlay/RTAreaBorderComponent.h" // #4192: le aree si vedono nelle famiglie, non nel Tick
+#include "Map/Overlay/RTMovementFan.h"         // #4199: il ventaglio diviso per fasce, l'ingresso del suo setter
 #include "Map/RTHexMapAsset.h"
 #include "Map/Cover/RTHexCoverLibrary.h" // #3687: il muro si abbatte e si erige dal produttore vero
 #include "Map/Cover/RTHexDoorLibrary.h"  // #3687: e la porta cambia stato dalla sua libreria
@@ -3162,6 +3163,17 @@ bool FRTHexMapActorPartialRebuildRespectsTheMaskTest::RunTest(const FString&)
 
 namespace
 {
+	/** Un ventaglio con le celle date, tutte nella fascia `Band` (#4199). */
+	FRTMovementFan HexMapActorFanOf(const ERTMoveBand Band, const TArray<FRTCellId>& FanCells)
+	{
+		FRTMovementFan Fan;
+		for (const FRTCellId& Cell : FanCells)
+		{
+			Fan.Add(Band, Cell);
+		}
+		return Fan;
+	}
+
 	/** Accende UNA sola superficie dell'anteprima di pianificazione: quella di `Meaning`. */
 	void HexMapActorPlanLight(ARTHexMapActor* Actor, ERTOverlayMeaning Meaning)
 	{
@@ -3172,6 +3184,9 @@ namespace
 		case ERTOverlayMeaning::Movement:        Actor->SetPreviewReachableCells({ A, B }); break;
 		// #4155, E38 CP 38.16: il tratto del ventaglio che il residuo di Action Point non paga, un'area accanto a quella pagata.
 		case ERTOverlayMeaning::MovementOverBudget: Actor->SetPreviewReachableCells({}, { A, B }); break;
+		// #4199: il silenzioso e la corsa sono fasce del ventaglio diviso, e solo il suo setter le accende.
+		case ERTOverlayMeaning::MovementSilent:  Actor->SetPreviewMovementFan(HexMapActorFanOf(ERTMoveBand::Silent, { A, B })); break;
+		case ERTOverlayMeaning::MovementRun:     Actor->SetPreviewMovementFan(HexMapActorFanOf(ERTMoveBand::Run, { A, B })); break;
 		case ERTOverlayMeaning::PathTrace:       Actor->SetPreviewPath({ A, B }); break;
 		case ERTOverlayMeaning::Attack:          Actor->SetPreviewHitCells({ A }, {}); break;
 		case ERTOverlayMeaning::FriendlyFire:    Actor->SetPreviewHitCells({}, { B }); break;
@@ -3191,7 +3206,13 @@ namespace
 	{
 		const FRTCellId A(0, 0, 0);
 		const FRTCellId B(1, 0, 0);
-		Actor->SetPreviewReachableCells({ A }, { B }); // E38 CP 38.16: il pagato e il tratto dopo, due aree
+		// #4199: il ventaglio diviso, una cella per ognuno dei suoi quattro significati (E38 CP 38.16: il pagato e il tratto dopo).
+		FRTMovementFan Fan;
+		Fan.Add(ERTMoveBand::Silent, A);
+		Fan.Add(ERTMoveBand::Move, B);
+		Fan.Add(ERTMoveBand::Run, FRTCellId(-1, 0, 0));
+		Fan.Add(ERTMoveBand::Unpaid, FRTCellId(0, -1, 0));
+		Actor->SetPreviewMovementFan(Fan);
 		Actor->SetPreviewPath({ A, B });
 		Actor->SetPreviewHitCells({ A }, { B });
 		Actor->SetPreviewRangeCells({ A });

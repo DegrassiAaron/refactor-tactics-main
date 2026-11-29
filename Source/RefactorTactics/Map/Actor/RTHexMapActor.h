@@ -13,6 +13,7 @@
 #include "Perception/Veil/RTVisibilityBorder.h" // FRTExposedEdge: i lati della linea di confine della vista (#3761)
 #include "Perception/RTEnemyArcLibrary.h" // FRTEnemyArcView: gli archi dei nemici in vista (#3762)
 #include "Map/Overlay/RTAreaBorderPresenter.h" // #4192: le aree a bordo, tenute per valore
+#include "Map/Overlay/RTMovementFan.h" // #4199: il ventaglio diviso per fasce, tenuto per valore
 #include "RTHexMapActor.generated.h"
 
 class UInstancedStaticMeshComponent;
@@ -958,10 +959,20 @@ public:
 	 * ➕ `OverBudgetCells` (#4155, [D-625] (2); E38 CP 38.16, [D-628] (3)): le celle del tratto che il residuo di Action Point non paga,
 	 * nel significato `MovementOverBudget`; le due liste non si sovrappongono. `PathCosts` e' il costo in Movement Point del percorso
 	 * che un click sulla cella comporrebbe (`GetPreviewMoveCost`); vuota se chi chiama non lo sa.
+	 * ➕ #4199: e' il ventaglio a due fasce, `Move` e `Unpaid` (`FRTMovementFan::FromMoveAndUnpaid`), dato a `SetPreviewMovementFan`.
 	 */
 	void SetPreviewReachableCells(const TArray<FRTCellId>& ReachableCells,
 		const TArray<FRTCellId>& OverBudgetCells = TArray<FRTCellId>(),
-		const TMap<FRTCellId, int32>& PathCosts = TMap<FRTCellId, int32>());
+		const TMap<FRTCellId, int32>& PathCosts = TMap<FRTCellId, int32>())
+	{
+		SetPreviewMovementFan(FRTMovementFan::FromMoveAndUnpaid(ReachableCells, OverBudgetCells, PathCosts));
+	}
+
+	/**
+	 * Il ventaglio diviso per fasce (#4199, [D-635] (3)), gia' deciso da `RTMovementBands::BuildFan`: si copia e si posa, uno slot
+	 * per fascia (`FRTAreaBorderPresenter::SetMovementFan`). Sostituisce il ventaglio intero, anche quello di `SetPreviewReachableCells`.
+	 */
+	void SetPreviewMovementFan(const FRTMovementFan& Fan);
 
 	/**
 	 * Le celle entro la portata dell'azione armata, significato `AbilityRange` (vuoto = nessuna anteprima) — `#3507`.
@@ -995,7 +1006,8 @@ public:
 		const TArray<FRTCellId>& UnverdictedCells);
 
 	/** Cio' che l'anteprima disegnera': il ventaglio, la portata e le due aree del fuoco. Servono ai test. */
-	const TArray<FRTCellId>& GetPreviewReachableCells() const { return PreviewReachableArea.Cells; }
+	const TArray<FRTCellId>& GetPreviewReachableCells() const { return PreviewFan.PaidCells(); }
+	const FRTMovementFan& GetPreviewMovementFan() const { return PreviewFan; }
 	const TArray<FRTCellId>& GetPreviewRangeCells() const { return PreviewRangeArea.Cells; }
 	const TArray<FRTCellId>& GetPreviewFocusNormalCells() const { return PreviewFocusNormalArea.Cells; }
 	const TArray<FRTCellId>& GetPreviewFocusRunOnlyCells() const { return PreviewFocusRunArea.Cells; }
@@ -1145,7 +1157,7 @@ public:
 	int32 NumPreviewHitCells() const { return PreviewHitArea.Cells.Num(); }
 	int32 NumPreviewAllyHitCells() const { return PreviewAllyHitArea.Cells.Num(); }
 	/** Le celle del ventaglio, pagate e no (E38 CP 38.16). */
-	int32 NumPreviewReachableCells() const { return PreviewReachableArea.Cells.Num() + PreviewOverBudgetArea.Cells.Num(); }
+	int32 NumPreviewReachableCells() const { return PreviewFan.Num(); }
 	/** Celle dell'impronta di playback correntemente mostrate (oracolo headless di `#2454`). */
 	int32 NumPlaybackFootprintCells() const { return PlaybackFootprintCells.Num(); }
 
@@ -1184,26 +1196,19 @@ public:
 	/** Vero se la cella e' fra quelle colpite **e** occupata da un alleato (test del fuoco amico). */
 	bool IsPreviewAllyHitCell(const FRTCellId& Cell) const { return PreviewAllyHitArea.Cells.Contains(Cell); }
 	/**
-	 * Vero se la cella e' fra quelle raggiungibili nell'anteprima corrente, nell'uno o nell'altro significato del ventaglio. La
+	 * Vero se la cella e' fra quelle raggiungibili nell'anteprima corrente, in qualunque fascia del ventaglio (#4199). La
 	 * leggono i test e il gesto del movimento sotto il cursore (`ARTPlayerController::ActionPointsAfterGestureNow`, #4155).
 	 */
-	bool IsPreviewReachableCell(const FRTCellId& Cell) const
-	{
-		return PreviewReachableArea.Cells.Contains(Cell) || PreviewOverBudgetArea.Cells.Contains(Cell);
-	}
+	bool IsPreviewReachableCell(const FRTCellId& Cell) const { return PreviewFan.Contains(Cell); }
 	/** Vero se la cella e' nel ventaglio del tratto che il residuo non paga, `MovementOverBudget` (#4155, E38 CP 38.16). */
-	bool IsPreviewOverBudgetCell(const FRTCellId& Cell) const { return PreviewOverBudgetArea.Cells.Contains(Cell); }
+	bool IsPreviewOverBudgetCell(const FRTCellId& Cell) const { return PreviewFan.BandOf(Cell) == ERTMoveBand::Unpaid; }
 	/** Le celle del tratto che il residuo non paga (test). */
-	const TArray<FRTCellId>& GetPreviewOverBudgetCells() const { return PreviewOverBudgetArea.Cells; }
+	const TArray<FRTCellId>& GetPreviewOverBudgetCells() const { return PreviewFan.CellsOf(ERTMoveBand::Unpaid); }
 	/**
 	 * Il costo in Movement Point del percorso che un click sulla cella comporrebbe, come il ventaglio l'ha calcolato; `INDEX_NONE` per una
 	 * cella fuori dal ventaglio o senza costo (E38 CP 38.16). Lo legge il gesto sotto il cursore: quanti tratti la cella apre.
 	 */
-	int32 GetPreviewMoveCost(const FRTCellId& Cell) const
-	{
-		const int32* Costo = PreviewMoveCosts.Find(Cell);
-		return Costo ? *Costo : INDEX_NONE;
-	}
+	int32 GetPreviewMoveCost(const FRTCellId& Cell) const { return PreviewFan.CostOf(Cell); }
 	/** Vero se la cella e' nell'impronta di playback corrente (test). */
 	bool IsPlaybackFootprintCell(const FRTCellId& Cell) const { return PlaybackFootprintCells.Contains(Cell); }
 
@@ -1396,12 +1401,9 @@ protected:
 	FRTOverlayArea PreviewHitArea;
 	/** Sottoinsieme di `PreviewHitArea` occupato da alleati: fuoco amico. */
 	FRTOverlayArea PreviewAllyHitArea;
-	FRTOverlayArea PreviewReachableArea;
-	/** Il tratto del ventaglio che il residuo non paga, `MovementOverBudget` (#4155, E38 CP 38.16): accanto a `PreviewReachableArea`. */
-	FRTOverlayArea PreviewOverBudgetArea;
-	/** Il costo del percorso fino a ogni cella del ventaglio (`GetPreviewMoveCost`). Non si disegna. */
-	TMap<FRTCellId, int32> PreviewMoveCosts;
-	/** La portata dell'azione armata (`#3507`): in targeting prende il posto di `PreviewReachableArea`. */
+	/** Il ventaglio per fasce, il tratto che il residuo non paga compreso (#4155, #4199), e il costo del percorso fino a ogni cella. */
+	FRTMovementFan PreviewFan;
+	/** La portata dell'azione armata (`#3507`): in targeting prende il posto del ventaglio, `PreviewFan`. */
 	FRTOverlayArea PreviewRangeArea;
 	/**
 	 * Le due aree di movimento di chi e' a fuoco (`#3750`): la normale e quella raggiunta solo correndo. Significato
