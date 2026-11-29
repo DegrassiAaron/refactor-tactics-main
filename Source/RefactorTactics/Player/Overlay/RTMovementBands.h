@@ -32,7 +32,8 @@ namespace RTMovementBands
 	 *
 	 * 1. nessun budget pagato, o costo oltre `PaidBudget` → `Unpaid`;
 	 * 2. un profilo riservato (il ripiegamento dell'Overwatch) → `Move`: e' un movimento ordinario piu' corto;
-	 * 3. `Sneak` dichiarato → `Silent`: il tetto vale sull'intero movimento;
+	 * 3. `Sneak` dichiarato → `Silent`: il tetto vale sull'intero movimento, anche quando tronca a 0 (il ventaglio e' allora la cella
+	 *    dell'unita');
 	 * 4. altrimenti sul costo, saltando una fascia il cui tetto e' 0 (un movimento base di 1 tronca il tetto di `Sneak` a 0):
 	 *    tetto di `Sneak` → `Silent`; tetto di `Move` → `Move`; tetto nudo del primo tratto → `Run`; oltre, i tratti in piu'
 	 *    `E`: dispari → `Chained`, pari → `ChainedAlt`; se nessun tratto in piu' esiste (`E == 0`: un'unita' senza movimento base,
@@ -45,7 +46,8 @@ namespace RTMovementBands
 	/**
 	 * Il ventaglio diviso per fasce: ogni cella cade nella fascia di `WaypointCost + Cell.Cost` (il costo fino al waypoint da
 	 * cui il ventaglio parte, piu' quello dal waypoint alla cella), nell'ordine d'ingresso, e `bChainedIsRun` e' falso con la
-	 * corsa negata.
+	 * corsa negata. `WaypointCost` e' `>= 0`: un valore negativo (`INDEX_NONE`, il costo ignoto) vale 0. A ogni costo la fascia e'
+	 * quella di `BandForCost`; tetti e budget dei tratti si chiedono alla libreria una volta per ventaglio, non per cella.
 	 */
 	REFACTORTACTICS_API FRTMovementFan BuildFan(const TArray<FRTHexReachableCell>& Cells, int32 WaypointCost, const FRTMoveBandInputs& In);
 
