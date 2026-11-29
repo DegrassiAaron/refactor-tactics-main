@@ -35,6 +35,9 @@ struct FRTPlateAreaFact
 	/** Falso per il percorso: la board ne dice solo quante sono, e `Reported` ripete `Requested` se il conto torna. */
 	bool bCellsKnown = true;
 
+	/** La fascia del ventaglio di movimento, se la riga e' una delle sue: il testo legge da qui quale fascia accende i lati fra due. */
+	TOptional<ERTMoveBand> Band;
+
 	/** Le istanze mostrate dalle due famiglie che hanno il colore dell'area e stanno su una sua cella. */
 	TArray<FRTAreaBorderInstance> Instances;
 };

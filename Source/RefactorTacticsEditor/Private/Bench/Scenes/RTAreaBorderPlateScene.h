@@ -5,8 +5,15 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Map/Overlay/RTMovementFan.h"
 #include "Map/RTCellId.h"
 #include "Map/RTHexCellData.h"
+
+namespace RTAreaBorderPlates
+{
+	/** Il raggio dell'esagono del piano 0 su cui stanno le tavole, salvo quelle che chiedono un `MapRadius` loro. */
+	inline constexpr int32 FlatRadius = 5;
+}
 
 /** Di che squadra e' il cilindro che sta al posto di un'unita': solo il colore, per distinguerle a colpo d'occhio. */
 enum class ERTPlateUnitKind : uint8
@@ -57,6 +64,12 @@ struct FRTPlateScene
 	/** Due piani (`F`) o uno solo. */
 	bool bTwoLayers = false;
 
+	/**
+	 * Il raggio dell'esagono del piano 0. Le tavole delle fasce (`M`) lo allargano: sei fasce annidate attorno a un'unita' al centro
+	 * arrivano a distanza 6, e su `FlatRadius` l'ultima non ci starebbe.
+	 */
+	int32 MapRadius = RTAreaBorderPlates::FlatRadius;
+
 	TArray<FRTPlateUnit> Units;
 
 	/** I pannelli di bordo della mappa (muri e coperture): stanno sull'asset, e l'attore li posa da solo. Vuoto per le tavole piatte. */
@@ -71,9 +84,42 @@ struct FRTPlateScene
 
 	// --- I setter pubblici dell'attore, nell'ordine in cui il gioco li chiama ---
 
-	/** `SetPreviewReachableCells`. */
+	/** `SetPreviewReachableCells`: il ventaglio a due fasce, `Move` (`Reachable`) e `Unpaid` (`OverBudget`). */
 	TArray<FRTCellId> Reachable;
 	TArray<FRTCellId> OverBudget;
+
+	/**
+	 * Le altre quattro fasce del ventaglio (#4199). Se una non e' vuota, `Apply` costruisce il ventaglio intero dalle sei liste e lo
+	 * da' a `SetPreviewMovementFan`, il setter che usa il gioco; `Reachable` resta la fascia `Move` e `OverBudget` la `Unpaid`.
+	 * `ReachableChained` sono i tratti in piu' secondo, quarto...; `ReachableChainedAlt` il terzo, il quinto...
+	 */
+	TArray<FRTCellId> ReachableSilent;
+	TArray<FRTCellId> ReachableRun;
+	TArray<FRTCellId> ReachableChained;
+	TArray<FRTCellId> ReachableChainedAlt;
+
+	/** Il ventaglio ha una fascia di #4199 (silenzioso, corsa, tratti in piu'), e non solo le due di prima. */
+	bool HasMovementBands() const
+	{
+		return !ReachableSilent.IsEmpty() || !ReachableRun.IsEmpty() || !ReachableChained.IsEmpty() || !ReachableChainedAlt.IsEmpty();
+	}
+
+	/** Le celle che la tavola da' alla fascia `Band`: la sola tabella fra le liste e le fasce. `Count` non e' una fascia ed esce vuota. */
+	const TArray<FRTCellId>& CellsOfBand(const ERTMoveBand Band) const
+	{
+		switch (Band)
+		{
+		case ERTMoveBand::Silent:     return ReachableSilent;
+		case ERTMoveBand::Move:       return Reachable;
+		case ERTMoveBand::Run:        return ReachableRun;
+		case ERTMoveBand::Chained:    return ReachableChained;
+		case ERTMoveBand::ChainedAlt: return ReachableChainedAlt;
+		case ERTMoveBand::Unpaid:     return OverBudget;
+		case ERTMoveBand::Count:      break;
+		}
+		static const TArray<FRTCellId> NoCells;
+		return NoCells;
+	}
 
 	/** `SetPreviewRangeCells`: la portata dell'azione armata. */
 	TArray<FRTCellId> Range;
@@ -142,8 +188,24 @@ struct FRTPlateScene
 
 namespace RTAreaBorderPlates
 {
-	/** Il raggio della mappa a un piano su cui stanno tutte le tavole tranne `F`. */
-	inline constexpr int32 FlatRadius = 5;
+	/**
+	 * Come il testo chiama la fascia `Band`: il nome della sua riga nei fatti e nel testo, e di dove manca una cella. `Move` e `Unpaid`
+	 * tengono i nomi che avevano le due liste del ventaglio prima della divisione.
+	 */
+	inline const TCHAR* BandText(const ERTMoveBand Band)
+	{
+		switch (Band)
+		{
+		case ERTMoveBand::Silent:     return TEXT("silenzioso");
+		case ERTMoveBand::Move:       return TEXT("raggiungibili");
+		case ERTMoveBand::Run:        return TEXT("corsa");
+		case ERTMoveBand::Chained:    return TEXT("tratti in piu' (secondo, quarto...)");
+		case ERTMoveBand::ChainedAlt: return TEXT("tratti in piu' (terzo, quinto...)");
+		case ERTMoveBand::Unpaid:     return TEXT("oltre il residuo");
+		case ERTMoveBand::Count:      break;
+		}
+		return TEXT("?");
+	}
 
 	/** Il colore del cilindro finto: lo legge chi lo disegna (`Stage`) e il testo lo nomina con `UnitKindText`, dalla stessa funzione. */
 	FLinearColor UnitColor(ERTPlateUnitKind Kind);
