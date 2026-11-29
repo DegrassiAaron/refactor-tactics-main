@@ -33,7 +33,7 @@ Regola d'autore del 2026-11-27: "struttura il codice in classi e directory, non 
 
 **Nuovi, Editor — `Source/RefactorTacticsEditor/Private/Content/Materials/`**: `RTHexAreaBorderMaterial.h/.cpp` (la ricetta) e `RTBuildHexAreaBorderMaterialCommandlet.h/.cpp`. ⚠️ Non in `Content/Build/`: lì i file C++ sono a un passo dal tetto di `mappa-cartelle.py`. Un commandlet si trova per nome di classe, ovunque stia.
 
-**Nuovi, test — un file per soggetto:** in `Source/RefactorTactics/Tests/Map/Overlay/`: `RTAreaEdgeLibraryTests.cpp`, `RTAreaBorderComposerTests.cpp`, `RTAreaBorderSlotsTests.cpp`, `RTAreaBorderMeshTests.cpp`, `RTAreaBorderComponentTests.cpp`, `RTAreaBorderPlanningTests.cpp`, `RTGridVisibilityTests.cpp`. In `Source/RefactorTacticsEditor/Private/Tests/Content/`: `RTHexAreaBorderMaterialTests.cpp`.
+**Nuovi, test — un file per soggetto:** in `Source/RefactorTactics/Tests/Map/Overlay/`: `RTAreaEdgeLibraryTests.cpp`, `RTAreaBorderComposerTests.cpp`, `RTAreaBorderSlotsTests.cpp`, `RTAreaBorderMeshTests.cpp`, `RTAreaBorderComponentTests.cpp`, `RTGridVisibilityTests.cpp`; in `Source/RefactorTactics/Tests/Map/Overlay/Planning/`: `RTAreaBorderPlanningTests.cpp`. In `Source/RefactorTacticsEditor/Private/Tests/Content/`: `RTHexAreaBorderMaterialTests.cpp`.
 
 **Nuovi, asset:** `Content/RT/Core/Grid/M_HexAreaBorder.uasset` e `M_HexAreaBorderFront.uasset`, ciascuno con la sua riga `!` in `.gitignore`.
 
@@ -138,7 +138,9 @@ class URTAreaBorderComposer : public UBlueprintFunctionLibrary
 Regole, da fissare coi test:
 - **Un vincitore per cella e per strato.** In uno strato, su una cella contesa vince la richiesta con `PriorityFor(Meaning)` più alta; a parità, quella che viene prima nell'array.
 - **Lato condiviso** (spec §5.1, "vince la più interna"). Il lato di una cella il cui vicino è vinto, nello stesso strato, da un'altra richiesta si accende solo se la richiesta della cella batte quella del vicino con lo stesso criterio (priorità più alta; a parità, prima nell'array). Così il confine fra due aree adiacenti si disegna una volta sola, dal lato dell'area che viene prima.
-- **Modi.** `Perimeter`: `GlowMask` = perimetro; `ThinMask` = `63` se `bShowEveryCell`, altrimenti `0`. `EveryCell`: `GlowMask` `0`, `ThinMask` `63`. `PerimeterAndCells`: `GlowMask` = perimetro, `ThinMask` `63`. Con `Edges` non vuoto: `GlowMask` dai lati dati, `ThinMask` come `Perimeter`.
+- **Modi.** `Perimeter`: `GlowMask` = perimetro; `ThinMask` = `63` se `bShowEveryCell`, altrimenti `0`. `EveryCell`: `GlowMask` `0`, `ThinMask` `63`. `PerimeterAndCells`: `GlowMask` = perimetro, `ThinMask` `63`.
+- **Tracciati di linee** (emendato in esecuzione, 2026-11-28, dopo la revisione del Task 2). Una richiesta con `Edges` non vuoto non è un'area: è un tracciato, come l'arco di vista, che oggi non cancella nessuna area e non ne è cancellato. Non entra nella contesa della cella: le sue istanze escono in più rispetto al vincitore dello strato, una per cella che ha almeno un lato dato (`MasksFromExposedEdges(Edges)`; `Area.Cells` è ignorato). `GlowMask` = i lati dati, `ThinMask` sempre `0`, `Mode` ignorato.
+- **Chi conta come "altra area" per il lato condiviso.** Solo il vincitore che deriva i lati da un perimetro (`Perimeter` o `PerimeterAndCells`). Verso una cella vinta da una richiesta `EveryCell` il lato resta acceso: altrimenti il confine non lo disegnerebbe nessuno.
 - Un'istanza con le due maschere a `0` non esce.
 - `bFront` = `FrontOverride` se c'è, altrimenti `DrawsThroughUnits(Meaning)`. Colore = `ColorOverride` se c'è, altrimenti `ColorFor(Meaning)`, convertito con `FLinearColor::FromSRGBColor`.
 - Uscita ordinata per strato (`Base`, `Cells`, `Cursor`) e dentro lo strato con `StableLess`.
@@ -246,9 +248,12 @@ La tabella di `RTAreaBorderSlots::RequestFor`:
 | `Reachable`, `OverBudget`, `Range`, `SkillFree`, `SkillBlocked` | `Perimeter` | `Base` | no |
 | `SkillUnverdicted`, `FocusNormal`, `FocusRun` | `Perimeter` | `Base` | sì (oggi sono tratteggiati) |
 | `Hit`, `AllyHit` | `PerimeterAndCells` | `Cells` | no |
-| `PathCells`, `AttackOrigin`, `SightBlock` | `EveryCell` | `Cells` | no |
+| `PathCells`, `SightBlock` | `EveryCell` | `Cells` | no |
+| `AttackOrigin` | `Perimeter` (una cella: sei lati luminosi) | `Cursor` | no |
 | `Hover` | `EveryCell` | `Cursor` | no |
 | `EnemyArc` | `Perimeter` con `Edges` | `Base` | no |
+
+*Emendato in esecuzione (2026-11-28), dopo la revisione del Task 6.* L'origine dell'attacco sta nello strato più alto, col cursore: due segni di cella hanno la stessa geometria, e con l'origine sotto l'area colpita il «da qui parte l'attacco» spariva. I tre stati della portata (`SkillFree`, `SkillBlocked`, `SkillUnverdicted`) portano `FrontOverride = false`: oggi si disegnano dietro le unità, e la migrazione non cambia la profondità di niente, anche se la palette risponde «attraverso le unità» per i loro significati. Dopo la revisione del Task 7: l'origine si disegna a lati luminosi, non sottili, perché cursore (bianco) e origine (lavanda quasi bianco) avevano la stessa forma e 70 punti RGB di differenza; ora li distingue la forma. *Lettura dell'assistente, da giudicare sulla tavola.*
 
 Nell'attore: due `URTAreaBorderComponent` (`AreaBorders`, `AreaBordersFront`) creati nel costruttore come sottocomponenti di default, con `NoCollision`, risposta `ECR_Ignore` su tutti i canali, `CastShadow = false`, `NumCustomDataFloats = RTAreaBorder::NumCustomDataFloats`; un `FRTAreaBorderPresenter` legato dopo che mesh e materiali sono assegnati. La quota è una costante nuova in `RTMapVisuals.h`, `RTLiftAreaBorder = RTLiftCellBorder + 0.4f`; gli strati `Cells` e `Cursor` stanno `0.2f` e `0.4f` più in alto. La scala planare è `HexSize / RTAreaBorderMesh::Radius`.
 
@@ -265,7 +270,7 @@ Nell'attore: due `URTAreaBorderComponent` (`AreaBorders`, `AreaBordersFront`) cr
 
 ### Task 6: Le aree di pianificazione passano alle famiglie nuove
 
-**Files:** modifica `Map/Actor/RTHexMapActor.cpp` (i setter `SetPreviewReachableCells`, `SetPreviewRangeCells`, `SetPreviewFocusAreas`, `SetPreviewSkillRange`, `SetPreviewHitCells`, `SetPreviewPath`, `SetPreviewAttack`, `SetPreviewSightBlock`, `ClearPlanningPreview`, `DrawPlanningPreview`, `HasAnythingToDraw`); riscrivi `Preview.DrawsWithDebugDrawingOff` (`Tests/Map/Actor/RTPreviewLineBatcherTests.cpp`); crea `Tests/Map/Overlay/RTAreaBorderPlanningTests.cpp`.
+**Files:** modifica `Map/Actor/RTHexMapActor.cpp` (i setter `SetPreviewReachableCells`, `SetPreviewRangeCells`, `SetPreviewFocusAreas`, `SetPreviewSkillRange`, `SetPreviewHitCells`, `SetPreviewPath`, `SetPreviewAttack`, `SetPreviewSightBlock`, `ClearPlanningPreview`, `DrawPlanningPreview`, `HasAnythingToDraw`); riscrivi `Preview.DrawsWithDebugDrawingOff` (`Tests/Map/Actor/RTPreviewLineBatcherTests.cpp`); crea `Tests/Map/Overlay/Planning/RTAreaBorderPlanningTests.cpp`.
 
 **Interfaces — Consumes:** `FRTAreaBorderPresenter::SetSlotArea`.
 
@@ -274,7 +279,7 @@ Ogni setter aggiunge una riga: `AreaBorderPresenter.SetSlotArea(<slot>, <area>)`
 `HasAnythingToDraw` perde **solo** i termini delle aree migrate. Restano `bCellOverlay`, `VeilCellsInTransition > 0`, le linee rimaste e i canali del playback: la dissolvenza del velo e il playback non devono fermarsi.
 
 - [ ] **Step 1:** Test `RefactorTactics.AreaBorder.Planning.AreasBecomeInstancesNotLines`: per ciascuno di `SetPreviewReachableCells`, `SetPreviewRangeCells`, `SetPreviewFocusAreas`, `SetPreviewSkillRange` e `SetPreviewHitCells`, chiamato da solo con celle note: le famiglie hanno le istanze attese dalla tabella del Task 5, e i due line batcher del mondo (normale e in primo piano) ricevono **zero** segmenti dopo un Tick. Conteggio dei segmenti come in `RTPreviewLineBatcherTests.cpp`.
-- [ ] **Step 2:** Test `...Planning.LinesThatStayAreCountedExactly`: `SetPreviewPath` con `N` celle dà `N - 1` segmenti (la sola polilinea) e `N` istanze nello strato `Cells`; `SetPreviewAttack` valido dà i soli segmenti della linea di mira (uno se l'origine è certa, otto se è prevista) e un'istanza per la cella d'origine; `SetPreviewSightBlock` dà la sola linea del tiro e un'istanza per la cella che blocca.
+- [ ] **Step 2:** Test `...Planning.LinesThatStayAreCountedExactly`: `SetPreviewPath` con `N` celle dà `N - 1` segmenti (la sola polilinea) e `N` istanze nello strato `Cells`; `SetPreviewAttack` valido dà i soli segmenti della linea di mira (uno se l'origine è certa, quattro se è prevista: otto tratti, uno sì e uno no) e un'istanza per la cella d'origine; `SetPreviewSightBlock` dà la sola linea del tiro e un'istanza per la cella che blocca.
 - [ ] **Step 3:** Test `...Planning.AreasAloneDoNotTurnTheTickOn`: con le sole raggiungibili impostate `IsActorTickEnabled()` è falso; con la dissolvenza del velo in corso resta vero.
 - [ ] **Step 4:** Test `...Planning.ClearLeavesNoPlanningInstances` (Review Focus 3): dopo alcuni setter e `ClearPlanningPreview` le famiglie non hanno istanze di pianificazione.
 - [ ] **Step 5:** Riscrivi `Preview.DrawsWithDebugDrawingOff` sul contratto nuovo: col disegno di debug spento arrivano ancora la polilinea del percorso e la linea di mira, e le famiglie hanno le loro istanze.
@@ -298,7 +303,7 @@ Il cursore diventa lo slot `Hover`. Il suo colore passa dal giallo a un neutro: 
 
 **Files:** `Map/Actor/RTHexMapActor.cpp` (il blocco dell'arco nel `Tick`), `Tests/Perception/RTEnemyArcTests.cpp`.
 
-L'arco arriva come `FRTEnemyArcView { TArray<FRTExposedEdge> Edges; FColor Color; }`. Diventa lo slot `EnemyArc`: `Edges` = i lati dell'arco più i sei lati della cella del nemico, `ColorOverride` = `Color`, `FrontOverride` = `true`, `Area.Meaning = Vision`, `Area.Cells` = le celle distinte di quei lati. Si aggiorna quando l'arco cambia, non a ogni Tick. Resta in primo piano, come vuole D-521; cambia la sua resa, da linea a bordo luminoso, ed è scritto in `D-635`.
+L'arco arriva come `FRTEnemyArcView { TArray<FRTExposedEdge> Edges; FColor Color; }`. Diventa lo slot `EnemyArc`: `Edges` = i lati dell'arco più i sei lati della cella del nemico, `ColorOverride` = `Color`, `FrontOverride` = `true`, `Area.Meaning = Vision` (`Area.Cells` non serve: un tracciato non contende celle, vedi le regole del Task 2). Si aggiorna quando l'arco cambia, non a ogni Tick. Resta in primo piano, come vuole D-521; cambia la sua resa, da linea a bordo luminoso, ed è scritto in `D-635`.
 
 - [ ] **Step 1:** Riscrivi `EnemyArc.FocusChoosesWhichArcsAreDrawn` e `EnemyArc.OwnerCellIsOutlinedInTheArcColor`: oggi contano le linee rosse nel batcher in primo piano; sul contratto nuovo contano le istanze della famiglia davanti, coi bit dei lati e il colore dell'arco. Tolto l'arco, zero istanze.
 - [ ] **Step 2:** Implementa; il `Tick` non disegna più l'arco a linee; build; `RefactorTactics.EnemyArc+RefactorTactics.AreaBorder` verdi.

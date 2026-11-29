@@ -226,6 +226,8 @@ fossero un dato).
 | `Core/Grid/M_HexCell.uasset` | Materiale griglia | — | ✅ committato |
 | `Core/Grid/M_HexOverlayFill.uasset` | Materiale overlay | — | ✅ committato |
 | `Core/Grid/M_HexVolume.uasset` | Materiale dei volumi | — | ✅ committato · **generato** da `-run=RTBuildHexVolumeMaterial` ([#3706](https://github.com/DegrassiAaron/refactor-tactics-main/issues/3706), [`D-229`](../../decisions/RT_PDR_00_Decision_Log.md)): davanti a un conflitto si rigenera |
+| `Core/Grid/M_HexAreaBorder.uasset` | Materiale dei lati delle aree | — | ✅ committato · **generato** da `-run=RTBuildHexAreaBorderMaterial` ([#4192](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4192), [`D-229`](../../decisions/RT_PDR_00_Decision_Log.md)): davanti a un conflitto si rigenera |
+| `Core/Grid/M_HexAreaBorderFront.uasset` | Materiale dei lati delle aree | — | ✅ committato · **generato** dallo stesso commandlet, senza test di profondità: si vede attraverso le unità ([#4192](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4192)) |
 | `Art/GlobalMaterials/M_Global_Tint.uasset` | Materiale globale | — | ✅ committato |
 | `UI/Framework/WBP_RT_FallbackBanner.uasset` | Frontend | **U24** | ✅ committato |
 | `UI/Framework/WBP_RT_ErrorModal.uasset` | Frontend | **U24** | ✅ committato |
@@ -258,6 +260,8 @@ correggere qui — è un buco della fonte, e si chiude lì.
 ➕ *2026-10-13:* nella stessa cartella c'è anche `M_HexVolume.uasset`, e questa nota non lo riguarda: non è
 autorato in una seduta, lo genera `-run=RTBuildHexVolumeMaterial`
 ([#3706](https://github.com/DegrassiAaron/refactor-tactics-main/issues/3706)).
+➕ *2026-11-27:* lo stesso vale per `M_HexAreaBorder.uasset` e `M_HexAreaBorderFront.uasset`, che genera
+`-run=RTBuildHexAreaBorderMaterial` ([#4192](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4192)).
 >
 > ⌫ *Fino al 2026-09-11 questa nota parlava del solo `M_HexCell`. `M_HexOverlayFill` è nato il
 > 2026-09-11 da [#1944](https://github.com/DegrassiAaron/refactor-tactics-main/issues/1944) (PR

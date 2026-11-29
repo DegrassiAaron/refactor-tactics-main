@@ -13,7 +13,10 @@ FColor URTOverlayPalette::ColorFor(const ERTOverlayMeaning Meaning)
 	case ERTOverlayMeaning::AttackOriginAim: return FColor(220, 220, 255);
 	case ERTOverlayMeaning::Attack:          return FColor(255, 69, 58);   // #FF453A [D-368]
 	case ERTOverlayMeaning::FriendlyFire:    return FColor(250, 155, 10);  // #FA9B0A [D-368]
-	case ERTOverlayMeaning::Hover:           return FColor(255, 214, 10);  // #FFD60A [D-368]
+	// Il cursore e' un bordo neutro (#4192): il `#FFD60A` di [D-368] si libera per la fascia del silenzioso. Dista 70 dal piu'
+	// vicino che il gate controlla (`AttackOriginAim`), contro una soglia di 60 in `PaletteIsDistinguishable`. Le due si
+	// distinguono anche per FORMA, non per la sola tinta (Ruling 17): il cursore ha sei lati sottili, l'origine sei lati luminosi.
+	case ERTOverlayMeaning::Hover:           return FColor(255, 255, 255);
 	case ERTOverlayMeaning::Vision:          return FColor(50, 173, 230);  // #32ADE6 [D-368]
 	case ERTOverlayMeaning::AbilityRange:    return FColor(175, 82, 222);  // #AF52DE [D-364], #3507
 	// [D-561]. Il rosa NON e' il `#FF2D55` della tavola dell'autore: dista 51 dall'`Attack`, sotto la soglia 60 di

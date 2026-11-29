@@ -156,6 +156,15 @@ Owner: [#1771](https://github.com/DegrassiAaron/refactor-tactics-main/issues/177
 > altro commento. Ora il test esiste e interroga il `UInputMappingContext` **reale** — aggiungere un tasto
 > è una riga in `BuildInputMappings`, e il controllo la vede da sé.
 
+> ➕ **2026-11-28 — un tasto che non è un binding di `Ctrl` e non è un gesto di camera: `Maiusc` sinistro tenuto**
+> ([#4192](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4192), [D-635](../../decisions/RT_PDR_00_Decision_Log.md)).
+> Mostra tutti i bordi: la griglia ovunque e il bordo sottile su ogni cella delle aree; al rilascio, o se l'azione
+> viene annullata, spariscono. È solo presentazione locale e non passa dal blocco dell'input di gioco, così il rilascio
+> non resta mai bloccato. Il destro è libero. **Stato**: in codice e coperto da test
+> (`RefactorTactics.PlayerInput.ShiftShowsEveryHexBorderWhileHeld`, `RefactorTactics.PlayerInput.CanceledGridKeyAlsoReleases`,
+> e `PlayerInput.HotkeysDoNotCollide` per le collisioni); a schermo **non visto**: lo giudicano `PIE-MAP-AREE-BORDO` e il
+> passo 18 di `PIE-PC-GYM` ([registro](../test-manuali-pie.md)).
+
 ### 3.3 Click contro drag
 
 Un gesto deve produrre **una** operazione. `Ctrl`+`LMB` è click *oppure* drag, mai entrambi, e la

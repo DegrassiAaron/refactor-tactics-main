@@ -1,0 +1,155 @@
+Banco di resa delle aree a bordo (RTAreaBorderPlates): manifest di questo lancio.
+Non e' la PIE: niente HUD, niente camera di gioco, luci di prova, unita' finte.
+
+Commit: afef98ea6209b9ebdb14b574772b3a9348c8ef4d
+Albero: pulito
+Ramo: feat/4192-aree-a-bordo
+Data e ora (locali): 2026-11-29 05:28:11
+Riga di comando:  D:\Repositories\refactor-tactics-main\.claude\worktrees\4192-aree-a-bordo\RefactorTactics.uproject -run=RTAreaBorderPlates -Out=D:\Repositories\refactor-tactics-main\.claude\worktrees\4192-aree-a-bordo\.superpowers\sdd\2026-11-27-aree-a-bordo-fetta-1\plates-evidenza-finale -AllowCommandletRendering -unattended -nopause -nosplash -NoSound -abslog=D:\Repositories\refactor-tactics-main\.claude\worktrees\4192-aree-a-bordo\.superpowers\sdd\2026-11-27-aree-a-bordo-fetta-1\logs\task12f-bench-neutro.log
+Opzioni: aspetto neutro; SuperSample 2; -Controls no; tavole tutte quelle del catalogo
+Cartella: D:/Repositories/refactor-tactics-main/.claude/worktrees/4192-aree-a-bordo/.superpowers/sdd/2026-11-27-aree-a-bordo-fetta-1/plates-evidenza-finale
+Piattaforma di shader: PCD3D_SM5 (RHI: NVIDIA GeForce RTX 4070)
+
+Tavole:
+  - A: riuscita
+      - coerenza fra la tavola e la board (celle di ogni area, famiglie, strati, muri): eseguita
+      - struttura delle famiglie (istanze, materiale, mappa di shader completa, proxy di rendering): eseguita
+      - controllo dei pixel per area: eseguito (aree controllate: 4, immagini: 2; tolleranza 16 per canale, almeno 40 pixel per area)
+      - linee (percorso, mira, tiro interrotto): impostate, NON compaiono nell'immagine neutra e non sono verificate a pixel
+      - orientamento dei lati accesi: NON verificato dal banco (il controllo dei pixel dice che un'area si vede, non che i lati accesi siano quelli giusti): lo verifica chi guarda
+  - B: riuscita
+      - coerenza fra la tavola e la board (celle di ogni area, famiglie, strati, muri): eseguita
+      - struttura delle famiglie (istanze, materiale, mappa di shader completa, proxy di rendering): eseguita
+      - controllo dei pixel per area: eseguito (aree controllate: 4, immagini: 2; tolleranza 16 per canale, almeno 40 pixel per area)
+      - linee (percorso, mira, tiro interrotto): impostate, NON compaiono nell'immagine neutra e non sono verificate a pixel
+      - orientamento dei lati accesi: NON verificato dal banco (il controllo dei pixel dice che un'area si vede, non che i lati accesi siano quelli giusti): lo verifica chi guarda
+  - C1: riuscita
+      - coerenza fra la tavola e la board (celle di ogni area, famiglie, strati, muri): eseguita
+      - struttura delle famiglie (istanze, materiale, mappa di shader completa, proxy di rendering): eseguita
+      - controllo dei pixel per area: eseguito (aree controllate: 5, immagini: 2; tolleranza 16 per canale, almeno 40 pixel per area)
+      - linee (percorso, mira, tiro interrotto): impostate, NON compaiono nell'immagine neutra e non sono verificate a pixel
+      - orientamento dei lati accesi: NON verificato dal banco (il controllo dei pixel dice che un'area si vede, non che i lati accesi siano quelli giusti): lo verifica chi guarda
+  - C2: riuscita
+      - coerenza fra la tavola e la board (celle di ogni area, famiglie, strati, muri): eseguita
+      - struttura delle famiglie (istanze, materiale, mappa di shader completa, proxy di rendering): eseguita
+      - controllo dei pixel per area: eseguito (aree controllate: 5, immagini: 2; tolleranza 16 per canale, almeno 40 pixel per area)
+      - linee (percorso, mira, tiro interrotto): impostate, NON compaiono nell'immagine neutra e non sono verificate a pixel
+      - orientamento dei lati accesi: NON verificato dal banco (il controllo dei pixel dice che un'area si vede, non che i lati accesi siano quelli giusti): lo verifica chi guarda
+  - D: riuscita
+      - coerenza fra la tavola e la board (celle di ogni area, famiglie, strati, muri): eseguita
+      - struttura delle famiglie (istanze, materiale, mappa di shader completa, proxy di rendering): eseguita
+      - controllo dei pixel per area: eseguito (aree controllate: 4, immagini: 2; tolleranza 16 per canale, almeno 40 pixel per area)
+      - orientamento dei lati accesi: NON verificato dal banco (il controllo dei pixel dice che un'area si vede, non che i lati accesi siano quelli giusti): lo verifica chi guarda
+  - E1: riuscita
+      - coerenza fra la tavola e la board (celle di ogni area, famiglie, strati, muri): eseguita
+      - struttura delle famiglie (istanze, materiale, mappa di shader completa, proxy di rendering): eseguita
+      - controllo dei pixel per area: eseguito (aree controllate: 3, immagini: 2; tolleranza 16 per canale, almeno 40 pixel per area)
+      - orientamento dei lati accesi: NON verificato dal banco (il controllo dei pixel dice che un'area si vede, non che i lati accesi siano quelli giusti): lo verifica chi guarda
+  - E2: riuscita
+      - coerenza fra la tavola e la board (celle di ogni area, famiglie, strati, muri): eseguita
+      - struttura delle famiglie (istanze, materiale, mappa di shader completa, proxy di rendering): eseguita
+      - controllo dei pixel per area: eseguito (aree controllate: 3, immagini: 2; tolleranza 16 per canale, almeno 40 pixel per area)
+      - orientamento dei lati accesi: NON verificato dal banco (il controllo dei pixel dice che un'area si vede, non che i lati accesi siano quelli giusti): lo verifica chi guarda
+  - F1: riuscita
+      - coerenza fra la tavola e la board (celle di ogni area, famiglie, strati, muri): eseguita
+      - struttura delle famiglie (istanze, materiale, mappa di shader completa, proxy di rendering): eseguita
+      - controllo dei pixel per area: eseguito (aree controllate: 3, immagini: 2; tolleranza 16 per canale, almeno 40 pixel per area)
+      - orientamento dei lati accesi: NON verificato dal banco (il controllo dei pixel dice che un'area si vede, non che i lati accesi siano quelli giusti): lo verifica chi guarda
+  - F2: riuscita
+      - coerenza fra la tavola e la board (celle di ogni area, famiglie, strati, muri): eseguita
+      - struttura delle famiglie (istanze, materiale, mappa di shader completa, proxy di rendering): eseguita
+      - controllo dei pixel per area: eseguito (aree controllate: 3, immagini: 2; tolleranza 16 per canale, almeno 40 pixel per area)
+      - orientamento dei lati accesi: NON verificato dal banco (il controllo dei pixel dice che un'area si vede, non che i lati accesi siano quelli giusti): lo verifica chi guarda
+  - G: riuscita
+      - coerenza fra la tavola e la board (celle di ogni area, famiglie, strati, muri): eseguita
+      - struttura delle famiglie (istanze, materiale, mappa di shader completa, proxy di rendering): eseguita
+      - controllo dei pixel per area: eseguito (aree controllate: 0, immagini: 2; tolleranza 16 per canale, almeno 40 pixel per area)
+      - orientamento dei lati accesi: NON verificato dal banco (il controllo dei pixel dice che un'area si vede, non che i lati accesi siano quelli giusti): lo verifica chi guarda
+  - H: riuscita
+      - coerenza fra la tavola e la board (celle di ogni area, famiglie, strati, muri): eseguita
+      - struttura delle famiglie (istanze, materiale, mappa di shader completa, proxy di rendering): eseguita
+      - controllo dei pixel per area: eseguito (aree controllate: 2, immagini: 2; tolleranza 16 per canale, almeno 40 pixel per area)
+      - orientamento dei lati accesi: NON verificato dal banco (il controllo dei pixel dice che un'area si vede, non che i lati accesi siano quelli giusti): lo verifica chi guarda
+  - I: riuscita
+      - coerenza fra la tavola e la board (celle di ogni area, famiglie, strati, muri): eseguita
+      - struttura delle famiglie (istanze, materiale, mappa di shader completa, proxy di rendering): eseguita
+      - controllo dei pixel per area: eseguito (aree controllate: 2, immagini: 2; tolleranza 16 per canale, almeno 40 pixel per area)
+      - linee (percorso, mira, tiro interrotto): impostate, NON compaiono nell'immagine neutra e non sono verificate a pixel
+      - orientamento dei lati accesi: NON verificato dal banco (il controllo dei pixel dice che un'area si vede, non che i lati accesi siano quelli giusti): lo verifica chi guarda
+  - J: riuscita
+      - coerenza fra la tavola e la board (celle di ogni area, famiglie, strati, muri): eseguita
+      - struttura delle famiglie (istanze, materiale, mappa di shader completa, proxy di rendering): eseguita
+      - controllo dei pixel per area: eseguito (aree controllate: 5, immagini: 2; tolleranza 16 per canale, almeno 40 pixel per area)
+      - linee (percorso, mira, tiro interrotto): impostate, NON compaiono nell'immagine neutra e non sono verificate a pixel
+      - orientamento dei lati accesi: NON verificato dal banco (il controllo dei pixel dice che un'area si vede, non che i lati accesi siano quelli giusti): lo verifica chi guarda
+  - K: riuscita
+      - coerenza fra la tavola e la board (celle di ogni area, famiglie, strati, muri): eseguita
+      - struttura delle famiglie (istanze, materiale, mappa di shader completa, proxy di rendering): eseguita
+      - controllo dei pixel per area: eseguito (aree controllate: 3, immagini: 2; tolleranza 16 per canale, almeno 40 pixel per area)
+      - orientamento dei lati accesi: NON verificato dal banco (il controllo dei pixel dice che un'area si vede, non che i lati accesi siano quelli giusti): lo verifica chi guarda
+  - L1: riuscita
+      - coerenza fra la tavola e la board (celle di ogni area, famiglie, strati, muri): eseguita
+      - struttura delle famiglie (istanze, materiale, mappa di shader completa, proxy di rendering): eseguita
+      - controllo dei pixel per area: eseguito (aree controllate: 1, immagini: 2; tolleranza 16 per canale, almeno 40 pixel per area)
+      - orientamento dei lati accesi: NON verificato dal banco (il controllo dei pixel dice che un'area si vede, non che i lati accesi siano quelli giusti): lo verifica chi guarda
+  - L2: riuscita
+      - coerenza fra la tavola e la board (celle di ogni area, famiglie, strati, muri): eseguita
+      - struttura delle famiglie (istanze, materiale, mappa di shader completa, proxy di rendering): eseguita
+      - controllo dei pixel per area: eseguito (aree controllate: 1, immagini: 2; tolleranza 16 per canale, almeno 40 pixel per area)
+      - orientamento dei lati accesi: NON verificato dal banco (il controllo dei pixel dice che un'area si vede, non che i lati accesi siano quelli giusti): lo verifica chi guarda
+
+Che cosa il banco NON prova (vale per ogni tavola, anche quando e' riuscita):
+  - l'orientamento dei lati: il controllo dei pixel conferma che un'area si vede, non che i lati accesi siano quelli giusti. Una maschera
+    ruotata di 60 gradi lascerebbe le tavole verdi: l'orientamento dei lati lo verifica chi guarda.
+  - nell'aspetto -GameLook il controllo dei pixel non gira (riga per riga, qui sopra), e le linee non sono verificate a pixel in nessun aspetto.
+  - la resa nel gioco: HUD, camera di gioco, luci e post-processo del livello, unita' vere, input. Non e' la PIE e non ne sostituisce una voce.
+
+File prodotti:
+  - A-ventaglio-top.png
+  - A-ventaglio-obl.png
+  - A-ventaglio.txt
+  - B-ventaglio-tasto-top.png
+  - B-ventaglio-tasto-obl.png
+  - B-ventaglio-tasto.txt
+  - C1-attacco-origine-dentro-top.png
+  - C1-attacco-origine-dentro-obl.png
+  - C1-attacco-origine-dentro.txt
+  - C2-attacco-origine-sul-bordo-top.png
+  - C2-attacco-origine-sul-bordo-obl.png
+  - C2-attacco-origine-sul-bordo.txt
+  - D-nemico-a-fuoco-top.png
+  - D-nemico-a-fuoco-obl.png
+  - D-nemico-a-fuoco.txt
+  - E1-velo-top.png
+  - E1-velo-obl.png
+  - E1-velo.txt
+  - E2-velo-tasto-top.png
+  - E2-velo-tasto-obl.png
+  - E2-velo-tasto.txt
+  - F1-due-piani-top.png
+  - F1-due-piani-obl.png
+  - F1-due-piani.txt
+  - F2-due-piani-tasto-top.png
+  - F2-due-piani-tasto-obl.png
+  - F2-due-piani-tasto.txt
+  - G-controllo-top.png
+  - G-controllo-obl.png
+  - G-controllo.txt
+  - H-portata-armata-top.png
+  - H-portata-armata-obl.png
+  - H-portata-armata.txt
+  - I-tiro-interrotto-top.png
+  - I-tiro-interrotto-obl.png
+  - I-tiro-interrotto.txt
+  - J-mira-top.png
+  - J-mira-obl.png
+  - J-mira.txt
+  - K-skill-in-hover-top.png
+  - K-skill-in-hover-obl.png
+  - K-skill-in-hover.txt
+  - L1-muri-sul-perimetro-top.png
+  - L1-muri-sul-perimetro-obl.png
+  - L1-muri-sul-perimetro.txt
+  - L2-senza-muri-top.png
+  - L2-senza-muri-obl.png
+  - L2-senza-muri.txt

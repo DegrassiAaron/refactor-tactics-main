@@ -1,7 +1,7 @@
 // Interazioni del giocatore guidate headless: seleziona, clicca celle, annulla. Non serve un viewport perche'
 // ARTPlayerController::HandleClickOnCell riceve la CELLA gia' risolta (il raycast, che il viewport richiede,
-// resta in OnSelect). Cio' che questi test NON possono provare e' che a schermo si VEDA qualcosa: l'esagono
-// giallo, l'anteprima ciano, le unita' centrate. Quella meta' resta al PIE, per costruzione.
+// resta in OnSelect). Cio' che questi test NON possono provare e' che a schermo si VEDA qualcosa: il bordo
+// bianco del cursore, l'anteprima ciano, le unita' centrate. Quella meta' resta al PIE, per costruzione.
 
 #include "Misc/AutomationTest.h"
 #include "Player/RTPlayerController.h"

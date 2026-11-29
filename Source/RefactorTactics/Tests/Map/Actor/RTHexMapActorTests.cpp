@@ -9,6 +9,7 @@
 #include "Map/RTHexCellData.h"
 #include "Map/RTHexLibrary.h"
 #include "Map/Actor/RTHexMapActor.h"
+#include "Map/Overlay/RTAreaBorderComponent.h" // #4192: le aree si vedono nelle famiglie, non nel Tick
 #include "Map/RTHexMapAsset.h"
 #include "Map/Cover/RTHexCoverLibrary.h" // #3687: il muro si abbatte e si erige dal produttore vero
 #include "Map/Cover/RTHexDoorLibrary.h"  // #3687: e la porta cambia stato dalla sua libreria
@@ -903,6 +904,16 @@ bool FRTHexMapGridOnByDefaultTest::RunTest(const FString&)
 	// ➕ Sei da #3679: i tre del colore e i tre del trattamento dei piani, che marca il bordo del piano attivo.
 	TestEqual(TEXT("porta i float del colore e del trattamento, come Cells e i glifi"), Grid->NumCustomDataFloats,
 		RTLayerPresentation::NumCustomDataFloats);
+
+	// #4192: una board mai velata non ha celle in vista, e la griglia resta com'era: il canale 3 (la trasparenza) e' zero su ogni
+	// anello. Spenta di norma e' la griglia SOTTO un velo (`HexMapActor.GridRingIsMaskedOnObservedCellsUnderAVeil`).
+	int32 AnelliAccesi = 0;
+	for (int32 I = 0; I < Grid->GetInstanceCount(); ++I)
+	{
+		const int32 Indice = I * Grid->NumCustomDataFloats + RTLayerPresentation::FirstChannel;
+		AnelliAccesi += (Grid->PerInstanceSMCustomData.IsValidIndex(Indice) && Grid->PerInstanceSMCustomData[Indice] == 0.f) ? 1 : 0;
+	}
+	TestEqual(TEXT("senza velo la griglia e' accesa: il canale 3 e' zero su tutti e sette gli anelli"), AnelliAccesi, 7);
 
 	// Il raycast di selezione valida il COMPONENTE: un bordo che rubasse i click darebbe una cella valida e
 	// sbagliata, che e' il difetto di #588.
@@ -2116,10 +2127,11 @@ bool FRTVeilEveryFamilyDisappearsTest::RunTest(const FString&)
  * Le AREE d'anteprima non aggiungono un Actor ne' un component PER CELLA (`#1941`, casella 6).
  *
  * 🔑 **L'oracolo e' che il delta NON SCALI col numero di celle, non che valga zero.** Disegnare passa da
- * `DrawDebugLine`, che accumula nel line batcher del mondo: quello puo' costare un Actor di servizio, una
- * volta sola e indipendente dalla board. Un test che pretendesse zero misurerebbe la plumbing di Unreal e
- * uscirebbe rosso per la ragione sbagliata; un test che confronta **37 celle contro 127** vede solo cio'
- * che scala — che e' precisamente la violazione da intercettare.
+ * `DrawDebugLine`, che accumulava nel line batcher del mondo: quello poteva costare un Actor di servizio, una
+ * volta sola e indipendente dalla board. Dal #4192 le aree sono istanze di due componenti fissi, ma l'oracolo resta
+ * quello. Un test che pretendesse zero misurerebbe la plumbing di Unreal e uscirebbe rosso per la ragione sbagliata;
+ * un test che confronta **37 celle contro 127** vede solo cio' che scala — che e' precisamente la violazione da
+ * intercettare.
  *
  * ⚠️ Si esercita il percorso vero: `TickActor` e' cio' che chiama `DrawPlanningPreview`, ed e' l'idioma
  * gia' usato in questo file.
@@ -3315,7 +3327,8 @@ bool FRTHexMapActorClearPlanningPreviewTest::RunTest(const FString&)
  *
  * Lo stesso significato (`Movement`), due sedi: se i setter si pestassero i piedi, l'arbitro non potrebbe far cedere il piano al
  * fuoco e tornare indietro. Il conto per significato le deve vedere entrambe, o chi verifica che un'uscita abbia spento tutto
- * (`PreviewCellsLit`) resterebbe cieco a un'area di fuoco rimasta accesa.
+ * (`PreviewCellsLit`) resterebbe cieco a un'area di fuoco rimasta accesa. Dal #4192 si disegnano a istanze: ciascuna
+ * delle due si vede da sola nelle famiglie delle aree a bordo, senza accendere il Tick.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHexMapActorFocusAreasTest,
 	"RefactorTactics.HexMapActor.TheFocusAreasAreASecondMovementChannel",
@@ -3351,14 +3364,25 @@ bool FRTHexMapActorFocusAreasTest::RunTest(const FString&)
 	Actor->ClearPlanningPreview();
 	TestEqual(TEXT("il reset unico le spegne"), Actor->NumPlanningPreviewCells(ERTOverlayMeaning::Movement), 0);
 
-	// Si DISEGNANO: l'attore tiene acceso il tick solo finche' c'e' qualcosa da disegnare, e ciascuna delle due aree basta da
-	// sola. CONTROLLO: spento il reset, senza altro da disegnare, il tick e' spento.
+	// Si DISEGNANO, ma a istanze (#4192): le due aree le mostra la famiglia delle aree a bordo, che si riscrive quando una
+	// richiesta cambia, e non il Tick che riemetteva le linee a ogni fotogramma. Ciascuna delle due basta da sola a far
+	// comparire qualcosa, e nessuna accende il Tick. CONTROLLO: azzerata l'anteprima, le famiglie sono vuote e il tick e'
+	// spento (dopo il reset non c'e' niente da mostrare).
+	const auto Mostrate = [Actor]()
+	{
+		return Actor->GetAreaBorderFamily(/*bFront=*/ false)->GetShown().Num()
+			+ Actor->GetAreaBorderFamily(/*bFront=*/ true)->GetShown().Num();
+	};
+	TestEqual(TEXT("controllo: senza niente da disegnare le famiglie sono vuote"), Mostrate(), 0);
 	TestFalse(TEXT("controllo: senza niente da disegnare il tick e' spento"), Actor->IsActorTickEnabled());
 	Actor->SetPreviewFocusAreas({ A, B }, {});
-	TestTrue(TEXT("la sola area normale del fuoco tiene acceso il tick"), Actor->IsActorTickEnabled());
+	TestTrue(TEXT("la sola area normale del fuoco si vede nelle famiglie"), Mostrate() > 0);
+	TestFalse(TEXT("...e non accende il tick"), Actor->IsActorTickEnabled());
 	Actor->ClearPlanningPreview();
+	TestEqual(TEXT("il reset la toglie dalle famiglie"), Mostrate(), 0);
 	Actor->SetPreviewFocusAreas({}, { C });
-	TestTrue(TEXT("e la sola area di corsa"), Actor->IsActorTickEnabled());
+	TestTrue(TEXT("e la sola area di corsa"), Mostrate() > 0);
+	TestFalse(TEXT("...nemmeno lei accende il tick"), Actor->IsActorTickEnabled());
 	Actor->ClearPlanningPreview();
 
 	DestroyMapActorWorld(World);
@@ -3371,8 +3395,8 @@ bool FRTHexMapActorFocusAreasTest::RunTest(const FString&)
  * Le celle libere hanno lo stesso significato (`AbilityRange`) della portata dell'azione armata, due sedi: i setter non devono
  * pestarsi i piedi, e il conto per significato le somma (una portata in hover rimasta accesa dopo un'uscita deve vedersi nel conto
  * di chi verifica che l'anteprima sia spenta). Le bloccate e quelle senza verdetto hanno un significato proprio, perche' il colore
- * appartiene al significato: ciascuna ha il suo conto, e nessuna finisce in quello della portata. E ciascuna delle tre classi tiene
- * acceso il tick da sola: altrimenti l'attore non la disegna.
+ * appartiene al significato: ciascuna ha il suo conto, e nessuna finisce in quello della portata. E ciascuna delle tre classi si
+ * disegna da sola, a istanze (#4192): la famiglia delle aree a bordo la mostra, e il tick resta spento.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHexMapActorSkillRangeTest,
 	"RefactorTactics.HexMapActor.TheSkillRangeHasThreeStatesAndIsASecondRangeChannel",
@@ -3422,15 +3446,26 @@ bool FRTHexMapActorSkillRangeTest::RunTest(const FString&)
 		Actor->NumPlanningPreviewCells(ERTOverlayMeaning::AbilityRange)
 			+ Actor->NumPlanningPreviewCells(ERTOverlayMeaning::AbilityRangeBlocked)
 			+ Actor->NumPlanningPreviewCells(ERTOverlayMeaning::AbilityRangeUnverdicted), 0);
+	// #4192: le tre classi si DISEGNANO a istanze, una famiglia che si riscrive quando cambia una richiesta, e non il Tick:
+	// ciascuna da sola fa comparire qualcosa e nessuna accende il Tick.
+	const auto Mostrate = [Actor]()
+	{
+		return Actor->GetAreaBorderFamily(/*bFront=*/ false)->GetShown().Num()
+			+ Actor->GetAreaBorderFamily(/*bFront=*/ true)->GetShown().Num();
+	};
+	TestEqual(TEXT("controllo: senza niente da disegnare le famiglie sono vuote"), Mostrate(), 0);
 	TestFalse(TEXT("controllo: senza niente da disegnare il tick e' spento"), Actor->IsActorTickEnabled());
 	Actor->SetPreviewSkillRange({ A }, {}, {});
-	TestTrue(TEXT("le sole celle libere tengono acceso il tick"), Actor->IsActorTickEnabled());
+	TestTrue(TEXT("le sole celle libere si vedono nelle famiglie"), Mostrate() > 0);
+	TestFalse(TEXT("...e non accendono il tick"), Actor->IsActorTickEnabled());
 	Actor->ClearPlanningPreview();
 	Actor->SetPreviewSkillRange({}, { C }, {});
-	TestTrue(TEXT("le sole celle bloccate"), Actor->IsActorTickEnabled());
+	TestTrue(TEXT("le sole celle bloccate"), Mostrate() > 0);
+	TestFalse(TEXT("...nemmeno loro accendono il tick"), Actor->IsActorTickEnabled());
 	Actor->ClearPlanningPreview();
 	Actor->SetPreviewSkillRange({}, {}, { D });
-	TestTrue(TEXT("le sole celle senza verdetto"), Actor->IsActorTickEnabled());
+	TestTrue(TEXT("le sole celle senza verdetto"), Mostrate() > 0);
+	TestFalse(TEXT("...nemmeno loro accendono il tick"), Actor->IsActorTickEnabled());
 
 	DestroyMapActorWorld(World);
 	return true;

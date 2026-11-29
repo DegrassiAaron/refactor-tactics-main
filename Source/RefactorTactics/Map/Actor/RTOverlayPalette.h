@@ -75,16 +75,25 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Overlay|Palette")
 	static int32 PriorityFor(ERTOverlayMeaning Meaning);
 
-	/** La scala concentrica del contorno: la grammatica con cui oggi si risolve la sovrapposizione. */
+	/**
+	 * La scala concentrica del contorno a segmenti. Oggi la legge solo l'impronta dei colpi risolti in playback
+	 * (`RTHexMapActor.cpp`, `DrawMeaning`): le aree di pianificazione non sono piu' contorni concentrici, e la sovrapposizione
+	 * la risolvono gli strati, la contesa della cella e il lato condiviso (`Map/Overlay/`).
+	 */
 	UFUNCTION(BlueprintPure, Category = "Overlay|Palette")
 	static float ScaleFor(ERTOverlayMeaning Meaning);
 
 	/**
-	 * Se il contorno va disegnato in `SDPG_Foreground`.
+	 * Se il significato si vede attraverso le unita': sceglie la famiglia a istanze (davanti o dietro, `RTAreaBorderComposer`)
+	 * e, per l'impronta in playback, `SDPG_Foreground` o `SDPG_World`.
 	 *
 	 * Serve ai significati che stanno su celle **occupabili**: da camera dall'alto il cilindro di chi sta
 	 * sulla cella copre il contorno per intero. Non si applica a Movement e PathTrace, che per definizione
-	 * stanno su celle vuote — metterli in foreground li farebbe vedere attraverso il terreno.
+	 * stanno su celle vuote — metterli davanti li farebbe vedere attraverso il terreno.
+	 *
+	 * Per i tre stati della portata in hover (`SkillFree`, `SkillBlocked`, `SkillUnverdicted`) la tabella degli slot scavalca
+	 * la risposta e li tiene dietro le unita' (vedi `RTAreaBorderSlots`), e per l'arco di vista la richiesta ne impone
+	 * un'altra: questa funzione dice il default del significato, non sempre la profondita' finale.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Overlay|Palette")
 	static bool DrawsThroughUnits(ERTOverlayMeaning Meaning);

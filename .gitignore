@@ -180,6 +180,12 @@ Content/RT/UI/_Generated/
 # `UnrealEditor-Cmd ... -run=RTBuildHexVolumeMaterial`, e `HexVolume.MaterialMatchesTheRecipe` lo confronta con la
 # ricetta. Ammesso QUI prima che l'asset esista, per la ragione dichiarata sopra per l'arena.
 !Content/RT/Core/Grid/M_HexVolume.uasset
+# I due materiali dei LATI delle aree a bordo (#4192, D-635): accendono i lati di un piano esagonale dai dati per
+# istanza, uno col test di profondita' e uno senza (si vede attraverso le unita'). **Generati** come quello qui sopra:
+# li scrive `UnrealEditor-Cmd ... -run=RTBuildHexAreaBorderMaterial`, e `HexAreaBorder.MaterialMatchesTheRecipe` li
+# confronta con la ricetta. Davanti a un conflitto su questi binari si RIGENERA, non si fonde.
+!Content/RT/Core/Grid/M_HexAreaBorder.uasset
+!Content/RT/Core/Grid/M_HexAreaBorderFront.uasset
 # I Blueprint-unita' e gli anim BP del roster v0.1 — sedute U7 e U8. Stessa ragione dell'arena qui
 # sopra: riammessi PRIMA che esistano.
 # ⌫ **Il nome e la cartella seguivano il pack Paragon, e dal 2026-09-10 seguono l'identita' RT.**

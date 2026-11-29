@@ -1162,9 +1162,9 @@ riproduce i numeri: `PIE-HEXPLAY-4` apre con `⚠️` e la sua ✅ arriva 631 ca
 
 | Voce | Cosa gate | Oggi |
 |---|---|---|
-| `PIE-HEXPLAY-1` | la partita si allestisce su esagoni, unità sui centri-cella | ✅ |
-| `PIE-HEXPLAY-2` | selezione e cella sotto il cursore, **layer giusto** su multilivello | ✅ |
-| `PIE-HEXPLAY-3` | pianificazione entro budget, con anteprima visibile | ✅ |
+| `PIE-HEXPLAY-1` | la partita si allestisce su esagoni, unità sui centri-cella | ⏳ *(2026-11-28: la griglia che l'attesa nomina è cambiata, [#4192](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4192); il verdetto del 2026-08-10 resta scritto nel [registro](../test-manuali-pie.md))* |
+| `PIE-HEXPLAY-2` | selezione e cella sotto il cursore, **layer giusto** su multilivello | ⏳ *(2026-11-28: l'evidenziazione della cella è cambiata, [#4192](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4192); il verdetto del 2026-08-24 resta scritto nel [registro](../test-manuali-pie.md))* |
+| `PIE-HEXPLAY-3` | pianificazione entro budget, con anteprima visibile | ⏳ *(2026-11-28: le celle del percorso sono disegnate in un altro modo, [#4192](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4192); il verdetto del 2026-08-10 resta scritto nel [registro](../test-manuali-pie.md))* |
 | `PIE-HEXPLAY-4` | risoluzione e playback senza deriva | ✅ |
 | `PIE-HEXPLAY-5` | collisione simultanea, nessuna sovrapposizione | ✅ |
 | `PIE-HEXPLAY-6` | LOS esagonale, e che il giocatore capisca perché il colpo non parte | ✅ |
@@ -1178,7 +1178,7 @@ riproduce i numeri: `PIE-HEXPLAY-4` apre con `⚠️` e la sua ✅ arriva 631 ca
 | `PIE-V01-LOG` | combat log con reason code leggibili | ✅ |
 | `PIE-V01-INTENT` | intenti alleati e **nessun** intento avversario visibile | ✅ |
 | `PIE-V01-ROSTER` | i quattro eroi si sentono diversi da giocare | ✅ |
-| `PIE-PREVIEW-AREA` | **leggibilità minima**: si capisce cosa si sta per colpire, prima del lock-in | ✅ |
+| `PIE-PREVIEW-AREA` | **leggibilità minima**: si capisce cosa si sta per colpire, prima del lock-in | ⏳ *(2026-11-28: la resa delle aree è cambiata, [#4192](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4192); il verdetto del 2026-08-09 resta scritto nel [registro](../test-manuali-pie.md))* |
 
 **17 voci: 10 verdi, 6 parziali, 1 aperta** — misurate col comando **ancorato** di §7, non contate a mano
 dalla tabella. ⏱️ **Rimisurate il 2026-08-25**, e **11 righe su 17** erano stantie: la tabella dichiarava
@@ -1192,7 +1192,8 @@ e una selezione che non selezionava. Lascia dietro `PIE-PREVIEW-PERSIST`, ⏳: l
 al cambio di selezione, cioè **proprio mentre** si finisce il turno. **Non l'ho messa nel subset** — è il
 residuo di una voce che c'è già, e il criterio conta le capacità, non i difetti aperti su di esse. Se il
 playtest dice che l'avviso che svanisce rende la voce padre inaffidabile, allora entra: sarebbe una revisione
-del criterio, non una svista.
+del criterio, non una svista. ➕ *2026-11-28: la voce è tornata ⏳ per la resa nuova delle aree
+([#4192](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4192)), e la colonna «Oggi» qui sopra la dice.*
 
 **Tutte e diciassette stanno in una seduta dichiarata del registro.** Le nove del subset `RELEASE-V01`:
 `PIE-HEXPLAY-1` in **U2**, `-2` e `-3` in **U3**, `-8` e `PIE-FACING-1` in **U6**, `PIE-V01-ROSTER` in

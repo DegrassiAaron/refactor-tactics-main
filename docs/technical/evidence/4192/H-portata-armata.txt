@@ -1,0 +1,37 @@
+Tavola H: portata dell'azione armata: l'anello 1-3 attorno al tiratore, cursore dentro
+Banco di resa senza finestra (RTAreaBorderPlates). NON e' la PIE: niente HUD, niente camera di gioco, luci di prova,
+unita' finte (cilindri), nessuna linea del velo. Le celle sono (q,r) sul piano 0 e (q,r,Lk) sul piano k.
+Mappa: esagono pieno di raggio 5, un solo piano.
+Tasto "mostra ogni bordo" (Maiusc sinistro): rilasciato.
+Velo: nessuno (board senza velo). Attesa: griglia accesa ovunque.
+
+Aree sulla board (celle riportate dall'attore; famiglia, strato e lati dalle istanze che le due famiglie mostrano):
+  - portata armata [ERTOverlayMeaning::AbilityRange, #AF52DE]: davanti alle unita' (disegnata attraverso di loro); strato Base; perimetro luminoso: lati accesi su 24/36 celle, l'interno resta vuoto
+      (-4,0) (-4,1) (-4,2) (-4,3) (-3,-1) (-3,0) (-3,1) (-3,2) (-3,3) (-2,-2) (-2,-1) (-2,0) (-2,1) (-2,2) (-2,3) (-1,-3) (-1,-2) (-1,-1) (-1,1) (-1,2) (-1,3) (0,-3) (0,-2) (0,-1) (0,0) (0,1) (0,2) (1,-3) (1,-2) (1,-1) (1,0) (1,1) (2,-3) (2,-2) (2,-1) (2,0)
+  - cursore [ERTOverlayMeaning::Hover, #FFFFFF]: davanti alle unita' (disegnata attraverso di loro); strato Cursor; bordo sottile di cella, su 1/1 celle
+      (1,0)
+
+Unita' finte (cilindri):
+  - alleata (blu) su (-1,0)
+  - nemica (rossa) su (2,-1)
+  - neutra (grigio medio) su (-3,1)
+
+Diagnostica del banco (che cosa la board aveva al momento dello scatto):
+  - Cells: materiale /Game/RT/Core/Grid/M_HexCell.M_HexCell, mappa di shader completa, proxy di rendering si', istanze 91
+  - CellBorders: materiale /Game/RT/Core/Grid/M_HexCell.M_HexCell, mappa di shader completa, proxy di rendering si', istanze 91
+  - AreaBorders: materiale /Game/RT/Core/Grid/M_HexAreaBorder.M_HexAreaBorder, mappa di shader completa, proxy di rendering NO, istanze 0
+  - AreaBordersFront: materiale /Game/RT/Core/Grid/M_HexAreaBorderFront.M_HexAreaBorderFront, mappa di shader completa, proxy di rendering si', istanze 25
+  - istanze delle aree dietro le unita': 0
+  - istanze delle aree davanti alle unita': 25
+  - piano delle aree: quello del gioco, com'e'
+  - controllo dei pixel per area (tolleranza 16 per canale, almeno 40 pixel):
+  - top, portata armata: 9628 pixel entro 16 dal colore atteso #AF52DE nella regione delle sue 24 celle (scarto minimo 0)
+  - top, cursore: 474 pixel entro 16 dal colore atteso #FFFFFF nella regione delle sue 1 celle (scarto minimo 0)
+  - obl, portata armata: 9091 pixel entro 16 dal colore atteso #AF52DE nella regione delle sue 24 celle (scarto minimo 0)
+  - obl, cursore: 438 pixel entro 16 dal colore atteso #FFFFFF nella regione delle sue 1 celle (scarto minimo 0)
+  - immagini:
+  - top: 35.4% dell'immagine diverso dal fondo
+  - obl: 36.7% dell'immagine diverso dal fondo
+  - risoluzione 1920x1080, cattura a 2x, angolo di campo 40 gradi, aspetto neutro (colore della scena prima del post-processo, sRGB tagliato a uno)
+  - file scritti: H-portata-armata-top.png
+  - file scritti: H-portata-armata-obl.png

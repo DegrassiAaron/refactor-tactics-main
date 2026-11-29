@@ -1,0 +1,64 @@
+Tavola C2: attacco pianificato, azione armata: l'origine (il tiratore) sta SUL BORDO dell'area colpita (una cella dell'anello esterno), cursore adiacente fuori
+Banco di resa senza finestra (RTAreaBorderPlates). NON e' la PIE: niente HUD, niente camera di gioco, luci di prova,
+unita' finte (cilindri), nessuna linea del velo. Le celle sono (q,r) sul piano 0 e (q,r,Lk) sul piano k.
+Mappa: esagono pieno di raggio 5, un solo piano.
+Tasto "mostra ogni bordo" (Maiusc sinistro): rilasciato.
+Velo: nessuno (board senza velo). Attesa: griglia accesa ovunque.
+
+Come ci si arriva nel gioco: un'azione a bersaglio e' ARMATA e il suo bersaglio e' gia' nel piano (l'azione armata resta nel piano finche' il Back
+non la disarma). `RTPlanningPreview::Refresh`, ramo del piano (nessuna sorgente di fuoco ne' di hover su una skill): spegne le aree del fuoco
+e la portata a tre stati (`SetPreviewFocusAreas`, `SetPreviewSkillRange` vuoti); con la skill armata (`bMira`) spegne anche il ventaglio
+(`SetPreviewReachableCells` vuoto) e accende la portata armata (`SetPreviewRangeCells`), le colpite e le alleate (`SetPreviewHitCells`), l'origine
+e la mira (`SetPreviewAttack`). Il percorso e' quello del piano (`SetPreviewPath`): qui nessun movimento pianificato. Il cursore non e' di
+questo ramo: lo scrive il controller a ogni fotogramma (`SetHoveredCell`). L'area colpita vive nel ramo del piano e la portata a tre stati
+nel ramo della skill in hover: nel gioco non compaiono insieme, e qui non ci sono.
+
+Aree sulla board (celle riportate dall'attore; famiglia, strato e lati dalle istanze che le due famiglie mostrano):
+  - portata armata [ERTOverlayMeaning::AbilityRange, #AF52DE]: davanti alle unita' (disegnata attraverso di loro); strato Base; lati luminosi su tutte le 18 celle
+      (-4,0) (-4,1) (-4,2) (-3,-1) (-3,0) (-3,1) (-3,2) (-2,-2) (-2,-1) (-2,1) (-2,2) (-1,-2) (-1,-1) (-1,0) (-1,1) (0,-2) (0,-1) (0,0)
+  - colpite [ERTOverlayMeaning::Attack, #FF453A]: davanti alle unita' (disegnata attraverso di loro); strato Cells; perimetro luminoso (lati accesi su 12/19 celle) e bordo sottile su 18/19 celle
+      (-2,0) (-2,1) (-2,2) (-1,-1) (-1,0) (-1,1) (-1,2) (0,-2) (0,-1) (0,0) (0,1) (0,2) (1,-2) (1,-1) (1,0) (1,1) (2,-2) (2,-1) (2,0)
+  - alleate nell'area colpita [ERTOverlayMeaning::FriendlyFire, #FA9B0A]: davanti alle unita' (disegnata attraverso di loro); strato Cells; perimetro luminoso (lati accesi su 1/1 celle) e bordo sottile su 1/1 celle
+      (1,-1)
+  - origine dell'attacco [ERTOverlayMeaning::AttackOriginAim, #DCDCFF]: davanti alle unita' (disegnata attraverso di loro); strato Cursor; esagono a SEI lati luminosi
+      (-2,0)
+      disegnata attraverso le unita': l'alone interno dell'esagono si vede sopra la base dell'unita' che sta sulla sua cella (alleata (blu));
+      e' cosi' che il gioco disegna questo segno, non un artefatto del banco.
+  - cursore [ERTOverlayMeaning::Hover, #FFFFFF]: davanti alle unita' (disegnata attraverso di loro); strato Cursor; bordo sottile di cella, su 1/1 celle
+      (-3,0)
+
+Linee impostate sulla board (le emette il Tick dell'attore, non sono istanze di bordo):
+  - la linea di mira, da (-2,0) a (0,0)
+  In questo aspetto (neutro) le linee NON compaiono nell'immagine: i line batcher non entrano nella cattura del colore della
+  scena. Non vuol dire che il gioco non le disegni. Per vederle rilancia il banco con -GameLook.
+
+Unita' finte (cilindri):
+  - alleata (blu) su (-2,0)
+  - alleata (blu) su (1,-1)
+  - nemica (rossa) su (0,0)
+
+Diagnostica del banco (che cosa la board aveva al momento dello scatto):
+  - Cells: materiale /Game/RT/Core/Grid/M_HexCell.M_HexCell, mappa di shader completa, proxy di rendering si', istanze 91
+  - CellBorders: materiale /Game/RT/Core/Grid/M_HexCell.M_HexCell, mappa di shader completa, proxy di rendering si', istanze 91
+  - AreaBorders: materiale /Game/RT/Core/Grid/M_HexAreaBorder.M_HexAreaBorder, mappa di shader completa, proxy di rendering NO, istanze 0
+  - AreaBordersFront: materiale /Game/RT/Core/Grid/M_HexAreaBorderFront.M_HexAreaBorderFront, mappa di shader completa, proxy di rendering si', istanze 39
+  - istanze delle aree dietro le unita': 0
+  - istanze delle aree davanti alle unita': 39
+  - piano delle aree: quello del gioco, com'e'
+  - controllo dei pixel per area (tolleranza 16 per canale, almeno 40 pixel):
+  - top, portata armata: 4922 pixel entro 16 dal colore atteso #AF52DE nella regione delle sue 18 celle (scarto minimo 0)
+  - top, colpite: 11967 pixel entro 16 dal colore atteso #FF453A nella regione delle sue 18 celle (scarto minimo 0)
+  - top, alleate nell'area colpita: 1106 pixel entro 16 dal colore atteso #FA9B0A nella regione delle sue 1 celle (scarto minimo 0)
+  - top, origine dell'attacco: 1162 pixel entro 16 dal colore atteso #DCDCFF nella regione delle sue 1 celle (scarto minimo 0)
+  - top, cursore: 476 pixel entro 16 dal colore atteso #FFFFFF nella regione delle sue 1 celle (scarto minimo 0)
+  - obl, portata armata: 4332 pixel entro 16 dal colore atteso #AF52DE nella regione delle sue 18 celle (scarto minimo 0)
+  - obl, colpite: 11142 pixel entro 16 dal colore atteso #FF453A nella regione delle sue 18 celle (scarto minimo 0)
+  - obl, alleate nell'area colpita: 915 pixel entro 16 dal colore atteso #FA9B0A nella regione delle sue 1 celle (scarto minimo 0)
+  - obl, origine dell'attacco: 1081 pixel entro 16 dal colore atteso #DCDCFF nella regione delle sue 1 celle (scarto minimo 0)
+  - obl, cursore: 437 pixel entro 16 dal colore atteso #FFFFFF nella regione delle sue 1 celle (scarto minimo 0)
+  - immagini:
+  - top: 35.8% dell'immagine diverso dal fondo
+  - obl: 36.8% dell'immagine diverso dal fondo
+  - risoluzione 1920x1080, cattura a 2x, angolo di campo 40 gradi, aspetto neutro (colore della scena prima del post-processo, sRGB tagliato a uno)
+  - file scritti: C2-attacco-origine-sul-bordo-top.png
+  - file scritti: C2-attacco-origine-sul-bordo-obl.png

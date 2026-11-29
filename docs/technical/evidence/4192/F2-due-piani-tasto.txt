@@ -1,0 +1,41 @@
+Tavola F2: due piani, col tasto tenuto
+Banco di resa senza finestra (RTAreaBorderPlates). NON e' la PIE: niente HUD, niente camera di gioco, luci di prova,
+unita' finte (cilindri), nessuna linea del velo. Le celle sono (q,r) sul piano 0 e (q,r,Lk) sul piano k.
+Mappa: esagono pieno di raggio 5 sul piano 0 e un mezzanino di raggio 2 attorno a (1,-1,L1) sul piano 1.
+Tasto "mostra ogni bordo" (Maiusc sinistro): TENUTO.
+Velo: nessuno (board senza velo). Attesa: griglia accesa ovunque.
+
+Aree sulla board (celle riportate dall'attore; famiglia, strato e lati dalle istanze che le due famiglie mostrano):
+  - raggiungibili [ERTOverlayMeaning::Movement, #35C759]: dietro le unita'; strato Base; perimetro luminoso (lati accesi su 18/26 celle) e bordo sottile su 26/26 celle
+      (-3,1) (-3,2) (-3,3) (-2,0) (-2,1) (-2,2) (-2,3) (-1,-1) (-1,0) (-1,1) (-1,2) (-1,3) (0,-1) (0,0) (0,1) (0,2) (1,-1) (1,0) (1,1) (0,-1,L1) (0,0,L1) (1,-2,L1) (1,-1,L1) (1,0,L1) (2,-2,L1) (2,-1,L1)
+  - oltre il residuo [ERTOverlayMeaning::MovementOverBudget, #8B1E3F]: dietro le unita'; strato Base; perimetro luminoso (lati accesi su 30/30 celle) e bordo sottile su 30/30 celle
+      (-4,1) (-4,2) (-4,3) (-4,4) (-3,0) (-3,4) (-2,-1) (-2,4) (-1,-2) (-1,4) (0,-2) (0,3) (1,-2) (1,2) (2,-2) (2,-1) (2,0) (2,1) (-1,-1,L1) (-1,0,L1) (-1,1,L1) (0,-2,L1) (0,1,L1) (1,-3,L1) (1,1,L1) (2,-3,L1) (2,0,L1) (3,-3,L1) (3,-2,L1) (3,-1,L1)
+  - cursore [ERTOverlayMeaning::Hover, #FFFFFF]: davanti alle unita' (disegnata attraverso di loro); strato Cursor; bordo sottile di cella, su 1/1 celle
+      (3,-2,L1)
+
+Unita' finte (cilindri):
+  - alleata (blu) su (-1,1)
+  - nemica (rossa) su (1,0,L1)
+  - neutra (grigio medio) su (-3,2)
+
+Diagnostica del banco (che cosa la board aveva al momento dello scatto):
+  - Cells: materiale /Game/RT/Core/Grid/M_HexCell.M_HexCell, mappa di shader completa, proxy di rendering si', istanze 110
+  - CellBorders: materiale /Game/RT/Core/Grid/M_HexCell.M_HexCell, mappa di shader completa, proxy di rendering si', istanze 110
+  - AreaBorders: materiale /Game/RT/Core/Grid/M_HexAreaBorder.M_HexAreaBorder, mappa di shader completa, proxy di rendering si', istanze 56
+  - AreaBordersFront: materiale /Game/RT/Core/Grid/M_HexAreaBorderFront.M_HexAreaBorderFront, mappa di shader completa, proxy di rendering si', istanze 1
+  - istanze delle aree dietro le unita': 56
+  - istanze delle aree davanti alle unita': 1
+  - piano delle aree: quello del gioco, com'e'
+  - controllo dei pixel per area (tolleranza 16 per canale, almeno 40 pixel):
+  - top, raggiungibili: 13021 pixel entro 16 dal colore atteso #35C759 nella regione delle sue 26 celle (scarto minimo 0)
+  - top, oltre il residuo: 18745 pixel entro 16 dal colore atteso #8B1E3F nella regione delle sue 30 celle (scarto minimo 0)
+  - top, cursore: 597 pixel entro 16 dal colore atteso #FFFFFF nella regione delle sue 1 celle (scarto minimo 0)
+  - obl, raggiungibili: 12771 pixel entro 16 dal colore atteso #35C759 nella regione delle sue 26 celle (scarto minimo 0)
+  - obl, oltre il residuo: 15544 pixel entro 16 dal colore atteso #8B1E3F nella regione delle sue 30 celle (scarto minimo 0)
+  - obl, cursore: 395 pixel entro 16 dal colore atteso #FFFFFF nella regione delle sue 1 celle (scarto minimo 0)
+  - immagini:
+  - top: 36.6% dell'immagine diverso dal fondo
+  - obl: 31.8% dell'immagine diverso dal fondo
+  - risoluzione 1920x1080, cattura a 2x, angolo di campo 40 gradi, aspetto neutro (colore della scena prima del post-processo, sRGB tagliato a uno)
+  - file scritti: F2-due-piani-tasto-top.png
+  - file scritti: F2-due-piani-tasto-obl.png

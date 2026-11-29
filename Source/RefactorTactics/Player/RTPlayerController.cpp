@@ -137,6 +137,10 @@ void ARTPlayerController::BuildInputMappings()
 	LayerDownAction = NewObject<UInputAction>(this, TEXT("IA_LayerDown"));
 	LayerDownAction->ValueType = EInputActionValueType::Boolean;
 
+	// #4192 — `Maiusc` tenuto: tutti i bordi. Boolean e tenuto, come `CameraModifierAction`.
+	ShowAllHexBordersAction = NewObject<UInputAction>(this, TEXT("IA_ShowAllHexBorders"));
+	ShowAllHexBordersAction->ValueType = EInputActionValueType::Boolean;
+
 	SelectAction = NewObject<UInputAction>(this, TEXT("IA_Select"));
 	SelectAction->ValueType = EInputActionValueType::Boolean;
 
@@ -318,6 +322,10 @@ void ARTPlayerController::BuildInputMappings()
 	// contro `AbilityHotkeys()` (le dieci cifre) e `GenericHotkeys()` (`G B C X Z`).
 	MappingContext->MapKey(LayerUpAction, EKeys::PageUp);
 	MappingContext->MapKey(LayerDownAction, EKeys::PageDown);
+
+	// #4192 — `Maiusc` sinistro, tenuto: tutti i bordi. Libero in `Source/` e in `Config/`, e a tenerlo tale e'
+	// `PlayerInput.HotkeysDoNotCollide`. ⚠️ Non `Alt` (`Alt`+`Invio` e' il pieno schermo) ne' `Invio` (Conferma).
+	MappingContext->MapKey(ShowAllHexBordersAction, EKeys::LeftShift);
 
 	// ⌫ *Qui stava `T`, la rotazione dichiarata a ciclo.* [D-367] la toglie dal gioco: il verso si sceglie col
 	// secondo click sull'esagono finale (`HandleFacingClick`, `#291`).
@@ -526,6 +534,13 @@ void ARTPlayerController::BindInputActions(UEnhancedInputComponent& Component)
 
 	EIC->BindAction(LayerUpAction, ETriggerEvent::Started, this, &ARTPlayerController::OnLayerUp);
 	EIC->BindAction(LayerDownAction, ETriggerEvent::Started, this, &ARTPlayerController::OnLayerDown);
+
+	// #4192 — `Canceled` insieme a `Completed`, per sicurezza e come `CameraModifierAction`: se una finestra che perde il
+	// fuoco col tasto giu' non consegnasse il rilascio, i bordi resterebbero accesi. Che cosa consegni davvero l'input
+	// in quel caso (`Canceled`, `Completed` o niente) non e' stato misurato.
+	EIC->BindAction(ShowAllHexBordersAction, ETriggerEvent::Started, this, &ARTPlayerController::OnShowAllHexBordersPressed);
+	EIC->BindAction(ShowAllHexBordersAction, ETriggerEvent::Completed, this, &ARTPlayerController::OnShowAllHexBordersReleased);
+	EIC->BindAction(ShowAllHexBordersAction, ETriggerEvent::Canceled, this, &ARTPlayerController::OnShowAllHexBordersReleased);
 
 	// #1772 — il rilascio del sinistro chiude il gesto `Ctrl`+`LMB`: sotto soglia e' un Set Pivot,
 	// sopra e' stata un'orbita e non deve produrre altro.
@@ -841,6 +856,16 @@ void ARTPlayerController::OnLayerUp(const FInputActionValue& Value)
 void ARTPlayerController::OnLayerDown(const FInputActionValue& Value)
 {
 	StepActiveLayer(-1);
+}
+
+void ARTPlayerController::OnShowAllHexBordersPressed(const FInputActionValue& Value)
+{
+	if (ARTHexMapActor* Board = ARTHexMapActor::FindInWorld(GetWorld())) { Board->SetAllHexBordersShown(true); }
+}
+
+void ARTPlayerController::OnShowAllHexBordersReleased(const FInputActionValue& Value)
+{
+	if (ARTHexMapActor* Board = ARTHexMapActor::FindInWorld(GetWorld())) { Board->SetAllHexBordersShown(false); }
 }
 
 void ARTPlayerController::OnSelectReleased(const FInputActionValue& Value)

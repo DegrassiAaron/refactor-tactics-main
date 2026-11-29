@@ -1,0 +1,296 @@
+#include "Bench/Scenes/RTAreaBorderPlateText.h"
+
+#include "Bench/Scenes/RTAreaBorderPlateCatalog.h"
+#include "Bench/Scenes/RTAreaBorderPlateFacts.h"
+#include "Map/Actor/RTOverlayArea.h"
+#include "Map/Actor/RTOverlayPalette.h"
+#include "Map/RTHexLibrary.h"
+
+// Il testo accanto ai PNG: che cosa contiene la tavola, per significato e per cella, e che cosa si vede. Tutto cio' che afferma sulla board
+// viene dai fatti letti dalla board (`RTAreaBorderPlateFacts.h`): le celle dai getter dell'attore, la famiglia, lo strato e i lati dalle
+// istanze mostrate. Le sole cose scritte a mano sono quelle che la tavola stessa decide (la mappa, il tasto, il velo, le unita').
+
+namespace
+{
+	/** La cella in forma corta: `(q,r)` sul piano 0, `(q,r,Lk)` sugli altri. */
+	FString PlateCellTextLocal(const FRTCellId& Cell)
+	{
+		return Cell.Layer == 0 ? FString::Printf(TEXT("(%d,%d)"), Cell.X, Cell.Y)
+			: FString::Printf(TEXT("(%d,%d,L%d)"), Cell.X, Cell.Y, Cell.Layer);
+	}
+
+	FString PlateCellsText(const TArray<FRTCellId>& Cells)
+	{
+		TArray<FRTCellId> Sorted = Cells;
+		Sorted.Sort([](const FRTCellId& A, const FRTCellId& B) { return URTHexLibrary::StableLess(A, B); });
+		TArray<FString> Parts;
+		for (const FRTCellId& Cell : Sorted)
+		{
+			Parts.Add(PlateCellTextLocal(Cell));
+		}
+		return FString::Join(Parts, TEXT(" "));
+	}
+
+	FString PlateHexText(const FColor& Color)
+	{
+		return FString::Printf(TEXT("#%02X%02X%02X"), Color.R, Color.G, Color.B);
+	}
+
+	/** Da che parte guarda un muro nell'immagine, dai centri delle due celle in XY. La Y del mondo va verso il basso dell'immagine, e la camera obliqua sta li'. */
+	FString PlateWallFacingText(const FRTPlateWallFact& Wall)
+	{
+		const FVector From = URTHexLibrary::AxialToWorld(Wall.Cell, FVector::ZeroVector, 100.f, 0.f);
+		const FVector To = URTHexLibrary::AxialToWorld(Wall.Toward, FVector::ZeroVector, 100.f, 0.f);
+		const FVector2D Normal = FVector2D(To.X - From.X, To.Y - From.Y).GetSafeNormal();
+		if (Normal.Y > 0.4)
+		{
+			return TEXT("guarda verso il basso dell'immagine (dalla parte della camera obliqua: il pannello sta fra la camera e la striscia)");
+		}
+		if (Normal.Y < -0.4)
+		{
+			return TEXT("guarda verso l'alto dell'immagine (lontano dalla camera obliqua: la striscia sta fra la camera e il pannello)");
+		}
+		return TEXT("guarda di lato (a sinistra o a destra nell'immagine)");
+	}
+
+	/** Il perimetro di quali aree della tavola corre sul lato di un muro: l'area ha la cella e non ha quella dall'altra parte. */
+	FString PlateWallAreaText(const FRTPlateWallFact& Wall, const FRTPlateBoardFacts& Facts)
+	{
+		TArray<FString> Names;
+		for (const FRTPlateAreaFact& Area : Facts.Areas)
+		{
+			if (Area.Reported.Contains(Wall.Cell) && !Area.Reported.Contains(Wall.Toward))
+			{
+				Names.Add(Area.Label);
+			}
+		}
+		return Names.IsEmpty() ? FString(TEXT("nessuna area della tavola")) : FString::Join(Names, TEXT(", "));
+	}
+
+	/** Dove la board disegna le istanze dell'area: dalle istanze mostrate, non da una tabella. */
+	FString PlateFamilyText(const FRTPlateAreaFact& Fact)
+	{
+		int32 Behind = 0;
+		int32 Front = 0;
+		for (const FRTAreaBorderInstance& Instance : Fact.Instances)
+		{
+			(Instance.bFront ? Front : Behind) += 1;
+		}
+		if (Behind == 0 && Front == 0)
+		{
+			return TEXT("NESSUNA ISTANZA in nessuna famiglia");
+		}
+		if (Behind > 0 && Front > 0)
+		{
+			return FString::Printf(TEXT("in entrambe le famiglie (%d dietro, %d davanti alle unita')"), Behind, Front);
+		}
+		return Front > 0 ? TEXT("davanti alle unita' (disegnata attraverso di loro)") : TEXT("dietro le unita'");
+	}
+
+	FString PlateLayerListText(const FRTPlateAreaFact& Fact)
+	{
+		TArray<FString> Layers;
+		for (const ERTAreaBorderLayer Layer : { ERTAreaBorderLayer::Base, ERTAreaBorderLayer::Cells, ERTAreaBorderLayer::Cursor })
+		{
+			if (Fact.Instances.ContainsByPredicate([Layer](const FRTAreaBorderInstance& Instance) { return Instance.Layer == Layer; }))
+			{
+				Layers.Add(RTAreaBorderPlates::LayerText(Layer));
+			}
+		}
+		return Layers.IsEmpty() ? FString(TEXT("-")) : FString::Join(Layers, TEXT("+"));
+	}
+
+	/** Che cosa si vede, dalle maschere delle istanze: quante celle hanno lati luminosi, quante lati sottili, se sono tratteggiati. */
+	FString PlateShapeText(const FRTPlateAreaFact& Fact)
+	{
+		int32 Glow = 0;
+		int32 Thin = 0;
+		int32 AllSix = 0;
+		bool bDashed = false;
+		for (const FRTAreaBorderInstance& Instance : Fact.Instances)
+		{
+			Glow += Instance.GlowMask != 0 ? 1 : 0;
+			Thin += Instance.ThinMask != 0 ? 1 : 0;
+			AllSix += Instance.GlowMask == 63 ? 1 : 0;
+			bDashed = bDashed || Instance.bDashed;
+		}
+		const int32 Cells = Fact.bCellsKnown ? Fact.Reported.Num() : Fact.Requested.Num();
+		const TCHAR* Dashes = bDashed ? TEXT(" TRATTEGGIATO") : TEXT("");
+
+		if (Glow == 0 && Thin == 0)
+		{
+			return TEXT("nessun lato acceso");
+		}
+		if (Glow > 0 && Thin == 0 && Cells == 1 && AllSix == 1)
+		{
+			return FString::Printf(TEXT("esagono a SEI lati luminosi%s"), Dashes);
+		}
+		if (Glow > 0 && Thin == 0)
+		{
+			return Glow < Cells
+				? FString::Printf(TEXT("perimetro luminoso%s: lati accesi su %d/%d celle, l'interno resta vuoto"), Dashes, Glow, Cells)
+				: FString::Printf(TEXT("lati luminosi%s su tutte le %d celle"), Dashes, Cells);
+		}
+		if (Glow > 0)
+		{
+			return FString::Printf(TEXT("perimetro luminoso%s (lati accesi su %d/%d celle) e bordo sottile su %d/%d celle"), Dashes, Glow, Cells, Thin, Cells);
+		}
+		return FString::Printf(TEXT("bordo sottile di cella, su %d/%d celle"), Thin, Cells);
+	}
+}
+
+FString RTAreaBorderPlates::CellText(const FRTCellId& Cell)
+{
+	return PlateCellTextLocal(Cell);
+}
+
+FString RTAreaBorderPlates::Describe(const FRTPlateScene& Scene, const FRTPlateBoardFacts& Facts, const bool bGameLook)
+{
+	FString Out;
+	Out += FString::Printf(TEXT("Tavola %s: %s\n"), *Scene.Id, *Scene.Title);
+	Out += TEXT("Banco di resa senza finestra (RTAreaBorderPlates). NON e' la PIE: niente HUD, niente camera di gioco, luci di prova,\n");
+	Out += TEXT("unita' finte (cilindri), nessuna linea del velo. Le celle sono (q,r) sul piano 0 e (q,r,Lk) sul piano k.\n");
+	if (Scene.IsControl())
+	{
+		Out += TEXT("CONTROLLO DEL BANCO, NON UNA TAVOLA DEL GIOCO: istanze posate a mano nelle due famiglie, senza il presentatore ne' la\n");
+		Out += TEXT("composizione. Un'immagine perfetta qui non dice come disegna il gioco: dice solo che le famiglie disegnano.\n");
+	}
+	Out += FString::Printf(TEXT("Mappa: %s.\n"), Scene.bTwoLayers
+		? *FString::Printf(TEXT("esagono pieno di raggio %d sul piano 0 e un mezzanino di raggio %d attorno a %s sul piano 1"),
+			RTAreaBorderPlates::FlatRadius, RTAreaBorderPlates::MezzanineRadius, *PlateCellTextLocal(RTAreaBorderPlates::MezzanineCenter))
+		: *FString::Printf(TEXT("esagono pieno di raggio %d, un solo piano"), RTAreaBorderPlates::FlatRadius));
+	if (!Facts.Walls.IsEmpty())
+	{
+		Out += FString::Printf(TEXT("Pannelli di bordo (muri e coperture), letti dall'asset della mappa; l'attore ne ha posato %d (famiglia EdgeFeatures):\n"), Facts.PanelInstances);
+		for (const FRTPlateWallFact& Wall : Facts.Walls)
+		{
+			Out += FString::Printf(TEXT("  - cella %s, lato %s, verso %s: copertura %s; perimetro di: %s; %s\n"), *PlateCellTextLocal(Wall.Cell),
+				*UEnum::GetValueAsString(Wall.Edge), *PlateCellTextLocal(Wall.Toward), Wall.Type == ERTHexCoverType::High ? TEXT("ALTA") : TEXT("BASSA"),
+				*PlateWallAreaText(Wall, Facts), *PlateWallFacingText(Wall));
+		}
+		Out += TEXT("  Il pannello sta centrato sul lato della cella, lo stesso su cui corre la riga luminosa del perimetro dell'area. Il banco non lo sposta e non\n");
+		Out += TEXT("  corregge la resa: la fa vedere. I lati del perimetro che non sono elencati qui non hanno pannello.\n");
+	}
+	Out += FString::Printf(TEXT("Tasto \"mostra ogni bordo\" (Maiusc sinistro): %s.\n"), Scene.bAllBorders ? TEXT("TENUTO") : TEXT("rilasciato"));
+	if (Scene.bVeil)
+	{
+		Out += FString::Printf(TEXT("Velo: la squadra vede le celle a sinistra (%s), e ricorda tutta la mappa. Attesa: griglia spenta sulle celle in\n"),
+			*RTAreaBorderPlates::VeilRuleText());
+		Out += TEXT("vista e accesa sulle ricordate, senza il tasto; ovunque col tasto.\n");
+	}
+	else
+	{
+		Out += TEXT("Velo: nessuno (board senza velo). Attesa: griglia accesa ovunque.\n");
+	}
+
+	if (!Scene.GameState.IsEmpty())
+	{
+		Out += TEXT("\n");
+		Out += Scene.GameState;
+		Out += TEXT("\n");
+	}
+
+	if (!Facts.Mismatches.IsEmpty())
+	{
+		Out += TEXT("\nATTENZIONE: cio' che la tavola ha richiesto e cio' che la board riporta NON coincidono:\n");
+		for (const FString& Mismatch : Facts.Mismatches)
+		{
+			Out += FString::Printf(TEXT("  - %s\n"), *Mismatch);
+		}
+	}
+
+	Out += TEXT("\nAree sulla board (celle riportate dall'attore; famiglia, strato e lati dalle istanze che le due famiglie mostrano):\n");
+	for (const FRTPlateAreaFact& Fact : Facts.Areas)
+	{
+		// Un'istanza a mano non ha un significato di pianificazione: il colore e' quello scritto a mano, e il significato non va nominato.
+		const FString MeaningText = Scene.IsControl() ? FString(TEXT("colore scelto a mano")) : UEnum::GetValueAsString(Fact.Meaning);
+		Out += FString::Printf(TEXT("  - %s [%s, %s]: %s; strato %s; %s\n"), *Fact.Label, *MeaningText,
+			*PlateHexText(Fact.Color), *PlateFamilyText(Fact), *PlateLayerListText(Fact), *PlateShapeText(Fact));
+
+		if (Fact.Meaning == ERTOverlayMeaning::Vision && Scene.bEnemyArc && Fact.Label.StartsWith(TEXT("arco")))
+		{
+			// Le celle dell'arco le calcola la libreria del gioco: qui si dice da dove, non si elencano.
+			Out += FString::Printf(TEXT("      colore dato dal presenter del velo; nemico su %s, rivolto a %s, vede fino a %d celle; l'arco tocca %d celle\n"),
+				*PlateCellTextLocal(Scene.EnemyCell), *UEnum::GetValueAsString(Scene.EnemyFacing), Scene.EnemyVisionRange, Fact.Reported.Num());
+		}
+		else if (Fact.bCellsKnown)
+		{
+			Out += FString::Printf(TEXT("      %s\n"), *PlateCellsText(Fact.Reported));
+		}
+		else
+		{
+			Out += FString::Printf(TEXT("      %s (la board dice solo quante: %d)\n"), *PlateCellsText(Fact.Requested), Fact.Reported.Num());
+		}
+
+		if (Fact.Meaning == ERTOverlayMeaning::AttackOriginAim && Fact.Instances.ContainsByPredicate(
+				[](const FRTAreaBorderInstance& Instance) { return Instance.bFront; }))
+		{
+			// Il segno e' nella famiglia che non ha il test di profondita': dove un'unita' sta sulla sua cella l'alone interno si vede sopra
+			// la base del cilindro. E' il disegno del gioco; senza questa riga un lettore lo scambierebbe per un difetto del banco.
+			const FRTPlateUnit* Standing = Scene.Units.FindByPredicate(
+				[&Fact](const FRTPlateUnit& Unit) { return Fact.Reported.Contains(Unit.Cell); });
+			Out += FString::Printf(TEXT("      disegnata attraverso le unita': l'alone interno dell'esagono si vede sopra la base dell'unita' che sta sulla sua cella (%s);\n"),
+				Standing ? RTAreaBorderPlates::UnitKindText(Standing->Kind) : TEXT("qui nessuna"));
+			Out += TEXT("      e' cosi' che il gioco disegna questo segno, non un artefatto del banco.\n");
+		}
+	}
+
+	if (!Facts.Unclaimed.IsEmpty())
+	{
+		TArray<FRTCellId> Cells;
+		for (const FRTAreaBorderInstance& Instance : Facts.Unclaimed)
+		{
+			Cells.AddUnique(Instance.Cell);
+		}
+		Out += FString::Printf(TEXT("\nATTENZIONE: istanze mostrate che nessuna area della tavola spiega: %d, sulle celle %s\n"),
+			Facts.Unclaimed.Num(), *PlateCellsText(Cells));
+	}
+
+	// Le linee non sono istanze di bordo: le emette il Tick dell'attore nel line batcher del mondo, e il colore della scena prima del
+	// post-processo non le contiene. Il testo dice quali sono impostate e se questa immagine le mostra.
+	TArray<FString> Lines;
+	if (!Scene.Path.IsEmpty())
+	{
+		Lines.Add(FString::Printf(TEXT("la polilinea del percorso, per i centri delle %d celle del percorso"), Scene.Path.Num()));
+	}
+	if (Scene.bAttack)
+	{
+		Lines.Add(FString::Printf(TEXT("la linea di mira, da %s a %s"), *PlateCellTextLocal(Scene.AttackOrigin), *PlateCellTextLocal(Scene.AttackAim)));
+	}
+	if (Scene.bSightBlock)
+	{
+		Lines.Add(FString::Printf(TEXT("la linea del tiro, da %s fino a %s, dove si ferma"), *PlateCellTextLocal(Scene.SightFrom),
+			*PlateCellTextLocal(Scene.SightBlockedAt)));
+	}
+	if (!Lines.IsEmpty())
+	{
+		Out += TEXT("\nLinee impostate sulla board (le emette il Tick dell'attore, non sono istanze di bordo):\n");
+		for (const FString& Line : Lines)
+		{
+			Out += FString::Printf(TEXT("  - %s\n"), *Line);
+		}
+		Out += bGameLook
+			? TEXT("  In questo aspetto (-GameLook) le linee compaiono nell'immagine; il banco non le verifica a pixel.\n")
+			: TEXT("  In questo aspetto (neutro) le linee NON compaiono nell'immagine: i line batcher non entrano nella cattura del colore della\n  scena. Non vuol dire che il gioco non le disegni. Per vederle rilancia il banco con -GameLook.\n");
+	}
+
+	if (Scene.bVeil)
+	{
+		Out += TEXT("\nCelle in vista:\n  ");
+		Out += PlateCellsText(Scene.Visible);
+		Out += TEXT("\nCelle ricordate: tutta la mappa, quelle in vista comprese; quelle a destra si leggono solo come ricordo.\n");
+	}
+
+	Out += TEXT("\nUnita' finte (cilindri):\n");
+	for (const FRTPlateUnit& Unit : Scene.Units)
+	{
+		if (Unit.bOnSide)
+		{
+			Out += FString::Printf(TEXT("  - %s a cavallo del lato fra %s e %s (posa del banco, non del gioco: il corpo attraversa la riga del perimetro che corre li')\n"),
+				RTAreaBorderPlates::UnitKindText(Unit.Kind), *PlateCellTextLocal(Unit.Cell), *PlateCellTextLocal(Unit.SideToward));
+			continue;
+		}
+		Out += FString::Printf(TEXT("  - %s su %s\n"), RTAreaBorderPlates::UnitKindText(Unit.Kind), *PlateCellTextLocal(Unit.Cell));
+	}
+	return Out;
+}

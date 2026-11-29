@@ -12,9 +12,11 @@
 #include "Map/Actor/RTLayerPresentation.h" // FRTLayerPresentationTuning: le leve con cui e' stato scritto il trattamento (#3679)
 #include "Perception/Veil/RTVisibilityBorder.h" // FRTExposedEdge: i lati della linea di confine della vista (#3761)
 #include "Perception/RTEnemyArcLibrary.h" // FRTEnemyArcView: gli archi dei nemici in vista (#3762)
+#include "Map/Overlay/RTAreaBorderPresenter.h" // #4192: le aree a bordo, tenute per valore
 #include "RTHexMapActor.generated.h"
 
 class UInstancedStaticMeshComponent;
+class URTAreaBorderComponent;
 class UMaterialInstanceDynamic;
 class UPrimitiveComponent;
 class UStaticMesh;
@@ -608,14 +610,14 @@ public:
 	void SetEnemyArcs(const TMap<FRTCellId, FRTEnemyArcView>& ArcsByEnemyCell);
 
 	/**
-	 * QUALE ARCO SI DISEGNA, a ogni fotogramma (#3762, [D-521]): **uno solo**. Quello del nemico sulla cella sotto il
+	 * QUALE ARCO SI DISEGNA (#3762, [D-521]): **uno solo**. Quello del nemico sulla cella sotto il
 	 * cursore, se ce n'e' uno; altrimenti quello del nemico che il giocatore ha cliccato per ispezionarlo.
 	 *
 	 * 🔑 Nella seduta `U89` l'autore ha chiesto *«l'arco visto deve essere solo quello del nemico
 	 * selezionato/hoverato»*: il tasto che mostrava gli archi di tutti i nemici in vista non c'e' piu', perche' gli
 	 * archi sovrapposti non si leggevano e non si capiva di chi fossero.
 	 *
-	 * La chiama `ARTPlayerController::UpdateEnemyArcFocus`. Se non cambia niente non tocca il `Tick`.
+	 * La chiama `ARTPlayerController::UpdateEnemyArcFocus`. Se non cambia niente non tocca lo slot dell'arco.
 	 */
 	void SetEnemyArcFocus(const FRTCellId& InHoveredCell, bool bHasHover, const FRTCellId& InInspectedCell,
 		bool bHasInspected);
@@ -877,10 +879,12 @@ public:
 	/**
 	 * **#3679 — il piano attivo DI CHI GUARDA, come dato di presentazione** ([D-501]).
 	 *
-	 * Scrive nei canali 3..5 dei custom data di `Cells`, `SurfaceGlyphs` e `CellBorders` il trattamento di ogni piano
-	 * rispetto a `InActiveLayer` (`RTLayerPresentation::Treatment`): i piani sopra traslucidi, quelli sotto spenti, il
-	 * bordo dell'attivo marcato. Lo chiama `ARTPlayerController` quando il piano cambia e a ogni fotogramma; rifa' il
-	 * lavoro solo se il piano o le leve `rt.Map.Layers.*` sono cambiati. Ritorna `true` quando ha scritto.
+	 * Scrive nei canali 3..5 dei custom data di `Cells` e `SurfaceGlyphs` il trattamento di ogni piano
+	 * rispetto a `InActiveLayer` (`RTLayerPresentation::Treatment`): i piani sopra traslucidi, quelli sotto spenti. I bordi
+	 * (`CellBorders`) non lo ricevono: dicono il piano col colore, il bordo dell'attivo marcato ([D-508]); sul loro canale 3
+	 * c'e' la maschera della griglia, scritta da `WriteBorderRingMask` (#4192), e il 4 e il 5 restano a zero. Lo chiama
+	 * `ARTPlayerController` quando il piano cambia e a ogni fotogramma; rifa' il lavoro solo se il piano o le leve
+	 * `rt.Map.Layers.*` sono cambiati. Ritorna `true` quando ha scritto.
 	 *
 	 * ⛔ **Non tocca `ActiveLayer`**, che e' lo stato di authoring dell'editor mode: due scrittori su un campo solo sono
 	 * il difetto che D-255 descrive. ⛔ **Non tocca i canali 0..2**, che sono del colore e del velo: una cella mai
@@ -929,7 +933,8 @@ public:
 
 	// --- Anteprima di pianificazione (SOLA PRESENTAZIONE) -------------------------------------------------
 	// Invariante #1: questi metodi non decidono nulla. Ricevono cio' che il simulatore ha gia' deciso e lo
-	// disegnano. Il disegno e' a debug-line: la presentazione curata (mesh + materiale) e' M8.
+	// disegnano. Le aree e il cursore sono istanze delle due famiglie a bordo (#4192, `Map/Overlay/`); restano linee il
+	// percorso, la linea di mira, quella del tiro interrotto, il confine della vista e l'impronta dei colpi in playback.
 
 	/** Cella sotto il cursore: `bValid` false (o cella non nella mappa) = nessuna evidenziazione. */
 	void SetHoveredCell(const FRTCellId& Cell, bool bValid);
@@ -1277,6 +1282,23 @@ public:
 	void SetCellBordersVisible(bool bVisible);
 	bool AreCellBordersVisible() const { return bCellBordersVisible; }
 
+	/**
+	 * #4192: la griglia e' spenta di norma sulle celle in vista (`RTGridVisibility`); questo la accende OVUNQUE finche' un tasto e'
+	 * tenuto. Riscrive la maschera di ogni anello (canale 3) e marca la famiglia una volta sola. Non ricostruisce, non muove il velo.
+	 */
+	void SetGridShownEverywhere(bool bShow);
+	bool IsGridShownEverywhere() const { return bGridShownEverywhere; }
+
+	/** #4192: il tasto "mostra ogni bordo": la griglia su ogni cella E i lati sottili di ogni cella delle aree, insieme. */
+	void SetAllHexBordersShown(bool bShow);
+
+	/** #4192: le richieste del disegno a bordo e le loro due famiglie (`bFront`: quella senza test di profondita'). */
+	FRTAreaBorderPresenter& GetAreaBorderPresenter() { return AreaBorderPresenter; }
+	URTAreaBorderComponent* GetAreaBorderFamily(bool bFront) const { return bFront ? AreaBordersFront : AreaBorders; }
+
+	/** #4192: dove sta l'istanza di una cella nello strato `Layer`, come la board la posa. `false` se l'asset non ha la cella. */
+	bool PoseAreaBorderCell(const FRTCellId& Cell, ERTAreaBorderLayer Layer, FTransform& OutTransform) const;
+
 protected:
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -1312,20 +1334,18 @@ protected:
 	 */
 	bool bKnowledgeDebug = false;
 
-	/** Disegna evidenziazione e traccia (debug-line): nessun effetto sulla logica. */
+	/** Disegna le linee dell'anteprima (polilinea del percorso, mira, tiro interrotto) e il playback: nessun effetto sulla logica. Le aree e il cursore sono istanze delle famiglie `AreaBorders` (#4192). */
 	void DrawPlanningPreview() const;
 
 	/** Disegna la linea di confine della vista (#3761). Nessun effetto sulla logica. */
 	void DrawVisionBorder() const;
 
 	/**
-	 * Un tratto lungo ogni lato dell'elenco, sul pavimento della sua cella (#3761). Nel line batcher del mondo, o in
-	 * quello in primo piano con `SDPG_Foreground`, che disegna davanti alla geometria (l'arco di #3762). Dove sul lato
-	 * sta un pannello — copertura o porta — il tratto si sposta verso il centro della cella, davanti al pannello: sul
-	 * lato gli starebbe dentro.
+	 * Un tratto lungo ogni lato dell'elenco, sul pavimento della sua cella (#3761), nel line batcher del mondo: la linea di
+	 * confine della vista. Dove sul lato sta un pannello — copertura o porta — il tratto si sposta verso il centro della
+	 * cella, davanti al pannello: sul lato gli starebbe dentro. L'arco di un nemico non passa da qui: e' un'istanza (#4192).
 	 */
-	void DrawEdgeLines(const TArray<FRTExposedEdge>& Lati, const FColor& Colore, float Spessore,
-		uint8 Profondita = SDPG_World) const;
+	void DrawEdgeLines(const TArray<FRTExposedEdge>& Lati, const FColor& Colore, float Spessore) const;
 
 	/** I lati della linea di confine (#3761). Vedi `SetVisionBorder`. */
 	TArray<FRTExposedEdge> VisionBorder;
@@ -1346,8 +1366,8 @@ protected:
 	 */
 	const FRTEnemyArcView* FocusedEnemyArc(FRTCellId* OutEnemyCell = nullptr) const;
 
-	/** Vero se un arco si disegna adesso: tiene acceso il `Tick` solo quando serve. */
-	bool HasEnemyArcToDraw() const;
+	/** Porta nello slot `EnemyArc` l'arco che si mostra adesso, o lo svuota (#4192). Lo chiamano i due setter. */
+	void RefreshEnemyArcSlot();
 
 	/** Cella sotto il cursore, impostata dal controller. */
 	FRTCellId HoveredCell;
@@ -1623,6 +1643,16 @@ protected:
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RefactorTactics|HexMap")
 	TObjectPtr<UInstancedStaticMeshComponent> CellBorders;
+
+	/**
+	 * #4192: le due famiglie delle aree a bordo, dietro e davanti alle unita' (lo decide `URTOverlayPalette::DrawsThroughUnits`).
+	 * Le tiene in vita questa classe; le posa `AreaBorderPresenter`, che non ricostruisce niente della board.
+	 */
+	UPROPERTY(VisibleAnywhere, Category = "RefactorTactics|HexMap")
+	TObjectPtr<URTAreaBorderComponent> AreaBorders;
+	UPROPERTY(VisibleAnywhere, Category = "RefactorTactics|HexMap")
+	TObjectPtr<URTAreaBorderComponent> AreaBordersFront;
+	FRTAreaBorderPresenter AreaBorderPresenter;
 
 	/**
 	 * 🔴 **I volumi di conoscenza: uno strumento di ISPEZIONE, e l'unico componente della board che disegna
@@ -2049,6 +2079,17 @@ protected:
 	TArray<float> VeilDisplayFactor;
 	TArray<float> GlyphDisplayFactor[4];
 	TArray<float> BorderDisplayFactor;
+
+	/** #4192: il tasto che accende la griglia ovunque e' tenuto. Lo legge solo `WriteBorderRingMask`. */
+	bool bGridShownEverywhere = false;
+
+	/**
+	 * #4192: l'UNICO scrittore del canale 3 di un'istanza di `CellBorders`, la sua trasparenza in `M_HexCell`. Lo chiamano la nascita
+	 * dell'istanza, `VeilInstances`, `AdvanceVeilFamily`, `ApplyLayerPresentation` e `SetGridShownEverywhere`. Giudica con
+	 * `RTGridVisibility::RingMaskFor`; un indice assente o un fattore negativo in `BorderDisplayFactor` e' una cella che il velo non
+	 * ha ancora giudicato, quindi con la griglia accesa. Non marca il render state: chi chiama lo fa una volta in coda.
+	 */
+	void WriteBorderRingMask(int32 InstanceIndex);
 
 	/**
 	 * ➕ #3760: i fattori dei VOLUMI, quando il loro ricordo e' il pannello traslucido della pianta: quanto l'istanza e'

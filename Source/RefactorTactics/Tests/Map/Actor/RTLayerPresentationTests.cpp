@@ -257,11 +257,14 @@ bool FRTLayerTreatmentFromControllerTest::RunTest(const FString&)
 	TestTrue(TEXT("bordo del piano 1, attivo: nero"), ColoreBordo(Su1).Equals(Atteso(ERTLayerRelation::Active), 1.e-4f));
 	TestTrue(TEXT("bordo del piano 2, sopra: bianco"), ColoreBordo(Su2).Equals(Atteso(ERTLayerRelation::Above), 1.e-4f));
 	TestTrue(TEXT("bordo del piano 0, sotto: viola"), ColoreBordo(Su0).Equals(Atteso(ERTLayerRelation::Below), 1.e-4f));
+	// #4192: il canale 3 dei bordi non e' piu' il trattamento ma la maschera della griglia. La board non e' velata, quindi la
+	// griglia e' accesa (zero); il 4 e il 5 sono il trattamento dei piani, che i bordi non ricevono (restano a zero).
 	for (int32 C = Ch; C < RTLayerPresentation::NumCustomDataFloats; ++C)
 	{
-		TestEqual(*FString::Printf(TEXT("il bordo sopra non ha trattamento: canale %d a zero (opaco)"), C),
+		const TCHAR* Cosa = C == Ch ? TEXT("la maschera della griglia, accesa su una board non velata") : TEXT("nessun trattamento");
+		TestEqual(*FString::Printf(TEXT("il bordo sopra: canale %d a zero (%s, opaco)"), C, Cosa),
 			LayerTreatmentChannel(Bordi, Su2, C), 0.f);
-		TestEqual(*FString::Printf(TEXT("il bordo sotto non ha trattamento: canale %d a zero (tiene il viola)"), C),
+		TestEqual(*FString::Printf(TEXT("il bordo sotto: canale %d a zero (%s, tiene il viola)"), C, Cosa),
 			LayerTreatmentChannel(Bordi, Su0, C), 0.f);
 	}
 
@@ -349,6 +352,13 @@ bool FRTLayerTreatmentKeepsTheVeilTest::RunTest(const FString&)
 		TestTrue(TEXT("controllo positivo: il bordo di una cella vista sopra l'attivo e' disegnato"),
 			Bordi->GetInstanceTransform(Sopra, Xf, true) && !Xf.GetScale3D().IsNearlyZero());
 		TestTrue(*FString::Printf(TEXT("ed e' bianco (letto %s)"), *Letto.ToString()), Letto.Equals(Bianco, 1.e-3f));
+		// #4192: e' in vista, quindi la griglia e' spenta (canale 3 a uno), anche se il piano sta sopra l'attivo; il trattamento
+		// dei piani non arriva ai bordi (canali 4 e 5 a zero).
+		TestEqual(TEXT("sotto il velo la griglia della cella in vista e' spenta: canale 3 a uno"),
+			LayerTreatmentChannel(Bordi, Sopra, RTLayerPresentation::FirstChannel), 1.f);
+		TestEqual(TEXT("e il trattamento non la tocca: canali 4 e 5 a zero"),
+			LayerTreatmentChannel(Bordi, Sopra, RTLayerPresentation::FirstChannel + 1)
+				+ LayerTreatmentChannel(Bordi, Sopra, RTLayerPresentation::FirstChannel + 2), 0.f);
 	}
 
 	// E nell'altro verso: un velo dopo il trattamento non lo cancella. 🔴 Si guarda una cella che il velo RISCRIVE: una del
@@ -384,6 +394,12 @@ bool FRTLayerTreatmentKeepsTheVeilTest::RunTest(const FString&)
 			LayerTreatmentChannel(Bordi, Ricordata, 2));
 		TestTrue(*FString::Printf(TEXT("il velo riscrive il bordo del ricordo col colore della pianta (letto %s)"),
 			*Letto.ToString()), Letto.Equals(Pianta, 1.e-3f));
+		// #4192: ed e' la pianta, quindi la griglia e' accesa (canale 3 a zero); il trattamento del piano resta fuori dai bordi.
+		TestEqual(TEXT("il ricordo ha la griglia accesa: canale 3 a zero"),
+			LayerTreatmentChannel(Bordi, Ricordata, RTLayerPresentation::FirstChannel), 0.f);
+		TestEqual(TEXT("e il trattamento non la tocca: canali 4 e 5 a zero"),
+			LayerTreatmentChannel(Bordi, Ricordata, RTLayerPresentation::FirstChannel + 1)
+				+ LayerTreatmentChannel(Bordi, Ricordata, RTLayerPresentation::FirstChannel + 2), 0.f);
 	}
 	return true;
 }

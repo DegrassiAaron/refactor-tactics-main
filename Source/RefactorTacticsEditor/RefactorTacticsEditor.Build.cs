@@ -62,6 +62,12 @@ public class RefactorTacticsEditor : ModuleRules
 			"WorkspaceMenuStructure",
 			"EditorSubsystem",
 			"EngineSettings",
+			// La prova che lo shader dei materiali a ricetta compila (#4192, `RTMaterialShaderCompile`):
+			// `ShaderFormatToLegacyShaderPlatform` e `LexToString(EShaderPlatform)` vivono in RHI, e il linker
+			// non le trova per transitivita' (misurato 2026-11-28: LNK2019 senza questa riga). `FlushRenderingCommands`,
+			// che svuota la coda del render thread prima di rilasciare la risorsa di shader, vive in RenderCore.
+			"RHI",
+			"RenderCore",
 			"RefactorTactics" // modulo runtime: URTHexMapAsset / URTHexLibrary / ARTHexMapActor (usati da H5b)
 		});
 	}
