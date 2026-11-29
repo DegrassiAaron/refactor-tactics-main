@@ -25,13 +25,6 @@ namespace
 	constexpr float RTCompilePollSeconds = 0.01f;
 
 	/**
-	 * La scadenza che il MOTORE mette all'attesa dei lavori falliti non scende sotto questo valore, qualunque tetto passi
-	 * il chiamante. Misurato (Task 4c): quell'attesa dura da 0,2 s fino a 11,6 s per UN lavoro fallito su una macchina carica.
-	 * Un tetto da test piccolo (un millisecondo) farebbe cadere il processo su una compilazione sana.
-	 */
-	constexpr double RTEngineHangFloorSeconds = 30.0;
-
-	/**
 	 * Dopo la rinuncia, o a compilazione finita, il rilascio ha comunque bisogno del render thread: gli si da' questo
 	 * tempo, indipendente dal tetto della compilazione (che puo' essere gia' scaduto).
 	 */
@@ -90,13 +83,14 @@ namespace
 	 * del lavoro, invece del silenzio. Provato: con la scadenza forzata a zero, il controllo positivo cade al primo controllo
 	 * del ciclo con «Hung shadermap detected ... NumPendingJobs: 4».
 	 *
-	 * Vale solo per la durata di `Compile` e non scende sotto `RTEngineHangFloorSeconds`.
+	 * Vale solo per la durata di `Compile`. Il valore e' `EngineHangDeadlineSeconds` (header): una costante propria, con il
+	 * conto del margine e con che cosa succede allo scadere, che NON dipende dal tetto del sondaggio passato dal chiamante.
 	 */
 	class FRTEngineHangDeadline
 	{
 	public:
-		explicit FRTEngineHangDeadline(const double CapSeconds)
-			: Timeout(TEXT("r.ShaderCompiler.ShadermapCompilationTimeout"), FMath::CeilToInt(FMath::Max(CapSeconds, RTEngineHangFloorSeconds)))
+		FRTEngineHangDeadline()
+			: Timeout(TEXT("r.ShaderCompiler.ShadermapCompilationTimeout"), FMath::CeilToInt(RTMaterialShaderCompile::EngineHangDeadlineSeconds))
 			, Crash(TEXT("r.ShaderCompiler.CrashOnHungShaderMaps"), 1)
 		{
 		}
@@ -143,7 +137,9 @@ namespace
 		{
 			return TEXT("la traduzione del grafo o la cache dei dati di piattaforma");
 		}
-		return FString::Printf(TEXT("i lavori di shader nel gestore: %d in attesa di un worker, %d in tutto"),
+		// `GetNumPendingJobs`: in coda per un worker. `GetNumOutstandingJobs`: tutti quelli non ancora finiti, quindi anche quelli
+		// ancora in sottomissione (ricerca nella cache dei lavori) o gia' in esecuzione in un worker: «0 in coda» non vuol dire «niente».
+		return FString::Printf(TEXT("i lavori di shader nel gestore: %d in coda per un worker, %d non ancora finiti in tutto (in sottomissione, in coda o in esecuzione)"),
 			GShaderCompilingManager->GetNumPendingJobs(), GShaderCompilingManager->GetNumOutstandingJobs());
 	}
 
@@ -236,7 +232,7 @@ bool RTMaterialShaderCompile::Compile(UMaterial& Material, EShaderPlatform Platf
 	UE_LOG(LogRTMaterialShaderCompile, Log, TEXT("%s per %s: avvio, tetto %g s"), *Material.GetName(), *LexToString(Platform), TimeoutSeconds);
 
 	// La scadenza del motore sulle attese che questa funzione non puo' controllare (vedi la classe): per tutta la durata.
-	const FRTEngineHangDeadline EngineHangDeadline(TimeoutSeconds);
+	const FRTEngineHangDeadline EngineHangDeadline;
 
 	// Una risorsa nostra, come quelle che il cook alloca per il materiale: l'unico modo di leggerne gli errori, perche'
 	// quelle del cook (`CachedMaterialResourcesForCooking`) sono protette. Qualita' di default, come il cook quando il

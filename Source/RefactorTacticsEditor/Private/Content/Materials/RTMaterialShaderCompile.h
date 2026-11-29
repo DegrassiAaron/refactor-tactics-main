@@ -22,6 +22,34 @@ namespace RTMaterialShaderCompile
 	 */
 	constexpr double DefaultTimeoutSeconds = 120.0;
 
+	/**
+	 * La scadenza che il MOTORE mette all'attesa che il sondaggio non raggiunge: 600 secondi. **Non e' il tetto del
+	 * sondaggio e non ne deriva**: il tetto (`TimeoutSeconds`) scaduto da' un rosso, questa scaduta fa cadere il PROCESSO.
+	 * Un chiamante che passa un tetto piccolo (il test della rinuncia, un millisecondo) non la abbassa; uno che ne passa uno
+	 * oltre i 600 s non la alza.
+	 *
+	 * Che cosa misura: solo l'attesa della riemissione di un lavoro di shader FALLITO (`ProcessAsyncResults` ->
+	 * `BlockOnShaderMapCompletion`), con un cronometro che riparte alla riemissione. Una compilazione sana, senza lavori
+	 * falliti, non puo' farla scattare.
+	 *
+	 * 🔑 Il conto del margine. L'attesa piu' lunga misurata su un lavoro fallito e' 11,6 s; il peggior rallentamento visto
+	 * sull'avvio di una macchina carica e' 35 volte (da 3 s a 106 s). 11,6 s x 35 = circa 406 s: 600 sta sopra. Un valore
+	 * piu' basso rischia di uccidere il processo su una macchina occupata che non e' appesa; piu' alto, un appeso vero tace
+	 * piu' a lungo. Resta molto sotto il default del motore (due ore).
+	 *
+	 * ⚠️ **Allo scadere il processo cade, e il runner della suite non sempre lo dice.** Nel log, nell'ordine:
+	 * `LogShaderCompilers: Error: Hung shadermap detected, time spent compiling: N seconds, NumPendingJobs: M, FinishedJobs: K`,
+	 * una riga `Job [...] pending for X seconds` per ogni lavoro in attesa, poi `LogWindows: Error: Fatal error: ...
+	 * Crashing on a hung shadermap` e l'uscita del processo. Tutti i test che seguono risultano NOT RUN; in un Editor
+	 * interattivo (i test sono `EditorContext`) cade l'Editor. `tools/suite/esegui.py` decide «finita» dai conteggi
+	 * (`misura.suite_finita`: `avviati >= trovati` e `completati >= avviati - 1`), che tollerano UN test non completato:
+	 * con un filtro a un solo test, o se a cadere e' l'ultimo test avviato, il referto dice «suite finita ... rossi
+	 * nessuno» con uscita 0 per una suite a cui e' caduto il processo; con un filtro piu' largo dice INTERROTTA e uscita 1,
+	 * ma senza nominare il crash. Chi vede una suite senza il riepilogo del test (`completati` < `avviati`) deve cercare
+	 * `Hung shadermap detected` nel log.
+	 */
+	constexpr double EngineHangDeadlineSeconds = 600.0;
+
 	/** Quanto ha compilato una chiamata a `Compile`: i numeri che il motore sa dire della mappa che ne e' uscita. */
 	struct FReport
 	{
@@ -56,13 +84,15 @@ namespace RTMaterialShaderCompile
 	 * `Compile` annulla la compilazione, rilascia la risorsa, imposta `FReport::bTimedOut` e risponde falso con UN errore
 	 * che dice «non ha finito entro N secondi» e che cosa stava aspettando: un rosso leggibile, non un verde e non
 	 * un'attesa. La stessa chiamata puo' essere ripetuta subito dopo, sullo stesso materiale. Un tetto <= 0 rinuncia al
-	 * primo sondaggio che non trova la compilazione finita.
+	 * primo sondaggio che non trova la compilazione finita. Il tetto e' un `double` che non viene mai convertito in intero:
+	 * nessun limite pratico.
 	 *
 	 * ⚠️ **Che cosa il tetto NON controlla.** Il sondaggio controlla il tempo FRA una chiamata e l'altra al motore, non
 	 * DENTRO una chiamata. Per quella che e' misurata lunga, `ProcessAsyncResults` su un lavoro fallito (il motore riemette
 	 * il lavoro per scrivere le informazioni di debug e aspetta, senza tetto, dentro la stessa chiamata), `Compile` accende
-	 * per la sua durata la scadenza del motore: se quell'attesa supera max(tetto, 30 s) il motore scrive `Hung shadermap
-	 * detected`, elenca i lavori in attesa e fa cadere il processo. Resta non controllato il lavoro della CPU (traduzione
+	 * per la sua durata la scadenza del motore, `EngineHangDeadlineSeconds` (600 s, indipendente dal tetto): se quell'attesa
+	 * la supera il motore scrive `Hung shadermap detected`, elenca i lavori in attesa e fa cadere il PROCESSO (vedi la
+	 * costante: il runner della suite non sempre lo segnala). Resta non controllato il lavoro della CPU (traduzione
 	 * del grafo) e cio' che il motore fa che non conosciamo: si riconosce dal log che si ferma dopo la riga «avvio, tetto»
 	 * di `LogRTMaterialShaderCompile` senza quella di riepilogo.
 	 *

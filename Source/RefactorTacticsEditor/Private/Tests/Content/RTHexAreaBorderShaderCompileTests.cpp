@@ -241,7 +241,10 @@ bool FRTHexAreaBorderShaderGivesUpTest::RunTest(const FString&)
 		return false;
 	}
 	// Un numero nuovo a ogni giro, per zero: `Alpha` parte da 0 come prima, ma la sorgente HLSL non e' mai stata compilata.
-	const FString SaltedCode = GoodCode.Replace(*SaltAnchor, *FString::Printf(TEXT("float Alpha = 0.0 * %u.0;"), FGuid::NewGuid().A), ESearchCase::CaseSensitive);
+	// Il sale e' scritto fra le informazioni: se un giorno il test e' rosso, si sa con quale sorgente.
+	const uint32 Salt = FGuid::NewGuid().A;
+	AddInfo(FString::Printf(TEXT("sale di questo giro: %u (\"float Alpha = 0.0 * %u.0;\" al posto di \"%s\")"), Salt, Salt, *SaltAnchor));
+	const FString SaltedCode = GoodCode.Replace(*SaltAnchor, *FString::Printf(TEXT("float Alpha = 0.0 * %u.0;"), Salt), ESearchCase::CaseSensitive);
 	if (!TestTrue(TEXT("il codice salato differisce da quello della ricetta"), SaltedCode != GoodCode))
 	{
 		return false;
@@ -265,29 +268,31 @@ bool FRTHexAreaBorderShaderGivesUpTest::RunTest(const FString&)
 	const int32 EngineTimeoutBefore = EngineTimeout->GetInt();
 	const int32 EngineCrashBefore = EngineCrash->GetInt();
 
-	// Si guardano le due variabili MENTRE `Compile` gira: il motore avvisa a ogni cambio. Il valore piu' basso della scadenza
-	// che `Compile` ha impostato, e se ha acceso la caduta del processo.
+	// Si guardano le due variabili MENTRE `Compile` gira: il motore avvisa a ogni cambio. Il valore piu' basso e il piu' alto
+	// della scadenza che `Compile` ha impostato, e se ha acceso la caduta del processo.
 	int32 EngineTimeoutLowestSet = MAX_int32;
+	int32 EngineTimeoutHighestSet = MIN_int32;
 	bool bEngineCrashWasSwitchedOn = false;
-	const FDelegateHandle TimeoutWatch = EngineTimeout->OnChangedDelegate().AddLambda([&EngineTimeoutLowestSet, EngineTimeoutBefore](IConsoleVariable* Variable)
+	const FDelegateHandle TimeoutWatch = EngineTimeout->OnChangedDelegate().AddLambda([&EngineTimeoutLowestSet, &EngineTimeoutHighestSet, EngineTimeoutBefore](IConsoleVariable* Variable)
 	{
 		if (Variable->GetInt() != EngineTimeoutBefore)
 		{
 			EngineTimeoutLowestSet = FMath::Min(EngineTimeoutLowestSet, Variable->GetInt());
+			EngineTimeoutHighestSet = FMath::Max(EngineTimeoutHighestSet, Variable->GetInt());
 		}
 	});
 	const FDelegateHandle CrashWatch = EngineCrash->OnChangedDelegate().AddLambda([&bEngineCrashWasSwitchedOn](IConsoleVariable* Variable)
 	{
 		bEngineCrashWasSwitchedOn |= Variable->GetInt() == 1;
 	});
+	// La scadenza che deve vedere, sempre: la costante propria dell'helper, non il tetto del chiamante.
+	const int32 ExpectedEngineDeadline = FMath::CeilToInt(RTMaterialShaderCompile::EngineHangDeadlineSeconds);
 
 	// 1. Il tetto minuscolo: un millisecondo non basta a nessun lavoro di shader.
 	constexpr double TinyCapSeconds = 0.001;
 	TArray<FString> GiveUpErrors;
 	RTMaterialShaderCompile::FReport GiveUpReport;
 	const bool bGaveUpCompiled = RTMaterialShaderCompile::Compile(*Material, Platform, GiveUpErrors, &GiveUpReport, TinyCapSeconds);
-	EngineTimeout->OnChangedDelegate().Remove(TimeoutWatch);
-	EngineCrash->OnChangedDelegate().Remove(CrashWatch);
 	AddInfo(FString::Printf(TEXT("tetto di %g s su %s: %s, %.2f s, %d errori: %s"), TinyCapSeconds, *LexToString(Platform),
 		bGaveUpCompiled ? TEXT("compilato") : TEXT("NON compilato"), GiveUpReport.Seconds, GiveUpErrors.Num(),
 		GiveUpErrors.IsEmpty() ? TEXT("nessuno") : *GiveUpErrors[0]));
@@ -299,10 +304,11 @@ bool FRTHexAreaBorderShaderGivesUpTest::RunTest(const FString&)
 	TestTrue(TEXT("e nomina il tetto, in secondi"), GiveUpMessage.Contains(TEXT("0.001 secondi")));
 	TestTrue(TEXT("e dice che cosa stava aspettando"), GiveUpMessage.Contains(TEXT("stava aspettando")));
 	TestEqual(TEXT("la mappa di shader di una compilazione annullata e' vuota"), GiveUpReport.NumShaders, 0u);
-	// La scadenza del motore c'era mentre compilava, e non e' scesa sotto il pavimento nemmeno con un tetto di un millisecondo:
-	// su una compilazione sana, un lavoro fallito che aspetta 11 s non deve far cadere il processo.
-	TestTrue(TEXT("mentre compilava, Compile ha messo la scadenza del motore a non meno di 30 secondi"),
-		EngineTimeoutLowestSet != MAX_int32 && EngineTimeoutLowestSet >= 30);
+	// La scadenza del motore c'era mentre compilava, ed e' la costante propria dell'helper anche con un tetto di un millisecondo:
+	// il tetto del sondaggio da' un rosso, questa fa cadere il processo, e un chiamante che passa un tetto piccolo non la abbassa.
+	TestEqual(TEXT("mentre compilava col tetto di un millisecondo, la scadenza del motore e' quella propria dell'helper (non scende col tetto)"),
+		EngineTimeoutLowestSet, ExpectedEngineDeadline);
+	TestEqual(TEXT("e non e' salita sopra"), EngineTimeoutHighestSet, ExpectedEngineDeadline);
 	TestTrue(TEXT("e ha acceso la caduta del processo sulle mappe appese"), bEngineCrashWasSwitchedOn);
 	TestEqual(TEXT("la scadenza del motore e' tornata al valore di prima"), EngineTimeout->GetInt(), EngineTimeoutBefore);
 	TestEqual(TEXT("e cosi' la variabile che lo fa cadere"), EngineCrash->GetInt(), EngineCrashBefore);
@@ -320,6 +326,12 @@ bool FRTHexAreaBorderShaderGivesUpTest::RunTest(const FString&)
 	TestTrue(TEXT("dopo la rinuncia, una compilazione normale dello stesso materiale riesce"), bAfterCompiled);
 	TestFalse(TEXT("senza scadenza"), AfterReport.bTimedOut);
 	TestTrue(TEXT("con una mappa di shader"), AfterReport.NumShaders > 0);
+	EngineTimeout->OnChangedDelegate().Remove(TimeoutWatch);
+	EngineCrash->OnChangedDelegate().Remove(CrashWatch);
+	// Col tetto di default (120 s) la scadenza del motore non e' 120: e' la stessa di prima. Non deriva dal tetto del chiamante.
+	TestEqual(TEXT("col tetto di default la scadenza del motore e' ancora quella propria: non segue il tetto del chiamante (piu' basso)"),
+		EngineTimeoutLowestSet, ExpectedEngineDeadline);
+	TestEqual(TEXT("e non lo segue nemmeno al rialzo"), EngineTimeoutHighestSet, ExpectedEngineDeadline);
 	TestEqual(TEXT("la scadenza del motore e' tornata al valore di prima anche dopo una compilazione normale"), EngineTimeout->GetInt(), EngineTimeoutBefore);
 	TestEqual(TEXT("e la variabile che lo fa cadere"), EngineCrash->GetInt(), EngineCrashBefore);
 	return true;
