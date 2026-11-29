@@ -1,4 +1,4 @@
-#include "Bench/RTAreaBorderPlateReport.h"
+#include "Bench/Render/RTAreaBorderPlateReport.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PrimitiveComponent.h"

@@ -1,4 +1,4 @@
-#include "Bench/RTAreaBorderPlateImage.h"
+#include "Bench/Render/RTAreaBorderPlateImage.h"
 
 #include "Engine/TextureRenderTarget2D.h"
 #include "ImageUtils.h"

@@ -7,9 +7,6 @@
 #include "CoreMinimal.h"
 #include "Map/RTCellId.h"
 
-class ARTHexMapActor;
-class URTHexMapAsset;
-
 /** Di che squadra e' il cilindro che sta al posto di un'unita': solo il colore, per distinguerle a colpo d'occhio. */
 enum class ERTPlateUnitKind : uint8
 {
@@ -113,28 +110,4 @@ namespace RTAreaBorderPlates
 {
 	/** Il raggio della mappa a un piano su cui stanno tutte le tavole tranne `F`. */
 	inline constexpr int32 FlatRadius = 5;
-
-	/** Tutte le tavole, nell'ordine in cui si scattano. Pura: non tocca il motore. */
-	TArray<FRTPlateScene> MakeScenes();
-
-	/** La mappa di prova di una tavola: un esagono pieno di raggio `FlatRadius`, piu' un mezzanino sul piano 1 per `F`. */
-	URTHexMapAsset* MakeMap(UObject* Outer, bool bTwoLayers);
-
-	/** Consegna la tavola ai setter pubblici di `Board`, che deve avere gia' la mappa di `MakeMap`. */
-	void Apply(ARTHexMapActor& Board, const FRTPlateScene& Scene);
-
-	/**
-	 * Ogni cella che la tavola nomina esiste nella mappa di `Board`? Le celle che mancano si elencano in `OutMissing`: un'area su una
-	 * cella che la mappa non ha sparirebbe in silenzio, e la tavola direbbe il falso.
-	 */
-	bool AllCellsExist(const ARTHexMapActor& Board, const FRTPlateScene& Scene, TArray<FString>& OutMissing);
-
-	/** Una cella in forma corta: `(q,r)` sul piano 0, `(q,r,Lk)` sugli altri. */
-	FString CellText(const FRTCellId& Cell);
-
-	/** Il rosso dei nemici che il presenter del velo da' a ogni arco. */
-	FColor EnemyArcColor();
-
-	/** Il testo accanto ai PNG: che cosa contiene la tavola, per significato e per cella, e che cosa dovrebbe vedersi. */
-	FString Describe(const FRTPlateScene& Scene);
 }

@@ -1,5 +1,5 @@
-// La CATTURA del banco di resa (#4192, Task 12a): un mondo transient con la mappa esagonale, le luci di prova, un pavimento scuro e
-// una `SceneCapture2D` su un render target, per salvare PNG con il rendering vero e senza finestra ne' input.
+// La CATTURA del banco di resa (#4192, Task 12a): una `SceneCapture2D` su un render target, per salvare PNG con il rendering vero e
+// senza finestra ne' input. Il mondo e le unita' sono del palcoscenico (`RTAreaBorderPlateStage.h`).
 //
 // Come ottiene un RHI un commandlet, e le due condizioni che il motore non dice:
 //  - `-AllowCommandletRendering` (letto in `FEngineLoop::PreInit`, `PRIVATE_GAllowCommandletRendering`) fa creare l'RHI vero invece di
@@ -12,16 +12,11 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Bench/Render/RTAreaBorderPlateStage.h"
 #include "UObject/StrongObjectPtr.h"
 
-class AActor;
-class ARTHexMapActor;
 class ASceneCapture2D;
-class UMaterialInstanceDynamic;
-class UMaterialInterface;
-class UStaticMesh;
 class UTextureRenderTarget2D;
-class UWorld;
 struct FRTPlateScene;
 
 struct FRTPlateCaptureOptions
@@ -67,33 +62,14 @@ public:
 private:
 	bool CaptureView(const FString& Path, float PitchDegrees, FString& OutError, double& OutFractionDrawn);
 
-	/** Aspetta che ogni compilazione in coda (mesh, materiali, shader) finisca, poi fa girare qualche fotogramma del renderer. */
-	void SettleRendering(const TCHAR* Why);
-
 	/** Legge il render target nel modo che la sorgente richiede (RGBA8 o float), a risoluzione piena di cattura. */
 	bool ReadTarget(TArray<FColor>& OutPixels, float& OutMaxLinear, FString& OutError) const;
 
-	/** Distrugge la board e le unita' della tavola precedente e svuota i line batcher. */
-	void ClearScene();
-
-	void SpawnUnits(const FRTPlateScene& Scene);
-	AActor* SpawnCylinder(const FVector& BaseCenter, const FLinearColor& Color);
-
-	UMaterialInstanceDynamic* MakeColorMaterial(const FLinearColor& Color, bool bUnlit = false);
-
 	FRTPlateCaptureOptions Options;
 
-	UWorld* World = nullptr;
+	FRTAreaBorderPlateStage Stage;
 	ASceneCapture2D* CaptureActor = nullptr;
-	ARTHexMapActor* Board = nullptr;
-	AActor* FloorActor = nullptr;
-	TArray<AActor*> Units;
-
 	TStrongObjectPtr<UTextureRenderTarget2D> Target;
-	TStrongObjectPtr<UStaticMesh> CylinderMesh;
-	TStrongObjectPtr<UStaticMesh> PlaneMesh;
-	TStrongObjectPtr<UMaterialInterface> BaseMaterial;
-	TStrongObjectPtr<UMaterialInterface> FloorBaseMaterial;
 
 	bool bStarted = false;
 };

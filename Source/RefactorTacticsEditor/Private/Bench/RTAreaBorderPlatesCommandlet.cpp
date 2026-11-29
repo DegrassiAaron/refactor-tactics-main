@@ -1,7 +1,7 @@
 #include "Bench/RTAreaBorderPlatesCommandlet.h"
 
-#include "Bench/RTAreaBorderPlateCapture.h"
-#include "Bench/RTAreaBorderPlates.h"
+#include "Bench/Render/RTAreaBorderPlateCapture.h"
+#include "Bench/Scenes/RTAreaBorderPlateCatalog.h"
 
 #include "HAL/PlatformTime.h"
 #include "Misc/App.h"

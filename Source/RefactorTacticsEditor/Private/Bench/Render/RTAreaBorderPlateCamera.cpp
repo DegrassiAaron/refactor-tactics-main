@@ -1,4 +1,4 @@
-#include "Bench/RTAreaBorderPlateCamera.h"
+#include "Bench/Render/RTAreaBorderPlateCamera.h"
 
 namespace
 {

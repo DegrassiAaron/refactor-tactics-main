@@ -1,4 +1,6 @@
-#include "Bench/RTAreaBorderPlates.h"
+#include "Bench/Scenes/RTAreaBorderPlateText.h"
+
+#include "Bench/Scenes/RTAreaBorderPlateApply.h"
 
 #include "Map/Actor/RTOverlayArea.h"
 #include "Map/Actor/RTOverlayPalette.h"
@@ -60,12 +62,6 @@ namespace
 FString RTAreaBorderPlates::CellText(const FRTCellId& Cell)
 {
 	return PlateCellTextLocal(Cell);
-}
-
-FColor RTAreaBorderPlates::EnemyArcColor()
-{
-	// Il rosso dei nemici che il presenter del velo da' a ogni arco (`URTKnowledgeVeilPresenter::PresentEnemyArcs`).
-	return FLinearColor(1.00f, 0.20f, 0.15f).ToFColor(/*bSRGB=*/ true);
 }
 
 FString RTAreaBorderPlates::Describe(const FRTPlateScene& Scene)
