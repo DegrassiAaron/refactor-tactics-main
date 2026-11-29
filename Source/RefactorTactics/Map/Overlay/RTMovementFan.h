@@ -26,7 +26,7 @@ struct FRTMovementFan
 {
 	/**
 	 * Aggiunge una cella alla sua fascia; `Cost` e' il costo in Movement Point del percorso, `INDEX_NONE` se non si sa.
-	 * Una cella gia' presente resta dov'e': le liste e le mappe non possono contraddirsi.
+	 * Aggiungere una cella gia' presente non fa niente: resta dov'e', cosi' le liste e la mappa non si contraddicono.
 	 */
 	void Add(ERTMoveBand Band, const FRTCellId& Cell, int32 Cost = INDEX_NONE)
 	{

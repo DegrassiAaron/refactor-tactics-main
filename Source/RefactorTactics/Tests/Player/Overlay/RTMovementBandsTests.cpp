@@ -226,6 +226,32 @@ bool FRTMovementBandsTinyRangeTest::RunTest(const FString&)
 	return true;
 }
 
+// Un'unita' senza movimento base ha tutti i tetti a 0 e nessun tratto in piu' esiste: il suo ventaglio e' la sua cella, e non
+// deve cadere in una fascia di tratti concatenati.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTMovementBandsImmobileTest,
+	"RefactorTactics.MovementBands.AnImmobileUnitStaysInMove",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTMovementBandsImmobileTest::RunTest(const FString&)
+{
+	constexpr int32 NoRange = 0;
+	if (!TestTrue(TEXT("con movimento base 0 il primo tratto non copre niente e nessun tratto in piu' esiste"),
+		MovBandLegsBudget(1, NoRange) == 0 && URTMovementProfileLibrary::ExtraMoveLegsForCost(1, NoRange, NAME_None, NAME_None) == 0))
+	{
+		return false;
+	}
+
+	// La cella da cui parte, pagata a budget 0.
+	MovBandIs(*this, TEXT("movimento base 0, budget 0"), 0, MovBandInputs(NoRange, 0), ERTMoveBand::Move);
+
+	// Con un budget che li paga, nessun costo diventa un tratto concatenato: restano nel movimento.
+	const RTMovementBands::FRTMoveBandInputs Wide = MovBandInputs(NoRange, 3);
+	for (int32 Cost = 0; Cost <= 3; ++Cost)
+	{
+		MovBandIs(*this, TEXT("movimento base 0, budget 3"), Cost, Wide, ERTMoveBand::Move);
+	}
+	return true;
+}
+
 // Il ventaglio costruito: ogni cella nella sua fascia, il costo e' quello del percorso piu' il costo fino al waypoint, le
 // celle pagate tengono l'ordine d'ingresso, e la cella non pagata non e' fra le pagate.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTMovementBandsFanTest,
@@ -283,6 +309,14 @@ bool FRTMovementBandsFanTest::RunTest(const FString&)
 	FRTMovementFan Manual;
 	Manual.Add(ERTMoveBand::Move, FRTCellId(7, 0, 0));
 	TestEqual(TEXT("Add senza costo lascia INDEX_NONE"), Manual.CostOf(FRTCellId(7, 0, 0)), static_cast<int32>(INDEX_NONE));
+
+	// Aggiungere due volte la stessa cella non fa niente la seconda volta: fascia, costo, liste e conteggio restano quelli della prima.
+	Manual.Add(ERTMoveBand::Run, FRTCellId(7, 0, 0), 5);
+	TestTrue(TEXT("una cella aggiunta due volte resta nella fascia della prima"),
+		Manual.BandOf(FRTCellId(7, 0, 0)).IsSet() && Manual.BandOf(FRTCellId(7, 0, 0)).GetValue() == ERTMoveBand::Move);
+	TestEqual(TEXT("e conserva il costo della prima"), Manual.CostOf(FRTCellId(7, 0, 0)), static_cast<int32>(INDEX_NONE));
+	TestTrue(TEXT("la seconda fascia non la contiene"), Manual.CellsOf(ERTMoveBand::Run).Num() == 0 && Manual.CellsOf(ERTMoveBand::Move).Num() == 1);
+	TestTrue(TEXT("le pagate e il conteggio la contano una volta sola"), Manual.PaidCells().Num() == 1 && Manual.Num() == 1);
 
 	// Con la corsa negata i tratti in piu' non sono corsa.
 	TestTrue(TEXT("a corsa concessa i tratti in piu' sono corsa"), Fan.bChainedIsRun);

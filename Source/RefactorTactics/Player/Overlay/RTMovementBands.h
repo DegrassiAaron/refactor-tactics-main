@@ -35,7 +35,8 @@ namespace RTMovementBands
 	 * 3. `Sneak` dichiarato → `Silent`: il tetto vale sull'intero movimento;
 	 * 4. altrimenti sul costo, saltando una fascia il cui tetto e' 0 (un movimento base di 1 tronca il tetto di `Sneak` a 0):
 	 *    tetto di `Sneak` → `Silent`; tetto di `Move` → `Move`; tetto nudo del primo tratto → `Run`; oltre, i tratti in piu'
-	 *    `E`: dispari → `Chained`, pari → `ChainedAlt`.
+	 *    `E`: dispari → `Chained`, pari → `ChainedAlt`; se nessun tratto in piu' esiste (`E == 0`: un'unita' senza movimento base,
+	 *    tutti i tetti a 0) → `Move`, perche' il ventaglio di chi non si muove e' la sua cella e non un tratto concatenato.
 	 *
 	 * Il costo 0 (la cella da cui parte il movimento) segue la stessa regola: sta nella fascia piu' interna che esiste.
 	 */

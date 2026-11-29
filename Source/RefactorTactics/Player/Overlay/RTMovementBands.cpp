@@ -62,6 +62,12 @@ namespace
 
 		// Oltre il primo tratto: i tratti in piu' si alternano, cosi' due consecutivi non stanno nella stessa fascia.
 		const int32 ExtraLegs = URTMovementProfileLibrary::ExtraMoveLegsForCost(Cost, In.UnitMoveRange, NAME_None, NAME_None, In.bRunDenied);
+		if (ExtraLegs <= 0)
+		{
+			// Nessun tratto in piu' esiste: succede solo a un'unita' che non si muove (movimento base 0, tutti i tetti a 0). Il suo
+			// ventaglio e' la sua cella, e non deve disegnarsi come un tratto concatenato.
+			return ERTMoveBand::Move;
+		}
 		return (ExtraLegs % 2 != 0) ? ERTMoveBand::Chained : ERTMoveBand::ChainedAlt;
 	}
 }
