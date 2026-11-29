@@ -933,7 +933,8 @@ public:
 
 	// --- Anteprima di pianificazione (SOLA PRESENTAZIONE) -------------------------------------------------
 	// Invariante #1: questi metodi non decidono nulla. Ricevono cio' che il simulatore ha gia' deciso e lo
-	// disegnano. Il disegno e' a debug-line: la presentazione curata (mesh + materiale) e' M8.
+	// disegnano. Le aree e il cursore sono istanze delle due famiglie a bordo (#4192, `Map/Overlay/`); restano linee il
+	// percorso, la linea di mira, quella del tiro interrotto, il confine della vista e l'impronta dei colpi in playback.
 
 	/** Cella sotto il cursore: `bValid` false (o cella non nella mappa) = nessuna evidenziazione. */
 	void SetHoveredCell(const FRTCellId& Cell, bool bValid);

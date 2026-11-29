@@ -208,6 +208,43 @@ bool FRTAreaBorderComponentSkipsCellsTheMapDoesNotHaveTest::RunTest(const FStrin
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTAreaBorderComponentShowAcceptsItsOwnShownListTest,
+	"RefactorTactics.AreaBorder.Component.ShowAcceptsItsOwnShownList",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTAreaBorderComponentShowAcceptsItsOwnShownListTest::RunTest(const FString&)
+{
+	using namespace RTAreaBorderTest;
+
+	UWorld* World = RTWorldFixtures::MakeWorld();
+	if (!TestNotNull(TEXT("il mondo di prova"), World)) { return false; }
+	ON_SCOPE_EXIT { RTWorldFixtures::DestroyWorld(World); };
+
+	ARTHexMapActor* Board = SpawnBoard(World, URTMatchSetupLibrary::MakeFlatArena(World, /*Radius=*/ 2));
+	URTAreaBorderComponent* Family = Board ? Board->GetAreaBorderFamily(/*bFront=*/ false) : nullptr;
+	if (!TestNotNull(TEXT("la famiglia dietro"), Family)) { return false; }
+
+	Family->Show({
+		AreaBorderComponentTestInstance(FRTCellId(0, 0, 0), FLinearColor(0.11f, 0.22f, 0.33f), 5, 0, true),
+		AreaBorderComponentTestInstance(FRTCellId(1, 0, 0), FLinearColor(0.44f, 0.55f, 0.66f), 9, 63, false, ERTAreaBorderLayer::Cells),
+	}, PoseOn(Board));
+	const TArray<FRTAreaBorderInstance> Before = Family->GetShown();
+	if (!TestEqual(TEXT("premessa: due istanze mostrate"), Before.Num(), 2)) { return false; }
+
+	// Il caso che sparirebbe in silenzio: la lista passata e' la lista che la famiglia sta per riscrivere.
+	Family->Show(Family->GetShown(), PoseOn(Board));
+	if (TestEqual(TEXT("mostrare la propria lista lascia le due istanze"), Family->GetShown().Num(), Before.Num())
+		&& TestEqual(TEXT("e due istanze della componente"), Family->GetInstanceCount(), Before.Num()))
+	{
+		for (int32 I = 0; I < Before.Num(); ++I)
+		{
+			TestTrue(*FString::Printf(TEXT("l'istanza %d e' la stessa, nello stesso ordine"), I), Family->GetShown()[I] == Before[I]);
+			TestEqual(*FString::Printf(TEXT("e porta i suoi dati: lati luminosi nell'istanza %d"), I),
+				AreaBorderComponentTestChannel(Family, I, 3), static_cast<float>(Before[I].GlowMask + (Before[I].bDashed ? 64 : 0)));
+		}
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTAreaBorderComponentBoardWithoutAssetStillShowsAreasTest,
 	"RefactorTactics.AreaBorder.Component.BoardWithoutAssetStillShowsAreas",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -238,8 +275,8 @@ bool FRTAreaBorderComponentBoardWithoutAssetStillShowsAreasTest::RunTest(const F
 		return false;
 	}
 
-	// Dalla porta vera: due celle lontane, due perimetri, due istanze. L'anteprima a segmenti di oggi le disegna, e le
-	// famiglie non devono essere un passo indietro.
+	// Dalla porta vera: due celle lontane, due perimetri, due istanze. Anche senza asset (il graybox demo) le aree si
+	// devono vedere.
 	FRTOverlayArea Area;
 	Area.Cells = { Here, There };
 	Area.Meaning = ERTOverlayMeaning::Movement;

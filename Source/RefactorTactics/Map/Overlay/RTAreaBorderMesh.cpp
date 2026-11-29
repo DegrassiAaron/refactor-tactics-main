@@ -75,10 +75,9 @@ UStaticMesh* RTAreaBorderMesh::Get()
 	}
 
 	// Il ventaglio, con l'ordine dei vertici che fa guardare il fronte IN ALTO, dove sta la camera tattica: `{ Center,
-	// Ring[Next], Ring[Edge] }`, cioe' il verso di `HexCorners` rovesciato. Non si ricava a ragionamento (la prima
-	// versione, `{ Center, Ring[Edge], Ring[Next] }`, era stata ricavata cosi' e la sua revisione l'aveva confermata, ed
-	// era rovesciata: i materiali a una faccia la scartavano e nel gioco non compariva nessun bordo): lo fissa
-	// `RefactorTactics.AreaBorder.Mesh.FacesUp`, che lo confronta col piano del motore.
+	// Ring[Next], Ring[Edge] }`, il verso di `HexCorners` rovesciato. Il verso non si ricava a ragionamento: lo fissa
+	// `RefactorTactics.AreaBorder.Mesh.FacesUp`, per confronto con un piano del motore che guarda in su. Conta perche' i due
+	// materiali delle aree sono a una faccia sola, e una mesh rivolta in giu' li farebbe sparire.
 	for (int32 Edge = 0; Edge < 6; ++Edge)
 	{
 		const int32 Next = (Edge + 1) % 6;

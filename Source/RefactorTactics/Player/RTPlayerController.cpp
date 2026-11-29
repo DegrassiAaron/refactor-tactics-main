@@ -535,8 +535,9 @@ void ARTPlayerController::BindInputActions(UEnhancedInputComponent& Component)
 	EIC->BindAction(LayerUpAction, ETriggerEvent::Started, this, &ARTPlayerController::OnLayerUp);
 	EIC->BindAction(LayerDownAction, ETriggerEvent::Started, this, &ARTPlayerController::OnLayerDown);
 
-	// #4192 — `Canceled` insieme a `Completed`, come per `CameraModifierAction`: una finestra che perde il fuoco col tasto
-	// giu' non consegna mai il rilascio, e i bordi resterebbero accesi.
+	// #4192 — `Canceled` insieme a `Completed`, per sicurezza e come `CameraModifierAction`: se una finestra che perde il
+	// fuoco col tasto giu' non consegnasse il rilascio, i bordi resterebbero accesi. Che cosa consegni davvero l'input
+	// in quel caso (`Canceled`, `Completed` o niente) non e' stato misurato.
 	EIC->BindAction(ShowAllHexBordersAction, ETriggerEvent::Started, this, &ARTPlayerController::OnShowAllHexBordersPressed);
 	EIC->BindAction(ShowAllHexBordersAction, ETriggerEvent::Completed, this, &ARTPlayerController::OnShowAllHexBordersReleased);
 	EIC->BindAction(ShowAllHexBordersAction, ETriggerEvent::Canceled, this, &ARTPlayerController::OnShowAllHexBordersReleased);

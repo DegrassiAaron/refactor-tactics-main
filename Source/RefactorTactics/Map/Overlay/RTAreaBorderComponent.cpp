@@ -61,8 +61,10 @@ void URTAreaBorderComponent::Show(const TArray<FRTAreaBorderInstance>& Instances
 {
 	++ShowCount;
 	ClearInstances();
-	Shown.Reset();
 
+	// `Instances` puo' essere `Shown` stesso (`Show(GetShown(), ...)`): `Shown` si riscrive solo dopo averlo letto tutto.
+	TArray<FRTAreaBorderInstance> NowShown;
+	NowShown.Reserve(Instances.Num());
 	TArray<FTransform> Transforms;
 	Transforms.Reserve(Instances.Num());
 	for (const FRTAreaBorderInstance& Instance : Instances)
@@ -71,9 +73,10 @@ void URTAreaBorderComponent::Show(const TArray<FRTAreaBorderInstance>& Instances
 		if (PoseOf && PoseOf(Instance.Cell, Instance.Layer, Xf))
 		{
 			Transforms.Add(Xf);
-			Shown.Add(Instance);
+			NowShown.Add(Instance);
 		}
 	}
+	Shown = MoveTemp(NowShown);
 
 	// Le istanze in un colpo, poi i dati in un colpo: un `SetCustomDataValue` per canale segnerebbe il render state a
 	// ogni scrittura.

@@ -4413,8 +4413,8 @@ FTransform ARTHexMapActor::GlyphTransformForCell(const FRTCellId& Id, int32 Heig
 bool ARTHexMapActor::PoseAreaBorderCell(const FRTCellId& Cell, ERTAreaBorderLayer Layer, FTransform& OutTransform) const
 {
 	// Il centro come lo posa `RebuildInstances`: piano alla quota posata, piu' la `Height` della cella. Quota dello strato
-	// e scala li sa la famiglia. Con l'asset, solo le sue celle; senza (il graybox demo) ogni cella a quota 0, come
-	// l'anteprima a segmenti.
+	// e scala li sa la famiglia. Con l'asset, solo le sue celle; senza (il graybox demo) ogni cella a quota 0, come le
+	// linee dell'anteprima.
 	const FRTHexCellData* Data = MapAsset ? MapAsset->FindCell(Cell) : nullptr;
 	if (MapAsset && !Data)
 	{

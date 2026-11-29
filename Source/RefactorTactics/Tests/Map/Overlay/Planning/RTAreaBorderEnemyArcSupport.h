@@ -23,7 +23,11 @@
  */
 namespace RTAreaBorderEnemyArcTest
 {
-	/** Il rosso dei nemici che il presenter del velo da' a un arco: diverso dal colore della vista nella palette. */
+	/**
+	 * Un rosso di prova, scelto dal test: NON e' il colore che il presenter del velo da' all'arco (li' e' `FLinearColor(1, 0.2,
+	 * 0.15)` convertito in sRGB, un salmone). Basta che sia diverso dal colore della vista nella palette, per vedere che
+	 * la richiesta porta il colore dell'arco e non quello del significato.
+	 */
 	inline FColor EnemyRed()
 	{
 		return FColor(255, 51, 38);

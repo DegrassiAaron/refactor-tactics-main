@@ -110,8 +110,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHexMapMeshBoundsTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FRTHexMapMeshBoundsTest::RunTest(const FString&)
 {
-	// Tutte e tre le mesh procedurali dell'attore, perche' passano tutte per la stessa
-	// `BuildFromMeshDescriptions` con `bFastBuild`: se il difetto e' li', e' di tutte e tre.
+	// Le mesh procedurali dell'attore (prisma, volume, glifo) e il piano delle aree a bordo: passano tutte per la stessa
+	// `BuildFromMeshDescriptions` con `bFastBuild`, e se il difetto e' li' e' di tutte.
 	// Il glifo si chiede a piu' conteggi di anelli — sono mesh diverse, con una cache per conteggio.
 	TArray<TPair<FString, UStaticMesh*>> Meshes;
 	Meshes.Emplace(TEXT("prisma della cella"), ARTHexMapActor::GetCellPrismMesh());

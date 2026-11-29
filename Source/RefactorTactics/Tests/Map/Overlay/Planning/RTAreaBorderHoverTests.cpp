@@ -11,8 +11,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 /**
- * Il cursore e' lo slot `Hover` (#4192, Task 7): la cella sotto il mouse non e' piu' un contorno giallo a segmenti ma un bordo
- * sottile e neutro, un'istanza dello strato `Cursor` nella famiglia davanti alle unita'. Qui si prova cio' che passa
+ * Il cursore e' lo slot `Hover` (#4192, Task 7): la cella sotto il mouse e' un bordo sottile e neutro, un'istanza dello
+ * strato `Cursor` nella famiglia davanti alle unita', e non una linea. Qui si prova cio' che passa
  * dall'attore: `SetHoveredCell`, che il controller chiama a ogni fotogramma. Il rig sta in `RTAreaBorderPlanningSupport.h`.
  */
 
@@ -48,7 +48,7 @@ bool FRTAreaBorderHoverCursorCellGetsAThinNeutralBorderTest::RunTest(const FStri
 	TestEqual(TEXT("dietro non c'e' niente"), Rig.Behind->GetShown().Num(), 0);
 	TestEqual(TEXT("e il cursore e' l'unica istanza"), Rig.ShownCount(), 1);
 
-	// Disegnato una volta sola: l'istanza, e non piu' un contorno a segmenti nel batcher in primo piano.
+	// Disegnato una volta sola: l'istanza, e nessun contorno a segmenti nel batcher in primo piano.
 	Rig.Frame();
 	TestEqual(TEXT("il cursore non e' un segmento nel batcher in primo piano"), Rig.FrontSegments(), 0);
 	TestEqual(TEXT("ne' nel batcher normale"), Rig.WorldSegments(), 0);

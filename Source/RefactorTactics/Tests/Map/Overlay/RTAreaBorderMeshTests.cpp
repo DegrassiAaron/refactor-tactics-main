@@ -160,12 +160,10 @@ bool FRTAreaBorderMeshIsAHexagonWithLocalUVsTest::RunTest(const FString&)
 /**
  * Il piano guarda in su: il suo verso e' quello di un piano del motore che certamente guarda in su.
  *
- * ORACOLO EMPIRICO, e non ricavato a ragionamento. La prima versione di questo test asseriva il segno del prodotto
- * vettoriale che il ragionamento sulla "mano" del sistema di coordinate dava per giusto, e quel ragionamento era
- * sbagliato: la mesh a triangoli girati dalla parte sbagliata passava, e nel gioco non compariva NESSUN bordo, perche'
- * i due materiali delle aree sono a una faccia sola e il culling scarta il piano guardato dall'alto (lo ha mostrato il
- * banco di resa, `-run=RTAreaBorderPlates`, con la prima immagine mai prodotta). Anche la revisione lo aveva confermato
- * a ragionamento.
+ * ORACOLO EMPIRICO, non ricavato a ragionamento: il verso dei triangoli rispetto alla "mano" del sistema di coordinate
+ * si sbaglia a ragionarci, e una mesh rivolta in giu' passerebbe ogni test che guarda solo posizioni e UV. I due
+ * materiali delle aree sono a una faccia sola: il culling scarta un piano guardato dall'alto che e' rivolto in giu', e
+ * nel gioco non comparirebbe nessun bordo.
  *
  * Quindi si MISURA: `/Engine/BasicShapes/Plane` e' il piano che il motore stesso disegna dall'alto (normale +Z, e lo
  * vedono tutti i materiali a una faccia). Se ne legge dal render data il segno della Z del prodotto vettoriale dei

@@ -35,7 +35,7 @@ enum class ERTAreaBorderMode : uint8
 {
 	/** Solo il perimetro dell'area. I lati sottili di ogni cella compaiono solo col tasto "mostra ogni cella". */
 	Perimeter,
-	/** Ogni cella coi suoi sei lati sottili, senza lati luminosi: il cursore. */
+	/** Ogni cella coi suoi sei lati sottili, senza lati luminosi: il cursore, le celle del percorso e la cella che blocca il tiro. */
 	EveryCell,
 	/** Il perimetro luminoso e, in piu', i lati sottili di ogni cella. */
 	PerimeterAndCells
@@ -185,6 +185,9 @@ namespace RTAreaBorder
 
 	/** Sommato al canale dei lati luminosi: sono tratteggiati. E' il primo valore sopra i sei bit della maschera. */
 	inline constexpr int32 DashedFlag = 64;
+
+	// Il materiale usa `DashedFlag - 1` come maschera dei sei bit: il giorno che il valore cambia, la maschera si sposta con lui.
+	static_assert(DashedFlag == (1 << 6), "DashedFlag e' il primo valore sopra i sei bit dei lati: il materiale lo legge come 1 << 6.");
 
 	static_assert(ColorChannel + 3 == GlowMaskChannel && GlowMaskChannel + 1 == ThinMaskChannel
 		&& ThinMaskChannel + 1 == NumCustomDataFloats, "cinque canali contigui: colore, lati luminosi, lati sottili");
