@@ -25,6 +25,12 @@ namespace RTAreaBorderPlateCamera
 	 */
 	bool Frame(const TArray<FVector>& Points, float PitchDegrees, float HorizontalFovDegrees, float Aspect, FVector& OutLocation, FRotator& OutRotation);
 
-	/** I flag di mostra che la cattura spegne. Un nome che il motore non conosce e' ignorato, non e' un errore. */
+	/** I flag di mostra che la cattura spegne. */
 	TArray<FEngineShowFlagsSetting> ShowFlags(bool bGameLook);
+
+	/**
+	 * I nomi, fra quelli che `ShowFlags` spegne, che il motore non conosce. Il motore ignora in silenzio un nome sbagliato, e il banco
+	 * girerebbe con un flag acceso che crede spento: chi parte controlla questo elenco e, se non e' vuoto, non parte.
+	 */
+	TArray<FString> UnknownShowFlags(bool bGameLook);
 }

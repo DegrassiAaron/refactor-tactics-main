@@ -9,6 +9,16 @@
 #include "Materials/MaterialInterface.h"
 #include "RHIGlobals.h"
 
+namespace
+{
+	/** La mappa di shader del materiale e' completa sulla piattaforma di questo processo? */
+	bool ReportShaderMapComplete(UMaterialInterface* Material)
+	{
+		FMaterialResource* Resource = Material ? Material->GetMaterialResource(GMaxRHIShaderPlatform) : nullptr;
+		return Resource && Resource->IsGameThreadShaderMapComplete();
+	}
+}
+
 void RTAreaBorderPlateReport::CountProxies(const AActor* Actor, int32& OutPrimitives, int32& OutWithProxy)
 {
 	if (Actor == nullptr)
@@ -24,6 +34,24 @@ void RTAreaBorderPlateReport::CountProxies(const AActor* Actor, int32& OutPrimit
 	}
 }
 
+FRTPlateFamilyState RTAreaBorderPlateReport::FamilyState(const ARTHexMapActor& Board, const bool bFront)
+{
+	FRTPlateFamilyState State;
+	State.Name = bFront ? TEXT("AreaBordersFront (davanti alle unita')") : TEXT("AreaBorders (dietro le unita')");
+	const URTAreaBorderComponent* Family = Board.GetAreaBorderFamily(bFront);
+	if (Family == nullptr)
+	{
+		return State;
+	}
+	State.Shown = Family->GetShown().Num();
+	UMaterialInterface* Material = Family->GetMaterial(0);
+	State.bHasMaterial = Material != nullptr;
+	State.MaterialPath = Material ? Material->GetPathName() : FString();
+	State.bShaderMapComplete = ReportShaderMapComplete(Material);
+	State.bHasProxy = Family->SceneProxy != nullptr;
+	return State;
+}
+
 FString RTAreaBorderPlateReport::Materials(const ARTHexMapActor& Board)
 {
 	FString Out;
@@ -37,11 +65,10 @@ FString RTAreaBorderPlateReport::Materials(const ARTHexMapActor& Board)
 			continue;
 		}
 		UMaterialInterface* Material = Component->GetMaterial(0);
-		FMaterialResource* Resource = Material ? Material->GetMaterialResource(GMaxRHIShaderPlatform) : nullptr;
 		const UInstancedStaticMeshComponent* Instanced = Cast<UInstancedStaticMeshComponent>(Component);
 		Out += FString::Printf(TEXT("  - %s: materiale %s, mappa di shader %s, proxy di rendering %s, istanze %d\n"), *Name,
 			Material ? *Material->GetPathName() : TEXT("nessuno"),
-			(Resource && Resource->IsGameThreadShaderMapComplete()) ? TEXT("completa") : TEXT("NON completa"),
+			ReportShaderMapComplete(Material) ? TEXT("completa") : TEXT("NON completa"),
 			Component->SceneProxy != nullptr ? TEXT("si'") : TEXT("NO"), Instanced ? Instanced->GetInstanceCount() : 0);
 	}
 	return Out;

@@ -102,7 +102,6 @@ bool FRTAreaBorderPlateStage::Start(FString& OutError)
 		OutError = TEXT("non riesco a creare il pavimento");
 		return false;
 	}
-	FloorActor = Floor;
 	Floor->SetMobility(EComponentMobility::Movable);
 	Floor->GetStaticMeshComponent()->SetStaticMesh(PlaneMesh.Get());
 	Floor->GetStaticMeshComponent()->SetWorldScale3D(FVector(300.0, 300.0, 1.0));
@@ -221,14 +220,7 @@ void FRTAreaBorderPlateStage::SpawnUnits(const FRTPlateScene& Scene)
 		FVector Base = URTHexLibrary::AxialToWorld(Unit.Cell, Board->GetActorLocation(), Map->HexSize, Map->LayerHeight);
 		Base.Z += (Data ? static_cast<double>(Data->Height) : 0.0) + RTCellTopZ;
 
-		FLinearColor Color(0.62f, 0.62f, 0.62f);
-		switch (Unit.Kind)
-		{
-		case ERTPlateUnitKind::Friend:  Color = FLinearColor(0.10f, 0.28f, 1.00f); break;
-		case ERTPlateUnitKind::Enemy:   Color = FLinearColor(1.00f, 0.20f, 0.15f); break;
-		case ERTPlateUnitKind::Neutral: break;
-		}
-		if (AActor* Spawned = SpawnCylinder(Base, Color))
+		if (AActor* Spawned = SpawnCylinder(Base, RTAreaBorderPlates::UnitColor(Unit.Kind)))
 		{
 			Units.Add(Spawned);
 		}

@@ -7,10 +7,6 @@
 
 namespace
 {
-	/** Il mezzanino del piano 1 (tavola `F`): un esagono di raggio 2 sopra la mappa piatta. */
-	const FRTCellId PlateMezzanineCenter(1, -1, 1);
-	constexpr int32 PlateMezzanineRadius = 2;
-
 	/** La cella esiste nella mappa di `MakeMap`? Il piano 0 e' l'esagono pieno, il piano 1 (se c'e') il mezzanino. */
 	bool PlateInMap(const FRTCellId& Cell, const bool bTwoLayers)
 	{
@@ -18,7 +14,7 @@ namespace
 		{
 			return URTHexLibrary::HexDistance(FRTCellId(0, 0, 0), Cell) <= RTAreaBorderPlates::FlatRadius;
 		}
-		return bTwoLayers && Cell.Layer == 1 && URTHexLibrary::HexDistance(PlateMezzanineCenter, Cell) <= PlateMezzanineRadius;
+		return bTwoLayers && Cell.Layer == 1 && URTHexLibrary::HexDistance(RTAreaBorderPlates::MezzanineCenter, Cell) <= RTAreaBorderPlates::MezzanineRadius;
 	}
 
 	/** Le celle a distanza da `Min` a `Max` da `Center` (sul suo piano) che la mappa ha: un anello, un disco se `Min` e' 0. */
@@ -59,7 +55,44 @@ namespace
 
 }
 
-TArray<FRTPlateScene> RTAreaBorderPlates::MakeScenes()
+FLinearColor RTAreaBorderPlates::UnitColor(const ERTPlateUnitKind Kind)
+{
+	switch (Kind)
+	{
+	case ERTPlateUnitKind::Friend:  return FLinearColor(0.10f, 0.28f, 1.00f);
+	case ERTPlateUnitKind::Enemy:   return FLinearColor(1.00f, 0.20f, 0.15f);
+	// Un grigio medio: col grigio chiaro di prima il cilindro usciva quasi bianco, e in `A` e `I` si confondeva col cursore.
+	case ERTPlateUnitKind::Neutral: return FLinearColor(0.09f, 0.09f, 0.09f);
+	}
+	return FLinearColor::Black;
+}
+
+const TCHAR* RTAreaBorderPlates::UnitKindText(const ERTPlateUnitKind Kind)
+{
+	switch (Kind)
+	{
+	case ERTPlateUnitKind::Friend:  return TEXT("alleata (blu)");
+	case ERTPlateUnitKind::Enemy:   return TEXT("nemica (rossa)");
+	case ERTPlateUnitKind::Neutral: return TEXT("neutra (grigio medio)");
+	}
+	return TEXT("?");
+}
+
+bool RTAreaBorderPlates::IsVisibleInVeil(const FRTCellId& Cell)
+{
+	return VeilCoefficientQ * Cell.X + VeilCoefficientR * Cell.Y <= VeilLimit;
+}
+
+FString RTAreaBorderPlates::VeilRuleText()
+{
+	const auto Term = [](const int32 Coefficient, const TCHAR* Letter)
+	{
+		return Coefficient == 1 ? FString(Letter) : FString::Printf(TEXT("%d%s"), Coefficient, Letter);
+	};
+	return FString::Printf(TEXT("%s + %s <= %d"), *Term(VeilCoefficientQ, TEXT("q")), *Term(VeilCoefficientR, TEXT("r")), VeilLimit);
+}
+
+TArray<FRTPlateScene> RTAreaBorderPlates::MakeScenes(const bool bControls)
 {
 	TArray<FRTPlateScene> Scenes;
 
@@ -150,7 +183,7 @@ TArray<FRTPlateScene> RTAreaBorderPlates::MakeScenes()
 	E1.Explored = PlateDisk(FRTCellId(0, 0), RTAreaBorderPlates::FlatRadius);
 	for (const FRTCellId& Cell : E1.Explored)
 	{
-		if (2 * Cell.X + Cell.Y <= 0)
+		if (IsVisibleInVeil(Cell))
 		{
 			E1.Visible.Add(Cell);
 		}
@@ -171,8 +204,8 @@ TArray<FRTPlateScene> RTAreaBorderPlates::MakeScenes()
 	FRTPlateScene F1 = PlateNew(TEXT("F1"), TEXT("due-piani"),
 		TEXT("due piani, senza il tasto: un'area con celle su tutti e due, il mezzanino sopra le celle a terra"));
 	F1.bTwoLayers = true;
-	F1.Reachable = PlateUnion(PlateDisk(GroundFan, 2, true), PlateDisk(PlateMezzanineCenter, 1, true));
-	F1.OverBudget = PlateUnion(PlateBand(GroundFan, 3, 3, true), PlateBand(PlateMezzanineCenter, 2, 2, true));
+	F1.Reachable = PlateUnion(PlateDisk(GroundFan, 2, true), PlateDisk(MezzanineCenter, 1, true));
+	F1.OverBudget = PlateUnion(PlateBand(GroundFan, 3, 3, true), PlateBand(MezzanineCenter, 2, 2, true));
 	F1.bHover = true;
 	F1.Hover = FRTCellId(3, -2, 1);
 	F1.Units = { { GroundFan, ERTPlateUnitKind::Friend }, { FRTCellId(1, 0, 1), ERTPlateUnitKind::Enemy },
@@ -193,11 +226,11 @@ TArray<FRTPlateScene> RTAreaBorderPlates::MakeScenes()
 	Scenes.Add(G);
 
 	// --- H e I: due segni che le tavole sopra non mostrano ----------------------------------------------------------
-	// La portata dell'azione armata (`Range`, davanti alle unita') e il tiro interrotto (la cella che blocca), che il gioco non
+	// La portata dell'azione armata (`Range`) e il tiro interrotto (la cella che blocca), che il gioco non
 	// mostra insieme alla portata in hover ne' alla mira: stanno su tavole proprie.
 	const FRTCellId Shooter(-1, 0);
 	FRTPlateScene H = PlateNew(TEXT("H"), TEXT("portata-armata"),
-		TEXT("portata dell'azione armata: l'anello 1-3 attorno al tiratore (davanti alle unita'), cursore dentro"));
+		TEXT("portata dell'azione armata: l'anello 1-3 attorno al tiratore, cursore dentro"));
 	H.Range = PlateBand(Shooter, 1, 3);
 	H.bHover = true;
 	H.Hover = FRTCellId(1, 0);
@@ -219,11 +252,15 @@ TArray<FRTPlateScene> RTAreaBorderPlates::MakeScenes()
 	// --- Z: il controllo positivo delle famiglie ---------------------------------------------------------------------
 	// Tre istanze posate a mano, senza presentatore ne' composizione, nelle due famiglie, sulla mesh delle aree com'e'. Se queste si vedono
 	// e le aree no, il difetto sta a monte (presentatore o composizione); se non si vedono, la famiglia (mesh, materiale, dati) non disegna.
-	FRTPlateScene Z = PlateNew(TEXT("Z"), TEXT("prova-famiglie"),
-		TEXT("controllo positivo: tre istanze posate a mano nelle due famiglie, senza il presentatore ne' la composizione"));
-	Z.bProbeFamilies = true;
-	Z.Units = { { FRTCellId(2, 0), ERTPlateUnitKind::Friend } };
-	Scenes.Add(Z);
+	// Solo con `-Controls`: scrive istanze a mano, e un suo PNG perfetto non dice come disegna il gioco.
+	if (bControls)
+	{
+		FRTPlateScene Z = PlateNew(TEXT("Z"), TEXT("prova-famiglie"),
+			TEXT("controllo positivo: tre istanze posate a mano nelle due famiglie, senza il presentatore ne' la composizione"));
+		Z.bProbeFamilies = true;
+		Z.Units = { { FRTCellId(2, 0), ERTPlateUnitKind::Friend } };
+		Scenes.Add(Z);
+	}
 
 	return Scenes;
 }
@@ -234,7 +271,7 @@ URTHexMapAsset* RTAreaBorderPlates::MakeMap(UObject* Outer, const bool bTwoLayer
 	if (Map && bTwoLayers)
 	{
 		TArray<FRTHexCellData> Upper;
-		for (const FRTCellId& Cell : URTHexLibrary::HexArea(PlateMezzanineCenter, PlateMezzanineRadius))
+		for (const FRTCellId& Cell : URTHexLibrary::HexArea(MezzanineCenter, MezzanineRadius))
 		{
 			Upper.Add(FRTHexCellData(Cell));
 		}

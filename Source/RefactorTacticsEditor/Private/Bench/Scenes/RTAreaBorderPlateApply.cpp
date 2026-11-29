@@ -76,7 +76,8 @@ void RTAreaBorderPlates::Apply(ARTHexMapActor& Board, const FRTPlateScene& Scene
 
 	if (Scene.bProbeFamilies)
 	{
-		// Tre istanze a mano: lati luminosi (rosso, dietro), lati sottili (verde, dietro), tutti e due (blu, davanti, su una unita').
+		// Tre istanze a mano: lati luminosi (rosso, dietro), lati sottili (verde, dietro), tutti e due (giallo, davanti, su una unita'). Il giallo
+		// non e' il colore di nessun cilindro finto: il controllo dei pixel non deve scambiarlo per l'unita' che sta sulla sua cella.
 		const auto Pose = [&Board](const FRTCellId& Cell, const ERTAreaBorderLayer Layer, FTransform& Out)
 		{
 			return Board.PoseAreaBorderCell(Cell, Layer, Out);
@@ -93,7 +94,7 @@ void RTAreaBorderPlates::Apply(ARTHexMapActor& Board, const FRTPlateScene& Scene
 		};
 		Board.GetAreaBorderFamily(/*bFront=*/ false)->Show(
 			{ Make(FRTCellId(-2, 0), FLinearColor(1.f, 0.f, 0.f), 63, 0, false), Make(FRTCellId(0, 0), FLinearColor(0.f, 1.f, 0.f), 0, 63, false) }, Pose);
-		Board.GetAreaBorderFamily(/*bFront=*/ true)->Show({ Make(FRTCellId(2, 0), FLinearColor(0.2f, 0.4f, 1.f), 63, 63, true) }, Pose);
+		Board.GetAreaBorderFamily(/*bFront=*/ true)->Show({ Make(FRTCellId(2, 0), FLinearColor(1.f, 0.85f, 0.f), 63, 63, true) }, Pose);
 	}
 }
 

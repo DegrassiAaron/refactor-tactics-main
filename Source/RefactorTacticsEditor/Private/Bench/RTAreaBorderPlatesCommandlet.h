@@ -17,10 +17,17 @@
  *     UnrealEditor-Cmd RefactorTactics.uproject -run=RTAreaBorderPlates -Out=<cartella assoluta> -AllowCommandletRendering
  *         -unattended -nopause -nosplash -NoSound -abslog=<log nello scratchpad della sessione>
  *
- * Opzioni: `-Scenes=A,C1` per scattare solo alcune tavole; `-GameLook` per l'immagine finita del motore (tonemapper e bagliore)
- * invece del colore della scena tale e quale; `-SuperSample=N` (default 2).
+ * Opzioni: `-Scenes=A,C1` per scattare solo alcune tavole (una sigla che il catalogo non ha e' un errore); `-GameLook` per l'immagine
+ * finita del motore (tonemapper e bagliore) invece del colore della scena tale e quale, ed e' l'unico aspetto in cui compaiono le linee;
+ * `-SuperSample=N` (default 2); `-Controls` per aggiungere le scene di controllo, che scrivono istanze a mano e portano il prefisso
+ * `controllo-` nei nomi dei file.
  *
- * Codici di uscita: 0 tutte le tavole scritte; 1 una tavola e' fallita; 2 il banco non puo' partire (niente `-Out`, niente RHI vero).
+ * Ogni lancio svuota la cartella dei soli file che il banco produce (riconosciuti per nome), scrive un PNG solo per una tavola che ha
+ * superato i controlli, e lascia un `manifest.txt` con il commit, l'albero, il ramo, l'ora, la riga di comando e l'esito di ogni tavola.
+ * Le opzioni che cambiano che cosa si vede (`-GameLook`, `-SuperSample` diverso da 2) entrano nel nome dei file.
+ *
+ * Codici di uscita: 0 tutte le tavole scritte; 1 una tavola e' fallita (non supera i controlli, nessun PNG); 2 il banco non puo'
+ * partire (niente `-Out`, niente RHI vero, sigla sbagliata, flag di mostra sconosciuto).
  */
 UCLASS()
 class URTAreaBorderPlatesCommandlet : public UCommandlet

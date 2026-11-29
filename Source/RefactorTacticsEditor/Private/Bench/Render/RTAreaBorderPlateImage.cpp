@@ -27,8 +27,7 @@ bool RTAreaBorderPlateImage::ReadPixels(UTextureRenderTarget2D& Target, TArray<F
 	return true;
 }
 
-bool RTAreaBorderPlateImage::ReadLinearPixelsAsSrgb(UTextureRenderTarget2D& Target, TArray<FColor>& OutPixels, float& OutMaxLinear,
-	FString& OutError)
+bool RTAreaBorderPlateImage::ReadLinearPixelsAsSrgb(UTextureRenderTarget2D& Target, TArray<FColor>& OutPixels, FString& OutError)
 {
 	FTextureRenderTargetResource* Resource = Target.GameThread_GetRenderTargetResource();
 	if (Resource == nullptr)
@@ -48,12 +47,10 @@ bool RTAreaBorderPlateImage::ReadLinearPixelsAsSrgb(UTextureRenderTarget2D& Targ
 		OutError = FString::Printf(TEXT("ReadLinearColorPixels ha dato %d pixel, ne servivano %lld"), Linear.Num(), Expected);
 		return false;
 	}
-	OutMaxLinear = 0.f;
 	OutPixels.SetNumUninitialized(Linear.Num());
 	for (int32 I = 0; I < Linear.Num(); ++I)
 	{
 		const FLinearColor& Pixel = Linear[I];
-		OutMaxLinear = FMath::Max(OutMaxLinear, FMath::Max3(Pixel.R, Pixel.G, Pixel.B));
 		FLinearColor Clamped(FMath::Clamp(Pixel.R, 0.f, 1.f), FMath::Clamp(Pixel.G, 0.f, 1.f), FMath::Clamp(Pixel.B, 0.f, 1.f), 1.f);
 		OutPixels[I] = Clamped.ToFColorSRGB();
 	}

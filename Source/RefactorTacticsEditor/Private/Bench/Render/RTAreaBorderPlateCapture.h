@@ -12,7 +12,9 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Bench/Render/RTAreaBorderPlateChecks.h"
 #include "Bench/Render/RTAreaBorderPlateStage.h"
+#include "Bench/Scenes/RTAreaBorderPlateFacts.h"
 #include "UObject/StrongObjectPtr.h"
 
 class ASceneCapture2D;
@@ -40,6 +42,45 @@ struct FRTPlateCaptureOptions
 
 	/** L'angolo di campo orizzontale, uguale per tutte le tavole. */
 	float FovDegrees = 40.f;
+
+	/** Il `SuperSample` di default: un'opzione diversa entra nel nome dei file. */
+	static constexpr int32 DefaultSuperSample = 2;
+
+	/** Le opzioni che cambiano che cosa si vede, come parte del nome dei file: `-gamelook`, `-ss4`. Vuoto con le opzioni di default. */
+	FString NameSuffix() const
+	{
+		return FString(bGameLook ? TEXT("-gamelook") : TEXT(""))
+			+ (SuperSample != DefaultSuperSample ? FString::Printf(TEXT("-ss%d"), SuperSample) : FString());
+	}
+};
+
+/** Un'inquadratura scattata: la fine del nome del file, i pixel gia' ridotti, e da dove e' stata scattata. */
+struct FRTPlateView
+{
+	FString Suffix;
+	TArray<FColor> Pixels;
+	FRTPlateViewPose Pose;
+	double FractionDrawn = 0.0;
+};
+
+/**
+ * Il risultato di una tavola: niente e' ancora scritto su disco. Chi lancia il banco scrive i PNG e il testo solo se `Passed()`: una
+ * tavola che non supera i controlli non lascia un'immagine che qualcuno potrebbe scambiare per buona.
+ */
+struct FRTPlateRender
+{
+	TArray<FRTPlateView> Views;
+
+	/** Cio' che la board riporta e mostra, per il testo. */
+	FRTPlateBoardFacts Facts;
+
+	/** Le righe di diagnostica del banco: materiali, famiglie, controlli, immagini. */
+	FString Diagnostics;
+
+	/** Un messaggio per causa, col nome dell'area o della famiglia. Vuoto = la tavola ha superato i controlli. */
+	TArray<FString> Errors;
+
+	bool Passed() const { return Errors.IsEmpty(); }
 };
 
 class FRTAreaBorderPlateCapture
@@ -54,16 +95,22 @@ public:
 	/** Il mondo, le luci, il pavimento, la camera e il render target. Falso, con il perche', se non c'e' un RHI vero. */
 	bool Start(FString& OutError);
 
-	/** Costruisce la tavola, la scatta da sopra e di sbieco, e scrive i due PNG e il testo. `OutFiles` ne porta i percorsi. */
-	bool RenderScene(const FRTPlateScene& Scene, TArray<FString>& OutFiles, FString& OutError);
+	/**
+	 * Costruisce la tavola, la scatta da sopra e di sbieco, e la controlla: la struttura delle famiglie e i pixel di ogni area. Non
+	 * scrive niente: i PNG e il testo li scrive chi lancia, se la tavola ha superato i controlli.
+	 */
+	FRTPlateRender RenderScene(const FRTPlateScene& Scene);
 
 	void Stop();
 
+	const FRTPlateCaptureOptions& GetOptions() const { return Options; }
+
 private:
-	bool CaptureView(const FString& Path, float PitchDegrees, FString& OutError, double& OutFractionDrawn);
+	/** Scatta un'inquadratura e porta i pixel a risoluzione di uscita. Falso, con il perche', se la cattura non riesce. */
+	bool CaptureView(float PitchDegrees, FRTPlateView& OutView, FString& OutError);
 
 	/** Legge il render target nel modo che la sorgente richiede (RGBA8 o float), a risoluzione piena di cattura. */
-	bool ReadTarget(TArray<FColor>& OutPixels, float& OutMaxLinear, FString& OutError) const;
+	bool ReadTarget(TArray<FColor>& OutPixels, FString& OutError) const;
 
 	FRTPlateCaptureOptions Options;
 

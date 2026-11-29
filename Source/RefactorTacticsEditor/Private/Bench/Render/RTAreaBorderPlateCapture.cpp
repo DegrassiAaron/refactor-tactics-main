@@ -5,7 +5,6 @@
 #include "Bench/Render/RTAreaBorderPlateLog.h"
 #include "Bench/Render/RTAreaBorderPlateReport.h"
 #include "Bench/Scenes/RTAreaBorderPlateScene.h"
-#include "Bench/Scenes/RTAreaBorderPlateText.h"
 
 #include "Commandlets/Commandlet.h"
 #include "Components/SceneCaptureComponent2D.h"
@@ -13,14 +12,11 @@
 #include "Engine/SceneCapture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
-#include "HAL/FileManager.h"
 #include "HAL/PlatformTime.h"
 #include "Map/Actor/RTHexMapActor.h"
 #include "Map/Actor/RTMapVisuals.h"
 #include "Map/RTHexLibrary.h"
 #include "Map/RTHexMapAsset.h"
-#include "Misc/FileHelper.h"
-#include "Misc/Paths.h"
 #include "RenderingThread.h"
 
 FRTAreaBorderPlateCapture::FRTAreaBorderPlateCapture(const FRTPlateCaptureOptions& InOptions)
@@ -35,6 +31,13 @@ FRTAreaBorderPlateCapture::~FRTAreaBorderPlateCapture()
 
 bool FRTAreaBorderPlateCapture::Start(FString& OutError)
 {
+	// Un nome di flag che il motore non conosce lo ignora in silenzio: il banco girerebbe con un flag acceso che crede spento.
+	const TArray<FString> UnknownFlags = RTAreaBorderPlateCamera::UnknownShowFlags(Options.bGameLook);
+	if (!UnknownFlags.IsEmpty())
+	{
+		OutError = FString::Printf(TEXT("flag di mostra che il motore non conosce (verrebbero ignorati): %s"), *FString::Join(UnknownFlags, TEXT(", ")));
+		return false;
+	}
 	if (!Stage.Start(OutError))
 	{
 		return false;
@@ -74,14 +77,13 @@ bool FRTAreaBorderPlateCapture::Start(FString& OutError)
 	return true;
 }
 
-bool FRTAreaBorderPlateCapture::ReadTarget(TArray<FColor>& OutPixels, float& OutMaxLinear, FString& OutError) const
+bool FRTAreaBorderPlateCapture::ReadTarget(TArray<FColor>& OutPixels, FString& OutError) const
 {
-	OutMaxLinear = 0.f;
 	return Options.bGameLook ? RTAreaBorderPlateImage::ReadPixels(*Target, OutPixels, OutError)
-		: RTAreaBorderPlateImage::ReadLinearPixelsAsSrgb(*Target, OutPixels, OutMaxLinear, OutError);
+		: RTAreaBorderPlateImage::ReadLinearPixelsAsSrgb(*Target, OutPixels, OutError);
 }
 
-bool FRTAreaBorderPlateCapture::CaptureView(const FString& Path, const float PitchDegrees, FString& OutError, double& OutFractionDrawn)
+bool FRTAreaBorderPlateCapture::CaptureView(const float PitchDegrees, FRTPlateView& OutView, FString& OutError)
 {
 	// I punti da inquadrare: i sei vertici di ogni cella, alla quota della sua faccia superiore.
 	const ARTHexMapActor* Board = Stage.GetBoard();
@@ -109,47 +111,45 @@ bool FRTAreaBorderPlateCapture::CaptureView(const FString& Path, const float Pit
 	USceneCaptureComponent2D* Capture = CaptureActor->GetCaptureComponent2D();
 	UWorld* World = Stage.GetStageWorld();
 
-	// Il primo scatto prepara lo stato di rendering della camera (la sua storia, le risorse create alla prima richiesta) e si butta.
+	// Il primo scatto prepara lo stato di rendering della camera (la sua storia, le risorse create alla prima richiesta) e si butta senza
+	// leggerlo; il secondo si legge.
 	TArray<FColor> Raw;
-	float MaxLinear = 0.f;
 	for (int32 Pass = 0; Pass < 2; ++Pass)
 	{
 		Capture->CaptureScene();
 		FlushRenderingCommands();
 		CommandletHelpers::TickEngine(World, 1.0 / 30.0);
-		if (!ReadTarget(Raw, MaxLinear, OutError))
-		{
-			return false;
-		}
+	}
+	if (!ReadTarget(Raw, OutError))
+	{
+		return false;
 	}
 
-	TArray<FColor> Pixels;
-	RTAreaBorderPlateImage::Downsample(Raw, Target->SizeX, Target->SizeY, Options.SuperSample, Pixels);
-	OutFractionDrawn = RTAreaBorderPlateImage::FractionDifferentFromBackground(Pixels, Options.Width, Options.Height);
-	if (!RTAreaBorderPlateImage::SavePng(Path, Options.Width, Options.Height, Pixels, OutError))
-	{
-		return false;
-	}
-	if (OutFractionDrawn < 0.02)
-	{
-		OutError = FString::Printf(TEXT("l'immagine e' praticamente vuota (%.4f diverso dal fondo): %s"), OutFractionDrawn, *Path);
-		return false;
-	}
+	RTAreaBorderPlateImage::Downsample(Raw, Target->SizeX, Target->SizeY, Options.SuperSample, OutView.Pixels);
+	OutView.FractionDrawn = RTAreaBorderPlateImage::FractionDifferentFromBackground(OutView.Pixels, Options.Width, Options.Height);
+	OutView.Pose.Location = Location;
+	OutView.Pose.Rotation = Rotation;
+	OutView.Pose.FovDegrees = Options.FovDegrees;
+	OutView.Pose.Width = Options.Width;
+	OutView.Pose.Height = Options.Height;
 	return true;
 }
 
-bool FRTAreaBorderPlateCapture::RenderScene(const FRTPlateScene& Scene, TArray<FString>& OutFiles, FString& OutError)
+FRTPlateRender FRTAreaBorderPlateCapture::RenderScene(const FRTPlateScene& Scene)
 {
+	FRTPlateRender Result;
 	if (!bStarted)
 	{
-		OutError = TEXT("Start non e' stata chiamata");
-		return false;
+		Result.Errors.Add(TEXT("Start non e' stata chiamata"));
+		return Result;
 	}
 	const double Begin = FPlatformTime::Seconds();
 
-	if (!Stage.BuildScene(Scene, OutError))
+	FString BuildError;
+	if (!Stage.BuildScene(Scene, BuildError))
 	{
-		return false;
+		Result.Errors.Add(BuildError);
+		return Result;
 	}
 	Stage.SettleRendering(*Scene.Id);
 	const ARTHexMapActor* Board = Stage.GetBoard();
@@ -161,57 +161,64 @@ bool FRTAreaBorderPlateCapture::RenderScene(const FRTPlateScene& Scene, TArray<F
 	RTAreaBorderPlateReport::CountProxies(Board, Primitives, WithProxy);
 	if (WithProxy == 0)
 	{
-		OutError = FString::Printf(TEXT("nessuno dei %d componenti della board ha un proxy di rendering: la scena di rendering del mondo "
-			"non e' una scena vera (il commandlet deve avere IsClient vero e un RHI vero)"), Primitives);
-		return false;
+		Result.Errors.Add(FString::Printf(TEXT("nessuno dei %d componenti della board ha un proxy di rendering: la scena di rendering del mondo "
+			"non e' una scena vera (il commandlet deve avere IsClient vero e un RHI vero)"), Primitives));
+		return Result;
 	}
 
-	IFileManager::Get().MakeDirectory(*Options.OutDir, /*Tree=*/ true);
-	const FString BaseName = FString::Printf(TEXT("%s-%s"), *Scene.Id, *Scene.Slug);
-	FString Diagnostics;
-	bool bOk = true;
+	// Che cosa la board riporta e mostra: il testo lo dice da qui, e la tavola fallisce se cio' che ha chiesto non e' cio' che la board ha.
+	Result.Facts = RTAreaBorderPlates::ReadBoard(*Board, Scene);
+	for (const FString& Mismatch : Result.Facts.Mismatches)
+	{
+		Result.Errors.Add(FString::Printf(TEXT("la tavola e la board non coincidono: %s"), *Mismatch));
+	}
+	if (!Result.Facts.Unclaimed.IsEmpty())
+	{
+		Result.Errors.Add(FString::Printf(TEXT("la board mostra %d istanze che nessuna area della tavola spiega"), Result.Facts.Unclaimed.Num()));
+	}
+	RTAreaBorderPlateChecks::VerifyFamilies(*Board, Result.Facts, Result.Errors);
+
+	FString ViewLines;
+	FString PixelLines;
 	for (const RTAreaBorderPlateCamera::FView& View : RTAreaBorderPlateCamera::Views())
 	{
-		const FString Path = FPaths::Combine(Options.OutDir, FString::Printf(TEXT("%s-%s.png"), *BaseName, View.Suffix));
+		FRTPlateView Shot;
+		Shot.Suffix = View.Suffix;
 		FString Error;
-		double Fraction = 0.0;
-		const bool bCaptured = CaptureView(Path, View.PitchDegrees, Error, Fraction);
-		Diagnostics += FString::Printf(TEXT("  - %s: %s, %.1f%% dell'immagine diverso dal fondo%s%s\n"), View.Suffix, *FPaths::GetCleanFilename(Path),
-			Fraction * 100.0, bCaptured ? TEXT("") : TEXT(" - FALLITA: "), *Error);
-		if (bCaptured)
+		if (!CaptureView(View.PitchDegrees, Shot, Error))
 		{
-			OutFiles.Add(Path);
+			Result.Errors.Add(FString::Printf(TEXT("immagine %s: %s"), View.Suffix, *Error));
+			ViewLines += FString::Printf(TEXT("  - %s: FALLITA: %s\n"), View.Suffix, *Error);
+			continue;
 		}
-		else
+		ViewLines += FString::Printf(TEXT("  - %s: %.1f%% dell'immagine diverso dal fondo\n"), View.Suffix, Shot.FractionDrawn * 100.0);
+		if (Shot.FractionDrawn < 0.02)
 		{
-			OutError += Error + TEXT(" ");
-			bOk = false;
+			Result.Errors.Add(FString::Printf(TEXT("immagine %s: praticamente vuota (%.4f diverso dal fondo)"), View.Suffix, Shot.FractionDrawn));
 		}
+		// Nell'aspetto di gioco il tonemapper e il bagliore spostano i colori: il confronto con quello della palette non vale.
+		if (!Options.bGameLook)
+		{
+			RTAreaBorderPlateChecks::VerifyPixels(*Board, Result.Facts, Shot.Pose, View.Suffix, Shot.Pixels, Result.Errors, PixelLines);
+		}
+		Result.Views.Add(MoveTemp(Shot));
 	}
 
-	const FString TextPath = FPaths::Combine(Options.OutDir, BaseName + TEXT(".txt"));
-	FString Text = RTAreaBorderPlates::Describe(Scene);
-	Text += TEXT("\nDiagnostica del banco (che cosa la board aveva al momento dello scatto):\n");
-	Text += RTAreaBorderPlateReport::Materials(*Board);
-	Text += RTAreaBorderPlateReport::Families(*Board);
-	Text += TEXT("  - piano delle aree: quello del gioco, com'e'\n");
-	Text += TEXT("  - immagini:\n") + Diagnostics;
-	Text += FString::Printf(TEXT("  - risoluzione %dx%d, cattura a %dx, angolo di campo %.0f gradi, aspetto %s\n"), Options.Width, Options.Height,
+	Result.Diagnostics += RTAreaBorderPlateReport::Materials(*Board);
+	Result.Diagnostics += RTAreaBorderPlateReport::Families(*Board);
+	Result.Diagnostics += TEXT("  - piano delle aree: quello del gioco, com'e'\n");
+	Result.Diagnostics += Options.bGameLook
+		? TEXT("  - controllo dei pixel per area: non applicato nell'aspetto del motore (tonemapper e bagliore spostano i colori)\n")
+		: FString::Printf(TEXT("  - controllo dei pixel per area (tolleranza %d per canale, almeno %d pixel):\n"),
+			RTAreaBorderPlateChecks::ColorTolerance, RTAreaBorderPlateChecks::MinMatchingPixels) + PixelLines;
+	Result.Diagnostics += TEXT("  - immagini:\n") + ViewLines;
+	Result.Diagnostics += FString::Printf(TEXT("  - risoluzione %dx%d, cattura a %dx, angolo di campo %.0f gradi, aspetto %s\n"), Options.Width, Options.Height,
 		Options.SuperSample, Options.FovDegrees,
 		Options.bGameLook ? TEXT("del motore (immagine finita, tonemapper e bagliore)") : TEXT("neutro (colore della scena prima del post-processo, sRGB tagliato a uno)"));
-	if (FFileHelper::SaveStringToFile(Text, *TextPath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
-	{
-		OutFiles.Add(TextPath);
-	}
-	else
-	{
-		OutError += FString::Printf(TEXT("non riesco a scrivere %s "), *TextPath);
-		bOk = false;
-	}
 
-	UE_LOG(LogRTAreaBorderPlates, Display, TEXT("tavola %s: %s in %.2f s, proxy %d/%d"), *Scene.Id, bOk ? TEXT("ok") : TEXT("FALLITA"),
+	UE_LOG(LogRTAreaBorderPlates, Display, TEXT("tavola %s: %s in %.2f s, proxy %d/%d"), *Scene.Id, Result.Passed() ? TEXT("ok") : TEXT("FALLITA"),
 		FPlatformTime::Seconds() - Begin, WithProxy, Primitives);
-	return bOk;
+	return Result;
 }
 
 void FRTAreaBorderPlateCapture::Stop()

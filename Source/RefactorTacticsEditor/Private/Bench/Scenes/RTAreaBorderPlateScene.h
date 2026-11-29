@@ -95,10 +95,17 @@ struct FRTPlateScene
 
 	/**
 	 * Il controllo positivo delle famiglie: istanze posate a mano con `URTAreaBorderComponent::Show`, saltando il presentatore e la
-	 * composizione (tre istanze: lati luminosi rossi e lati sottili verdi dietro le unita', luminosi e sottili blu davanti). Se queste non
+	 * composizione (tre istanze: lati luminosi rossi e lati sottili verdi dietro le unita', luminosi e sottili gialli davanti). Se queste non
 	 * si vedono, la famiglia (mesh, materiale, dati per istanza, profondita') non disegna; se si vedono e le aree no, il difetto sta a monte.
+	 * Una scena cosi' NON mostra come disegna il gioco: si scatta solo con `-Controls` e i suoi file portano il prefisso `controllo-`.
 	 */
 	bool bProbeFamilies = false;
+
+	/** Una scena di controllo scrive istanze a mano: non e' una tavola del gioco. */
+	bool IsControl() const { return bProbeFamilies; }
+
+	/** La scena imposta linee (percorso, mira, tiro interrotto): non sono istanze di bordo, e solo l'aspetto `-GameLook` le mostra. */
+	bool HasLines() const { return !Path.IsEmpty() || bAttack || bSightBlock; }
 
 	/** `ApplyKnowledgeVeil`: la squadra vede `Visible`, ricorda `Explored`. */
 	bool bVeil = false;
@@ -110,4 +117,10 @@ namespace RTAreaBorderPlates
 {
 	/** Il raggio della mappa a un piano su cui stanno tutte le tavole tranne `F`. */
 	inline constexpr int32 FlatRadius = 5;
+
+	/** Il colore del cilindro finto: lo legge chi lo disegna (`Stage`) e il testo lo nomina con `UnitKindText`, dalla stessa funzione. */
+	FLinearColor UnitColor(ERTPlateUnitKind Kind);
+
+	/** Come il testo chiama quel cilindro: dice che cosa si vede, e il neutro e' un grigio medio che non si confonde col cursore bianco. */
+	const TCHAR* UnitKindText(ERTPlateUnitKind Kind);
 }

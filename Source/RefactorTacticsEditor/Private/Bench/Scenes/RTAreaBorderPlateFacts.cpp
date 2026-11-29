@@ -1,0 +1,233 @@
+#include "Bench/Scenes/RTAreaBorderPlateFacts.h"
+
+#include "Bench/Scenes/RTAreaBorderPlateText.h"
+#include "Map/Actor/RTHexMapActor.h"
+#include "Map/Actor/RTOverlayPalette.h"
+#include "Map/Overlay/RTAreaBorderComponent.h"
+#include "Map/RTHexLibrary.h"
+#include "Perception/RTEnemyArcLibrary.h"
+
+namespace
+{
+	/** Le stesse celle, in qualunque ordine. */
+	bool FactsSameCells(TArray<FRTCellId> A, TArray<FRTCellId> B)
+	{
+		const auto Less = [](const FRTCellId& L, const FRTCellId& R) { return URTHexLibrary::StableLess(L, R); };
+		A.Sort(Less);
+		B.Sort(Less);
+		return A == B;
+	}
+
+	FString FactsCellsText(const TArray<FRTCellId>& Cells)
+	{
+		TArray<FString> Parts;
+		for (const FRTCellId& Cell : Cells)
+		{
+			Parts.Add(RTAreaBorderPlates::CellText(Cell));
+		}
+		return FString::Join(Parts, TEXT(" "));
+	}
+
+	TArray<FRTCellId> FactsOneCell(const bool bPresent, const FRTCellId& Cell)
+	{
+		TArray<FRTCellId> Out;
+		if (bPresent)
+		{
+			Out.Add(Cell);
+		}
+		return Out;
+	}
+}
+
+FColor RTAreaBorderPlates::InstanceColor(const FRTAreaBorderInstance& Instance)
+{
+	return Instance.Color.ToFColorSRGB();
+}
+
+const TCHAR* RTAreaBorderPlates::LayerText(const ERTAreaBorderLayer Layer)
+{
+	switch (Layer)
+	{
+	case ERTAreaBorderLayer::Base:   return TEXT("Base");
+	case ERTAreaBorderLayer::Cells:  return TEXT("Cells");
+	case ERTAreaBorderLayer::Cursor: return TEXT("Cursor");
+	}
+	return TEXT("?");
+}
+
+FRTPlateBoardFacts RTAreaBorderPlates::ReadBoard(const ARTHexMapActor& Board, const FRTPlateScene& Scene)
+{
+	FRTPlateBoardFacts Facts;
+	if (const URTAreaBorderComponent* Behind = Board.GetAreaBorderFamily(/*bFront=*/ false))
+	{
+		Facts.Behind = Behind->GetShown();
+	}
+	if (const URTAreaBorderComponent* Front = Board.GetAreaBorderFamily(/*bFront=*/ true))
+	{
+		Facts.Front = Front->GetShown();
+	}
+
+	// Un controllo scrive le istanze a mano: non c'e' una richiesta da confrontare con i getter, e ogni istanza e' la sua area.
+	if (Scene.IsControl())
+	{
+		for (const TArray<FRTAreaBorderInstance>* Family : { &Facts.Behind, &Facts.Front })
+		{
+			for (const FRTAreaBorderInstance& Instance : *Family)
+			{
+				FRTPlateAreaFact Fact;
+				Fact.Label = TEXT("istanza a mano");
+				Fact.Color = InstanceColor(Instance);
+				Fact.Requested.Add(Instance.Cell);
+				Fact.Reported.Add(Instance.Cell);
+				Fact.Instances.Add(Instance);
+				Facts.Areas.Add(Fact);
+			}
+		}
+		return Facts;
+	}
+
+	// Una riga per area: cio' che la tavola ha richiesto, cio' che la board riporta, e il significato che dice il colore. Se le due liste
+	// non coincidono la tavola direbbe una cosa e la board un'altra: lo si registra, e la tavola fallisce.
+	const auto AddRow = [&Facts](const TCHAR* Label, const ERTOverlayMeaning Meaning, const TArray<FRTCellId>& Requested,
+		const TArray<FRTCellId>& Reported, const bool bCellsKnown = true, const int32 ReportedCount = INDEX_NONE)
+	{
+		const int32 Count = ReportedCount == INDEX_NONE ? Reported.Num() : ReportedCount;
+		if (Requested.IsEmpty() && Count == 0)
+		{
+			return;
+		}
+		FRTPlateAreaFact Fact;
+		Fact.Label = Label;
+		Fact.Meaning = Meaning;
+		Fact.Color = URTOverlayPalette::ColorFor(Meaning);
+		Fact.Requested = Requested;
+		Fact.Reported = Reported;
+		Fact.bCellsKnown = bCellsKnown;
+		if (!FactsSameCells(Requested, Reported) || Count != Requested.Num())
+		{
+			Facts.Mismatches.Add(FString::Printf(TEXT("%s: la tavola ha dato %d celle (%s), la board ne riporta %d (%s)"), Label,
+				Requested.Num(), *FactsCellsText(Requested), Count, *FactsCellsText(Reported)));
+		}
+		Facts.Areas.Add(Fact);
+	};
+
+	AddRow(TEXT("raggiungibili"), ERTOverlayMeaning::Movement, Scene.Reachable, Board.GetPreviewReachableCells());
+	AddRow(TEXT("oltre il residuo"), ERTOverlayMeaning::MovementOverBudget, Scene.OverBudget, Board.GetPreviewOverBudgetCells());
+	AddRow(TEXT("portata armata"), ERTOverlayMeaning::AbilityRange, Scene.Range, Board.GetPreviewRangeCells());
+	AddRow(TEXT("fuoco, movimento normale"), ERTOverlayMeaning::Movement, Scene.FocusNormal, Board.GetPreviewFocusNormalCells());
+	AddRow(TEXT("fuoco, solo correndo"), ERTOverlayMeaning::Movement, Scene.FocusRunOnly, Board.GetPreviewFocusRunOnlyCells());
+	AddRow(TEXT("portata libera"), ERTOverlayMeaning::AbilityRange, Scene.SkillFree, Board.GetPreviewSkillFreeCells());
+	AddRow(TEXT("portata bloccata"), ERTOverlayMeaning::AbilityRangeBlocked, Scene.SkillBlocked, Board.GetPreviewSkillBlockedCells());
+	AddRow(TEXT("portata senza verdetto"), ERTOverlayMeaning::AbilityRangeUnverdicted, Scene.SkillUnverdicted,
+		Board.GetPreviewSkillUnverdictedCells());
+
+	// Le colpite e le alleate: la board non da' la lista ma risponde cella per cella e dice quante ne ha.
+	AddRow(TEXT("colpite"), ERTOverlayMeaning::Attack, Scene.Hit,
+		Scene.Hit.FilterByPredicate([&Board](const FRTCellId& Cell) { return Board.IsPreviewHitCell(Cell); }),
+		/*bCellsKnown=*/ true, Board.NumPreviewHitCells());
+	AddRow(TEXT("alleate nell'area colpita"), ERTOverlayMeaning::FriendlyFire, Scene.HitAllies,
+		Scene.HitAllies.FilterByPredicate([&Board](const FRTCellId& Cell) { return Board.IsPreviewAllyHitCell(Cell); }),
+		/*bCellsKnown=*/ true, Board.NumPreviewAllyHitCells());
+
+	// Il percorso: la board dice solo quante celle ha. Se il conto torna le celle sono quelle date, altrimenti la riga non ne riporta.
+	AddRow(TEXT("percorso (celle)"), ERTOverlayMeaning::PathTrace, Scene.Path,
+		Board.NumPreviewPathCells() == Scene.Path.Num() ? Scene.Path : TArray<FRTCellId>(),
+		/*bCellsKnown=*/ false, Board.NumPreviewPathCells());
+
+	AddRow(TEXT("origine dell'attacco"), ERTOverlayMeaning::AttackOriginAim, FactsOneCell(Scene.bAttack, Scene.AttackOrigin),
+		FactsOneCell(Board.IsPreviewAttackValid(), Board.GetPreviewAttackOrigin()));
+	AddRow(TEXT("cella che blocca il tiro"), ERTOverlayMeaning::Vision, FactsOneCell(Scene.bSightBlock, Scene.SightBlockedAt),
+		FactsOneCell(Board.HasPreviewSightBlock(), Board.GetPreviewSightBlockedAt()));
+	if (Scene.bSightBlock && Board.HasPreviewSightBlock() && !(Board.GetPreviewSightFrom() == Scene.SightFrom))
+	{
+		Facts.Mismatches.Add(FString::Printf(TEXT("tiro interrotto: la tavola lo fa partire da %s, la board da %s"),
+			*CellText(Scene.SightFrom), *CellText(Board.GetPreviewSightFrom())));
+	}
+	AddRow(TEXT("cursore"), ERTOverlayMeaning::Hover, FactsOneCell(Scene.bHover, Scene.Hover),
+		FactsOneCell(Board.IsHoveredCellValid(), Board.GetHoveredCell()));
+
+	// L'arco di vista: la board non ha celle, ha lati, e il colore glielo da' il presenter del velo. Le celle dell'arco sono quelle dei suoi
+	// lati piu' la cella del nemico, che il presentatore contorna a sei lati e che l'arco non porta: si legge dalle istanze mostrate
+	// che hanno il colore dell'arco.
+	{
+		const TArray<FRTEnemyArcView> Arcs = Board.GetShownEnemyArcs();
+		TArray<FRTCellId> ArcCells;
+		for (const FRTEnemyArcView& Arc : Arcs)
+		{
+			for (const FRTExposedEdge& Edge : Arc.Edges)
+			{
+				ArcCells.AddUnique(Edge.Cell);
+			}
+		}
+		if (!Arcs.IsEmpty())
+		{
+			const FLinearColor ArcLinear = FLinearColor::FromSRGBColor(Arcs[0].Color);
+			for (const TArray<FRTAreaBorderInstance>* Family : { &Facts.Behind, &Facts.Front })
+			{
+				for (const FRTAreaBorderInstance& Instance : *Family)
+				{
+					if (Instance.Color.Equals(ArcLinear, 1.e-4f))
+					{
+						ArcCells.AddUnique(Instance.Cell);
+					}
+				}
+			}
+		}
+		if (Scene.bEnemyArc || !Arcs.IsEmpty())
+		{
+			FRTPlateAreaFact Fact;
+			Fact.Label = TEXT("arco di vista del nemico");
+			Fact.Meaning = ERTOverlayMeaning::Vision;
+			Fact.Color = Arcs.IsEmpty() ? FColor::Red : Arcs[0].Color;
+			Fact.Requested = FactsOneCell(Scene.bEnemyArc, Scene.EnemyCell);
+			Fact.Reported = ArcCells;
+			if (Scene.bEnemyArc != !Arcs.IsEmpty() || (Scene.bEnemyArc && !ArcCells.Contains(Scene.EnemyCell)))
+			{
+				Facts.Mismatches.Add(FString::Printf(TEXT("arco di vista: la tavola ne chiede %d (nemico su %s, che deve restare contornata), la board ne mostra %d"),
+					Scene.bEnemyArc ? 1 : 0, *CellText(Scene.EnemyCell), Arcs.Num()));
+			}
+			Facts.Areas.Add(Fact);
+		}
+	}
+
+	// Le istanze mostrate che appartengono a un'area: stesso colore e una cella dell'area. Le altre non le spiega nessuna area.
+	TArray<bool> BehindClaimed;
+	TArray<bool> FrontClaimed;
+	BehindClaimed.SetNumZeroed(Facts.Behind.Num());
+	FrontClaimed.SetNumZeroed(Facts.Front.Num());
+	for (FRTPlateAreaFact& Fact : Facts.Areas)
+	{
+		const FLinearColor Linear = FLinearColor::FromSRGBColor(Fact.Color);
+		for (int32 I = 0; I < Facts.Behind.Num(); ++I)
+		{
+			if (Facts.Behind[I].Color.Equals(Linear, 1.e-4f) && Fact.Reported.Contains(Facts.Behind[I].Cell))
+			{
+				Fact.Instances.Add(Facts.Behind[I]);
+				BehindClaimed[I] = true;
+			}
+		}
+		for (int32 I = 0; I < Facts.Front.Num(); ++I)
+		{
+			if (Facts.Front[I].Color.Equals(Linear, 1.e-4f) && Fact.Reported.Contains(Facts.Front[I].Cell))
+			{
+				Fact.Instances.Add(Facts.Front[I]);
+				FrontClaimed[I] = true;
+			}
+		}
+	}
+	for (int32 I = 0; I < Facts.Behind.Num(); ++I)
+	{
+		if (!BehindClaimed[I])
+		{
+			Facts.Unclaimed.Add(Facts.Behind[I]);
+		}
+	}
+	for (int32 I = 0; I < Facts.Front.Num(); ++I)
+	{
+		if (!FrontClaimed[I])
+		{
+			Facts.Unclaimed.Add(Facts.Front[I]);
+		}
+	}
+	return Facts;
+}

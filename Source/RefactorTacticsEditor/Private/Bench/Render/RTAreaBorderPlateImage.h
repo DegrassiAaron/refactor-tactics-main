@@ -12,11 +12,8 @@ namespace RTAreaBorderPlateImage
 	/** Legge `Target` in RGBA8, nell'ordine di riga del motore. Falso, con il perche' in `OutError`, se la lettura non riesce. */
 	bool ReadPixels(UTextureRenderTarget2D& Target, TArray<FColor>& OutPixels, FString& OutError);
 
-	/**
-	 * Come `ReadPixels`, ma per un render target a virgola mobile (`SCS_SceneColorHDR`): il colore lineare si porta a sRGB a 8 bit,
-	 * tagliato a uno. Un valore sopra uno e' bruciato nell'immagine, e `OutMaxLinear` lo dice (il massimo lineare letto).
-	 */
-	bool ReadLinearPixelsAsSrgb(UTextureRenderTarget2D& Target, TArray<FColor>& OutPixels, float& OutMaxLinear, FString& OutError);
+	/** Come `ReadPixels`, ma per un render target a virgola mobile (`SCS_SceneColorHDR`): il colore lineare si porta a sRGB a 8 bit, tagliato a uno. */
+	bool ReadLinearPixelsAsSrgb(UTextureRenderTarget2D& Target, TArray<FColor>& OutPixels, FString& OutError);
 
 	/**
 	 * Riduce di `Factor` per lato mediando i pixel: serve a togliere la scalettatura dei bordi sottili senza un antialiasing del

@@ -56,7 +56,6 @@ private:
 
 	UWorld* World = nullptr;
 	ARTHexMapActor* Board = nullptr;
-	AActor* FloorActor = nullptr;
 	TArray<AActor*> Units;
 
 	TStrongObjectPtr<UStaticMesh> CylinderMesh;
