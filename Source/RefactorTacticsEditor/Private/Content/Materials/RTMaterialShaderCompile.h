@@ -23,19 +23,23 @@ namespace RTMaterialShaderCompile
 	constexpr double DefaultTimeoutSeconds = 120.0;
 
 	/**
-	 * La scadenza che il MOTORE mette all'attesa che il sondaggio non raggiunge: 600 secondi. **Non e' il tetto del
+	 * La scadenza che il MOTORE mette all'attesa che il sondaggio non raggiunge: 900 secondi. **Non e' il tetto del
 	 * sondaggio e non ne deriva**: il tetto (`TimeoutSeconds`) scaduto da' un rosso, questa scaduta fa cadere il PROCESSO.
 	 * Un chiamante che passa un tetto piccolo (il test della rinuncia, un millisecondo) non la abbassa; uno che ne passa uno
-	 * oltre i 600 s non la alza.
+	 * oltre i 900 s non la alza.
 	 *
-	 * Che cosa misura: solo l'attesa della riemissione di un lavoro di shader FALLITO (`ProcessAsyncResults` ->
-	 * `BlockOnShaderMapCompletion`), con un cronometro che riparte alla riemissione. Una compilazione sana, senza lavori
-	 * falliti, non puo' farla scattare.
+	 * Che cosa misura: il tempo TOTALE di una mappa di shader con un lavoro fallito, non l'attesa della riemissione. Il
+	 * cronometro e' `FShaderMapCompileResults::TimeStarted`, preso alla prima sottomissione della mappa
+	 * (`ShaderCompilerJobTypes.h`) e confrontato con la scadenza da `CheckIfHung`, dentro l'attesa
+	 * (`BlockOnShaderMapCompletion`) che segue la riemissione del lavoro fallito per scriverne i dati di debug
+	 * (`HandlePotentialRetry`). La riemissione non lo fa ripartire: quando si arriva a quell'attesa sono gia' passati i
+	 * secondi della prima compilazione. Una compilazione sana, senza lavori falliti, non passa da li' e non puo' farla scattare.
 	 *
-	 * 🔑 Il conto del margine. L'attesa piu' lunga misurata su un lavoro fallito e' 11,6 s; il peggior rallentamento visto
-	 * sull'avvio di una macchina carica e' 35 volte (da 3 s a 106 s). 11,6 s x 35 = circa 406 s: 600 sta sopra. Un valore
-	 * piu' basso rischia di uccidere il processo su una macchina occupata che non e' appesa; piu' alto, un appeso vero tace
-	 * piu' a lungo. Resta molto sotto il default del motore (due ore).
+	 * 🔑 Il conto del margine, sul tempo totale. Il peggiore misurato per una compilazione rotta (il controllo positivo,
+	 * dalla sottomissione alla fine) e' 18,45 s; il peggior rallentamento visto sull'avvio di una macchina carica e' 35
+	 * volte (da 3 s a 106 s). 18,45 s x 35 = circa 646 s: 900 sta sopra, con un terzo di margine. Un
+	 * valore piu' basso rischia di uccidere il processo su una macchina occupata che non e' appesa; piu' alto, un appeso
+	 * vero tace piu' a lungo. Resta molto sotto il default del motore (due ore).
 	 *
 	 * ⚠️ **Allo scadere il processo cade, e il runner della suite non sempre lo dice.** Nel log, nell'ordine:
 	 * `LogShaderCompilers: Error: Hung shadermap detected, time spent compiling: N seconds, NumPendingJobs: M, FinishedJobs: K`,
@@ -48,7 +52,7 @@ namespace RTMaterialShaderCompile
 	 * ma senza nominare il crash. Chi vede una suite senza il riepilogo del test (`completati` < `avviati`) deve cercare
 	 * `Hung shadermap detected` nel log.
 	 */
-	constexpr double EngineHangDeadlineSeconds = 600.0;
+	constexpr double EngineHangDeadlineSeconds = 900.0;
 
 	/** Quanto ha compilato una chiamata a `Compile`: i numeri che il motore sa dire della mappa che ne e' uscita. */
 	struct FReport
@@ -90,7 +94,7 @@ namespace RTMaterialShaderCompile
 	 * ⚠️ **Che cosa il tetto NON controlla.** Il sondaggio controlla il tempo FRA una chiamata e l'altra al motore, non
 	 * DENTRO una chiamata. Per quella che e' misurata lunga, `ProcessAsyncResults` su un lavoro fallito (il motore riemette
 	 * il lavoro per scrivere le informazioni di debug e aspetta, senza tetto, dentro la stessa chiamata), `Compile` accende
-	 * per la sua durata la scadenza del motore, `EngineHangDeadlineSeconds` (600 s, indipendente dal tetto): se quell'attesa
+	 * per la sua durata la scadenza del motore, `EngineHangDeadlineSeconds` (900 s, indipendente dal tetto): se quell'attesa
 	 * la supera il motore scrive `Hung shadermap detected`, elenca i lavori in attesa e fa cadere il PROCESSO (vedi la
 	 * costante: il runner della suite non sempre lo segnala). Resta non controllato il lavoro della CPU (traduzione
 	 * del grafo) e cio' che il motore fa che non conosciamo: si riconosce dal log che si ferma dopo la riga «avvio, tetto»

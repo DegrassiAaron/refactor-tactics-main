@@ -5,8 +5,9 @@
 // shader: commandlet e suite girano con un RHI nullo, e una prova a schermo dipende da chi sta alla tastiera. Qui le
 // mappe di shader si compilano come fa il cook, per OGNI piattaforma che il target Windows del progetto dichiara e per
 // quella su cui gira il processo (`RTMaterialShaderCompile::PlatformsToProve`), e si asserisce che non ci siano errori.
-// Le due non coincidono: il cook del progetto e' SM5, l'Editor gira su SM6, ed e' li' che si vedrebbe il materiale di
-// default in PIE.
+// Le due possono coincidere o no: il target del progetto dichiara il solo `PCD3D_SM5` e un processo con RHI vero e'
+// anch'esso SM5 (l'insieme ha una voce), mentre sotto `-nullrhi` il processo si dichiara SM6 (due voci). Il test non
+// chiede un numero di voci: chiede che l'insieme CONTENGA l'una e l'altra provenienza.
 //
 // 🔴 **Il controllo positivo e' obbligatorio.** Un test che "compila" e non compila niente e' verde sempre. Il terzo
 // test costruisce in memoria la stessa ricetta con una riga di HLSL rotta e asserisce che passi dalla STESSA via dei
@@ -23,6 +24,8 @@
 #include "Misc/AutomationTest.h"
 
 #include "HAL/IConsoleManager.h"
+#include "Interfaces/ITargetPlatform.h"
+#include "Interfaces/ITargetPlatformManagerModule.h"
 #include "Materials/Material.h"
 #include "Misc/Guid.h"
 #include "RHIShaderPlatform.h"
@@ -82,6 +85,64 @@ namespace
 	}
 
 	/**
+	 * I formati di shader che il target Windows dichiara, letti dal target stesso e non da `PlatformsToProve`: e' l'oracolo
+	 * contro cui l'insieme si misura. Vuoto se il target non c'e'.
+	 */
+	TArray<EShaderPlatform> HascDeclaredPlatforms()
+	{
+		TArray<EShaderPlatform> Declared;
+		ITargetPlatformManagerModule* Manager = GetTargetPlatformManager();
+		const ITargetPlatform* Windows = Manager ? Manager->FindTargetPlatform(TEXT("Windows")) : nullptr;
+		if (Windows == nullptr)
+		{
+			return Declared;
+		}
+		TArray<FName> Formats;
+		Windows->GetAllTargetedShaderFormats(Formats);
+		for (const FName Format : Formats)
+		{
+			const EShaderPlatform Platform = ShaderFormatToLegacyShaderPlatform(Format);
+			if (Platform != SP_NumPlatforms)
+			{
+				Declared.AddUnique(Platform);
+			}
+		}
+		return Declared;
+	}
+
+	/**
+	 * 🔴 L'insieme da provare CONTIENE ogni formato che il target Windows dichiara e la piattaforma del processo. Non si chiede
+	 * "almeno due": il target del progetto dichiara il solo `PCD3D_SM5` e un processo con RHI vero risulta anch'esso
+	 * `PCD3D_SM5`, quindi l'insieme ha UNA voce ed e' giusto cosi'; sotto `-nullrhi` il processo si dichiara `PCD3D_SM6` e le
+	 * voci sono due. Che cosa conta e' che nessuna delle due provenienze sparisca: una mutazione che toglie l'una o l'altra
+	 * deve dare rosso qui. Ogni voce e' scritta con `AddInfo`, cosi' un rosso (o un verde) dice che cosa si e' provato.
+	 */
+	void HascCheckSetCoversWhatMustBeProven(FAutomationTestBase& Test, const TArray<EShaderPlatform>& Platforms, const TCHAR* Chi)
+	{
+		const TArray<EShaderPlatform> Declared = HascDeclaredPlatforms();
+		FString DeclaredNames;
+		for (const EShaderPlatform Platform : Declared)
+		{
+			DeclaredNames += (DeclaredNames.IsEmpty() ? TEXT("") : TEXT(", ")) + LexToString(Platform);
+		}
+		Test.AddInfo(FString::Printf(TEXT("%s: formati dichiarati dal target Windows: %s"), Chi, DeclaredNames.IsEmpty() ? TEXT("nessuno") : *DeclaredNames));
+		Test.AddInfo(FString::Printf(TEXT("%s: piattaforma del processo: %s"), Chi, *LexToString(GMaxRHIShaderPlatform)));
+
+		// Senza un formato dichiarato "contiene ogni formato" sarebbe vero per niente.
+		Test.TestTrue(*FString::Printf(TEXT("%s: il target Windows dichiara almeno un formato di shader"), Chi), Declared.Num() > 0);
+		for (const EShaderPlatform Platform : Declared)
+		{
+			Test.TestTrue(*FString::Printf(TEXT("%s: l'insieme contiene il formato dichiarato dal target Windows %s"), Chi, *LexToString(Platform)),
+				Platforms.Contains(Platform));
+		}
+		if (Test.TestTrue(*FString::Printf(TEXT("%s: il processo ha una piattaforma di shader"), Chi), GMaxRHIShaderPlatform != SP_NumPlatforms))
+		{
+			Test.TestTrue(*FString::Printf(TEXT("%s: l'insieme contiene la piattaforma del processo %s"), Chi, *LexToString(GMaxRHIShaderPlatform)),
+				Platforms.Contains(GMaxRHIShaderPlatform));
+		}
+	}
+
+	/**
 	 * Carica l'asset e lo compila PER OGNI piattaforma dell'insieme, asserendo zero errori. Vero se almeno una compilazione
 	 * e' partita. Ogni messaggio nomina la piattaforma: un rosso dice su quale.
 	 */
@@ -93,10 +154,7 @@ namespace
 			return false;
 		}
 		const TArray<EShaderPlatform> Platforms = HascPlatforms(Test);
-		// 🔴 Oggi sono due: SM5 che il target dichiara e SM6 su cui gira l'Editor. Se un giorno fosse una sola, meta' della
-		// copertura sparirebbe in silenzio: il test lo dice invece di passare.
-		Test.TestTrue(*FString::Printf(TEXT("%s: l'insieme ha almeno due piattaforme diverse (quella dichiarata dal target e quella del processo)"), Chi),
-			Platforms.Num() >= 2);
+		HascCheckSetCoversWhatMustBeProven(Test, Platforms, Chi);
 
 		bool bAnyRan = false;
 		for (const EShaderPlatform Platform : Platforms)
@@ -285,8 +343,10 @@ bool FRTHexAreaBorderShaderGivesUpTest::RunTest(const FString&)
 	{
 		bEngineCrashWasSwitchedOn |= Variable->GetInt() == 1;
 	});
-	// La scadenza che deve vedere, sempre: la costante propria dell'helper, non il tetto del chiamante.
-	const int32 ExpectedEngineDeadline = FMath::CeilToInt(RTMaterialShaderCompile::EngineHangDeadlineSeconds);
+	// La scadenza che deve vedere, sempre: quella propria dell'helper, non il tetto del chiamante. Un LETTERALE, non la costante
+	// di produzione: se `EngineHangDeadlineSeconds` cambia, questo test lo dice (e chi lo cambia deve cambiare anche il conto
+	// del suo commento).
+	constexpr int32 ExpectedEngineDeadline = 900;
 
 	// 1. Il tetto minuscolo: un millisecondo non basta a nessun lavoro di shader.
 	constexpr double TinyCapSeconds = 0.001;
