@@ -40,9 +40,10 @@ public:
 	/**
 	 * Il ventaglio di movimento diviso per fasce (#4199): scrive i sei slot delle fasce, ciascuno con l'area delle celle della
 	 * fascia nel significato `RTAreaBorderSlots::MeaningForBand`, e ricompone UNA volta sola, e solo se almeno uno e' cambiato.
-	 * Sei `SetSlotArea` di seguito ricomporrebbero sei volte, e riscriverebbero la famiglia a ogni fascia.
+	 * Sei `SetSlotArea` di seguito ricomporrebbero sei volte, e riscriverebbero la famiglia a ogni fascia. `true` se almeno uno slot
+	 * e' cambiato, come `SetSlot`: e' cio' che rende osservabile la guardia.
 	 */
-	void SetMovementFan(const FRTMovementFan& Fan);
+	bool SetMovementFan(const FRTMovementFan& Fan);
 
 	/** Il tasto "mostra ogni cella": ricompone solo se cambia. */
 	void SetShowEveryCell(bool bShow);

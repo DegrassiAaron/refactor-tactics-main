@@ -1201,7 +1201,7 @@ public:
 	 */
 	bool IsPreviewReachableCell(const FRTCellId& Cell) const { return PreviewFan.Contains(Cell); }
 	/** Vero se la cella e' nel ventaglio del tratto che il residuo non paga, `MovementOverBudget` (#4155, E38 CP 38.16). */
-	bool IsPreviewOverBudgetCell(const FRTCellId& Cell) const { return PreviewFan.BandOf(Cell) == ERTMoveBand::Unpaid; }
+	bool IsPreviewOverBudgetCell(const FRTCellId& Cell) const { return PreviewFan.BandOf(Cell).Get(ERTMoveBand::Count) == ERTMoveBand::Unpaid; }
 	/** Le celle del tratto che il residuo non paga (test). */
 	const TArray<FRTCellId>& GetPreviewOverBudgetCells() const { return PreviewFan.CellsOf(ERTMoveBand::Unpaid); }
 	/**

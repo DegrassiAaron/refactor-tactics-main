@@ -13,8 +13,8 @@ FColor URTOverlayPalette::ColorFor(const ERTOverlayMeaning Meaning)
 	case ERTOverlayMeaning::AttackOriginAim: return FColor(220, 220, 255);
 	case ERTOverlayMeaning::Attack:          return FColor(255, 69, 58);   // #FF453A [D-368]
 	case ERTOverlayMeaning::FriendlyFire:    return FColor(250, 155, 10);  // #FA9B0A [D-368]
-	// Il cursore e' un bordo neutro (#4192): il `#FFD60A` di [D-368] e' ora la fascia del silenzioso (`MovementSilent`, #4199). Dista
-	// 70 dal piu' vicino che il gate controlla (`AttackOriginAim`), contro una soglia di 60 in `PaletteIsDistinguishable`. Le due si
+	// Il cursore e' un bordo neutro (#4192): il `#FFD60A` di [D-368] e' ora la fascia del silenzioso (`MovementSilent`, #4199). Il suo
+	// bianco dista 70 dal piu' vicino che il gate controlla (`AttackOriginAim`), contro una soglia di 60 in `PaletteIsDistinguishable`. Le due si
 	// distinguono anche per FORMA, non per la sola tinta (Ruling 17): il cursore ha sei lati sottili, l'origine sei lati luminosi.
 	case ERTOverlayMeaning::Hover:           return FColor(255, 255, 255);
 	case ERTOverlayMeaning::Vision:          return FColor(50, 173, 230);  // #32ADE6 [D-368]

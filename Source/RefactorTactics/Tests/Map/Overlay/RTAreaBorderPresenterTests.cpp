@@ -366,8 +366,11 @@ bool FRTAreaBorderPresenterAFanIsComposedOnceTest::RunTest(const FString&)
 	// Una cella per fascia, sui sei vicini dell'origine: ogni fascia e' un'area che tocca le altre, e una composizione per slot
 	// riscriverebbe la famiglia a ogni slot, perche' a ogni slot la lista cambia. Le quattro tinte del ventaglio stanno dietro.
 	const TArray<FRTCellId> Ring = URTHexLibrary::Neighbors(FRTCellId(0, 0, 0));
+	constexpr int32 NumBands = static_cast<int32>(ERTMoveBand::Count);
+	static_assert(NumBands <= 6, "una fascia per vicino dell'origine: l'anello di un esagono ha sei celle");
+	if (!TestTrue(TEXT("premessa: l'anello dell'origine ha una cella per fascia"), Ring.Num() >= NumBands)) { return false; }
 	FRTMovementFan Fan;
-	for (int32 Band = 0; Band < static_cast<int32>(ERTMoveBand::Count); ++Band)
+	for (int32 Band = 0; Band < NumBands; ++Band)
 	{
 		Fan.Add(static_cast<ERTMoveBand>(Band), Ring[Band]);
 		const ERTOverlayMeaning Meaning = RTAreaBorderSlots::MeaningForBand(static_cast<ERTMoveBand>(Band), Fan.bChainedIsRun);
@@ -378,23 +381,24 @@ bool FRTAreaBorderPresenterAFanIsComposedOnceTest::RunTest(const FString&)
 	}
 
 	const int32 Before = Behind->GetShowCount();
-	Presenter.SetMovementFan(Fan);
-	TestEqual(TEXT("sei istanze nella famiglia dietro, una per fascia"), Behind->GetInstanceCount(), 6);
+	TestTrue(TEXT("il primo ventaglio cambia gli slot"), Presenter.SetMovementFan(Fan));
+	TestEqual(TEXT("un'istanza per fascia nella famiglia dietro"), Behind->GetInstanceCount(), NumBands);
 	TestEqual(TEXT("e una sola riscrittura della famiglia"), Behind->GetShowCount(), Before + 1);
 
-	// Lo stesso ventaglio una seconda volta: nessuno slot cambia, e la famiglia non si riscrive.
+	// Lo stesso ventaglio una seconda volta: nessuno slot cambia, e la famiglia non si riscrive. Il `false` e' la guardia stessa: una
+	// ricomposizione che non cambia niente non riscrive la famiglia, quindi il conto da solo non la distinguerebbe.
 	const int32 Again = Behind->GetShowCount();
-	Presenter.SetMovementFan(Fan);
+	TestFalse(TEXT("lo stesso ventaglio dato due volte non cambia nessuno slot"), Presenter.SetMovementFan(Fan));
 	TestEqual(TEXT("lo stesso ventaglio dato due volte non riscrive"), Behind->GetShowCount(), Again);
 
 	// Controllo positivo: una fascia sola cambia, e la famiglia si riscrive una volta, con la cella nuova.
 	FRTMovementFan Moved;
-	for (int32 Band = 0; Band < static_cast<int32>(ERTMoveBand::Count); ++Band)
+	for (int32 Band = 0; Band < NumBands; ++Band)
 	{
 		const ERTMoveBand MoveBand = static_cast<ERTMoveBand>(Band);
 		Moved.Add(MoveBand, MoveBand == ERTMoveBand::Run ? FRTCellId(0, 0, 0) : Ring[Band]);
 	}
-	Presenter.SetMovementFan(Moved);
+	TestTrue(TEXT("una fascia cambiata cambia gli slot"), Presenter.SetMovementFan(Moved));
 	TestEqual(TEXT("una fascia cambiata riscrive la famiglia una volta"), Behind->GetShowCount(), Again + 1);
 	TestNotNull(TEXT("e la fascia spostata si vede sulla sua cella nuova"), FindInstance(Behind->GetShown(), FRTCellId(0, 0, 0)));
 	return true;

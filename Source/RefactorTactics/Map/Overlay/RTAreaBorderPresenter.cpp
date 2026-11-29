@@ -89,7 +89,7 @@ bool FRTAreaBorderPresenter::ClearSlot(const ERTAreaBorderSlot Slot)
 	return true;
 }
 
-void FRTAreaBorderPresenter::SetMovementFan(const FRTMovementFan& Fan)
+bool FRTAreaBorderPresenter::SetMovementFan(const FRTMovementFan& Fan)
 {
 	// Le sei richieste prima, la composizione dopo: lo slot di ogni fascia e il suo significato li dice la tabella, qui si posa.
 	bool bChanged = false;
@@ -111,6 +111,7 @@ void FRTAreaBorderPresenter::SetMovementFan(const FRTMovementFan& Fan)
 	{
 		Recompose();
 	}
+	return bChanged;
 }
 
 void FRTAreaBorderPresenter::SetShowEveryCell(const bool bShow)
