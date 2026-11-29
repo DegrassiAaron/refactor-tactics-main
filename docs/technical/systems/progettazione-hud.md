@@ -531,6 +531,8 @@ lettori lo Scenario Harness e l'hash di stato, nessun widget.
 > otto zone del 2026-09-12 ([`guida-screen-hud-umg.md`](../runbooks/guida-screen-hud-umg.md) §3), e con
 > [D-456](../../decisions/RT_PDR_00_Decision_Log.md) la cella in basso a sinistra non esiste più: è parte della
 > fascia della barra dei comandi (§6.7).
+>
+> ➕ **2026-11-29, [D-640](../../decisions/RT_PDR_00_Decision_Log.md)**: l'autore ha scelto che la scheda dell'unità in comando scenda nella fascia bassa, nel pannello di sinistra della barra a tastiera. ⏳ Non in codice: fino alla fetta del pannello dell'epic [#4206](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4206) vale questa sezione. Dove vanno gli avvisi di piano e i chip è aperto.
 
 Per l'unità selezionata:
 
@@ -1956,6 +1958,8 @@ Questa classificazione è fondamentale per evitare sovraccarico.
 
 # 32. Style Guide — palette
 
+> ➕ **2026-11-29, [D-640](../../decisions/RT_PDR_00_Decision_Log.md)**: i colori delle fasi diventano quelli delle cornici delle icone dell'autore e sostituiscono quelli di D-233. ⏳ Non in codice e non in questa sezione: le tabelle qui sotto restano la fonte dei controlli sui colori finché la fetta dello stile dell'epic [#4206](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4206) non le riscrive insieme a `URTUIPalette` e al generatore dei glifi.
+
 Colori estratti dalla style guide PNG:
 
 ## Neutrali
@@ -2049,6 +2053,8 @@ Ogni token di questa sezione ha un valore in `ERTUIToken`, e il suo colore si le
 ---
 
 # 33. Style Guide — tipografia
+
+> ➕ **2026-11-29, [D-640](../../decisions/RT_PDR_00_Decision_Log.md)**: per la barra delle azioni nuova l'autore ha scelto Kanit e Rubik. ⏳ Non in codice: finché la fetta dello stile dell'epic [#4206](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4206) non li importa valgono Orbitron ed Exo 2. Se il resto dell'HUD li segue è aperto.
 
 La style guide indica:
 
