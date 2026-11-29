@@ -1,0 +1,58 @@
+Tavola L1: i muri sul perimetro: un ventaglio di movimento con pannelli di bordo alti sul lato verso la camera obliqua e bassi sul lato opposto
+Banco di resa senza finestra (RTAreaBorderPlates). NON e' la PIE: niente HUD, niente camera di gioco, luci di prova,
+unita' finte (cilindri), nessuna linea del velo. Le celle sono (q,r) sul piano 0 e (q,r,Lk) sul piano k.
+Mappa: esagono pieno di raggio 5, un solo piano.
+Pannelli di bordo (muri e coperture), letti dall'asset della mappa; l'attore ne ha posato 20 (famiglia EdgeFeatures):
+  - cella (-2,0), lato ERTHexDirection::NW, verso (-2,-1): copertura BASSA; perimetro di: raggiungibili; guarda verso l'alto dell'immagine (lontano dalla camera obliqua: la striscia sta fra la camera e il pannello)
+  - cella (-2,0), lato ERTHexDirection::SW, verso (-3,1): copertura ALTA; perimetro di: raggiungibili; guarda verso il basso dell'immagine (dalla parte della camera obliqua: il pannello sta fra la camera e la striscia)
+  - cella (-2,1), lato ERTHexDirection::SW, verso (-3,2): copertura ALTA; perimetro di: raggiungibili; guarda verso il basso dell'immagine (dalla parte della camera obliqua: il pannello sta fra la camera e la striscia)
+  - cella (-2,2), lato ERTHexDirection::SW, verso (-3,3): copertura ALTA; perimetro di: raggiungibili; guarda verso il basso dell'immagine (dalla parte della camera obliqua: il pannello sta fra la camera e la striscia)
+  - cella (-2,2), lato ERTHexDirection::SE, verso (-2,3): copertura ALTA; perimetro di: raggiungibili; guarda verso il basso dell'immagine (dalla parte della camera obliqua: il pannello sta fra la camera e la striscia)
+  - cella (-1,-1), lato ERTHexDirection::NW, verso (-1,-2): copertura BASSA; perimetro di: raggiungibili; guarda verso l'alto dell'immagine (lontano dalla camera obliqua: la striscia sta fra la camera e il pannello)
+  - cella (-1,2), lato ERTHexDirection::SW, verso (-2,3): copertura ALTA; perimetro di: raggiungibili; guarda verso il basso dell'immagine (dalla parte della camera obliqua: il pannello sta fra la camera e la striscia)
+  - cella (-1,2), lato ERTHexDirection::SE, verso (-1,3): copertura ALTA; perimetro di: raggiungibili; guarda verso il basso dell'immagine (dalla parte della camera obliqua: il pannello sta fra la camera e la striscia)
+  - cella (0,-2), lato ERTHexDirection::NE, verso (1,-3): copertura BASSA; perimetro di: raggiungibili; guarda verso l'alto dell'immagine (lontano dalla camera obliqua: la striscia sta fra la camera e il pannello)
+  - cella (0,-2), lato ERTHexDirection::NW, verso (0,-3): copertura BASSA; perimetro di: raggiungibili; guarda verso l'alto dell'immagine (lontano dalla camera obliqua: la striscia sta fra la camera e il pannello)
+  - cella (0,2), lato ERTHexDirection::SW, verso (-1,3): copertura ALTA; perimetro di: raggiungibili; guarda verso il basso dell'immagine (dalla parte della camera obliqua: il pannello sta fra la camera e la striscia)
+  - cella (0,2), lato ERTHexDirection::SE, verso (0,3): copertura ALTA; perimetro di: raggiungibili; guarda verso il basso dell'immagine (dalla parte della camera obliqua: il pannello sta fra la camera e la striscia)
+  - cella (1,-2), lato ERTHexDirection::NE, verso (2,-3): copertura BASSA; perimetro di: raggiungibili; guarda verso l'alto dell'immagine (lontano dalla camera obliqua: la striscia sta fra la camera e il pannello)
+  - cella (1,-2), lato ERTHexDirection::NW, verso (1,-3): copertura BASSA; perimetro di: raggiungibili; guarda verso l'alto dell'immagine (lontano dalla camera obliqua: la striscia sta fra la camera e il pannello)
+  - cella (1,1), lato ERTHexDirection::SE, verso (1,2): copertura ALTA; perimetro di: raggiungibili; guarda verso il basso dell'immagine (dalla parte della camera obliqua: il pannello sta fra la camera e la striscia)
+  - cella (2,-2), lato ERTHexDirection::NE, verso (3,-3): copertura BASSA; perimetro di: raggiungibili; guarda verso l'alto dell'immagine (lontano dalla camera obliqua: la striscia sta fra la camera e il pannello)
+  - cella (2,-2), lato ERTHexDirection::NW, verso (2,-3): copertura BASSA; perimetro di: raggiungibili; guarda verso l'alto dell'immagine (lontano dalla camera obliqua: la striscia sta fra la camera e il pannello)
+  - cella (2,-1), lato ERTHexDirection::NE, verso (3,-2): copertura BASSA; perimetro di: raggiungibili; guarda verso l'alto dell'immagine (lontano dalla camera obliqua: la striscia sta fra la camera e il pannello)
+  - cella (2,0), lato ERTHexDirection::NE, verso (3,-1): copertura BASSA; perimetro di: raggiungibili; guarda verso l'alto dell'immagine (lontano dalla camera obliqua: la striscia sta fra la camera e il pannello)
+  - cella (2,0), lato ERTHexDirection::SE, verso (2,1): copertura ALTA; perimetro di: raggiungibili; guarda verso il basso dell'immagine (dalla parte della camera obliqua: il pannello sta fra la camera e la striscia)
+  Il pannello sta centrato sul lato della cella, lo stesso su cui corre la riga luminosa del perimetro dell'area. Il banco non lo sposta e non
+  corregge la resa: la fa vedere. I lati del perimetro che non sono elencati qui non hanno pannello.
+Tasto "mostra ogni bordo" (Maiusc sinistro): rilasciato.
+Velo: nessuno (board senza velo). Attesa: griglia accesa ovunque.
+
+Come ci si arriva nel gioco: un ventaglio (`SetPreviewReachableCells`, ramo del piano di `RTPlanningPreview::Refresh`) su una mappa che ha
+coperture sul bordo (`URTHexCoverLibrary::AddCover`): l'attore posa un pannello per ogni copertura (`EdgeFeatures`). Il ventaglio qui e'
+un disco di raggio 2 scelto dal banco, non il risultato del calcolo dei costi del gioco: i pannelli stanno su una parte dei suoi lati esterni.
+
+Aree sulla board (celle riportate dall'attore; famiglia, strato e lati dalle istanze che le due famiglie mostrano):
+  - raggiungibili [ERTOverlayMeaning::Movement, #35C759]: dietro le unita'; strato Base; perimetro luminoso: lati accesi su 12/19 celle, l'interno resta vuoto
+      (-2,0) (-2,1) (-2,2) (-1,-1) (-1,0) (-1,1) (-1,2) (0,-2) (0,-1) (0,0) (0,1) (0,2) (1,-2) (1,-1) (1,0) (1,1) (2,-2) (2,-1) (2,0)
+
+Unita' finte (cilindri):
+  - alleata (blu) su (0,0)
+
+Diagnostica del banco (che cosa la board aveva al momento dello scatto):
+  - Cells: materiale /Game/RT/Core/Grid/M_HexCell.M_HexCell, mappa di shader completa, proxy di rendering si', istanze 91
+  - CellBorders: materiale /Game/RT/Core/Grid/M_HexCell.M_HexCell, mappa di shader completa, proxy di rendering si', istanze 91
+  - AreaBorders: materiale /Game/RT/Core/Grid/M_HexAreaBorder.M_HexAreaBorder, mappa di shader completa, proxy di rendering si', istanze 12
+  - AreaBordersFront: materiale /Game/RT/Core/Grid/M_HexAreaBorderFront.M_HexAreaBorderFront, mappa di shader completa, proxy di rendering NO, istanze 0
+  - istanze delle aree dietro le unita': 12
+  - istanze delle aree davanti alle unita': 0
+  - piano delle aree: quello del gioco, com'e'
+  - controllo dei pixel per area (tolleranza 16 per canale, almeno 40 pixel):
+  - top, raggiungibili: 3482 pixel entro 16 dal colore atteso #35C759 nella regione delle sue 12 celle (scarto minimo 0)
+  - obl, raggiungibili: 2082 pixel entro 16 dal colore atteso #35C759 nella regione delle sue 12 celle (scarto minimo 0)
+  - immagini:
+  - top: 35.2% dell'immagine diverso dal fondo
+  - obl: 36.6% dell'immagine diverso dal fondo
+  - risoluzione 1920x1080, cattura a 2x, angolo di campo 40 gradi, aspetto neutro (colore della scena prima del post-processo, sRGB tagliato a uno)
+  - file scritti: L1-muri-sul-perimetro-top.png
+  - file scritti: L1-muri-sul-perimetro-obl.png

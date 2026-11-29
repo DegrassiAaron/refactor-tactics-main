@@ -1,0 +1,75 @@
+Banco di resa delle aree a bordo (RTAreaBorderPlates): manifest di questo lancio.
+Non e' la PIE: niente HUD, niente camera di gioco, luci di prova, unita' finte.
+
+Commit: afef98ea6209b9ebdb14b574772b3a9348c8ef4d
+Albero: pulito
+Ramo: feat/4192-aree-a-bordo
+Data e ora (locali): 2026-11-29 05:28:35
+Riga di comando:  D:\Repositories\refactor-tactics-main\.claude\worktrees\4192-aree-a-bordo\RefactorTactics.uproject -run=RTAreaBorderPlates -Out=D:\Repositories\refactor-tactics-main\.claude\worktrees\4192-aree-a-bordo\.superpowers\sdd\2026-11-27-aree-a-bordo-fetta-1\plates-evidenza-finale -Scenes=A,B,C1,C2,I,J -GameLook -AllowCommandletRendering -unattended -nopause -nosplash -NoSound -abslog=D:\Repositories\refactor-tactics-main\.claude\worktrees\4192-aree-a-bordo\.superpowers\sdd\2026-11-27-aree-a-bordo-fetta-1\logs\task12f-bench-gamelook.log
+Opzioni: aspetto del motore (-GameLook); SuperSample 2; -Controls no; tavole A,B,C1,C2,I,J
+Cartella: D:/Repositories/refactor-tactics-main/.claude/worktrees/4192-aree-a-bordo/.superpowers/sdd/2026-11-27-aree-a-bordo-fetta-1/plates-evidenza-finale
+Piattaforma di shader: PCD3D_SM5 (RHI: NVIDIA GeForce RTX 4070)
+
+Tavole:
+  - A: riuscita
+      - coerenza fra la tavola e la board (celle di ogni area, famiglie, strati, muri): eseguita
+      - struttura delle famiglie (istanze, materiale, mappa di shader completa, proxy di rendering): eseguita
+      - controllo dei pixel per area: NON ESEGUITO (aspetto -GameLook: il tonemapper e il bagliore spostano i colori, e il confronto con la palette non vale)
+      - linee (percorso, mira, tiro interrotto): impostate, compaiono nell'immagine; NON verificate a pixel (le guarda chi guarda)
+      - orientamento dei lati accesi: NON verificato dal banco (il controllo dei pixel dice che un'area si vede, non che i lati accesi siano quelli giusti): lo verifica chi guarda
+  - B: riuscita
+      - coerenza fra la tavola e la board (celle di ogni area, famiglie, strati, muri): eseguita
+      - struttura delle famiglie (istanze, materiale, mappa di shader completa, proxy di rendering): eseguita
+      - controllo dei pixel per area: NON ESEGUITO (aspetto -GameLook: il tonemapper e il bagliore spostano i colori, e il confronto con la palette non vale)
+      - linee (percorso, mira, tiro interrotto): impostate, compaiono nell'immagine; NON verificate a pixel (le guarda chi guarda)
+      - orientamento dei lati accesi: NON verificato dal banco (il controllo dei pixel dice che un'area si vede, non che i lati accesi siano quelli giusti): lo verifica chi guarda
+  - C1: riuscita
+      - coerenza fra la tavola e la board (celle di ogni area, famiglie, strati, muri): eseguita
+      - struttura delle famiglie (istanze, materiale, mappa di shader completa, proxy di rendering): eseguita
+      - controllo dei pixel per area: NON ESEGUITO (aspetto -GameLook: il tonemapper e il bagliore spostano i colori, e il confronto con la palette non vale)
+      - linee (percorso, mira, tiro interrotto): impostate, compaiono nell'immagine; NON verificate a pixel (le guarda chi guarda)
+      - orientamento dei lati accesi: NON verificato dal banco (il controllo dei pixel dice che un'area si vede, non che i lati accesi siano quelli giusti): lo verifica chi guarda
+  - C2: riuscita
+      - coerenza fra la tavola e la board (celle di ogni area, famiglie, strati, muri): eseguita
+      - struttura delle famiglie (istanze, materiale, mappa di shader completa, proxy di rendering): eseguita
+      - controllo dei pixel per area: NON ESEGUITO (aspetto -GameLook: il tonemapper e il bagliore spostano i colori, e il confronto con la palette non vale)
+      - linee (percorso, mira, tiro interrotto): impostate, compaiono nell'immagine; NON verificate a pixel (le guarda chi guarda)
+      - orientamento dei lati accesi: NON verificato dal banco (il controllo dei pixel dice che un'area si vede, non che i lati accesi siano quelli giusti): lo verifica chi guarda
+  - I: riuscita
+      - coerenza fra la tavola e la board (celle di ogni area, famiglie, strati, muri): eseguita
+      - struttura delle famiglie (istanze, materiale, mappa di shader completa, proxy di rendering): eseguita
+      - controllo dei pixel per area: NON ESEGUITO (aspetto -GameLook: il tonemapper e il bagliore spostano i colori, e il confronto con la palette non vale)
+      - linee (percorso, mira, tiro interrotto): impostate, compaiono nell'immagine; NON verificate a pixel (le guarda chi guarda)
+      - orientamento dei lati accesi: NON verificato dal banco (il controllo dei pixel dice che un'area si vede, non che i lati accesi siano quelli giusti): lo verifica chi guarda
+  - J: riuscita
+      - coerenza fra la tavola e la board (celle di ogni area, famiglie, strati, muri): eseguita
+      - struttura delle famiglie (istanze, materiale, mappa di shader completa, proxy di rendering): eseguita
+      - controllo dei pixel per area: NON ESEGUITO (aspetto -GameLook: il tonemapper e il bagliore spostano i colori, e il confronto con la palette non vale)
+      - linee (percorso, mira, tiro interrotto): impostate, compaiono nell'immagine; NON verificate a pixel (le guarda chi guarda)
+      - orientamento dei lati accesi: NON verificato dal banco (il controllo dei pixel dice che un'area si vede, non che i lati accesi siano quelli giusti): lo verifica chi guarda
+
+Che cosa il banco NON prova (vale per ogni tavola, anche quando e' riuscita):
+  - l'orientamento dei lati: il controllo dei pixel conferma che un'area si vede, non che i lati accesi siano quelli giusti. Una maschera
+    ruotata di 60 gradi lascerebbe le tavole verdi: l'orientamento dei lati lo verifica chi guarda.
+  - nell'aspetto -GameLook il controllo dei pixel non gira (riga per riga, qui sopra), e le linee non sono verificate a pixel in nessun aspetto.
+  - la resa nel gioco: HUD, camera di gioco, luci e post-processo del livello, unita' vere, input. Non e' la PIE e non ne sostituisce una voce.
+
+File prodotti:
+  - A-ventaglio-gamelook-top.png
+  - A-ventaglio-gamelook-obl.png
+  - A-ventaglio-gamelook.txt
+  - B-ventaglio-tasto-gamelook-top.png
+  - B-ventaglio-tasto-gamelook-obl.png
+  - B-ventaglio-tasto-gamelook.txt
+  - C1-attacco-origine-dentro-gamelook-top.png
+  - C1-attacco-origine-dentro-gamelook-obl.png
+  - C1-attacco-origine-dentro-gamelook.txt
+  - C2-attacco-origine-sul-bordo-gamelook-top.png
+  - C2-attacco-origine-sul-bordo-gamelook-obl.png
+  - C2-attacco-origine-sul-bordo-gamelook.txt
+  - I-tiro-interrotto-gamelook-top.png
+  - I-tiro-interrotto-gamelook-obl.png
+  - I-tiro-interrotto-gamelook.txt
+  - J-mira-gamelook-top.png
+  - J-mira-gamelook-obl.png
+  - J-mira-gamelook.txt
