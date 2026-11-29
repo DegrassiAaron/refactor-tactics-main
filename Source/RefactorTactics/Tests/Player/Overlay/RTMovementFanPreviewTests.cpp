@@ -9,6 +9,8 @@
 #include "Misc/AutomationTest.h"
 #include "Ability/RTActionData.h"
 #include "Ability/RTMovementProfileLibrary.h"
+#include "Combat/RTCombatLibrary.h"   // UnbalancedDurationTurns: la corsa negata, come la applica `RTUnbalancedProneTests`
+#include "Core/RTGameplayTags.h"
 #include "Map/RTCellId.h"
 #include "Map/RTHexCellData.h"
 #include "Map/RTHexLibrary.h"
@@ -21,6 +23,7 @@
 #include "Player/Overlay/RTPlanningPreview.h"
 #include "Player/RTPlayerController.h"
 #include "Turn/Actions/RTPlanValidationLibrary.h"
+#include "UI/HUD/Hover/RTMoveClickLabel.h" // l'etichetta della cella sotto il cursore, nella corsa negata (#4199 F1)
 #include "Unit/RTUnit.h"
 #include "Tests/Map/Overlay/RTAreaBorderTestSupport.h"
 #include "Tests/Shared/RTAbilityFixtures.h"
@@ -110,6 +113,31 @@ namespace
 			Count += bBand ? 1 : 0;
 		}
 		return Count;
+	}
+
+	/** Gli AP di tutte le voci di movimento del piano composto, e il profilo della prima: l'oracolo di cio' che il click ha pianificato. */
+	int32 FanPreviewPlannedMoveSpend(const ARTUnit* Unit, FName& OutProfileId)
+	{
+		int32 Spend = 0;
+		OutProfileId = NAME_None;
+		for (const FRTPlannedAction& Entry : URTPlanValidationLibrary::MakePlanFor(Unit))
+		{
+			if (Entry.Def.MovementProfileId.IsNone())
+			{
+				continue;
+			}
+			OutProfileId = OutProfileId.IsNone() ? Entry.Def.MovementProfileId : OutProfileId;
+			Spend += FMath::Max(0, Entry.Def.ActionPointCost);
+		}
+		return Spend;
+	}
+
+	/** Il nome con cui l'etichetta apre la sua prima riga, prima dei due punti; vuoto senza righe. */
+	FString FanPreviewLabelName(const RTMoveClickLabel::FRTMoveClickLabelView& View)
+	{
+		FString Name;
+		FString Rest;
+		return View.Lines.Num() > 0 && View.Lines[0].Split(TEXT(":"), &Name, &Rest) ? Name : FString();
 	}
 }
 
@@ -245,6 +273,9 @@ bool FRTWaypointsCountInTheBandTest::RunTest(const FString&)
 		return false;
 	}
 	const FRTCellId Waypoint = FanPreviewRow(B.Unit->Cell, Walk)[Walk];
+	// Il contrasto: il ventaglio prima del waypoint, copiato perche' il click lo rinfresca.
+	B.PC->RefreshPlanningOverlay(B.Unit);
+	const FRTMovementFan Prima = B.Map->GetPreviewMovementFan();
 	B.PC->HandleClickOnCellForTest(Waypoint);
 	if (!TestEqual(TEXT("premessa: il waypoint si posa"), B.Unit->GetPlan().PlannedWaypoints().Num(), 1)
 		|| !TestEqual(TEXT("premessa: e costa il tetto di Move"), B.Unit->GetPlan().PlannedPathCost(), Walk))
@@ -265,6 +296,12 @@ bool FRTWaypointsCountInTheBandTest::RunTest(const FString&)
 		return false;
 	}
 	const FRTCellId Cella = *Vicino;
+	// Il controllo di contrasto: prima del waypoint la stessa cella costa il tetto di Move e sta nel movimento. E' il waypoint, non la
+	// cella, a portarla nella corsa.
+	const TOptional<ERTMoveBand> PrimaDelWaypoint = Prima.BandOf(Cella);
+	TestEqual(TEXT("controllo: prima del waypoint la cella costa il tetto di Move"), Prima.CostOf(Cella), Walk);
+	TestTrue(*FString::Printf(TEXT("controllo: prima del waypoint la cella e' Move, letta %s"), FanPreviewBandName(PrimaDelWaypoint)),
+		PrimaDelWaypoint.IsSet() && PrimaDelWaypoint.GetValue() == ERTMoveBand::Move);
 	FanPreviewCostIs(*this, B.Map, Cella, Walk + 1);
 	FanPreviewBandIs(*this, TEXT("il vicino del waypoint, oltre il tetto di Move"), B.Map, Cella, ERTMoveBand::Run);
 	DestroyApPreviewBench(B);
@@ -482,6 +519,90 @@ bool FRTNoResidualMakesTheWholeFanUnpaidTest::RunTest(const FString&)
 	const FRTMovementFan& Fan = B.Map->GetPreviewMovementFan();
 	TestTrue(TEXT("premessa: il ventaglio ha celle"), Fan.Num() > 0);
 	TestEqual(TEXT("ogni cella del ventaglio e' Unpaid"), Fan.CellsOf(ERTMoveBand::Unpaid).Num(), Fan.Num());
+	DestroyApPreviewBench(B);
+	return true;
+}
+
+/**
+ * **Con la corsa negata non c'e' fascia di corsa, sull'unita' vera** (`Unbalanced`, [D-319]): sbilanciata come la sbilancia
+ * `RTUnbalancedProneTests`, nessuna cella del ventaglio e' `Run`, i tratti in piu' sono movimento (`bChainedIsRun` falso), e la cella
+ * subito oltre il tetto di `Move` sta in un tratto in piu'. L'etichetta la nomina come la cella al tetto di `Move`, col profilo del
+ * movimento e con gli AP che il piano tiene dopo il click vero.
+ *
+ * Se l'anteprima dimenticasse lo stato, l'estensione del ventaglio resterebbe giusta (la legge l'unita'), ma quelle celle sarebbero blu
+ * mentre l'etichetta dice movimento: colore ed etichetta in disaccordo, e niente rosso. Il controllo e' lo stesso banco prima dello stato,
+ * dove quella cella e' `Run`.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTADeniedRunHasNoRunBandTest,
+	"RefactorTactics.ScreenHud.ADeniedRunHasNoRunBand",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTADeniedRunHasNoRunBandTest::RunTest(const FString&)
+{
+	using namespace RTApPreviewBench;
+	FApPreviewBench B = MakeApPreviewBench();
+	if (!TestTrue(TEXT("il banco esiste"), B.IsValid()))
+	{
+		DestroyApPreviewBench(B);
+		return false;
+	}
+	const int32 Walk = FanPreviewCeiling(URTMovementProfileLibrary::ProfileMove, *B.Unit);
+	if (!TestTrue(TEXT("premessa: il tetto di Move e' sotto il primo tratto"), 0 < Walk && Walk < B.Unit->MoveBudgetForLegs(1)))
+	{
+		DestroyApPreviewBench(B);
+		return false;
+	}
+	const TArray<FRTCellId> Row = FanPreviewRow(B.Unit->Cell, Walk + 1);
+	const FRTCellId AlTetto = Row[Walk];
+	const FRTCellId Oltre = Row[Walk + 1];
+
+	// Il controllo: a corsa concessa la cella subito oltre il tetto di Move e' nella corsa, e i tratti in piu' sono corsa.
+	B.PC->RefreshPlanningOverlay(B.Unit);
+	FanPreviewCostIs(*this, B.Map, Oltre, Walk + 1);
+	FanPreviewBandIs(*this, TEXT("controllo: a corsa concessa, oltre il tetto di Move"), B.Map, Oltre, ERTMoveBand::Run);
+	TestTrue(TEXT("controllo: a corsa concessa i tratti in piu' sono corsa"), B.Map->GetPreviewMovementFan().bChainedIsRun);
+
+	B.Unit->ApplyStatus(TAG_Status_Unbalanced, URTCombatLibrary::UnbalancedDurationTurns);
+	if (!TestTrue(TEXT("premessa: l'unita' e' sbilanciata"), B.Unit->HasStatus(TAG_Status_Unbalanced))
+		|| !TestTrue(TEXT("premessa: il residuo paga due tratti"), B.Unit->AffordableMoveLegs() >= 2))
+	{
+		DestroyApPreviewBench(B);
+		return false;
+	}
+	B.PC->RefreshPlanningOverlay(B.Unit);
+	const FRTMovementFan& Fan = B.Map->GetPreviewMovementFan();
+	if (!TestTrue(TEXT("premessa: il ventaglio va oltre il tetto di Move"), Fan.Contains(Oltre)))
+	{
+		DestroyApPreviewBench(B);
+		return false;
+	}
+	TestEqual(TEXT("a corsa negata nessuna cella e' nella fascia di corsa"), Fan.CellsOf(ERTMoveBand::Run).Num(), 0);
+	TestFalse(TEXT("a corsa negata i tratti in piu' sono movimento"), Fan.bChainedIsRun);
+	FanPreviewCostIs(*this, B.Map, Oltre, Walk + 1);
+	FanPreviewBandIs(*this, TEXT("a corsa negata, oltre il tetto di Move"), B.Map, Oltre, ERTMoveBand::Chained);
+
+	// L'etichetta della cella sotto il cursore, come la compone l'HUD: quella al tetto di Move e' il confronto del nome.
+	B.Map->SetHoveredCell(AlTetto, /*bValid=*/ true);
+	const RTMoveClickLabel::FRTMoveClickLabelView DelTetto = RTMoveClickLabel::ForHoveredCell(*B.PC, *B.Map);
+	B.Map->SetHoveredCell(Oltre, /*bValid=*/ true);
+	const RTMoveClickLabel::FRTMoveClickLabelView DiOltre = RTMoveClickLabel::ForHoveredCell(*B.PC, *B.Map);
+	if (!TestEqual(TEXT("premessa: al tetto di Move l'etichetta e' del movimento"), DelTetto.ProfileId, URTMovementProfileLibrary::ProfileMove)
+		|| !TestFalse(TEXT("premessa: e ha un nome"), FanPreviewLabelName(DelTetto).IsEmpty()))
+	{
+		DestroyApPreviewBench(B);
+		return false;
+	}
+	TestEqual(TEXT("oltre il tetto di Move l'etichetta e' del movimento"), DiOltre.ProfileId, URTMovementProfileLibrary::ProfileMove);
+	TestEqual(TEXT("e lo chiama come la cella al tetto"), FanPreviewLabelName(DiOltre), FanPreviewLabelName(DelTetto));
+
+	// Il piano dopo il click vero: il profilo e la spesa che l'etichetta ha detto.
+	B.PC->HandleClickOnCellForTest(Oltre);
+	if (TestEqual(TEXT("premessa: il click posa il waypoint"), B.Unit->GetPlan().PlannedWaypoints().Num(), 1))
+	{
+		FName Profilo;
+		const int32 Spesa = FanPreviewPlannedMoveSpend(B.Unit, Profilo);
+		TestEqual(TEXT("il piano muove col profilo del movimento"), Profilo, URTMovementProfileLibrary::ProfileMove);
+		TestEqual(TEXT("e spende per il movimento gli AP dell'etichetta"), DiOltre.ActionPoints, Spesa);
+	}
 	DestroyApPreviewBench(B);
 	return true;
 }

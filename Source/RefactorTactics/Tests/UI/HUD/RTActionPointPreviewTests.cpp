@@ -50,16 +50,31 @@ namespace
 
 	/** I pip uno a uno: `TestEqual` non confronta due `TArray` di enum. */
 	/**
-	 * Il significato con cui il ventaglio disegna `Cella`: quello della sua fascia (#4199, `RTAreaBorderSlots::MeaningForBand`), che per il
-	 * tratto che il residuo non paga e' `MovementOverBudget` ([D-628] (3)); il colore e' della cella, non dell'insieme. ⏱️ *Fino a #4199 il
-	 * ventaglio aveva due aree, e qui si rispondeva `Movement` per ogni cella pagata.* Una cella fuori dal ventaglio risponde ancora
-	 * `Movement`: chi la legge controlla prima che vi sia.
+	 * Il significato con cui il ventaglio disegna `Cella`, come intero per `TestEqual`: quello della sua fascia (#4199,
+	 * `RTAreaBorderSlots::MeaningForBand`), che per il tratto che il residuo non paga e' `MovementOverBudget` ([D-628] (3)); il colore e'
+	 * della cella, non dell'insieme. ⏱️ *Fino a #4199 il ventaglio aveva due aree, e qui si rispondeva `Movement` per ogni cella pagata.*
+	 * Una cella fuori dal ventaglio risponde `INDEX_NONE`, che non e' il significato di nessuna fascia: un confronto con un significato
+	 * del ventaglio fallisce su una cella che manca, invece di passare.
 	 */
-	ERTOverlayMeaning ApPreviewMeaningOf(const ARTHexMapActor* Map, const FRTCellId& Cella)
+	int32 ApPreviewMeaningOf(const ARTHexMapActor* Map, const FRTCellId& Cella)
 	{
 		const FRTMovementFan& Fan = Map->GetPreviewMovementFan();
 		const TOptional<ERTMoveBand> Fascia = Fan.BandOf(Cella);
-		return Fascia.IsSet() ? RTAreaBorderSlots::MeaningForBand(Fascia.GetValue(), Fan.bChainedIsRun) : ERTOverlayMeaning::Movement;
+		return Fascia.IsSet() ? static_cast<int32>(RTAreaBorderSlots::MeaningForBand(Fascia.GetValue(), Fan.bChainedIsRun)) : INDEX_NONE;
+	}
+
+	/**
+	 * La premessa di un `MovementSilent` atteso (#4199): la cella costa entro il tetto di `Sneak` dell'unita', letto dalla libreria dei
+	 * profili per il suo movimento base. Solo allora la fascia del costo e' la silenziosa; se il profilo cambia percentuale, fallisce qui.
+	 */
+	bool ApPreviewWithinSneak(FAutomationTestBase& Test, const TCHAR* Caso, const ARTHexMapActor* Map, const ARTUnit* Unit,
+		const FRTCellId& Cella)
+	{
+		const int32 Costo = Map->GetPreviewMoveCost(Cella);
+		const int32 Tetto = URTMovementProfileLibrary::FindProfile(URTMovementProfileLibrary::ProfileSneak).ResolveMoveBudget(
+			Unit->GetEffectiveMoveRange());
+		return Test.TestTrue(*FString::Printf(TEXT("premessa (%s): la cella costa %d, entro il tetto di Sneak %d"), Caso, Costo, Tetto),
+			Costo != INDEX_NONE && Costo <= Tetto);
 	}
 
 	/** Le celle del ventaglio in una fascia pagata, cioe' in uno dei significati che non sono `MovementOverBudget` (#4199). */
@@ -292,7 +307,8 @@ bool FRTDockShowsTheGestureCostTest::RunTest(const FString&)
 		TArray<P>({ P::Committed, P::Committed, P::Preview, P::Preview, P::Free, P::Free }));
 	TestEqual(TEXT("2: nessun motivo di rifiuto"), static_cast<int32>(B.PC->HoveredMoveRefusal()), static_cast<int32>(ERTActionInvalidReason::None));
 	// La cella e' a un passo: pagata, nella fascia silenziosa (#4199).
-	TestEqual(TEXT("2: il ventaglio e' pagato, MovementSilent"), static_cast<int32>(ApPreviewMeaningOf(B.Map, Cella)),
+	ApPreviewWithinSneak(*this, TEXT("2"), B.Map, B.Unit, Cella);
+	TestEqual(TEXT("2: il ventaglio e' pagato, MovementSilent"), ApPreviewMeaningOf(B.Map, Cella),
 		static_cast<int32>(ERTOverlayMeaning::MovementSilent));
 
 	Dock->EnsureActionPointPips();
@@ -341,7 +357,7 @@ bool FRTDockShowsTheGestureCostTest::RunTest(const FString&)
 	// L'aggiornamento di ogni fotogramma, non il ricalcolo forzato: la pagabilita' e' un ingresso dell'arbitro.
 	B.PC->UpdatePlanningOverlay(B.Map);
 	TestEqual(TEXT("4: il ventaglio prende MovementOverBudget senza un ricalcolo forzato"),
-		static_cast<int32>(ApPreviewMeaningOf(B.Map, Cella)), static_cast<int32>(ERTOverlayMeaning::MovementOverBudget));
+		ApPreviewMeaningOf(B.Map, Cella), static_cast<int32>(ERTOverlayMeaning::MovementOverBudget));
 	TestTrue(TEXT("4: e le sue celle restano visibili"), B.Map->IsPreviewReachableCell(Cella));
 	TestEqual(TEXT("4: nessuna cella conta in una fascia pagata"), ApPreviewPaidCells(B.Map), 0);
 	TestTrue(TEXT("4: tutte contano come MovementOverBudget"), B.Map->NumPlanningPreviewCells(ERTOverlayMeaning::MovementOverBudget) > 0);
@@ -358,8 +374,9 @@ bool FRTDockShowsTheGestureCostTest::RunTest(const FString&)
 	// Controllo positivo: con un budget che paga, la cella torna in una fascia pagata e il motivo sparisce.
 	B.Unit->SetActionPointBudget(7);
 	B.PC->UpdatePlanningOverlay(B.Map);
+	ApPreviewWithinSneak(*this, TEXT("4, controllo positivo"), B.Map, B.Unit, Cella);
 	TestEqual(TEXT("4: controllo positivo, il ventaglio torna pagato, MovementSilent"),
-		static_cast<int32>(ApPreviewMeaningOf(B.Map, Cella)), static_cast<int32>(ERTOverlayMeaning::MovementSilent));
+		ApPreviewMeaningOf(B.Map, Cella), static_cast<int32>(ERTOverlayMeaning::MovementSilent));
 	TestEqual(TEXT("4: e il motivo sparisce"), static_cast<int32>(B.PC->HoveredMoveRefusal()), static_cast<int32>(ERTActionInvalidReason::None));
 
 	DestroyApPreviewBench(B);
@@ -400,7 +417,7 @@ bool FRTNoMovePreviewWhereTheClickDoesNotMoveTest::RunTest(const FString&)
 	B.PC->RefreshPlanningOverlay(B.Unit);
 	B.Map->SetHoveredCell(Cella, /*bValid=*/ true);
 	const auto Rifiuto = [&B]() { return static_cast<int32>(B.PC->HoveredMoveRefusal()); };
-	const auto Ventaglio = [&B, &Cella]() { return static_cast<int32>(ApPreviewMeaningOf(B.Map, Cella)); };
+	const auto Ventaglio = [&B, &Cella]() { return ApPreviewMeaningOf(B.Map, Cella); };
 	const int32 Nessuno = static_cast<int32>(ERTActionInvalidReason::None);
 	const int32 OverBudget = static_cast<int32>(ERTActionInvalidReason::OverBudget);
 
@@ -423,6 +440,7 @@ bool FRTNoMovePreviewWhereTheClickDoesNotMoveTest::RunTest(const FString&)
 	TestEqual(TEXT("scatto armato: nessun rifiuto all'hover"), Rifiuto(), Nessuno);
 	TestEqual(TEXT("scatto armato: nessuna anteprima"), B.PC->ActionPointsAfterGestureNow(B.Unit), (int32)INDEX_NONE);
 	// Il ventaglio parte dalla meta dello scatto, a un passo dalla cella: pagata, nella fascia silenziosa (#4199).
+	ApPreviewWithinSneak(*this, TEXT("scatto armato"), B.Map, B.Unit, Cella);
 	TestEqual(TEXT("scatto armato: il ventaglio non e' rosso cupo, e' MovementSilent"), Ventaglio(),
 		static_cast<int32>(ERTOverlayMeaning::MovementSilent));
 	B.PC->HandleClickOnCellForTest(Cella);
@@ -438,6 +456,7 @@ bool FRTNoMovePreviewWhereTheClickDoesNotMoveTest::RunTest(const FString&)
 	TestFalse(TEXT("verso dichiarato: il click non posa un waypoint"), B.Unit->WaypointClickIsOpen());
 	TestEqual(TEXT("verso dichiarato: nessun rifiuto all'hover"), Rifiuto(), Nessuno);
 	TestEqual(TEXT("verso dichiarato: nessuna anteprima"), B.PC->ActionPointsAfterGestureNow(B.Unit), (int32)INDEX_NONE);
+	ApPreviewWithinSneak(*this, TEXT("verso dichiarato"), B.Map, B.Unit, Cella);
 	TestEqual(TEXT("verso dichiarato: il ventaglio non e' rosso cupo, e' MovementSilent"), Ventaglio(),
 		static_cast<int32>(ERTOverlayMeaning::MovementSilent));
 	B.Unit->SetActionPointBudget(8); // il budget non c'entra: il verso chiude il movimento anche quando il Move si paga
@@ -553,10 +572,11 @@ bool FRTAWaypointBeyondTheSprintCapOpensALegTest::RunTest(const FString&)
 }
 
 /**
- * E38 CP 38.16, [D-628] (3) e la lettura (f) di [D-625] — **il ventaglio e' verde nei tratti che il residuo paga e rosso cupo nel
- * successivo, e oltre niente; l'hover costa 0 nel tratto pagato e 2 per il tratto che apre.**
+ * E38 CP 38.16, [D-628] (3) e la lettura (f) di [D-625] — **il ventaglio e' pagato nei tratti che il residuo paga e rosso cupo nel
+ * successivo, e oltre niente; l'hover costa 0 nel tratto pagato e 2 per il tratto che apre.** Pagato e' ogni fascia tranne quella che il
+ * residuo non paga (#4199): a budget 4 la cella a 11, pagata, e' blu tratteggiata, non verde.
  *
- * Gadget, tetto 10, tratto 5. A budget 2 il residuo paga un tratto: 10 e' verde, 11 rosso cupo. A budget 0 non paga neppure il primo:
+ * Gadget, tetto 10, tratto 5. A budget 2 il residuo paga un tratto: 10 e' pagata, 11 rosso cupo. A budget 0 non paga neppure il primo:
  * 10 e' rosso cupo e 11 e' fuori dal ventaglio. A budget 4 ne paga due. Con un waypoint a 3 gia' pianificato, una cella a 8 sta nel
  * primo tratto (costo 8) e non costa niente, una a 11 lo supera (costo 11) e costa 2.
  */
@@ -572,7 +592,7 @@ bool FRTFanPaysTheLegsTheResidualCoversTest::RunTest(const FString&)
 		DestroyApPreviewBench(B);
 		return false;
 	}
-	const auto Verde = [&B](const FRTCellId& C) { return B.Map->IsPreviewReachableCell(C) && !B.Map->IsPreviewOverBudgetCell(C); };
+	const auto Pagata = [&B](const FRTCellId& C) { return B.Map->IsPreviewReachableCell(C) && !B.Map->IsPreviewOverBudgetCell(C); };
 	const auto Rossa = [&B](const FRTCellId& C) { return B.Map->IsPreviewOverBudgetCell(C); };
 	const auto Fuori = [&B](const FRTCellId& C) { return !B.Map->IsPreviewReachableCell(C); };
 	const auto Anteprima = [&B](const FRTCellId& C)
@@ -587,7 +607,7 @@ bool FRTFanPaysTheLegsTheResidualCoversTest::RunTest(const FString&)
 	// --- Budget 2: un tratto pagato ---------------------------------------------------------------------------------------
 	B.Unit->SetActionPointBudget(2);
 	B.PC->RefreshPlanningOverlay(B.Unit);
-	TestTrue(TEXT("budget 2: la cella a 10 e' verde"), Verde(Dieci));
+	TestTrue(TEXT("budget 2: la cella a 10 e' pagata"), Pagata(Dieci));
 	TestTrue(TEXT("budget 2: quella a 11 e' rosso cupo"), Rossa(Undici));
 	TestEqual(TEXT("budget 2: il ventaglio sa il costo fino a 11"), B.Map->GetPreviewMoveCost(Undici), 11);
 	TestEqual(TEXT("budget 2: l'hover su una cella del primo tratto costa 2"), Anteprima(FRTCellId(5, 0, 0)), 2);
@@ -607,7 +627,7 @@ bool FRTFanPaysTheLegsTheResidualCoversTest::RunTest(const FString&)
 	// --- Budget 4: due tratti pagati ------------------------------------------------------------------------------------------
 	B.Unit->SetActionPointBudget(4);
 	B.PC->UpdatePlanningOverlay(B.Map);
-	TestTrue(TEXT("budget 4: la cella a 11 e' verde"), Verde(Undici));
+	TestTrue(TEXT("budget 4: la cella a 11 e' pagata"), Pagata(Undici));
 	TestEqual(TEXT("budget 4: e l'hover costa i due tratti"), Anteprima(Undici), 4);
 
 	// --- Un percorso gia' pianificato: 0 nel tratto pagato, 2 per il tratto che apre -------------------------------------------
