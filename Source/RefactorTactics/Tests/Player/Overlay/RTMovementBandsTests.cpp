@@ -1,0 +1,295 @@
+// La fascia di una cella del ventaglio di movimento (`#4199`, fetta 2 di `#4191`): dal costo in Movement Point del
+// percorso alla fascia in cui la cella cade, e il ventaglio che le tiene divise.
+//
+// Il giudizio e' puro: nessun mondo, nessuna unita'. Gli ingressi si costruiscono a mano e i TETTI si leggono dalla
+// libreria dei profili, mai si scrivono qui: se un profilo cambia percentuale, i test seguono il dato e continuano a
+// provare la regola (a ogni tetto, il costo uguale sta dentro e quello piu' uno sta fuori).
+
+#include "Misc/AutomationTest.h"
+#include "Ability/RTMovementProfileLibrary.h"
+#include "Map/Overlay/RTMovementFan.h"
+#include "Player/Overlay/RTMovementBands.h"
+#include "Turn/Resolution/RTHexSim.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+namespace
+{
+	/** L'unita' dei test: un movimento base che da' tetti tutti interi e distinti (Sneak 3, Move 6, primo tratto 12, passo 6). */
+	constexpr int32 MovBandRange = 6;
+
+	const TCHAR* MovBandName(ERTMoveBand Band)
+	{
+		switch (Band)
+		{
+		case ERTMoveBand::Silent:     return TEXT("Silent");
+		case ERTMoveBand::Move:       return TEXT("Move");
+		case ERTMoveBand::Run:        return TEXT("Run");
+		case ERTMoveBand::Chained:    return TEXT("Chained");
+		case ERTMoveBand::ChainedAlt: return TEXT("ChainedAlt");
+		case ERTMoveBand::Unpaid:     return TEXT("Unpaid");
+		default:                      return TEXT("Count");
+		}
+	}
+
+	/** Il tetto di Movement Point di un profilo per quel movimento base: la stessa lettura che fa il gioco. */
+	int32 MovBandCeiling(FName ProfileId, int32 Range)
+	{
+		return URTMovementProfileLibrary::FindProfile(ProfileId).ResolveMoveBudget(Range);
+	}
+
+	/** Il budget di `Legs` tratti senza dichiarazioni ne' riserve: il tetto nudo, piu' un `Move` per ogni tratto in piu'. */
+	int32 MovBandLegsBudget(int32 Legs, int32 Range, bool bRunDenied = false)
+	{
+		return URTMovementProfileLibrary::MoveBudgetForLegs(Legs, Range, NAME_None, NAME_None, bRunDenied);
+	}
+
+	RTMovementBands::FRTMoveBandInputs MovBandInputs(int32 Range, int32 PaidBudget)
+	{
+		RTMovementBands::FRTMoveBandInputs In;
+		In.UnitMoveRange = Range;
+		In.PaidBudget = PaidBudget;
+		return In;
+	}
+
+	/** Asserisce la fascia di un costo e, se sbaglia, dice quale costo e quali due fasce. */
+	bool MovBandIs(FAutomationTestBase& Test, const TCHAR* What, int32 Cost, const RTMovementBands::FRTMoveBandInputs& In,
+		ERTMoveBand Expected)
+	{
+		const ERTMoveBand Got = RTMovementBands::BandForCost(Cost, In);
+		return Test.TestTrue(FString::Printf(TEXT("%s: costo %d, atteso %s, letto %s"), What, Cost, MovBandName(Expected), MovBandName(Got)),
+			Got == Expected);
+	}
+}
+
+// Ogni tetto e' un confine: il costo uguale sta nella fascia che il tetto chiude, quello piu' uno nella successiva.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTMovementBandsCeilingsTest,
+	"RefactorTactics.MovementBands.CostsSplitAtTheProfileCeilings",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTMovementBandsCeilingsTest::RunTest(const FString&)
+{
+	const int32 Sneak = MovBandCeiling(URTMovementProfileLibrary::ProfileSneak, MovBandRange);
+	const int32 Walk = MovBandCeiling(URTMovementProfileLibrary::ProfileMove, MovBandRange);
+	const int32 FirstLeg = MovBandLegsBudget(1, MovBandRange);
+	const int32 TwoLegs = MovBandLegsBudget(2, MovBandRange);
+	const int32 Paid = MovBandLegsBudget(3, MovBandRange);
+
+	// Senza tetti distinti e crescenti i confini sotto non separerebbero niente, e il test passerebbe a vuoto.
+	if (!TestTrue(TEXT("i tetti sono positivi e crescenti: Sneak < Move < primo tratto < due tratti < tre tratti"),
+		0 < Sneak && Sneak < Walk && Walk < FirstLeg && FirstLeg < TwoLegs && TwoLegs < Paid))
+	{
+		return false;
+	}
+
+	const RTMovementBands::FRTMoveBandInputs In = MovBandInputs(MovBandRange, Paid);
+	MovBandIs(*this, TEXT("tetto di Sneak"), Sneak, In, ERTMoveBand::Silent);
+	MovBandIs(*this, TEXT("oltre il tetto di Sneak"), Sneak + 1, In, ERTMoveBand::Move);
+	MovBandIs(*this, TEXT("tetto di Move"), Walk, In, ERTMoveBand::Move);
+	MovBandIs(*this, TEXT("oltre il tetto di Move"), Walk + 1, In, ERTMoveBand::Run);
+	MovBandIs(*this, TEXT("tetto del primo tratto"), FirstLeg, In, ERTMoveBand::Run);
+	MovBandIs(*this, TEXT("oltre il primo tratto"), FirstLeg + 1, In, ERTMoveBand::Chained);
+	MovBandIs(*this, TEXT("budget di due tratti"), TwoLegs, In, ERTMoveBand::Chained);
+	MovBandIs(*this, TEXT("oltre due tratti"), TwoLegs + 1, In, ERTMoveBand::ChainedAlt);
+	MovBandIs(*this, TEXT("budget pagato"), Paid, In, ERTMoveBand::ChainedAlt);
+	MovBandIs(*this, TEXT("oltre il budget pagato"), Paid + 1, In, ERTMoveBand::Unpaid);
+	return true;
+}
+
+// Con lo Sneak dichiarato il tetto vale sull'intero movimento, e tutto cio' che si paga e' silenzioso.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTMovementBandsDeclaredSneakTest,
+	"RefactorTactics.MovementBands.DeclaredSneakIsAllSilent",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTMovementBandsDeclaredSneakTest::RunTest(const FString&)
+{
+	const int32 Sneak = MovBandCeiling(URTMovementProfileLibrary::ProfileSneak, MovBandRange);
+	if (!TestTrue(TEXT("lo Sneak ha un tetto positivo"), Sneak > 0))
+	{
+		return false;
+	}
+
+	RTMovementBands::FRTMoveBandInputs In = MovBandInputs(MovBandRange, Sneak);
+	In.DeclaredProfileId = URTMovementProfileLibrary::ProfileSneak;
+	for (int32 Cost = 0; Cost <= Sneak; ++Cost)
+	{
+		MovBandIs(*this, TEXT("Sneak dichiarato"), Cost, In, ERTMoveBand::Silent);
+	}
+	MovBandIs(*this, TEXT("Sneak dichiarato, oltre il tetto"), Sneak + 1, In, ERTMoveBand::Unpaid);
+	return true;
+}
+
+// Il ripiegamento imposto dall'Overwatch e' un movimento ordinario piu' corto: tutto verde, anche dove il costo starebbe
+// nel tetto di Sneak. E vince su uno Sneak dichiarato: la riserva non e' una scelta.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTMovementBandsReservedWithdrawTest,
+	"RefactorTactics.MovementBands.ReservedWithdrawIsAllMove",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTMovementBandsReservedWithdrawTest::RunTest(const FString&)
+{
+	const int32 Withdraw = MovBandCeiling(URTMovementProfileLibrary::ProfileWithdraw, MovBandRange);
+	const int32 Sneak = MovBandCeiling(URTMovementProfileLibrary::ProfileSneak, MovBandRange);
+	// Il caso interessante e' quello in cui il costo cadrebbe in `Silent` se la riserva non ci fosse.
+	if (!TestTrue(TEXT("il tetto del ripiegamento e' positivo e sta dentro quello di Sneak"), Withdraw > 0 && Withdraw <= Sneak))
+	{
+		return false;
+	}
+
+	RTMovementBands::FRTMoveBandInputs In = MovBandInputs(MovBandRange, Withdraw);
+	In.ReservedProfileId = URTMovementProfileLibrary::ProfileWithdraw;
+	for (int32 Cost = 0; Cost <= Withdraw; ++Cost)
+	{
+		MovBandIs(*this, TEXT("Withdraw riservato"), Cost, In, ERTMoveBand::Move);
+	}
+	MovBandIs(*this, TEXT("Withdraw riservato, oltre il tetto"), Withdraw + 1, In, ERTMoveBand::Unpaid);
+
+	In.DeclaredProfileId = URTMovementProfileLibrary::ProfileSneak;
+	MovBandIs(*this, TEXT("Withdraw riservato e Sneak dichiarato: vince la riserva"), 0, In, ERTMoveBand::Move);
+	return true;
+}
+
+// Chi ha perso l'equilibrio non corre: il tetto nudo scende a quello di Move, la fascia di corsa non esiste e subito
+// oltre il tetto di Move comincia il primo tratto in piu'.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTMovementBandsRunDeniedTest,
+	"RefactorTactics.MovementBands.RunDeniedHasNoRunBand",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTMovementBandsRunDeniedTest::RunTest(const FString&)
+{
+	const int32 Walk = MovBandCeiling(URTMovementProfileLibrary::ProfileMove, MovBandRange);
+	const int32 Paid = MovBandLegsBudget(3, MovBandRange, /*bRunDenied=*/ true);
+	if (!TestTrue(TEXT("tre tratti a corsa negata pagano piu' di un Move"), Walk > 0 && Paid > Walk))
+	{
+		return false;
+	}
+
+	RTMovementBands::FRTMoveBandInputs In = MovBandInputs(MovBandRange, Paid);
+	In.bRunDenied = true;
+	bool bAnyRun = false;
+	for (int32 Cost = 0; Cost <= Paid; ++Cost)
+	{
+		bAnyRun |= RTMovementBands::BandForCost(Cost, In) == ERTMoveBand::Run;
+	}
+	TestFalse(TEXT("a corsa negata nessun costo dal 0 al budget cade nella fascia di corsa"), bAnyRun);
+
+	MovBandIs(*this, TEXT("tetto di Move"), Walk, In, ERTMoveBand::Move);
+	MovBandIs(*this, TEXT("oltre il tetto di Move"), Walk + 1, In, ERTMoveBand::Chained);
+	MovBandIs(*this, TEXT("oltre il secondo tratto"), 2 * Walk + 1, In, ERTMoveBand::ChainedAlt);
+	return true;
+}
+
+// Senza un budget pagato nessuna cella e' pagata, qualunque cosa dica il profilo: il primo controllo vale prima degli altri.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTMovementBandsNothingPaidTest,
+	"RefactorTactics.MovementBands.NothingPaidIsAllUnpaid",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTMovementBandsNothingPaidTest::RunTest(const FString&)
+{
+	RTMovementBands::FRTMoveBandInputs Plain = MovBandInputs(MovBandRange, INDEX_NONE);
+	RTMovementBands::FRTMoveBandInputs Sneaking = Plain;
+	Sneaking.DeclaredProfileId = URTMovementProfileLibrary::ProfileSneak;
+	RTMovementBands::FRTMoveBandInputs Withdrawing = Plain;
+	Withdrawing.ReservedProfileId = URTMovementProfileLibrary::ProfileWithdraw;
+
+	const int32 Beyond = MovBandLegsBudget(3, MovBandRange) + 1;
+	for (int32 Cost = 0; Cost <= Beyond; ++Cost)
+	{
+		MovBandIs(*this, TEXT("niente pagato"), Cost, Plain, ERTMoveBand::Unpaid);
+		MovBandIs(*this, TEXT("niente pagato, Sneak dichiarato"), Cost, Sneaking, ERTMoveBand::Unpaid);
+		MovBandIs(*this, TEXT("niente pagato, Withdraw riservato"), Cost, Withdrawing, ERTMoveBand::Unpaid);
+	}
+	return true;
+}
+
+// Un movimento base di 1 tronca il tetto di Sneak a 0: la fascia silenziosa non esiste, e il costo 0 cade nella piu'
+// interna che c'e', non in una fascia di tetto zero.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTMovementBandsTinyRangeTest,
+	"RefactorTactics.MovementBands.TinyRangeHasNoSilentBand",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTMovementBandsTinyRangeTest::RunTest(const FString&)
+{
+	constexpr int32 TinyRange = 1;
+	const int32 Sneak = MovBandCeiling(URTMovementProfileLibrary::ProfileSneak, TinyRange);
+	const int32 Walk = MovBandCeiling(URTMovementProfileLibrary::ProfileMove, TinyRange);
+	const int32 Paid = MovBandLegsBudget(3, TinyRange);
+	if (!TestTrue(TEXT("con movimento base 1 il tetto di Sneak tronca a 0 e quello di Move no"), Sneak == 0 && Walk > 0))
+	{
+		return false;
+	}
+
+	const RTMovementBands::FRTMoveBandInputs In = MovBandInputs(TinyRange, Paid);
+	bool bAnySilent = false;
+	for (int32 Cost = 0; Cost <= Paid; ++Cost)
+	{
+		bAnySilent |= RTMovementBands::BandForCost(Cost, In) == ERTMoveBand::Silent;
+	}
+	TestFalse(TEXT("nessun costo cade nella fascia silenziosa"), bAnySilent);
+
+	MovBandIs(*this, TEXT("costo 0"), 0, In, ERTMoveBand::Move);
+	MovBandIs(*this, TEXT("tetto di Move"), Walk, In, ERTMoveBand::Move);
+	MovBandIs(*this, TEXT("oltre il tetto di Move"), Walk + 1, In, ERTMoveBand::Run);
+	return true;
+}
+
+// Il ventaglio costruito: ogni cella nella sua fascia, il costo e' quello del percorso piu' il costo fino al waypoint, le
+// celle pagate tengono l'ordine d'ingresso, e la cella non pagata non e' fra le pagate.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTMovementBandsFanTest,
+	"RefactorTactics.MovementBands.FanKeepsOrderAndCosts",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTMovementBandsFanTest::RunTest(const FString&)
+{
+	constexpr int32 WaypointCost = 2;
+	const int32 Paid = MovBandLegsBudget(3, MovBandRange);
+
+	// Una cella per fascia, al costo totale che cade proprio sul confine; `Cost` e' quello del percorso dal waypoint.
+	struct FSample { ERTMoveBand Band; FRTCellId Cell; int32 Total; };
+	const FSample Silent    { ERTMoveBand::Silent,     FRTCellId(0, 0, 0), MovBandCeiling(URTMovementProfileLibrary::ProfileSneak, MovBandRange) };
+	const FSample Move      { ERTMoveBand::Move,       FRTCellId(1, 0, 0), MovBandCeiling(URTMovementProfileLibrary::ProfileMove, MovBandRange) };
+	const FSample Run       { ERTMoveBand::Run,        FRTCellId(2, 0, 0), MovBandLegsBudget(1, MovBandRange) };
+	const FSample Chained   { ERTMoveBand::Chained,    FRTCellId(3, 0, 0), MovBandLegsBudget(2, MovBandRange) };
+	const FSample ChainedAlt{ ERTMoveBand::ChainedAlt, FRTCellId(4, 0, 0), Paid };
+	const FSample Unpaid    { ERTMoveBand::Unpaid,     FRTCellId(5, 0, 0), Paid + 1 };
+
+	// Ordine d'ingresso volutamente diverso da quello delle fasce: e' lui che `PaidCells` deve conservare.
+	const FSample Entry[] = { Run, Silent, Unpaid, ChainedAlt, Move, Chained };
+	TArray<FRTHexReachableCell> Cells;
+	for (const FSample& Sample : Entry)
+	{
+		Cells.Add(FRTHexReachableCell(Sample.Cell, Sample.Total - WaypointCost));
+	}
+
+	const RTMovementBands::FRTMoveBandInputs In = MovBandInputs(MovBandRange, Paid);
+	const FRTMovementFan Fan = RTMovementBands::BuildFan(Cells, WaypointCost, In);
+
+	TestEqual(TEXT("il ventaglio contiene tutte le celle"), Fan.Num(), 6);
+	for (const FSample& Sample : Entry)
+	{
+		const FString Name = MovBandName(Sample.Band);
+		const TArray<FRTCellId>& InBand = Fan.CellsOf(Sample.Band);
+		TestTrue(*FString::Printf(TEXT("%s: la fascia ha la sua cella e nessun'altra"), *Name), InBand.Num() == 1 && InBand[0] == Sample.Cell);
+		TestTrue(*FString::Printf(TEXT("%s: il ventaglio contiene la cella"), *Name), Fan.Contains(Sample.Cell));
+		const TOptional<ERTMoveBand> Found = Fan.BandOf(Sample.Cell);
+		TestTrue(*FString::Printf(TEXT("%s: BandOf ritrova la fascia"), *Name), Found.IsSet() && Found.GetValue() == Sample.Band);
+		TestEqual(*FString::Printf(TEXT("%s: il costo e' quello del percorso piu' il waypoint"), *Name), Fan.CostOf(Sample.Cell), Sample.Total);
+	}
+
+	// Le pagate: ogni fascia tranne `Unpaid`, nell'ordine in cui le celle sono entrate.
+	const TArray<FRTCellId> ExpectedPaid = { Run.Cell, Silent.Cell, ChainedAlt.Cell, Move.Cell, Chained.Cell };
+	TestTrue(TEXT("PaidCells tiene l'ordine d'ingresso"), Fan.PaidCells() == ExpectedPaid);
+	TestFalse(TEXT("la cella non pagata non e' fra le pagate"), Fan.PaidCells().Contains(Unpaid.Cell));
+
+	// Una cella che il ventaglio non ha non ha ne' fascia ne' costo.
+	const FRTCellId Outside(9, 9, 0);
+	TestFalse(TEXT("una cella fuori dal ventaglio non e' contenuta"), Fan.Contains(Outside));
+	TestFalse(TEXT("ne' ha una fascia"), Fan.BandOf(Outside).IsSet());
+	TestEqual(TEXT("ne' un costo"), Fan.CostOf(Outside), static_cast<int32>(INDEX_NONE));
+
+	// Un costo non dichiarato resta `INDEX_NONE`, non diventa 0.
+	FRTMovementFan Manual;
+	Manual.Add(ERTMoveBand::Move, FRTCellId(7, 0, 0));
+	TestEqual(TEXT("Add senza costo lascia INDEX_NONE"), Manual.CostOf(FRTCellId(7, 0, 0)), static_cast<int32>(INDEX_NONE));
+
+	// Con la corsa negata i tratti in piu' non sono corsa.
+	TestTrue(TEXT("a corsa concessa i tratti in piu' sono corsa"), Fan.bChainedIsRun);
+	RTMovementBands::FRTMoveBandInputs Denied = In;
+	Denied.bRunDenied = true;
+	TestFalse(TEXT("a corsa negata i tratti in piu' sono movimento"), RTMovementBands::BuildFan(Cells, WaypointCost, Denied).bChainedIsRun);
+	return true;
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS
