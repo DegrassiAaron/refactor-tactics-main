@@ -49,7 +49,7 @@ Azioni universali:
 
 L'Overwatch non è più fra queste: è una reazione del kit dell'eroe, e chi non l'ha nel kit non può fare overwatch ([D-633](docs/decisions/RT_PDR_00_Decision_Log.md) (6)). ⏳ Non implementato: in codice `Action.Overwatch` è ancora universale ([#4195](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4195)).
 
-Nemmeno il `Brace` è più fra queste: delle due difese universali resta la sola `Guard`, e il Reaction Profile dell'eroe scatta da lei ([D-636](docs/decisions/RT_PDR_00_Decision_Log.md)). ⏳ Non implementato, e fermo su domande aperte all'autore: in codice `Action.Brace` è ancora universale ed è lei ad armare il profilo ([#4197](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4197)).
+Nemmeno il `Brace` resta fra queste: delle due difese universali l'autore ha tenuto la sola `Guard`, e il Reaction Profile dell'eroe scatta da lei ([D-636](docs/decisions/RT_PDR_00_Decision_Log.md)). ⏳ Non implementato, e fermo su domande aperte all'autore: in codice `Action.Brace` è ancora universale ed è lei ad armare il profilo ([#4197](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4197)).
 
 `Interact` resta universale, ma il comando esce dalla barra fissa: si dà col click sull'oggetto e con un tasto che compare solo accanto a qualcosa da azionare ([D-636](docs/decisions/RT_PDR_00_Decision_Log.md)). ⏳ Non implementato: in codice il tasto `X` è sempre nella barra ([#4196](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4196)).
 
