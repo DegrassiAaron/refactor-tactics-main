@@ -1,0 +1,202 @@
+// #3512, fetta 3 di #4191 -- **quali riquadri accanto alla cella, e dove** (`RTHoverBox::Layout`). Lo sguardo e l'etichetta del click
+// dividono un riquadro solo all'ancora dello sguardo se lo sguardo ha righe, la sua ancora e' davanti alla camera e riguarda la cella sotto
+// il cursore; altrimenti ognuno ha il suo, e un'ancora dietro la camera non disegna niente li'.
+//
+// Sono le decisioni che `ARTHUD::DrawHUD` prendeva in linea: qui si provano senza mondo. Il disegno (`RTHoverBox::Draw`) vuole il Canvas
+// di un HUD in un viewport, e non si prova senza finestra. Le righe di un riquadro le compone `RTHudTextBox::Compose`, provata in
+// `RTHudTextBoxTests.cpp`: qui si guarda quale riquadro le riceve.
+
+#include "Misc/AutomationTest.h"
+#include "Map/RTCellId.h"
+#include "UI/HUD/Hover/RTHoverBox.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+namespace
+{
+	/** Le righe in una stringa sola, per confrontarle e per i messaggi dei test. */
+	FString HoverBoxLinesText(const TArray<FRTHudBoxLine>& Lines)
+	{
+		TArray<FString> Texts;
+		for (const FRTHudBoxLine& Line : Lines)
+		{
+			Texts.Add(Line.Text);
+		}
+		return Texts.Num() > 0 ? FString::Join(Texts, TEXT(" | ")) : FString(TEXT("(nessuna riga)"));
+	}
+
+	/** Le righe attese, unite come `HoverBoxLinesText`. */
+	FString HoverBoxExpectedText(const TArray<FString>& A, const TArray<FString>& B = TArray<FString>())
+	{
+		TArray<FString> Texts = A;
+		Texts.Append(B);
+		return Texts.Num() > 0 ? FString::Join(Texts, TEXT(" | ")) : FString(TEXT("(nessuna riga)"));
+	}
+
+	/** Un colore che non e' il bianco: se il riquadro del click lo perdesse, la sua prima riga uscirebbe bianca e il test lo vedrebbe. */
+	const FLinearColor HoverBoxBandColor(0.2f, 0.6f, 1.f, 1.f);
+
+	/** La riga piu' lunga: con questa larghezza nessuna riga data si spezza, e il test prova quali riquadri, non l'andata a capo. */
+	int32 HoverBoxWidest(const TArray<FString>& A, const TArray<FString>& B)
+	{
+		int32 Widest = 0;
+		for (const TArray<FString>* Lines : { &A, &B })
+		{
+			for (const FString& Line : *Lines)
+			{
+				Widest = FMath::Max(Widest, Line.Len());
+			}
+		}
+		return Widest;
+	}
+
+	const FRTCellId HoverBoxCursor(2, 0, 0);
+	const FRTCellId HoverBoxOther(3, 0, 0);
+	const TArray<FString> HoverBoxClick = { TEXT("Corsa: 2 AP"), TEXT("nessuna reazione") };
+	const TArray<FString> HoverBoxGlance = { TEXT("Cella vuota"), TEXT("Copertura: nessuna") };
+}
+
+/**
+ * **Il click da solo sta sulla cella sotto il cursore**: con le righe del click e nessuna riga di sguardo il riquadro e' uno, non
+ * all'ancora dello sguardo, con le righe del click e la prima nel colore dato. Lo sguardo e' "valido" e sulla stessa cella: senza righe
+ * non si prende il click, che altrimenti finirebbe in un riquadro all'ancora di uno sguardo che non dice niente.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHoverBoxTheClickLinesAloneSitOnTheHoveredCellTest,
+	"RefactorTactics.HoverBox.TheClickLinesAloneSitOnTheHoveredCell",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTHoverBoxTheClickLinesAloneSitOnTheHoveredCellTest::RunTest(const FString&)
+{
+	const TArray<FRTHoverBoxItem> Riquadri = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, TArray<FString>(),
+		/*bGlanceAnchorVisible=*/ true, HoverBoxCursor, /*bHoveredAnchorVisible=*/ true, HoverBoxCursor,
+		HoverBoxWidest(HoverBoxClick, TArray<FString>()));
+	if (!TestEqual(TEXT("un riquadro"), Riquadri.Num(), 1))
+	{
+		return false;
+	}
+	TestFalse(TEXT("sulla cella sotto il cursore, non all'ancora dello sguardo"), Riquadri[0].bAtGlanceAnchor);
+	TestEqual(TEXT("le righe del click"), HoverBoxLinesText(Riquadri[0].Lines), HoverBoxExpectedText(HoverBoxClick));
+	TestEqual(TEXT("la prima nel colore dato"), Riquadri[0].Lines[0].Color, HoverBoxBandColor);
+	return true;
+}
+
+/**
+ * **Lo sguardo sulla stessa cella divide il riquadro**: un riquadro solo, all'ancora dello sguardo, con le righe del click in testa e poi
+ * quelle dello sguardo. La prima del click ha il colore dato, le altre sono bianche.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHoverBoxTheGlanceOnTheSameCellSharesOneBoxTest,
+	"RefactorTactics.HoverBox.TheGlanceOnTheSameCellSharesOneBox",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTHoverBoxTheGlanceOnTheSameCellSharesOneBoxTest::RunTest(const FString&)
+{
+	const TArray<FRTHoverBoxItem> Riquadri = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxGlance,
+		/*bGlanceAnchorVisible=*/ true, HoverBoxCursor, /*bHoveredAnchorVisible=*/ true, HoverBoxCursor,
+		HoverBoxWidest(HoverBoxClick, HoverBoxGlance));
+	if (!TestEqual(TEXT("un riquadro solo"), Riquadri.Num(), 1))
+	{
+		return false;
+	}
+	TestTrue(TEXT("all'ancora dello sguardo"), Riquadri[0].bAtGlanceAnchor);
+	TestEqual(TEXT("le righe del click in testa, poi quelle dello sguardo"), HoverBoxLinesText(Riquadri[0].Lines),
+		HoverBoxExpectedText(HoverBoxClick, HoverBoxGlance));
+	TestEqual(TEXT("la prima nel colore dato"), Riquadri[0].Lines[0].Color, HoverBoxBandColor);
+	for (int32 i = 1; i < Riquadri[0].Lines.Num(); ++i)
+	{
+		TestEqual(*FString::Printf(TEXT("la riga %d e' bianca: %s"), i, *Riquadri[0].Lines[i].Text), Riquadri[0].Lines[i].Color,
+			FLinearColor::White);
+	}
+	return true;
+}
+
+/**
+ * **Lo sguardo su un'altra cella ha il suo riquadro**: due riquadri, lo sguardo alla sua ancora con le sole sue righe, il click sulla
+ * cella sotto il cursore con le sue. Lo sguardo viene prima: e' l'ordine in cui `DrawHUD` li disegnava, e decide chi copre chi.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHoverBoxTheGlanceOnAnotherCellGetsItsOwnBoxTest,
+	"RefactorTactics.HoverBox.TheGlanceOnAnotherCellGetsItsOwnBox",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTHoverBoxTheGlanceOnAnotherCellGetsItsOwnBoxTest::RunTest(const FString&)
+{
+	const TArray<FRTHoverBoxItem> Riquadri = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxGlance,
+		/*bGlanceAnchorVisible=*/ true, HoverBoxOther, /*bHoveredAnchorVisible=*/ true, HoverBoxCursor,
+		HoverBoxWidest(HoverBoxClick, HoverBoxGlance));
+	if (!TestEqual(TEXT("due riquadri"), Riquadri.Num(), 2))
+	{
+		return false;
+	}
+	TestTrue(TEXT("il primo all'ancora dello sguardo"), Riquadri[0].bAtGlanceAnchor);
+	TestEqual(TEXT("con le sole righe dello sguardo"), HoverBoxLinesText(Riquadri[0].Lines), HoverBoxExpectedText(HoverBoxGlance));
+	for (const FRTHudBoxLine& Riga : Riquadri[0].Lines)
+	{
+		TestEqual(*FString::Printf(TEXT("la riga dello sguardo e' bianca: %s"), *Riga.Text), Riga.Color, FLinearColor::White);
+	}
+	TestFalse(TEXT("il secondo sulla cella sotto il cursore"), Riquadri[1].bAtGlanceAnchor);
+	TestEqual(TEXT("con le righe del click"), HoverBoxLinesText(Riquadri[1].Lines), HoverBoxExpectedText(HoverBoxClick));
+	TestEqual(TEXT("la prima nel colore dato"), Riquadri[1].Lines[0].Color, HoverBoxBandColor);
+	return true;
+}
+
+/**
+ * **Un'ancora dietro la camera non disegna niente li'**: e' il `Z > 0` della proiezione, che `DrawHUD` controllava in linea.
+ *
+ * - l'ancora dello sguardo non e' visibile, sulla stessa cella: nessun riquadro all'ancora dello sguardo, e il click ha il suo sulla cella
+ *   sotto il cursore, che e' visibile. Lo sguardo dietro la camera non si prende il click;
+ * - la cella sotto il cursore non e' visibile, lo sguardo e' su un'altra cella: nessun riquadro del click, e lo sguardo resta;
+ * - nessuna delle due e' visibile: niente;
+ * - la cella sotto il cursore non e' visibile ma lo sguardo e' sulla stessa cella e la sua ancora si': il riquadro e' quello diviso,
+ *   all'ancora dello sguardo, perche' e' la sola ancora che quel riquadro legge. Cosi' faceva `DrawHUD`.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHoverBoxAnAnchorBehindTheCameraDrawsNothingThereTest,
+	"RefactorTactics.HoverBox.AnAnchorBehindTheCameraDrawsNothingThere",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTHoverBoxAnAnchorBehindTheCameraDrawsNothingThereTest::RunTest(const FString&)
+{
+	const int32 Larghezza = HoverBoxWidest(HoverBoxClick, HoverBoxGlance);
+
+	const TArray<FRTHoverBoxItem> SguardoDietro = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxGlance,
+		/*bGlanceAnchorVisible=*/ false, HoverBoxCursor, /*bHoveredAnchorVisible=*/ true, HoverBoxCursor, Larghezza);
+	if (TestEqual(TEXT("sguardo dietro la camera: un riquadro"), SguardoDietro.Num(), 1))
+	{
+		TestFalse(TEXT("sguardo dietro la camera: non all'ancora dello sguardo"), SguardoDietro[0].bAtGlanceAnchor);
+		TestEqual(TEXT("sguardo dietro la camera: le sole righe del click"), HoverBoxLinesText(SguardoDietro[0].Lines),
+			HoverBoxExpectedText(HoverBoxClick));
+	}
+
+	const TArray<FRTHoverBoxItem> CellaDietro = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxGlance,
+		/*bGlanceAnchorVisible=*/ true, HoverBoxOther, /*bHoveredAnchorVisible=*/ false, HoverBoxCursor, Larghezza);
+	if (TestEqual(TEXT("cella sotto il cursore dietro la camera: un riquadro"), CellaDietro.Num(), 1))
+	{
+		TestTrue(TEXT("cella sotto il cursore dietro la camera: lo sguardo"), CellaDietro[0].bAtGlanceAnchor);
+		TestEqual(TEXT("cella sotto il cursore dietro la camera: le sole righe dello sguardo"), HoverBoxLinesText(CellaDietro[0].Lines),
+			HoverBoxExpectedText(HoverBoxGlance));
+	}
+
+	const TArray<FRTHoverBoxItem> TutteDietro = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxGlance,
+		/*bGlanceAnchorVisible=*/ false, HoverBoxOther, /*bHoveredAnchorVisible=*/ false, HoverBoxCursor, Larghezza);
+	TestEqual(TEXT("entrambe dietro la camera: nessun riquadro"), TutteDietro.Num(), 0);
+
+	const TArray<FRTHoverBoxItem> DivisoConCellaDietro = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxGlance,
+		/*bGlanceAnchorVisible=*/ true, HoverBoxCursor, /*bHoveredAnchorVisible=*/ false, HoverBoxCursor, Larghezza);
+	if (TestEqual(TEXT("stessa cella, solo l'ancora dello sguardo visibile: un riquadro"), DivisoConCellaDietro.Num(), 1))
+	{
+		TestTrue(TEXT("stessa cella, solo l'ancora dello sguardo visibile: all'ancora dello sguardo"),
+			DivisoConCellaDietro[0].bAtGlanceAnchor);
+		TestEqual(TEXT("stessa cella, solo l'ancora dello sguardo visibile: il riquadro diviso"),
+			HoverBoxLinesText(DivisoConCellaDietro[0].Lines), HoverBoxExpectedText(HoverBoxClick, HoverBoxGlance));
+	}
+	return true;
+}
+
+/** **Niente da dire, niente riquadri**: due liste vuote non danno riquadri, ne' sulla stessa cella ne' su due celle diverse. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHoverBoxNothingToSayDrawsNothingTest,
+	"RefactorTactics.HoverBox.NothingToSayDrawsNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTHoverBoxNothingToSayDrawsNothingTest::RunTest(const FString&)
+{
+	TestEqual(TEXT("stessa cella: nessun riquadro"), RTHoverBox::Layout(TArray<FString>(), HoverBoxBandColor, TArray<FString>(),
+		true, HoverBoxCursor, true, HoverBoxCursor, 0).Num(), 0);
+	TestEqual(TEXT("due celle: nessun riquadro"), RTHoverBox::Layout(TArray<FString>(), HoverBoxBandColor, TArray<FString>(),
+		true, HoverBoxOther, true, HoverBoxCursor, 0).Num(), 0);
+	return true;
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS
