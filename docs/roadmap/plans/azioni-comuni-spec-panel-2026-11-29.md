@@ -29,7 +29,9 @@ L'autore ha chiesto il panel con una parola, «chiudiamo», e l'elenco dei punti
 
 ## 3. Il panel, punto per punto
 
-È il testo che l'autore ha letto prima delle domande.
+È il testo che l'autore ha letto prima delle domande, ricopiato dal contesto della sessione: quando il referto è stato scritto la trascrizione su disco non lo portava ancora.
+
+⚠️ Al punto 3 il testo dice che le skill dei kit sono già in inglese. È vero nel catalogo dell'autore, non nel gioco di oggi: in codice i nomi mostrati delle abilità dei kit sono italiani (`HeroActionDisplayName`). La correzione è in `D-639` (9c).
 
 **1 · Profilo di reazione.** *Fowler*: una sede sola. `D-636` dice «scatta dalla Guardia **invece che** dall'Irrigidimento»; due sedi vogliono dire due strade verso la stessa risposta. *Nygard*: un Hold Ground senza finestra ha un esito fisso e non ferma mai la risoluzione. *Adzic*: oggi l'unica risposta che funziona è lo scarto di Muiren, che esce (`D-586`). → **Solo la Guardia arma il profilo; Hold Ground ha esito fisso.**
 
