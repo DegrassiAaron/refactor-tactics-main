@@ -1958,7 +1958,7 @@ Questa classificazione è fondamentale per evitare sovraccarico.
 
 # 32. Style Guide — palette
 
-> ➕ **2026-11-29, [D-640](../../decisions/RT_PDR_00_Decision_Log.md)**: i colori delle fasi diventano quelli delle cornici delle icone dell'autore e sostituiscono quelli di D-233. ⏳ Non in codice e non in questa sezione: le tabelle qui sotto restano la fonte dei controlli sui colori finché la fetta dello stile dell'epic [#4206](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4206) non le riscrive insieme a `URTUIPalette` e al generatore dei glifi.
+> ➕ **2026-11-29, [D-640](../../decisions/RT_PDR_00_Decision_Log.md)**: i colori delle fasi diventano quelli delle cornici delle icone dell'autore e sostituiscono quelli di D-233. ⏳ Non in codice e non in questa sezione: le tabelle qui sotto restano la fonte dei controlli sui colori finché la fetta dello stile dell'epic [#4206](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4206) non le riscrive insieme a `URTUIPalette` e al generatore dei glifi. Se valgono anche nell'overlay di mappa, dove [D-234](../../decisions/RT_PDR_00_Decision_Log.md) tiene i colori di squadra, è aperto.
 
 Colori estratti dalla style guide PNG:
 
@@ -2054,7 +2054,7 @@ Ogni token di questa sezione ha un valore in `ERTUIToken`, e il suo colore si le
 
 # 33. Style Guide — tipografia
 
-> ➕ **2026-11-29, [D-640](../../decisions/RT_PDR_00_Decision_Log.md)**: per la barra delle azioni nuova l'autore ha scelto Kanit e Rubik. ⏳ Non in codice: finché la fetta dello stile dell'epic [#4206](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4206) non li importa valgono Orbitron ed Exo 2. Se il resto dell'HUD li segue è aperto.
+> ➕ **2026-11-29, [D-640](../../decisions/RT_PDR_00_Decision_Log.md)**: per la barra delle azioni nuova l'autore ha scelto Kanit e Rubik, e l'opzione scelta dice che la regola dei caratteri dell'HUD cambia. ⏳ Non in codice: finché la fetta dello stile dell'epic [#4206](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4206) non li importa valgono Orbitron ed Exo 2. Fin dove arriva il cambio (testata, roster, registro) è aperto.
 
 La style guide indica:
 
