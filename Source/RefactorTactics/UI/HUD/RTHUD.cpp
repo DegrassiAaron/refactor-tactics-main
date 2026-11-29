@@ -1672,14 +1672,14 @@ void ARTHUD::DrawHUD()
 					+ FVector(0.f, 0.f, bForUnit ? WorldHeadOffset : 0.f));
 				// La cella dello sguardo e' quella sotto il cursore anche per un'unita' (`FRTGlanceTarget::Cell`): li' l'etichetta sta in testa.
 				bOneBox = HexActor && RTHudTextBox::SharesTheBox(AnchorScreen.Z > 0.f, GlanceRaw.Cell, HexActor->GetHoveredCell());
-				const TArray<FRTHudBoxLine> Box = RTHudTextBox::Compose(bOneBox ? Click.Lines : TArray<FString>(), ClickColor, GlanceLines.Lines);
+				const TArray<FRTHudBoxLine> Box = RTHudTextBox::Compose(bOneBox ? Click.Lines : TArray<FString>(), ClickColor, GlanceLines.Lines, GlanceWrapChars);
 				if (AnchorScreen.Z > 0.f) { RTHudTextBox::Draw(*this, ViewPx, Box, FVector2D(AnchorScreen.X, AnchorScreen.Y), GlanceScale); }
 			}
 		}
-		if (!bOneBox && Click.Lines.Num() > 0) // senza lo sguardo, o con quello di un'altra cella: una scatola sua, sulla cella
+		if (!bOneBox && HexActor && Click.Lines.Num() > 0) // senza lo sguardo, o con quello di un'altra cella: una scatola sua, sulla cella
 		{
 			const FVector At = Project(HexCellWorld(HexActor->GetHoveredCell(), Origin, HexSize, LayerH));
-			if (At.Z > 0.f) { RTHudTextBox::Draw(*this, ViewPx, RTHudTextBox::Compose(Click.Lines, ClickColor, {}), FVector2D(At.X, At.Y), GlanceScale); }
+			if (At.Z > 0.f) { RTHudTextBox::Draw(*this, ViewPx, RTHudTextBox::Compose(Click.Lines, ClickColor, {}, GlanceWrapChars), FVector2D(At.X, At.Y), GlanceScale); }
 		}
 	}
 

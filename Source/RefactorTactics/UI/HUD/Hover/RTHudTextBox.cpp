@@ -1,6 +1,7 @@
 #include "UI/HUD/Hover/RTHudTextBox.h"
 #include "GameFramework/HUD.h"
 #include "UI/HUD/RTHudLayout.h"
+#include "UI/Inspect/RTGlance.h" // URTGlanceLibrary::WrapLines: le righe dell'etichetta vanno a capo come quelle dello sguardo
 
 namespace
 {
@@ -12,14 +13,19 @@ namespace
 }
 
 TArray<FRTHudBoxLine> RTHudTextBox::Compose(const TArray<FString>& ClickLines, const FLinearColor& ClickColor,
-	const TArray<FString>& GlanceLines)
+	const TArray<FString>& GlanceLines, const int32 ClickWrapChars)
 {
 	TArray<FRTHudBoxLine> Lines;
 	Lines.Reserve(ClickLines.Num() + GlanceLines.Num());
 	for (int32 i = 0; i < ClickLines.Num(); ++i)
 	{
-		// Solo la prima nel colore della fascia: e' quella che nomina profilo e costo, le altre spiegano.
-		Lines.Add(FRTHudBoxLine{ ClickLines[i], i == 0 ? ClickColor : FLinearColor::White });
+		// Solo la prima nel colore della fascia: e' quella che nomina profilo e costo, le altre spiegano. Ogni riga si spezza da sola,
+		// con la funzione e la larghezza dello sguardo, e ogni suo pezzo ne tiene il colore: una prima riga spezzata non esce meta'
+		// colorata e meta' bianca, e una riga di conseguenze lunga non allarga la scatola che divide con lo sguardo.
+		for (const FString& Piece : URTGlanceLibrary::WrapLines({ ClickLines[i] }, ClickWrapChars))
+		{
+			Lines.Add(FRTHudBoxLine{ Piece, i == 0 ? ClickColor : FLinearColor::White });
+		}
 	}
 	for (const FString& Line : GlanceLines)
 	{

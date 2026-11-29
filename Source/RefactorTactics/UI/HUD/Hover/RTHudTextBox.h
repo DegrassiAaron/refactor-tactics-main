@@ -27,9 +27,13 @@ struct FRTHudBoxLine
  */
 namespace RTHudTextBox
 {
-	/** Le righe dell'etichetta del click in testa (la prima nel colore dato), poi quelle dello sguardo. */
+	/**
+	 * Le righe dell'etichetta del click in testa, poi quelle dello sguardo. Ogni riga dell'etichetta si spezza da sola a `ClickWrapChars`
+	 * caratteri con `URTGlanceLibrary::WrapLines`, come lo sguardo, e ogni pezzo tiene il colore della riga da cui viene: quelli della
+	 * prima nel colore dato, gli altri bianchi. Le righe dello sguardo arrivano gia' spezzate da chi chiama, e restano come sono.
+	 */
 	REFACTORTACTICS_API TArray<FRTHudBoxLine> Compose(const TArray<FString>& ClickLines, const FLinearColor& ClickColor,
-		const TArray<FString>& GlanceLines);
+		const TArray<FString>& GlanceLines, int32 ClickWrapChars);
 
 	/** Vero se le righe dell'etichetta e quelle dello sguardo stanno nella stessa scatola: lo sguardo e' valido e riguarda la cella sotto il cursore. */
 	REFACTORTACTICS_API bool SharesTheBox(bool bGlanceValid, const FRTCellId& GlanceCell, const FRTCellId& HoveredCell);
