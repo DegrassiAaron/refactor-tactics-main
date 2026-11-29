@@ -91,7 +91,7 @@ namespace
  * Il sovrapprezzo di occupazione sulla cella al tetto di `Move` separa passi e Movement Point: a passi la cella e' `Move`, a Movement
  * Point e' oltre il tetto, e il piano la legge `Sprint` ([D-629]). Un'etichetta che leggesse la distanza la direbbe `Move`.
  *
- * Quattro passaggi. Senza riserva fascia e profilo dicono la stessa cosa in ogni cella. Con `Sneak` dichiarato il profilo non ha
+ * I passaggi, uno per stato. Senza riserva fascia e profilo dicono la stessa cosa in ogni cella. Con `Sneak` dichiarato il profilo non ha
  * un'azione sua e il piano porta `Action.Move` ([D-425]). Con la corsa negata (`Unbalanced`, applicato come in `RTUnbalancedProneTests`)
  * oltre il tetto di `Move` non c'e' corsa: un'etichetta che non leggesse lo stato direbbe `Sprint` dove il piano muove. Con l'Overwatch
  * armato la fascia e' `Move` ovunque, il piano produce `Withdraw`, e un profilo letto dalla fascia sbaglierebbe ogni cella.
