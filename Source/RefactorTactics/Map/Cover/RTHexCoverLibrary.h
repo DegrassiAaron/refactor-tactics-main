@@ -142,6 +142,16 @@ public:
 	static bool BlocksTraversal(const URTHexMapAsset* Map, const FRTCellId& From, const FRTCellId& To);
 
 	/**
+	 * Vero se sul lato fra `Cell` e il suo vicino in `Edge` sta un pannello di bordo, una copertura o una porta,
+	 * da una parte o dall'altra.
+	 *
+	 * E' cio' che `RebuildInstances` posa con `AddEdgePanel`, che legge `Covers` e `Doors` della cella che li porta.
+	 * Il velo mostra quel pannello se e' accesa una delle due celle (#3691), quindi chi guarda una cella vista lo
+	 * vede gia': chiederlo qui non rivela niente. Una copertura di tipo `None` non e' un pannello; una porta si'.
+	 */
+	static bool EdgeHasPanel(const URTHexMapAsset* Map, const FRTCellId& Cell, ERTHexDirection Edge);
+
+	/**
 	 * Applica alla mappa il danno raccolto contro le strutture: scala l'integrita' e RIMUOVE la copertura che
 	 * arriva a zero. Ritorna solo cio' che e' cambiato davvero, in ordine canonico, cosi' il chiamante ha
 	 * esattamente le voci da scrivere nel TurnLog.

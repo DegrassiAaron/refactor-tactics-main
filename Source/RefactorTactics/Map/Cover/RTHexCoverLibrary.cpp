@@ -67,6 +67,38 @@ bool URTHexCoverLibrary::BlocksTraversal(const URTHexMapAsset* Map, const FRTCel
 		|| URTHexDoorLibrary::BlocksBetween(Map, From, To);
 }
 
+bool URTHexCoverLibrary::EdgeHasPanel(const URTHexMapAsset* Map, const FRTCellId& Cell, ERTHexDirection Edge)
+{
+	if (!Map)
+	{
+		return false;
+	}
+	const auto HasPanel = [](const FRTHexCellData* Data, ERTHexDirection Side)
+	{
+		if (!Data)
+		{
+			return false;
+		}
+		for (const FRTHexCover& Cover : Data->Covers)
+		{
+			if (Cover.Type != ERTHexCoverType::None && Cover.Edge == Side)
+			{
+				return true;
+			}
+		}
+		for (const FRTHexDoor& Door : Data->Doors)
+		{
+			if (Door.Edge == Side)
+			{
+				return true;
+			}
+		}
+		return false;
+	};
+	return HasPanel(Map->FindCell(Cell), Edge)
+		|| HasPanel(Map->FindCell(URTHexLibrary::Neighbor(Cell, Edge)), URTHexLibrary::OppositeDirection(Edge));
+}
+
 namespace
 {
 	/**

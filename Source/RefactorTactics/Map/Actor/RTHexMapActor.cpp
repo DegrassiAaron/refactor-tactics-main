@@ -6,6 +6,7 @@ extern TAutoConsoleVariable<float> CVarRTMapStrategicLayerSeparation; // #3632: 
 #include "Map/RTHexMapAsset.h"
 #include "Map/RTHexCellData.h"
 #include "Map/RTHexLibrary.h"
+#include "Map/Cover/RTHexCoverLibrary.h" // EdgeHasPanel: il pannello di bordo si chiede alla libreria delle coperture (#3512)
 #include "Map/Vision/RTHexArcLibrary.h" // IsTransitionLayerSpanLegal: la regola di adiacenza e' una funzione sola (#3348)
 #include "Turn/Format/RTMatchSetupLibrary.h"
 #include "Turn/Playback/RTPlaybackLibrary.h" // #2454: `TracerSegment`, la geometria del tracer — pura, non la riscrive il disegno
@@ -1712,44 +1713,6 @@ namespace
 			Batcher->DrawLine(Da, A, Colore, Profondita, Spessore, Batcher->DefaultLifeTime);
 		}
 	}
-
-	/**
-	 * Vero se sul lato fra `Cella` e il suo vicino in `Lato` sta un PANNELLO DI BORDO — una copertura o una porta —
-	 * da una parte o dall'altra: e' cio' che `RebuildInstances` posa con `AddEdgePanel`, che legge `Covers` e `Doors`
-	 * della cella che li porta. Il velo mostra quel pannello se e' accesa una delle due celle (#3691), quindi chi
-	 * guarda una cella vista lo vede gia': chiederlo qui non rivela niente.
-	 */
-	bool LatoConPannello(const URTHexMapAsset* Map, const FRTCellId& Cella, ERTHexDirection Lato)
-	{
-		if (!Map)
-		{
-			return false;
-		}
-		const auto HaPannello = [](const FRTHexCellData* Dati, ERTHexDirection Bordo)
-		{
-			if (!Dati)
-			{
-				return false;
-			}
-			for (const FRTHexCover& Copertura : Dati->Covers)
-			{
-				if (Copertura.Type != ERTHexCoverType::None && Copertura.Edge == Bordo)
-				{
-					return true;
-				}
-			}
-			for (const FRTHexDoor& Uscio : Dati->Doors)
-			{
-				if (Uscio.Edge == Bordo)
-				{
-					return true;
-				}
-			}
-			return false;
-		};
-		return HaPannello(Map->FindCell(Cella), Lato)
-			|| HaPannello(Map->FindCell(URTHexLibrary::Neighbor(Cella, Lato)), URTHexLibrary::OppositeDirection(Lato));
-	}
 }
 
 void ARTHexMapActor::SetVisionBorder(const TArray<FRTCellId>& VisibleCells)
@@ -1872,7 +1835,7 @@ void ARTHexMapActor::DrawEdgeLines(const TArray<FRTExposedEdge>& Lati, const FCo
 		// sta CENTRATO sul lato e sale dalla cima della cella: sul lato la linea gli starebbe dentro, e non si
 		// vedrebbe da nessuna parte. Si sposta verso il centro della cella vista. Scelta dell'autore del 2026-10-15
 		// («visibile anche li'»), dopo la review: nella tavola V1 il confine correva solo su terreno aperto.
-		const FVector Dentro = LatoConPannello(MapAsset, Lato.Cell, Lato.Direction)
+		const FVector Dentro = URTHexCoverLibrary::EdgeHasPanel(MapAsset, Lato.Cell, Lato.Direction)
 			? -Verso * RTVisionBorderPanelInset : FVector::ZeroVector;
 		DisegnaLineaAnteprima(World, Medio - Lungo + Su + Dentro, Medio + Lungo + Su + Dentro, Colore, SDPG_World,
 			Spessore);

@@ -822,4 +822,72 @@ bool FRTCoverDefaultMatchesCatalogTest::RunTest(const FString&)
 	return true;
 }
 
+/**
+ * **Il pannello di bordo si vede da entrambi i lati del bordo**, e lo si chiede alla libreria delle coperture.
+ *
+ * Il dato di una copertura o di una porta sta su UNA cella sola, ma il pannello e' fisico e sta CENTRATO sul lato:
+ * chi guarda da una cella o dall'altra vede lo stesso. La domanda la faceva un helper privato dell'attore mappa;
+ * ora e' di `URTHexCoverLibrary`, perche' serve anche a chi non ha l'attore (#4200).
+ *
+ * ⚠️ **Una copertura di tipo `None` non e' un pannello**: e' un dato che `ValidateMap` considera incoerente, e
+ * `RebuildInstances` non ne posa nessuno. Una porta invece conta sempre: porta il suo pannello anche aperta.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTCoverEdgeHasPanelSeesBothSidesTest,
+	"RefactorTactics.Cover.EdgeHasPanelSeesBothSides",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTCoverEdgeHasPanelSeesBothSidesTest::RunTest(const FString&)
+{
+	URTHexMapAsset* Map = MakeCoverMap(2);
+	const FRTCellId A(0, 0);
+	const FRTCellId AEst = URTHexLibrary::Neighbor(A, ERTHexDirection::E);
+
+	TestFalse(TEXT("un lato senza niente non ha pannello, da questa cella"),
+		URTHexCoverLibrary::EdgeHasPanel(Map, A, ERTHexDirection::E));
+	TestFalse(TEXT("e nemmeno dall'altra"),
+		URTHexCoverLibrary::EdgeHasPanel(Map, AEst, ERTHexDirection::W));
+
+	SetCoverEdge(Map, A, ERTHexDirection::E, ERTHexCoverType::Low);
+	TestTrue(TEXT("la copertura sul lato est di A si vede da A"),
+		URTHexCoverLibrary::EdgeHasPanel(Map, A, ERTHexDirection::E));
+	TestTrue(TEXT("e dalla vicina a est, che la guarda sul proprio lato ovest"),
+		URTHexCoverLibrary::EdgeHasPanel(Map, AEst, ERTHexDirection::W));
+	TestFalse(TEXT("ma non su un altro lato di A"),
+		URTHexCoverLibrary::EdgeHasPanel(Map, A, ERTHexDirection::W));
+
+	// Una porta sul lato ovest di A: vale come una copertura, da entrambe le parti.
+	const FRTCellId AOvest = URTHexLibrary::Neighbor(A, ERTHexDirection::W);
+	{
+		FRTHexCellData Dati = *Map->FindCell(A);
+		Dati.Doors.Add(FRTHexDoor(ERTHexDirection::W, ERTHexDoorState::Closed));
+		Map->AddOrUpdateCell(Dati);
+	}
+	TestTrue(TEXT("la porta sul lato ovest di A si vede da A"),
+		URTHexCoverLibrary::EdgeHasPanel(Map, A, ERTHexDirection::W));
+	TestTrue(TEXT("e dalla vicina a ovest, sul suo lato est"),
+		URTHexCoverLibrary::EdgeHasPanel(Map, AOvest, ERTHexDirection::E));
+
+	// Una copertura di tipo `None` non e' un pannello: ne' da una parte ne' dall'altra.
+	const FRTCellId ASudEst = URTHexLibrary::Neighbor(A, ERTHexDirection::SE);
+	SetCoverEdge(Map, A, ERTHexDirection::SE, ERTHexCoverType::None);
+	TestFalse(TEXT("una copertura None non e' un pannello, da A"),
+		URTHexCoverLibrary::EdgeHasPanel(Map, A, ERTHexDirection::SE));
+	TestFalse(TEXT("e non lo e' nemmeno dalla vicina"),
+		URTHexCoverLibrary::EdgeHasPanel(Map, ASudEst, ERTHexDirection::NW));
+
+	// Sul perimetro della mappa il vicino non esiste, e il pannello della cella che c'e' si vede lo stesso.
+	const FRTCellId Bordo(2, 0);
+	const FRTCellId Fuori = URTHexLibrary::Neighbor(Bordo, ERTHexDirection::E);
+	if (!TestNull(TEXT("precondizione: oltre il lato est di (2,0) la mappa non ha celle"), Map->FindCell(Fuori)))
+	{
+		return false;
+	}
+	SetCoverEdge(Map, Bordo, ERTHexDirection::E, ERTHexCoverType::High);
+	TestTrue(TEXT("la copertura verso il vuoto si vede da chi la porta"),
+		URTHexCoverLibrary::EdgeHasPanel(Map, Bordo, ERTHexDirection::E));
+
+	TestFalse(TEXT("senza mappa non c'e' pannello"),
+		URTHexCoverLibrary::EdgeHasPanel(nullptr, A, ERTHexDirection::E));
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS
