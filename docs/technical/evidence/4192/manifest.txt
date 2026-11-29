@@ -1,0 +1,63 @@
+Banco di resa delle aree a bordo (RTAreaBorderPlates): manifest di questo lancio.
+Non e' la PIE: niente HUD, niente camera di gioco, luci di prova, unita' finte.
+
+Commit: 6dab03548de1e00daf2be6438555379ed6f3f564
+Albero: pulito
+Ramo: feat/4192-aree-a-bordo
+Data e ora (locali): 2026-11-29 04:00:17
+Riga di comando:  D:\Repositories\refactor-tactics-main\.claude\worktrees\4192-aree-a-bordo\RefactorTactics.uproject -run=RTAreaBorderPlates -Out=D:\Repositories\refactor-tactics-main\.claude\worktrees\4192-aree-a-bordo\.superpowers\sdd\2026-11-27-aree-a-bordo-fetta-1\plates-evidenza -AllowCommandletRendering -unattended -nopause -nosplash -NoSound -abslog=D:\Repositories\refactor-tactics-main\.claude\worktrees\4192-aree-a-bordo\.superpowers\sdd\2026-11-27-aree-a-bordo-fetta-1\logs\task12-bench-evidenza.log
+Opzioni: aspetto neutro; SuperSample 2; -Controls no; tavole tutte quelle del catalogo
+Cartella: D:/Repositories/refactor-tactics-main/.claude/worktrees/4192-aree-a-bordo/.superpowers/sdd/2026-11-27-aree-a-bordo-fetta-1/plates-evidenza
+Piattaforma di shader: PCD3D_SM5 (RHI: NVIDIA GeForce RTX 4070)
+
+Tavole:
+  - A: riuscita
+  - B: riuscita
+  - C1: riuscita
+  - C2: riuscita
+  - D: riuscita
+  - E1: riuscita
+  - E2: riuscita
+  - F1: riuscita
+  - F2: riuscita
+  - G: riuscita
+  - H: riuscita
+  - I: riuscita
+
+File prodotti:
+  - A-ventaglio-top.png
+  - A-ventaglio-obl.png
+  - A-ventaglio.txt
+  - B-ventaglio-tasto-top.png
+  - B-ventaglio-tasto-obl.png
+  - B-ventaglio-tasto.txt
+  - C1-attacco-origine-dentro-top.png
+  - C1-attacco-origine-dentro-obl.png
+  - C1-attacco-origine-dentro.txt
+  - C2-attacco-origine-sul-bordo-top.png
+  - C2-attacco-origine-sul-bordo-obl.png
+  - C2-attacco-origine-sul-bordo.txt
+  - D-nemico-a-fuoco-top.png
+  - D-nemico-a-fuoco-obl.png
+  - D-nemico-a-fuoco.txt
+  - E1-velo-top.png
+  - E1-velo-obl.png
+  - E1-velo.txt
+  - E2-velo-tasto-top.png
+  - E2-velo-tasto-obl.png
+  - E2-velo-tasto.txt
+  - F1-due-piani-top.png
+  - F1-due-piani-obl.png
+  - F1-due-piani.txt
+  - F2-due-piani-tasto-top.png
+  - F2-due-piani-tasto-obl.png
+  - F2-due-piani-tasto.txt
+  - G-controllo-top.png
+  - G-controllo-obl.png
+  - G-controllo.txt
+  - H-portata-armata-top.png
+  - H-portata-armata-obl.png
+  - H-portata-armata.txt
+  - I-tiro-interrotto-top.png
+  - I-tiro-interrotto-obl.png
+  - I-tiro-interrotto.txt
