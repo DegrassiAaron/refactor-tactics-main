@@ -19,6 +19,7 @@
 #include "Map/RTHexLibrary.h"
 #include "Map/Actor/RTHexMapActor.h"
 #include "Map/Actor/RTOverlayArea.h"
+#include "Map/Overlay/RTAreaBorderSlots.h" // #4199: il significato della fascia di una cella
 #include "Turn/RTTurnManager.h"
 #include "Turn/Format/RTMatchSetupLibrary.h"
 #include "Turn/Actions/RTPlanValidationLibrary.h"
@@ -34,6 +35,7 @@
 #include "Components/TextBlock.h"
 #include "Blueprint/WidgetTree.h"
 #include "Tests/Shared/RTAbilityFixtures.h"
+#include "Tests/UI/HUD/RTApPreviewBenchSupport.h" // il banco: arena piatta, controller e Gadget al centro (#4199: condiviso)
 #include "Kismet/GameplayStatics.h"
 #include "Engine/Engine.h"
 
@@ -41,106 +43,30 @@
 
 namespace
 {
-	/** Il banco: un esagono piano senza ostacoli, il manager del turno, un controller e Gadget al centro, selezionata. */
-	struct FApPreviewBench
-	{
-		UWorld* World = nullptr;
-		ARTHexMapActor* Map = nullptr;
-		ARTPlayerController* PC = nullptr;
-		ARTUnit* Unit = nullptr;
-		int32 Attacco = INDEX_NONE;
-		int32 Reazione = INDEX_NONE;
-		int32 Scatto = INDEX_NONE;
-		int32 Guardia = INDEX_NONE;
-
-		bool IsValid() const
-		{
-			return World && Map && PC && Unit && Attacco != INDEX_NONE && Reazione != INDEX_NONE && Scatto != INDEX_NONE
-				&& Guardia != INDEX_NONE;
-		}
-
-		int32 Spent() const
-		{
-			return URTPlanValidationLibrary::ActionPointsSpent(URTPlanValidationLibrary::MakePlanFor(Unit));
-		}
-	};
-
-	FApPreviewBench MakeApPreviewBench()
-	{
-		FApPreviewBench B;
-		B.World = UWorld::CreateWorld(EWorldType::Game, /*bInformEngineOfWorld=*/ false);
-		if (!B.World || !GEngine)
-		{
-			return B;
-		}
-		FWorldContext& Ctx = GEngine->CreateNewWorldContext(EWorldType::Game);
-		Ctx.SetCurrentWorld(B.World);
-
-		// Senza ostacoli: un muro farebbe rifiutare il waypoint dal pathfinding prima che la regola del budget abbia voce.
-		B.Map = B.World->SpawnActor<ARTHexMapActor>();
-		if (B.Map)
-		{
-			B.Map->MapAsset = URTMatchSetupLibrary::MakeFlatArena(B.World, /*Radius=*/ 12);
-		}
-		B.World->SpawnActor<ARTTurnManager>(ARTTurnManager::StaticClass());
-
-		ARTUnit* U = B.World->SpawnActorDeferred<ARTUnit>(ARTUnit::StaticClass(), FTransform::Identity);
-		if (U)
-		{
-			U->TeamId = 0;
-			U->ConfigureFromHeroData(URTHeroCatalogLibrary::MakeGadget());
-			UGameplayStatics::FinishSpawningActor(U, FTransform::Identity);
-			U->bIsBotControlled = false;
-			U->DispatchBeginPlay();
-			U->PlaceOnCell(FRTCellId(0, 0, 0), FVector::ZeroVector, 100.f, /*LayerHeight=*/ 250.f);
-		}
-		B.Unit = U;
-		B.PC = B.World->SpawnActor<ARTPlayerController>();
-		if (!B.Unit || !B.PC)
-		{
-			return B;
-		}
-		B.PC->SelectActorForTest(B.Unit);
-
-		const FName Base(TEXT("Action.BasicAttack"));
-		for (int32 i = 0; i < B.Unit->NumAbilities(); ++i)
-		{
-			const URTActionData* A = B.Unit->GetAbility(i);
-			if (A && (A->Def.ActionId == Base || A->Def.BaseActionId == Base)) { B.Attacco = i; break; }
-		}
-		// Reazione, scatto e Guard nelle ultime posizioni del kit, lontano dall'attacco base, come in `UnaffordableActionDoesNotArm`.
-		TArray<int32> Libere;
-		for (int32 i = B.Unit->NumAbilities() - 1; i >= 0 && Libere.Num() < 3; --i)
-		{
-			if (i != B.Attacco) { Libere.Add(i); }
-		}
-		if (Libere.Num() == 3)
-		{
-			B.Reazione = RTAbilityFixtures::AddCoreAbilityInSlot(B.Unit, TEXT("Action.Counter"), Libere[0]);
-			B.Scatto = RTAbilityFixtures::AddCoreAbilityInSlot(B.Unit, TEXT("Action.Dodge"), Libere[1]);
-			B.Guardia = RTAbilityFixtures::AddCoreAbilityInSlot(B.Unit, TEXT("Action.Guard"), Libere[2]);
-		}
-		return B;
-	}
-
-	void DestroyApPreviewBench(FApPreviewBench& B)
-	{
-		if (B.World && GEngine)
-		{
-			GEngine->DestroyWorldContext(B.World);
-			B.World->DestroyWorld(/*bInformEngineOfWorld=*/ false);
-		}
-		B = FApPreviewBench();
-	}
+	// Il banco sta in `RTApPreviewBenchSupport.h` da #4199, che lo usa anche per il ventaglio diviso in fasce.
+	using RTApPreviewBench::FApPreviewBench;
+	using RTApPreviewBench::MakeApPreviewBench;
+	using RTApPreviewBench::DestroyApPreviewBench;
 
 	/** I pip uno a uno: `TestEqual` non confronta due `TArray` di enum. */
 	/**
-	 * Il significato con cui il ventaglio disegna `Cella`: da E38 CP 38.16 il ventaglio ha due aree, il pagato (`Movement`) e il tratto che
-	 * il residuo non paga (`MovementOverBudget`, [D-628] (3)), e il colore e' della cella, non dell'insieme.
+	 * Il significato con cui il ventaglio disegna `Cella`: quello della sua fascia (#4199, `RTAreaBorderSlots::MeaningForBand`), che per il
+	 * tratto che il residuo non paga e' `MovementOverBudget` ([D-628] (3)); il colore e' della cella, non dell'insieme. ⏱️ *Fino a #4199 il
+	 * ventaglio aveva due aree, e qui si rispondeva `Movement` per ogni cella pagata.* Una cella fuori dal ventaglio risponde ancora
+	 * `Movement`: chi la legge controlla prima che vi sia.
 	 */
 	ERTOverlayMeaning ApPreviewMeaningOf(const ARTHexMapActor* Map, const FRTCellId& Cella)
 	{
-		return Map->IsPreviewOverBudgetCell(Cella) ? ERTOverlayMeaning::MovementOverBudget : ERTOverlayMeaning::Movement;
+		const FRTMovementFan& Fan = Map->GetPreviewMovementFan();
+		const TOptional<ERTMoveBand> Fascia = Fan.BandOf(Cella);
+		return Fascia.IsSet() ? RTAreaBorderSlots::MeaningForBand(Fascia.GetValue(), Fan.bChainedIsRun) : ERTOverlayMeaning::Movement;
+	}
+
+	/** Le celle del ventaglio in una fascia pagata, cioe' in uno dei significati che non sono `MovementOverBudget` (#4199). */
+	int32 ApPreviewPaidCells(const ARTHexMapActor* Map)
+	{
+		return Map->NumPlanningPreviewCells(ERTOverlayMeaning::MovementSilent) + Map->NumPlanningPreviewCells(ERTOverlayMeaning::Movement)
+			+ Map->NumPlanningPreviewCells(ERTOverlayMeaning::MovementRun);
 	}
 
 	void ApPipsEqual(FAutomationTestBase& Test, const TCHAR* Caso, const TArray<ERTActionPointPip>& Avuti, const TArray<ERTActionPointPip>& Attesi)
@@ -365,7 +291,9 @@ bool FRTDockShowsTheGestureCostTest::RunTest(const FString&)
 	ApPipsEqual(*this, TEXT("2: i pip mostrano due Preview"), URTHudViewModel::ActionPointPips(ConCella),
 		TArray<P>({ P::Committed, P::Committed, P::Preview, P::Preview, P::Free, P::Free }));
 	TestEqual(TEXT("2: nessun motivo di rifiuto"), static_cast<int32>(B.PC->HoveredMoveRefusal()), static_cast<int32>(ERTActionInvalidReason::None));
-	TestEqual(TEXT("2: il ventaglio e' Movement"), static_cast<int32>(ApPreviewMeaningOf(B.Map, Cella)), static_cast<int32>(ERTOverlayMeaning::Movement));
+	// La cella e' a un passo: pagata, nella fascia silenziosa (#4199).
+	TestEqual(TEXT("2: il ventaglio e' pagato, MovementSilent"), static_cast<int32>(ApPreviewMeaningOf(B.Map, Cella)),
+		static_cast<int32>(ERTOverlayMeaning::MovementSilent));
 
 	Dock->EnsureActionPointPips();
 	Dock->RefreshActionPoints();
@@ -415,7 +343,7 @@ bool FRTDockShowsTheGestureCostTest::RunTest(const FString&)
 	TestEqual(TEXT("4: il ventaglio prende MovementOverBudget senza un ricalcolo forzato"),
 		static_cast<int32>(ApPreviewMeaningOf(B.Map, Cella)), static_cast<int32>(ERTOverlayMeaning::MovementOverBudget));
 	TestTrue(TEXT("4: e le sue celle restano visibili"), B.Map->IsPreviewReachableCell(Cella));
-	TestEqual(TEXT("4: nessuna cella conta come Movement"), B.Map->NumPlanningPreviewCells(ERTOverlayMeaning::Movement), 0);
+	TestEqual(TEXT("4: nessuna cella conta in una fascia pagata"), ApPreviewPaidCells(B.Map), 0);
 	TestTrue(TEXT("4: tutte contano come MovementOverBudget"), B.Map->NumPlanningPreviewCells(ERTOverlayMeaning::MovementOverBudget) > 0);
 
 	B.Map->SetHoveredCell(Cella, /*bValid=*/ true);
@@ -427,11 +355,11 @@ bool FRTDockShowsTheGestureCostTest::RunTest(const FString&)
 		Testo.Contains(URTTurnLogLibrary::DescribeInvalidReason(ERTActionInvalidReason::OverBudget)));
 	TestTrue(TEXT("4: senza motivo non c'e' testo"), ARTHUD::MoveRefusalText(ERTActionInvalidReason::None).IsEmpty());
 
-	// Controllo positivo: con un budget che paga, il ventaglio torna Movement e il motivo sparisce.
+	// Controllo positivo: con un budget che paga, la cella torna in una fascia pagata e il motivo sparisce.
 	B.Unit->SetActionPointBudget(7);
 	B.PC->UpdatePlanningOverlay(B.Map);
-	TestEqual(TEXT("4: controllo positivo, il ventaglio torna Movement"),
-		static_cast<int32>(ApPreviewMeaningOf(B.Map, Cella)), static_cast<int32>(ERTOverlayMeaning::Movement));
+	TestEqual(TEXT("4: controllo positivo, il ventaglio torna pagato, MovementSilent"),
+		static_cast<int32>(ApPreviewMeaningOf(B.Map, Cella)), static_cast<int32>(ERTOverlayMeaning::MovementSilent));
 	TestEqual(TEXT("4: e il motivo sparisce"), static_cast<int32>(B.PC->HoveredMoveRefusal()), static_cast<int32>(ERTActionInvalidReason::None));
 
 	DestroyApPreviewBench(B);
@@ -494,7 +422,9 @@ bool FRTNoMovePreviewWhereTheClickDoesNotMoveTest::RunTest(const FString&)
 	TestFalse(TEXT("scatto armato: il click non posa un waypoint"), B.Unit->WaypointClickIsOpen());
 	TestEqual(TEXT("scatto armato: nessun rifiuto all'hover"), Rifiuto(), Nessuno);
 	TestEqual(TEXT("scatto armato: nessuna anteprima"), B.PC->ActionPointsAfterGestureNow(B.Unit), (int32)INDEX_NONE);
-	TestEqual(TEXT("scatto armato: il ventaglio non e' rosso cupo"), Ventaglio(), static_cast<int32>(ERTOverlayMeaning::Movement));
+	// Il ventaglio parte dalla meta dello scatto, a un passo dalla cella: pagata, nella fascia silenziosa (#4199).
+	TestEqual(TEXT("scatto armato: il ventaglio non e' rosso cupo, e' MovementSilent"), Ventaglio(),
+		static_cast<int32>(ERTOverlayMeaning::MovementSilent));
 	B.PC->HandleClickOnCellForTest(Cella);
 	TestEqual(TEXT("scatto armato: il click non posa un waypoint"), B.Unit->GetPlan().PlannedWaypoints().Num(), 0);
 	TestEqual(TEXT("scatto armato: il click sposta la meta dello scatto"), B.Unit->GetPlan().PlannedDashCell(), Cella);
@@ -508,7 +438,8 @@ bool FRTNoMovePreviewWhereTheClickDoesNotMoveTest::RunTest(const FString&)
 	TestFalse(TEXT("verso dichiarato: il click non posa un waypoint"), B.Unit->WaypointClickIsOpen());
 	TestEqual(TEXT("verso dichiarato: nessun rifiuto all'hover"), Rifiuto(), Nessuno);
 	TestEqual(TEXT("verso dichiarato: nessuna anteprima"), B.PC->ActionPointsAfterGestureNow(B.Unit), (int32)INDEX_NONE);
-	TestEqual(TEXT("verso dichiarato: il ventaglio non e' rosso cupo"), Ventaglio(), static_cast<int32>(ERTOverlayMeaning::Movement));
+	TestEqual(TEXT("verso dichiarato: il ventaglio non e' rosso cupo, e' MovementSilent"), Ventaglio(),
+		static_cast<int32>(ERTOverlayMeaning::MovementSilent));
 	B.Unit->SetActionPointBudget(8); // il budget non c'entra: il verso chiude il movimento anche quando il Move si paga
 	B.PC->HandleClickOnCellForTest(Cella);
 	TestEqual(TEXT("verso dichiarato: il click non posa un waypoint"), B.Unit->GetPlan().PlannedWaypoints().Num(), 0);
@@ -671,7 +602,7 @@ bool FRTFanPaysTheLegsTheResidualCoversTest::RunTest(const FString&)
 	B.PC->UpdatePlanningOverlay(B.Map); // la pagabilita' e' un ingresso dell'arbitro: nessun ricalcolo forzato
 	TestTrue(TEXT("budget 0: la cella a 10 e' rosso cupo"), Rossa(Dieci));
 	TestTrue(TEXT("budget 0: quella a 11 e' fuori dal ventaglio"), Fuori(Undici));
-	TestEqual(TEXT("budget 0: nessuna cella verde"), B.Map->NumPlanningPreviewCells(ERTOverlayMeaning::Movement), 0);
+	TestEqual(TEXT("budget 0: nessuna cella in una fascia pagata"), ApPreviewPaidCells(B.Map), 0);
 
 	// --- Budget 4: due tratti pagati ------------------------------------------------------------------------------------------
 	B.Unit->SetActionPointBudget(4);
