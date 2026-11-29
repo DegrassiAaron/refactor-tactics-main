@@ -11,6 +11,26 @@
 static_assert(RTAreaBorderMesh::Radius == RTCellPrismRadius,
 	"La mesh del piano delle aree deve avere il raggio del prisma della cella, o la scala planare la sbaglia.");
 
+namespace
+{
+	/**
+	 * L'ordine di disegno delle due famiglie. Tutte e due hanno un materiale traslucente, e il motore ordina le primitive
+	 * traslucenti per `TranslucencySortPriority` (e' il campo piu' significativo della chiave: `Translucent.Priority`
+	 * in `MeshPassProcessor.h`) e, a PARITA' di priorita', per distanza dall'origine dei bound di ciascuna
+	 * (`MeshDrawCommands.cpp`): l'assenza del test di profondita' nella famiglia davanti non le da' nessun ordine. Senza
+	 * una priorita' diversa chi si disegna per ultima la decide la camera, e se e' la famiglia dietro copre il cursore
+	 * (davanti) dove le sue linee coincidono con quelle di un'area. Dietro resta al valore di default, cosi' non cambia il
+	 * suo ordine rispetto al resto della scena; davanti sta un gradino sopra.
+	 *
+	 * DENTRO una famiglia l'ordine e' quello delle istanze (Base, poi Cells, poi Cursor): per un materiale traslucente
+	 * le istanze instanziate conservano il loro ordine (`bPreserveInstanceOrder`, `InstancedStaticMesh.cpp`).
+	 */
+	constexpr int32 AreaBorderBehindSortPriority = 0;
+	constexpr int32 AreaBorderFrontSortPriority = 1;
+	static_assert(AreaBorderFrontSortPriority > AreaBorderBehindSortPriority,
+		"La famiglia davanti si disegna dopo quella dietro: serve una priorita' piu' alta.");
+}
+
 URTAreaBorderComponent::URTAreaBorderComponent(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
@@ -21,17 +41,20 @@ URTAreaBorderComponent::URTAreaBorderComponent(const FObjectInitializer& ObjectI
 	NumCustomDataFloats = RTAreaBorder::NumCustomDataFloats;
 }
 
-void URTAreaBorderComponent::SetUpAppearance(const TCHAR* MaterialPath)
+void URTAreaBorderComponent::SetUpAppearance(const bool bFront)
 {
 	if (UStaticMesh* Plane = RTAreaBorderMesh::Get())
 	{
 		SetStaticMesh(Plane);
 	}
 	// Dopo `SetStaticMesh`, come per la griglia: invertire l'ordine perderebbe l'override.
-	if (UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, MaterialPath))
+	if (UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr,
+			bFront ? RTAreaBorder::FrontMaterialPath : RTAreaBorder::MaterialPath))
 	{
 		SetMaterial(0, Material);
 	}
+	// Una chiamata a ogni ricostruzione della board: `SetTranslucentSortPriority` non fa niente se il valore e' gia' quello.
+	SetTranslucentSortPriority(bFront ? AreaBorderFrontSortPriority : AreaBorderBehindSortPriority);
 }
 
 void URTAreaBorderComponent::Show(const TArray<FRTAreaBorderInstance>& Instances, const FRTAreaBorderPoseFn& PoseOf)

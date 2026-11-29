@@ -51,6 +51,43 @@ namespace
 		}
 		return INDEX_NONE;
 	}
+
+	/**
+	 * Per ogni triangolo della LOD 0, la componente Z del prodotto vettoriale `(B - A) ^ (C - A)`: due volte l'area, CON
+	 * SEGNO, nel piano XY. Il segno e' il verso con cui gira l'ordine dei vertici, ed e' cio' che il culling del
+	 * materiale a una faccia legge.
+	 */
+	TArray<double> AreaBorderMeshTestSignedTwiceAreas(const FStaticMeshLODResources& Lod)
+	{
+		const FPositionVertexBuffer& Positions = Lod.VertexBuffers.PositionVertexBuffer;
+		const FRawStaticIndexBuffer& Indices = Lod.IndexBuffer;
+
+		TArray<double> TwiceAreas;
+		for (int32 Triangle = 0; Triangle < Lod.GetNumTriangles(); ++Triangle)
+		{
+			const FVector A(Positions.VertexPosition(Indices.GetIndex(Triangle * 3)));
+			const FVector B(Positions.VertexPosition(Indices.GetIndex(Triangle * 3 + 1)));
+			const FVector C(Positions.VertexPosition(Indices.GetIndex(Triangle * 3 + 2)));
+			TwiceAreas.Add(((B - A) ^ (C - A)).Z);
+		}
+		return TwiceAreas;
+	}
+
+	/** `+1` se tutti i valori sono positivi, `-1` se tutti negativi, `0` se la lista e' vuota, ha uno zero o ha segni misti. */
+	int32 AreaBorderMeshTestUniformSign(const TArray<double>& Values)
+	{
+		int32 Sign = 0;
+		for (const double Value : Values)
+		{
+			const int32 Here = Value > 0.0 ? 1 : (Value < 0.0 ? -1 : 0);
+			if (Here == 0 || (Sign != 0 && Here != Sign))
+			{
+				return 0;
+			}
+			Sign = Here;
+		}
+		return Sign;
+	}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTAreaBorderMeshIsAHexagonWithLocalUVsTest,
@@ -120,38 +157,76 @@ bool FRTAreaBorderMeshIsAHexagonWithLocalUVsTest::RunTest(const FString&)
 	return true;
 }
 
+/**
+ * Il piano guarda in su: il suo verso e' quello di un piano del motore che certamente guarda in su.
+ *
+ * ORACOLO EMPIRICO, e non ricavato a ragionamento. La prima versione di questo test asseriva il segno del prodotto
+ * vettoriale che il ragionamento sulla "mano" del sistema di coordinate dava per giusto, e quel ragionamento era
+ * sbagliato: la mesh a triangoli girati dalla parte sbagliata passava, e nel gioco non compariva NESSUN bordo, perche'
+ * i due materiali delle aree sono a una faccia sola e il culling scarta il piano guardato dall'alto (lo ha mostrato il
+ * banco di resa, `-run=RTAreaBorderPlates`, con la prima immagine mai prodotta). Anche la revisione lo aveva confermato
+ * a ragionamento.
+ *
+ * Quindi si MISURA: `/Engine/BasicShapes/Plane` e' il piano che il motore stesso disegna dall'alto (normale +Z, e lo
+ * vedono tutti i materiali a una faccia). Se ne legge dal render data il segno della Z del prodotto vettoriale dei
+ * triangoli, e si asserisce che quelli della mesh delle aree abbiano lo stesso. Se il motore cambiasse convenzione, il
+ * piano del motore cambierebbe con lui e il test lo seguirebbe: la premessa (tutti i triangoli del piano con lo stesso
+ * segno, non zero, e normale +Z) si asserisce prima, e se cade il test dice che e' l'oracolo a non reggere.
+ */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTAreaBorderMeshFacesUpTest,
 	"RefactorTactics.AreaBorder.Mesh.FacesUp",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FRTAreaBorderMeshFacesUpTest::RunTest(const FString&)
 {
+	// L'oracolo: il piano del motore, e la premessa che regga.
+	const UStaticMesh* EnginePlane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+	const FStaticMeshLODResources* PlaneLod = AreaBorderMeshTestLod(EnginePlane);
+	if (!TestNotNull(TEXT("premessa: il piano del motore (/Engine/BasicShapes/Plane) si carica e ha render data"), PlaneLod))
+	{
+		return true;
+	}
+
+	const TArray<double> PlaneTwiceAreas = AreaBorderMeshTestSignedTwiceAreas(*PlaneLod);
+	if (!TestTrue(TEXT("premessa: il piano del motore ha dei triangoli"), PlaneTwiceAreas.Num() > 0))
+	{
+		return true;
+	}
+	const int32 PlaneSign = AreaBorderMeshTestUniformSign(PlaneTwiceAreas);
+	if (!TestTrue(*FString::Printf(TEXT("premessa: tutti i triangoli del piano del motore hanno lo stesso segno, non zero (2 x area con segno: %s)"),
+			*FString::JoinBy(PlaneTwiceAreas, TEXT(", "), [](const double Value) { return FString::Printf(TEXT("%.3f"), Value); })),
+		PlaneSign != 0))
+	{
+		return true;
+	}
+	const FStaticMeshVertexBuffer& PlaneVertices = PlaneLod->VertexBuffers.StaticMeshVertexBuffer;
+	for (uint32 Vertex = 0; Vertex < PlaneVertices.GetNumVertices(); ++Vertex)
+	{
+		const FVector4f Normal = PlaneVertices.VertexTangentZ(Vertex);
+		TestTrue(*FString::Printf(TEXT("premessa: il piano del motore, vertice %u: la normale (%.3f, %.3f, %.3f) guarda in su"),
+			Vertex, Normal.X, Normal.Y, Normal.Z),
+			Normal.Z > 0.99f);
+	}
+
+	// La mesh delle aree: ogni triangolo gira come quelli del piano del motore.
 	UStaticMesh* Mesh = RTAreaBorderMesh::Get();
 	const FStaticMeshLODResources* Lod = AreaBorderMeshTestLod(Mesh);
 	if (!TestNotNull(TEXT("la mesh ha render data"), Lod))
 	{
 		return true;
 	}
-
-	// Il fronte di una faccia e' dove l'ordine dei vertici gira come quello del piano di `HexCorners`: con le Z verso
-	// l'alto, il prodotto vettoriale di due lati ha Z positiva. Una faccia rovesciata sparirebbe a camera tattica,
-	// cioe' guardandola dall'alto, e nessun test sui vertici se ne accorgerebbe.
-	const FPositionVertexBuffer& Positions = Lod->VertexBuffers.PositionVertexBuffer;
-	const FRawStaticIndexBuffer& Indices = Lod->IndexBuffer;
-	if (!TestEqual(TEXT("gli indici sono tre per triangolo"), Indices.GetNumIndices(), 18))
+	if (!TestEqual(TEXT("gli indici sono tre per triangolo"), Lod->IndexBuffer.GetNumIndices(), 18))
 	{
 		return true;
 	}
 
+	const TArray<double> TwiceAreas = AreaBorderMeshTestSignedTwiceAreas(*Lod);
 	double Area = 0.0;
-	for (int32 Triangle = 0; Triangle < 6; ++Triangle)
+	for (int32 Triangle = 0; Triangle < TwiceAreas.Num(); ++Triangle)
 	{
-		const FVector A(Positions.VertexPosition(Indices.GetIndex(Triangle * 3)));
-		const FVector B(Positions.VertexPosition(Indices.GetIndex(Triangle * 3 + 1)));
-		const FVector C(Positions.VertexPosition(Indices.GetIndex(Triangle * 3 + 2)));
-		const double TwiceArea = ((B - A) ^ (C - A)).Z;
-		TestTrue(*FString::Printf(TEXT("il triangolo %d guarda verso l'alto (2 x area con segno %.3f)"), Triangle, TwiceArea),
-			TwiceArea > 0.0);
-		Area += TwiceArea * 0.5;
+		const int32 Sign = TwiceAreas[Triangle] > 0.0 ? 1 : (TwiceAreas[Triangle] < 0.0 ? -1 : 0);
+		TestEqual(*FString::Printf(TEXT("il triangolo %d gira come il piano del motore (2 x area con segno %.3f; quello del motore: segno %d)"),
+			Triangle, TwiceAreas[Triangle], PlaneSign), Sign, PlaneSign);
+		Area += FMath::Abs(TwiceAreas[Triangle]) * 0.5;
 	}
 
 	// I sei triangoli tassellano l'esagono, senza sovrapporsi e senza lasciare buchi: (3 radice di 3 / 2) R^2.

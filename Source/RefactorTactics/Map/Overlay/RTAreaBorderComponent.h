@@ -24,10 +24,12 @@ public:
 	URTAreaBorderComponent(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
 
 	/**
-	 * La mesh del piano esagonale (`RTAreaBorderMesh::Get`) e il materiale di `MaterialPath`. Fuori dal costruttore per
-	 * la ragione della griglia: la mesh e' una `UObject` costruita a runtime, e il costruttore del CDO non e' il posto.
+	 * La mesh del piano esagonale (`RTAreaBorderMesh::Get`), il materiale della famiglia (`RTAreaBorder::MaterialPath`
+	 * dietro le unita', `FrontMaterialPath` davanti) e la sua priorita' di ordinamento traslucido: la famiglia davanti si
+	 * disegna DOPO quella dietro, sempre (vedi `.cpp`). Fuori dal costruttore per la ragione della griglia: la mesh e' una
+	 * `UObject` costruita a runtime, e il costruttore del CDO non e' il posto.
 	 */
-	void SetUpAppearance(const TCHAR* MaterialPath);
+	void SetUpAppearance(bool bFront);
 
 	/**
 	 * Sostituisce tutte le istanze con `Instances`, nell'ordine dato. Le celle per cui `PoseOf` risponde `false` (la mappa

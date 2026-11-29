@@ -2917,8 +2917,8 @@ void ARTHexMapActor::RebuildInstances(ERTRebuildFamily Families)
 	}
 	if (AreaBorders && AreaBordersFront) // #4192: mesh e materiale propri, poi il presentatore che le posa
 	{
-		AreaBorders->SetUpAppearance(RTAreaBorder::MaterialPath);
-		AreaBordersFront->SetUpAppearance(RTAreaBorder::FrontMaterialPath);
+		AreaBorders->SetUpAppearance(/*bFront=*/ false);
+		AreaBordersFront->SetUpAppearance(/*bFront=*/ true);
 		AreaBorderPresenter.Bind(AreaBorders, AreaBordersFront, [this](const FRTCellId& Cell, ERTAreaBorderLayer Layer,
 			FTransform& Out) { return PoseAreaBorderCell(Cell, Layer, Out); });
 	}

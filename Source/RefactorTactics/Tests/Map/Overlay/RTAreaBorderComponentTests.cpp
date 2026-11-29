@@ -390,6 +390,47 @@ bool FRTAreaBorderComponentFrontInstancesGoToTheFrontFamilyTest::RunTest(const F
 	return true;
 }
 
+/**
+ * La famiglia davanti si disegna DOPO quella dietro, sempre.
+ *
+ * Tutte e due usano un materiale traslucente, e il motore ordina le primitive traslucenti per `TranslucencySortPriority`
+ * (la priorita' e' il campo piu' significativo della chiave di ordinamento) e, a parita' di priorita', per distanza
+ * dall'origine dei bound (`CalculateTranslucentMeshStaticSortKey` in `BasePassRendering.cpp`, e `MeshDrawCommands.cpp`).
+ * Senza una priorita' diversa l'ordine fra le due famiglie dipende da dove sta la camera, e quando quella dietro si
+ * disegna per ultima copre il cursore (famiglia davanti) dove le sue linee coincidono con quelle di un'area: lo ha
+ * mostrato il banco di resa. Qui non ci sono pixel (RHI nullo): si fissa la relazione, e la prova a schermo e' del banco.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTAreaBorderComponentFrontFamilyDrawsAfterTheBehindOneTest,
+	"RefactorTactics.AreaBorder.Component.FrontFamilyDrawsAfterTheBehindOne",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTAreaBorderComponentFrontFamilyDrawsAfterTheBehindOneTest::RunTest(const FString&)
+{
+	using namespace RTAreaBorderTest;
+
+	UWorld* World = RTWorldFixtures::MakeWorld();
+	if (!TestNotNull(TEXT("il mondo di prova"), World)) { return false; }
+	ON_SCOPE_EXIT { RTWorldFixtures::DestroyWorld(World); };
+
+	ARTHexMapActor* Board = SpawnBoard(World, URTMatchSetupLibrary::MakeFlatArena(World, /*Radius=*/ 2));
+	URTAreaBorderComponent* Behind = Board ? Board->GetAreaBorderFamily(/*bFront=*/ false) : nullptr;
+	URTAreaBorderComponent* Front = Board ? Board->GetAreaBorderFamily(/*bFront=*/ true) : nullptr;
+	if (!TestNotNull(TEXT("la famiglia dietro"), Behind) || !TestNotNull(TEXT("la famiglia davanti"), Front))
+	{
+		return false;
+	}
+
+	TestTrue(*FString::Printf(TEXT("davanti (priorita' %d) piu' alta di dietro (%d)"),
+		Front->TranslucencySortPriority, Behind->TranslucencySortPriority),
+		Front->TranslucencySortPriority > Behind->TranslucencySortPriority);
+
+	// `RebuildInstances` rifa' l'aspetto a ogni pennellata e a ogni `OnConstruction`: la regola non si perde ricostruendo.
+	Board->RebuildInstances();
+	TestTrue(*FString::Printf(TEXT("dopo una ricostruzione: davanti (%d) ancora piu' alta di dietro (%d)"),
+		Front->TranslucencySortPriority, Behind->TranslucencySortPriority),
+		Front->TranslucencySortPriority > Behind->TranslucencySortPriority);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTAreaBorderComponentSurvivesRebuildAndStrategicViewTest,
 	"RefactorTactics.AreaBorder.Component.SurvivesRebuildAndStrategicView",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

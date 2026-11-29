@@ -74,12 +74,15 @@ UStaticMesh* RTAreaBorderMesh::Get()
 		Ring.Add(AddVertex(FVector2D(Corner.X, Corner.Y)));
 	}
 
-	// Il ventaglio, nell'ordine di `HexCorners`: e' lo stesso ordine con cui `GetCellPrismMesh` scrive la faccia
-	// superiore, quindi il fronte guarda in alto — dove sta la camera tattica.
+	// Il ventaglio, con l'ordine dei vertici che fa guardare il fronte IN ALTO, dove sta la camera tattica: `{ Center,
+	// Ring[Next], Ring[Edge] }`, cioe' il verso di `HexCorners` rovesciato. Non si ricava a ragionamento (la prima
+	// versione, `{ Center, Ring[Edge], Ring[Next] }`, era stata ricavata cosi' e la sua revisione l'aveva confermata, ed
+	// era rovesciata: i materiali a una faccia la scartavano e nel gioco non compariva nessun bordo): lo fissa
+	// `RefactorTactics.AreaBorder.Mesh.FacesUp`, che lo confronta col piano del motore.
 	for (int32 Edge = 0; Edge < 6; ++Edge)
 	{
 		const int32 Next = (Edge + 1) % 6;
-		const FVertexInstanceID Triangle[3] = { Center, Ring[Edge], Ring[Next] };
+		const FVertexInstanceID Triangle[3] = { Center, Ring[Next], Ring[Edge] };
 		Description.CreateTriangle(Group, Triangle);
 	}
 
