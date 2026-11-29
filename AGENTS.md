@@ -45,11 +45,11 @@ Il Move normale resta l'ultima fase volontaria.
 
 Azioni universali:
 
-`Wait · Move · BasicAttack · Guard · Interact`
+`Wait · Move · BasicAttack · Guard · Brace · Interact`
 
 L'Overwatch non è più fra queste: è una reazione del kit dell'eroe, e chi non l'ha nel kit non può fare overwatch ([D-633](docs/decisions/RT_PDR_00_Decision_Log.md) (6)). ⏳ Non implementato: in codice `Action.Overwatch` è ancora universale ([#4195](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4195)).
 
-Nemmeno il `Brace` resta fra queste: delle due difese universali l'autore ha tenuto la sola `Guard`, e il Reaction Profile dell'eroe scatta da lei ([D-636](docs/decisions/RT_PDR_00_Decision_Log.md)). ⏳ Non implementato, e fermo su domande aperte all'autore: in codice `Action.Brace` è ancora universale ed è lei ad armare il profilo ([#4197](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4197)).
+Le difese universali sono due. La `Guard` è una skill che riduce i danni, e ogni eroe ha la sua: chi ne ha una propria usa quella, chi non ne ha usa la Guardia base, che è quella di oggi nel codice ([D-637](docs/decisions/RT_PDR_00_Decision_Log.md)). Il `Brace` resta com'è nel codice e prende il nome HOLD GROUND ([D-638](docs/decisions/RT_PDR_00_Decision_Log.md), che sostituisce «Ne resta una sola» di [D-636](docs/decisions/RT_PDR_00_Decision_Log.md)). Nessuna delle due è una reazione: hanno un esito fisso, e il Reaction Profile esce dal gioco. Nell'interfaccia si chiamano «Guard» e «Hold Ground»; l'identificatore `Action.Brace` non cambia. Una Guardia propria riduce in modo piatto, come quella base ([D-639](docs/decisions/RT_PDR_00_Decision_Log.md)). ⏳ Non implementato: in codice la `Guard` è una sola per tutti, il `Brace` arma ancora il Reaction Profile, e i comandi si chiamano ancora Guardia e Irrigidimento ([#4197](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4197)).
 
 `Interact` resta universale, ma il comando esce dalla barra fissa: si dà col click sull'oggetto e con un tasto che compare solo accanto a qualcosa da azionare ([D-636](docs/decisions/RT_PDR_00_Decision_Log.md)). ⏳ Non implementato: in codice il tasto `X` è sempre nella barra ([#4196](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4196)).
 
