@@ -125,7 +125,10 @@ namespace RTHoverTarget
 	/** L'unita' che il raggio del click colpirebbe adesso: lo stesso raggio di `OnSelect`. */
 	REFACTORTACTICS_API const ARTUnit* TraceUnitUnderCursor(const ARTPlayerController& PC);
 
-	/** `Decide(Gather(PC, TraceUnitUnderCursor(PC)))`. Fa un raggio: si chiama una volta per tick, dall'arbitro. */
+	/**
+	 * `Decide(Gather(PC, TraceUnitUnderCursor(PC)))`. Fa un raggio: si chiama una volta per tick, dall'arbitro. Fuori da `Targeting` o
+	 * con l'input inerte risponde la vista di default senza raggio ne' raccolta: e' quella che `Decide` darebbe.
+	 */
 	REFACTORTACTICS_API FRTHoverTargetView Judge(const ARTPlayerController& PC);
 
 	/** Le celle che l'azione armata colpirebbe sul bersaglio della vista; vuota se `ShowsArea()` e' falso. */

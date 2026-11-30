@@ -332,6 +332,16 @@ const ARTUnit* RTHoverTarget::TraceUnitUnderCursor(const ARTPlayerController& PC
 
 FRTHoverTargetView RTHoverTarget::Judge(const ARTPlayerController& PC)
 {
+	// ⚡ **Il raggio solo in `Targeting`, e con l'input vivo**: l'arbitro chiede questo giudizio a ogni tick di tutta la pianificazione.
+	// La vista e' la stessa di prima in ogni stato, e si vede leggendo: sulle stesse due uscite `Gather` esce prima di scrivere un fatto
+	// che il raggio alimenti (il corpo colpito entra nei fatti solo dopo la mappa) e prima di leggere selezione e mappa, e `Decide`
+	// restituisce la vista di default prima di leggere qualunque altro fatto — il rifiuto e' `None` (`HoverTargetSlotRefusal` ha le stesse
+	// due guardie in testa) e nessun campo della vista e' ancora scritto. Senza raggio e senza raccolta, la risposta e' quella. Il contesto
+	// si chiede per primo: fuori da `Targeting` basta lui (`HoverTarget.JudgeOutsideTargetingIsTheDefaultView`).
+	if (PC.GetPointerContext() != ERTPointerContext::Targeting || PC.IsPlanningInputInert())
+	{
+		return FRTHoverTargetView();
+	}
 	return Decide(Gather(PC, TraceUnitUnderCursor(PC)));
 }
 

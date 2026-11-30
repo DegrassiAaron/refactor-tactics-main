@@ -53,6 +53,12 @@ namespace
 		Inputs.SkillRange.MinRangeCells = 1;
 		Inputs.SkillRange.Policy = ERTLineOfSightPolicy::NotRequired;
 		Inputs.SkillKnowledgeStamp = 9;
+		// Il giudizio sotto il cursore (#3512, fetta 3): una vista che accetta, NON di default. Nessuna sorgente la legge, quindi gli altri
+		// test della famiglia restano quelli di prima.
+		Inputs.HoverTarget.bAccepted = true;
+		Inputs.HoverTarget.bTargetsCell = true;
+		Inputs.HoverTarget.TargetCell = FRTCellId(1, 2, 0);
+		Inputs.HoverTarget.AbilityIndex = 2;
 		return Inputs;
 	}
 
@@ -106,6 +112,8 @@ namespace
 			{ TEXT("HoveredCell"), false, [](FRTPlanningOverlayInputs& I) { I.HoveredCell = FRTCellId(0, 0, 0); } },
 			{ TEXT("bHoveredValid"), false, [](FRTPlanningOverlayInputs& I) { I.bHoveredValid = false; } },
 			{ TEXT("FacingSector"), false, [](FRTPlanningOverlayInputs& I) { I.FacingSector = INDEX_NONE; } },
+			// #3512: il giudizio sotto il cursore rifa' l'area sotto il cursore, non il ventaglio (criterio di #711).
+			{ TEXT("HoverTarget"), false, [](FRTPlanningOverlayInputs& I) { I.HoverTarget = FRTHoverTargetView(); } },
 			// #3750: il fuoco cambia COSA si calcola, non dove sta il cursore.
 			{ TEXT("FocusSubject"), true, [](FRTPlanningOverlayInputs& I) { I.FocusSubject = nullptr; } },
 			{ TEXT("FocusMove.Cell"), true, [](FRTPlanningOverlayInputs& I) { I.FocusMove.Cell = FRTCellId(0, 0, 0); } },

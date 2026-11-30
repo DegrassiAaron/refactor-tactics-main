@@ -1649,6 +1649,9 @@ public:
 	/** ...di questi, quanti hanno rifatto ventaglio e portata: i cambi della sola cella non ci sono. */
 	int32 GetPlanningOverlayPlanComputations() const { return Overlay.GetPlanComputations(); }
 
+	/** Che cosa farebbe il click sotto il cursore (#3512): l'ultima vista che l'arbitro ha raccolto, quella dell'area. La legge l'HUD. */
+	const FRTHoverTargetView& GetHoverTargetView() const { return Overlay.GetHoverTarget(); }
+
 protected:
 	FRTGlanceDwell GlanceDwell;
 	FRTGlanceTarget GlanceTarget;
@@ -1759,6 +1762,7 @@ private:
 	virtual const ARTUnit* GetOverlayInspectedUnit() const override;
 	virtual bool IsOverlayInspectorPinned() const override;
 	virtual bool DoesOverlayDockFollowInspection() const override;
+	virtual FRTHoverTargetView GetOverlayHoverTarget() const override;
 
 private:
 	/**

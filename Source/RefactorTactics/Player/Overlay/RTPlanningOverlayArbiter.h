@@ -13,7 +13,8 @@ class FRTPlanningOverlayHost;
  *
  * Raccoglie gli ingressi (`FRTPlanningOverlayInputs`), li confronta con quelli dell'ultimo calcolo e rifa' qualcosa
  * **solo se sono cambiati**: a ingressi invariati non ricalcola niente. Decide anche **chi** scrive la mappa — il piano,
- * il fuoco o la portata di una skill in hover, mai due insieme — e chiede a `RTPlanningPreview::Refresh` di scriverla.
+ * il fuoco o la portata di una skill in hover, mai due insieme — e chiede a `RTPlanningPreview::Refresh` di scriverla. Con
+ * il piano scrive anche l'area sotto il cursore (`#3512`), dal giudizio che l'host gli da'.
  *
  * Parla col controller attraverso `FRTPlanningOverlayHost`, che sono tutte letture. Il controller tiene le facciate con le
  * firme di prima (`UpdatePlanningOverlay`, `RefreshPlanningOverlay`, i contatori, l'hover della skill).
@@ -55,6 +56,12 @@ public:
 
 	/** ...di questi, quanti hanno rifatto ventaglio e portata: i cambi della sola cella non ci sono. */
 	int32 GetPlanComputations() const { return PlanningOverlayPlanComputations; }
+
+	/**
+	 * L'ultima vista sotto il cursore raccolta (`#3512`): quella con cui l'area sotto il cursore e' stata scritta. Sta negli ultimi
+	 * ingressi, che `Apply` aggiorna a ogni cambio: a ingressi uguali sono gia' loro. La legge l'HUD, che non rifa' il giudizio.
+	 */
+	const FRTHoverTargetView& GetHoverTarget() const { return LastPlanningOverlayInputs.HoverTarget; }
 
 	/**
 	 * **IL SEGNALE DELL'HOVER SU UNA SKILL** (`#3750`, fetta D): lo slot della barra lo manda quando il cursore ci entra.
@@ -127,7 +134,10 @@ private:
 	 */
 	FRTPlanningOverlayInputs Resolve(const FRTPlanningOverlayHost& Host, const ARTUnit* Unit, const ARTHexMapActor* HexMap);
 
-	/** Confronta, e se cambiano calcola o spegne. L'unico punto che chiama `RTPlanningPreview::Refresh`. */
+	/**
+	 * Confronta, e se cambiano calcola o spegne. L'unico punto che chiama `RTPlanningPreview::Refresh`, e l'unico che scrive l'area
+	 * sotto il cursore (`#3512`): dopo i rami del piano, a ogni cambio.
+	 */
 	void Apply(const FRTPlanningOverlayHost& Host, ARTHexMapActor* HexMap, const ARTUnit* Unit,
 		const FRTPlanningOverlayInputs& Inputs);
 

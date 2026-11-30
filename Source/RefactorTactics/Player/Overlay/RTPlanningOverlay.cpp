@@ -38,7 +38,9 @@ bool FRTPlanningOverlayInputs::operator==(const FRTPlanningOverlayInputs& Other)
 		&& ActiveLayer == Other.ActiveLayer
 		&& HoveredCell == Other.HoveredCell
 		&& bHoveredValid == Other.bHoveredValid
-		&& FacingSector == Other.FacingSector;
+		&& FacingSector == Other.FacingSector
+		// #3512: il giudizio sotto il cursore rifa' l'area sotto il cursore, e solo quella.
+		&& HoverTarget == Other.HoverTarget;
 }
 
 bool FRTPlanningOverlayInputs::ShowsAreas() const

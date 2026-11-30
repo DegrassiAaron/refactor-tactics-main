@@ -308,4 +308,65 @@ bool FRTHoverTargetUpstreamTest::RunTest(const FString&)
 	return true;
 }
 
+/**
+ * ⚡ **FUORI DA `Targeting`, E CON L'INPUT INERTE, `Judge` NON FA IL RAGGIO, E LA VISTA E' QUELLA DI PRIMA** (#3512, Task 6): l'arbitro lo
+ * chiede a ogni tick di tutta la pianificazione. Il raggio non si misura senza viewport; si misura la vista: con niente armato, e con
+ * l'input inerte e l'area armata, e' quella di default, ed e' quella che `Decide(Gather(PC))` dava. Il controllo positivo: in `Targeting`,
+ * su una cella che il click accetterebbe, `Judge` accetta, ed e' il giudizio del pavimento (il raggio di un banco senza viewport non
+ * colpisce niente).
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHoverTargetJudgeOutsideTargetingTest,
+	"RefactorTactics.HoverTarget.JudgeOutsideTargetingIsTheDefaultView",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTHoverTargetJudgeOutsideTargetingTest::RunTest(const FString&)
+{
+	using namespace RTSlotRefusalBench;
+	using namespace RTHoverTargetBench;
+	FSlotRefusalBench B;
+	if (!TestTrue(TEXT("banco di prova"), SetUpSlotRefusalBench(B)))
+	{
+		RTWorldFixtures::DestroyWorld(B.World);
+		return false;
+	}
+	const int32 Area = FindSlotRefusalAreaAction(B.Mine);
+	const FRTCellId Hex = B.Nemico->Cell; // una cella che il click accetta con l'area armata (`NoAreaWhereTheClickIsRefusedUpstream`)
+	B.MapActor->SetHoveredCell(Hex, /*bValid=*/ true);
+	if (TestEqual(TEXT("niente armato, premessa: nessuna azione"), B.Mine->SelectedAbilityIndex, INDEX_NONE)
+		&& TestTrue(TEXT("niente armato, premessa: fuori da Targeting"), B.PC->GetPointerContext() != ERTPointerContext::Targeting))
+	{
+		TestTrue(TEXT("niente armato: la vista di default"), RTHoverTarget::Judge(*B.PC) == FRTHoverTargetView());
+		TestTrue(TEXT("niente armato: ed e' la vista di prima"), RTHoverTarget::Judge(*B.PC) == JudgeOnBench(B, nullptr));
+	}
+
+	B.PC->ArmKitAbility(Area);
+	if (TestEqual(TEXT("controllo, premessa: in Targeting"), B.PC->GetPointerContext(), ERTPointerContext::Targeting))
+	{
+		const FRTHoverTargetView Judged = RTHoverTarget::Judge(*B.PC);
+		TestTrue(TEXT("controllo: in Targeting il giudizio mostra l'area"), Judged.ShowsArea());
+		TestTrue(TEXT("controllo: ed e' il giudizio del pavimento"), Judged == JudgeOnBench(B, nullptr));
+	}
+
+	// L'input inerte, l'altra uscita: la partita non presidiata, latchata dalla porta vera come in `NoAreaWhereTheClickIsRefusedUpstream`.
+	ARTGameMode* GameMode = B.World->SpawnActor<ARTGameMode>();
+	if (TestNotNull(TEXT("inerte, premessa: il GameMode"), GameMode))
+	{
+		// L'attivazione della modalita' e' rumorosa per costruzione, due righe `AUTOBATTLE`: l'avviso e' il comportamento voluto, e si dichiara.
+		AddExpectedError(TEXT("AUTOBATTLE"), EAutomationExpectedErrorFlags::Contains, 2);
+		GameMode->bAutobattle = true;
+		GameMode->SetupHexMatch(B.MapActor);
+		B.Mine->bIsBotControlled = false;
+		B.PC->SelectActorForTest(B.Mine);
+		B.MapActor->SetHoveredCell(Hex, /*bValid=*/ true);
+		if (TestTrue(TEXT("inerte, premessa: l'input e' inerte"), B.PC->IsPlanningInputInert())
+			&& TestEqual(TEXT("inerte, premessa: e il contesto e' ancora Targeting"), B.PC->GetPointerContext(), ERTPointerContext::Targeting))
+		{
+			TestTrue(TEXT("inerte: la vista di default"), RTHoverTarget::Judge(*B.PC) == FRTHoverTargetView());
+			TestTrue(TEXT("inerte: ed e' la vista di prima"), RTHoverTarget::Judge(*B.PC) == JudgeOnBench(B, nullptr));
+		}
+	}
+
+	RTWorldFixtures::DestroyWorld(B.World);
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

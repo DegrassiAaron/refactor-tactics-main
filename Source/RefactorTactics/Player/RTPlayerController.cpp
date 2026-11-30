@@ -4304,6 +4304,11 @@ bool ARTPlayerController::DoesOverlayDockFollowInspection() const
 	return bDockFollowsInspection;
 }
 
+FRTHoverTargetView ARTPlayerController::GetOverlayHoverTarget() const
+{
+	return RTHoverTarget::Judge(*this);
+}
+
 ERTTargetRefusal ARTPlayerController::RefusalUnderPointerForArmed() const
 {
 	return RTHoverTarget::Decide(RTHoverTarget::Gather(*this)).Refusal;
