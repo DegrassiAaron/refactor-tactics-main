@@ -122,6 +122,10 @@ namespace
 	 * dichiarata) e il colore che quella regola attende, contro le istanze che le famiglie mostrano li' negli strati delle due aree. La
 	 * regola si applica alle aree che la BOARD riporta, non a quelle della scena: che le due coincidano lo dicono gia' le righe delle aree.
 	 * Il colore dice chi ha vinto solo quando i due significati sono diversi: su una cella colpita per tutte e due il rosso e' lo stesso.
+	 *
+	 * La regola e' riscritta qui, non chiesta al gioco, per due ragioni: la funzione del compositore che la applica sta in un namespace
+	 * anonimo di `RTAreaBorderComposer.cpp`, e un fatto che chiamasse la funzione del gioco le darebbe ragione per costruzione. Se la
+	 * regola cambia di proposito, la tavola `N3` fallisce: e' il segnale, e questa copia va cambiata con lei.
 	 */
 	void FactsReadSharedCells(const ARTHexMapActor& Board, FRTPlateBoardFacts& Facts)
 	{
