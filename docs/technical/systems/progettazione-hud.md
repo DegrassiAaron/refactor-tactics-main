@@ -1534,6 +1534,8 @@ glifo = elemento, tacche in alto a sinistra) è trascritta nel referto, Appendic
 sue tacche **sembrano** il costo, e se lo sono il badge è uno sprite a tacche scelto dal dato. Ogni Ultimate costa 3 in qualunque fase
 (D-613 (4)); un segno proprio per il rango Ultimate è una proposta del panel, non decisa (`HUD-AP-2`).
 
+➕ **Il dato** ([#4207](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4207), [D-640](../../decisions/RT_PDR_00_Decision_Log.md)): il costo è nella vista dello slot, `FRTAbilityCooldownView::ActionPointCost`, scritto da `BuildCatalogActionRow` e mai negativo. Lo portano anche la barra senza unità ([D-460](../../decisions/RT_PDR_00_Decision_Log.md)) e la barra di un'unità osservata (19-bis.5: il costo è catalogo, lo sforamento del budget no). Nessun widget lo disegna ancora: la forma del badge resta `HUD-AP-2`.
+
 ## 19-bis.3 Il rifiuto per budget
 
 D-459 dà a `Invalid` due significati: **A**, il bersaglio sotto il puntatore sarebbe rifiutato (vocabolario `ERTTargetRefusal`); **B**, il
