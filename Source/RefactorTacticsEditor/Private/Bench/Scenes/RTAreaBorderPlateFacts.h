@@ -51,9 +51,49 @@ struct FRTPlateWallFact
 	ERTHexCoverType Type = ERTHexCoverType::None;
 };
 
+/**
+ * Una cella che l'area del bersaglio dichiarato e quella sotto il cursore hanno in comune (#3512, `N3`): che cosa vi attende la regola
+ * della contesa del compositore e che cosa la board vi mostra.
+ */
+struct FRTPlateSharedCellFact
+{
+	FRTCellId Cell;
+
+	/** Il significato della cella in ciascuna delle due aree, come la board le riporta: `FriendlyFire` fra le alleate, `Attack` altrimenti. */
+	ERTOverlayMeaning Declared = ERTOverlayMeaning::Attack;
+	ERTOverlayMeaning Hover = ERTOverlayMeaning::Attack;
+
+	/** Chi la vince per la regola (priorita' della palette, poi l'ordine degli slot), e il colore sRGB che la regola vi attende. */
+	bool bDeclaredWins = true;
+	FColor Expected = FColor::White;
+
+	/** Le istanze che le due famiglie mostrano sulla cella negli strati delle due aree: la regola ne attende una, del colore atteso. */
+	TArray<FRTAreaBorderInstance> Shown;
+};
+
+/** L'area sotto il cursore (#3512) come la board la riporta: un dato suo, accanto a quello del bersaglio dichiarato. */
+struct FRTPlateHoverFacts
+{
+	/** `GetPreviewHoverHitArea` e `GetPreviewHoverAllyArea`: le colpite e le alleate. */
+	TArray<FRTCellId> Hit;
+	TArray<FRTCellId> Allies;
+
+	/** La certezza che la board tiene per le colpite. La composizione oggi non la legge: nessun pixel la mostra. */
+	ERTOverlayCertainty Certainty = ERTOverlayCertainty::Confirmed;
+
+	/** Le colpite del bersaglio dichiarato che la board riporta, fra quelle che la tavola ha chiesto (la board risponde cella per cella). */
+	TArray<FRTCellId> DeclaredHit;
+
+	/** Le celle in comune fra le due aree, in ordine `StableLess`. Vuoto se una delle due manca o se non si toccano. */
+	TArray<FRTPlateSharedCellFact> Shared;
+};
+
 struct FRTPlateBoardFacts
 {
 	TArray<FRTPlateAreaFact> Areas;
+
+	/** L'area sotto il cursore e le celle che divide con quella del bersaglio dichiarato. */
+	FRTPlateHoverFacts Hover;
 
 	/** I pannelli di bordo che l'asset della mappa dichiara, e quante istanze di pannello l'attore ne ha posato (`EdgeFeatures`). */
 	TArray<FRTPlateWallFact> Walls;

@@ -1,11 +1,12 @@
 // Le tavole che compongono uno STATO DEL GIOCO in cui i segni si contendono lo schermo (#4192, ondata finale): la mira, la skill in hover, i
-// muri sul perimetro; e il ventaglio diviso in fasce (#4199). Ognuna imposta solo cio' che il gioco imposta insieme in quello stato, e dice
-// in `GameState` da dove lo sa. Le unita' finte stanno sui perimetri (a cavallo di un lato), perche' chi guarda giudichi che cosa il bordo
-// passa davanti al loro corpo e che cosa dietro.
+// muri sul perimetro; il ventaglio diviso in fasce (#4199); e l'area sotto il cursore (#3512). Ognuna imposta solo cio' che il gioco imposta
+// insieme in quello stato, e dice in `GameState` da dove lo sa. Le unita' finte stanno sui perimetri (a cavallo di un lato), perche' chi
+// guarda giudichi che cosa il bordo passa davanti al loro corpo e che cosa dietro.
 
 #include "Bench/Scenes/RTAreaBorderPlateCatalog.h"
 
 #include "Bench/Scenes/RTAreaBorderPlateCells.h"
+#include "Combat/RTHexCombatLibrary.h"
 #include "Map/RTHexLibrary.h"
 
 namespace
@@ -202,4 +203,101 @@ void RTAreaBorderPlates::AddMovementBandScenes(TArray<FRTPlateScene>& Scenes)
 		TEXT("la posa con `SetPreviewMovementFan`. Le celle oltre il residuo, che il gioco aggiunge quando il click posa un waypoint, qui non ci sono: la\n")
 		TEXT("tavola isola la fascia gialla. Il disco di raggio 2 e' scelto dal banco."));
 	Scenes.Add(M3);
+}
+
+void RTAreaBorderPlates::AddHoverAreaScenes(TArray<FRTPlateScene>& Scenes)
+{
+	// Le celle colpite delle tavole N vengono dalla funzione con cui il gioco le deriva (`URTHexCombatLibrary::HexHitCells`, che
+	// `MakeBlastPreview` chiama per l'anteprima dopo il click come per quella sotto il cursore): la forma e' quella del gioco, e il banco
+	// sceglie soltanto il tiratore, il bersaglio e il raggio. Le alleate le sceglie il banco, come in C1.
+
+	// --- N1: l'area sotto il cursore, azione ad area ----------------------------------------------------------------------
+	// La geometria di C1, per confrontarle alla stessa scala: lo stesso tiratore, la stessa portata, la stessa area di raggio 2 con la stessa
+	// alleata; ma il bersaglio non e' dichiarato, e il cursore sta sulla cella che l'area circonda. Il nemico non sta sotto il cursore (in C1
+	// sta sul bersaglio): col cursore su un nemico il controller accenderebbe anche il suo arco di vista, un altro segno, che N2 mostra.
+	const FRTCellId AreaShooter(-1, 0);
+	const FRTCellId AreaTarget(0, 0);
+	const FRTCellId AreaAlly(1, -1);
+	FRTPlateScene N1 = PlateNew(TEXT("N1"), TEXT("area-sotto-il-cursore"),
+		TEXT("l'area sotto il cursore, prima del click: azione ad area armata, portata armata, colpite con un'alleata, cursore sulla cella; nessuna origine, nessuna mira"));
+	N1.Range = PlateBand(AreaShooter, 1, 2);
+	N1.HoverHit = URTHexCombatLibrary::HexHitCells(ERTAbilityShape::Area, AreaShooter, AreaTarget, /*RangeCells=*/ 2, /*AreaRadius=*/ 2);
+	N1.HoverHitAllies = { AreaAlly };
+	N1.bHover = true;
+	N1.Hover = AreaTarget;
+	N1.Units = { { AreaShooter, ERTPlateUnitKind::Friend }, { AreaAlly, ERTPlateUnitKind::Friend }, { FRTCellId(1, 0), ERTPlateUnitKind::Enemy } };
+	N1.GameState = FString(
+		TEXT("Come ci si arriva nel gioco: un'azione ad area e' ARMATA senza un bersaglio nel piano, e il cursore sta su una cella in portata che il click\n")
+		TEXT("accetterebbe. `RTPlanningPreview::Refresh`, ramo del piano: con la skill armata (`bMira`) spegne il ventaglio e accende la portata armata\n")
+		TEXT("(`SetPreviewRangeCells`); le colpite, le alleate, l'origine e la mira del bersaglio dichiarato (`SetPreviewHitCells`, `SetPreviewAttack`)\n")
+		TEXT("sono vuote, perche' un bersaglio dichiarato non c'e'. Il controller scrive il cursore (`SetHoveredCell`) e poi aggiorna le aree: l'arbitro\n")
+		TEXT("(`FRTPlanningOverlayArbiter`), visto che il click poserebbe il bersaglio (`ShowsArea`), scrive nell'area sua le celle che l'azione colpirebbe\n")
+		TEXT("li' (`SetPreviewHoverHit`), con la derivazione dell'anteprima dopo il click (`RTHoverTarget::BlastFor`). Il bersaglio e' una cella, e l'origine\n")
+		TEXT("e' la cella del tiratore: l'area e' confermata, non prevista. Le celle sono quelle di `URTHexCombatLibrary::HexHitCells` per un'area di\n")
+		TEXT("raggio 2 attorno alla cella sotto il cursore, la geometria di C1; l'alleata dentro la sceglie il banco. Il tiratore sta dentro l'area e non e'\n")
+		TEXT("fra le alleate: chi tira non lo e' mai della propria azione (`MakeBlastPreview`). Il nemico sta accanto alla cella del cursore, non sotto."));
+	Scenes.Add(N1);
+
+	// --- N2: l'area sotto il cursore, azione a linea ----------------------------------------------------------------------
+	// Un'azione a linea (a bersaglio unita': una linea non mira a terra) armata, col cursore sul corpo di un nemico noto in portata: le celle
+	// della linea dal tiratore al nemico. Col cursore su un nemico in vista il controller accende anche il suo arco di vista: c'e'. Il nemico
+	// guarda a est, lontano dal tiratore, ma la vista ravvicinata non dipende dal verso (`URTPerceptionLibrary::CloseAwarenessRange`): l'arco
+	// racchiude comunque le celle della linea piu' vicine a lui.
+	const FRTCellId LineShooter(-3, 1);
+	const FRTCellId LineEnemy(1, -1);
+	constexpr int32 LineRange = 4;
+	FRTPlateScene N2 = PlateNew(TEXT("N2"), TEXT("linea-sotto-il-cursore"),
+		TEXT("l'area sotto il cursore di un'azione a linea: portata armata, le celle della linea dal tiratore al nemico sotto il cursore, l'arco del nemico"));
+	N2.Range = PlateBand(LineShooter, 1, LineRange);
+	N2.HoverHit = URTHexCombatLibrary::HexHitCells(ERTAbilityShape::Line, LineShooter, LineEnemy, LineRange, /*AreaRadius=*/ 0);
+	N2.bHoverHitPredicted = true;
+	N2.bHover = true;
+	N2.Hover = LineEnemy;
+	N2.bEnemyArc = true;
+	N2.EnemyCell = LineEnemy;
+	N2.EnemyFacing = ERTHexDirection::E;
+	N2.EnemyVisionRange = 3;
+	N2.Units = { { LineShooter, ERTPlateUnitKind::Friend }, { LineEnemy, ERTPlateUnitKind::Enemy } };
+	N2.GameState = FString(
+		TEXT("Come ci si arriva nel gioco: un'azione a linea (a bersaglio unita') e' ARMATA senza un bersaglio nel piano, e il cursore sta sul corpo di un\n")
+		TEXT("nemico noto in portata: il click lo dichiarerebbe bersaglio. Come in N1 la portata armata e' accesa, il ventaglio spento, e le colpite,\n")
+		TEXT("l'origine e la mira dichiarate sono vuote; l'arbitro scrive le celle della linea dall'origine al nemico (`SetPreviewHoverHit`). L'area e'\n")
+		TEXT("PREVISTA (`RTHoverTarget::IsPredicted`): il bersaglio e' un'unita', che puo' spostarsi. Colpendo un'unita' la cella del cursore e' la sua, e\n")
+		TEXT("col cursore su un nemico in vista il controller accende anche il suo arco di vista (`UpdateEnemyArcFocus`, `SetEnemyArcFocus`): il nemico\n")
+		TEXT("guarda lontano dal tiratore, ma la vista ravvicinata non dipende dal verso, e l'arco racchiude anche le celle della linea piu' vicine a lui.\n")
+		TEXT("Le celle sono quelle di `URTHexCombatLibrary::HexHitCells` per una linea dal tiratore al nemico, la cella di chi tira esclusa; tiratore,\n")
+		TEXT("nemico, portata e verso del nemico li sceglie il banco."));
+	Scenes.Add(N2);
+
+	// --- N3: un'azione dichiarata e un'altra armata in hover, insieme ----------------------------------------------------------
+	// L'unita' ha nel piano un'azione col bersaglio dichiarato (la sua area, l'origine e la mira, come in C1) e arma un'altra azione, col
+	// cursore su una cella: le due aree stanno insieme (Ruling 15). Due aree di raggio 1, i cui centri distano due celle lungo una diagonale,
+	// si sovrappongono per una fila di due celle: la fila sotto il bersaglio dichiarato e' quella sopra la cella del cursore. Nella fila sta
+	// un'alleata: l'azione dichiarata non ha fuoco amico e quella armata si', quindi per la prima la cella e' colpita, per la seconda alleata.
+	const FRTCellId BothShooter(-1, 0);
+	const FRTCellId DeclaredTarget(1, -1);
+	const FRTCellId HoverTarget(0, 1);
+	const FRTCellId SharedAlly(1, 0);
+	FRTPlateScene N3 = PlateNew(TEXT("N3"), TEXT("dichiarata-e-sotto-il-cursore"),
+		TEXT("un'azione dichiarata e un'altra armata in hover: le due aree colpite insieme, sovrapposte per una fila, con un'alleata nella sovrapposizione"));
+	N3.Range = PlateBand(BothShooter, 1, 2);
+	N3.Hit = URTHexCombatLibrary::HexHitCells(ERTAbilityShape::Area, BothShooter, DeclaredTarget, /*RangeCells=*/ 2, /*AreaRadius=*/ 1);
+	N3.bAttack = true;
+	N3.AttackOrigin = BothShooter;
+	N3.AttackAim = DeclaredTarget;
+	N3.HoverHit = URTHexCombatLibrary::HexHitCells(ERTAbilityShape::Area, BothShooter, HoverTarget, /*RangeCells=*/ 2, /*AreaRadius=*/ 1);
+	N3.HoverHitAllies = { SharedAlly };
+	N3.bHover = true;
+	N3.Hover = HoverTarget;
+	N3.Units = { { BothShooter, ERTPlateUnitKind::Friend }, { SharedAlly, ERTPlateUnitKind::Friend }, { DeclaredTarget, ERTPlateUnitKind::Enemy } };
+	N3.GameState = FString(
+		TEXT("Come ci si arriva nel gioco: l'unita' selezionata ha nel piano un'azione ad area col bersaglio dichiarato (la principale: la sua area e'\n")
+		TEXT("l'anteprima dichiarata, `SetPreviewHitCells`, con l'origine e la mira, `SetPreviewAttack`, come in C1), e il giocatore arma un'ALTRA azione\n")
+		TEXT("ad area. La portata accesa e' quella dell'azione armata (`SetPreviewRangeCells`). `bTargetDeclared` vale per l'azione armata ed e' falso:\n")
+		TEXT("col cursore su una cella che il click accetterebbe l'arbitro scrive anche l'area sotto il cursore (`SetPreviewHoverHit`). Le due aree stanno\n")
+		TEXT("insieme sulla board e si disegnano con la stessa riga della tabella degli slot; dove si sovrappongono la cella va a una sola istanza (piu'\n")
+		TEXT("sotto, le celle in comune). L'azione dichiarata non ha fuoco amico (`MakeBlastPreview` non segna alleati se `bFriendlyFire` e' falso) e\n")
+		TEXT("quella armata si': l'alleata nella sovrapposizione e' solo colpita per la dichiarata e fuoco amico per quella sotto il cursore. Le due aree\n")
+		TEXT("di raggio 1, il tiratore, il bersaglio dichiarato col suo nemico e la cella del cursore li sceglie il banco."));
+	Scenes.Add(N3);
 }

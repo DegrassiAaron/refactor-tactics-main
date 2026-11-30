@@ -42,6 +42,13 @@ namespace RTAreaBorderPlates
 	 */
 	void AddMovementBandScenes(TArray<FRTPlateScene>& Scenes);
 
+	/**
+	 * Le tavole dell'area sotto il cursore (#3512), in `RTAreaBorderPlateCatalogGame.cpp`: un'azione ad area armata col cursore su una cella
+	 * (`N1`), un'azione a linea col cursore su un nemico (`N2`), e un'azione gia' dichiarata insieme a un'altra armata in hover, con le due
+	 * aree che si sovrappongono (`N3`).
+	 */
+	void AddHoverAreaScenes(TArray<FRTPlateScene>& Scenes);
+
 	/** Il testo di `GameState` per l'attacco pianificato con l'azione armata: lo stesso per `C1`, `C2` e `J`. */
 	FString AimGameStateText();
 

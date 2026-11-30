@@ -201,6 +201,67 @@ namespace
 		}
 		return Out;
 	}
+
+	/**
+	 * L'area sotto il cursore (#3512): che cosa la board ne tiene oltre alle celle (la certezza), di chi sono l'origine e la mira se ci sono,
+	 * e il segno del rifiuto, che e' dell'HUD. Vuoto se la tavola non ha un'area sotto il cursore.
+	 */
+	FString PlateHoverAreaText(const FRTPlateScene& Scene, const FRTPlateBoardFacts& Facts)
+	{
+		if (Scene.HoverHit.IsEmpty() && Facts.Hover.Hit.IsEmpty())
+		{
+			return FString();
+		}
+		const bool bOrigin = Facts.Areas.ContainsByPredicate(
+			[](const FRTPlateAreaFact& Area) { return Area.Meaning == ERTOverlayMeaning::AttackOriginAim; });
+		FString Out = TEXT("\nArea sotto il cursore (#3512): un dato suo della board (`SetPreviewHoverHit`), con le sue righe nelle aree qui sopra.\n");
+		Out += FString::Printf(TEXT("  - certezza %s: la board la tiene, ma la composizione delle aree a bordo oggi non la legge, e l'immagine non cambia.\n"),
+			*UEnum::GetValueAsString(Facts.Hover.Certainty));
+		Out += bOrigin
+			? TEXT("  - l'origine e la mira sulla board sono dell'azione dichiarata: l'area sotto il cursore non ne ha, il suo bersaglio non e' dichiarato.\n")
+			: TEXT("  - nessun marcatore dell'origine e nessuna linea di mira: il bersaglio sotto il cursore non e' dichiarato, e la board non ne porta.\n");
+		Out += TEXT("  - il segno del bersaglio rifiutato (il cerchio barrato con la parola del motivo, accanto al cursore) e' dell'HUD: il banco non disegna\n");
+		Out += TEXT("    l'HUD e non lo mostra. In questa tavola il click accetterebbe il bersaglio, e nel gioco il segno tacerebbe (`RTTargetRefusalBadge::ShowsFor`).\n");
+		return Out;
+	}
+
+	/**
+	 * Le celle che l'area dichiarata e quella sotto il cursore hanno in comune (#3512, `N3`): che cosa si guarda, in una frase, e cella per
+	 * cella che cosa la regola della contesa attende e che cosa la board mostra. Vuoto se le due aree non hanno celle in comune.
+	 */
+	FString PlateSharedCellsText(const FRTPlateBoardFacts& Facts)
+	{
+		if (Facts.Hover.Shared.IsEmpty())
+		{
+			return FString();
+		}
+		TArray<FRTCellId> SharedCells;
+		for (const FRTPlateSharedCellFact& Shared : Facts.Hover.Shared)
+		{
+			SharedCells.Add(Shared.Cell);
+		}
+		FString Out = FString::Printf(TEXT("\nChe cosa si guarda: l'area dell'azione dichiarata, sulle celle %s, e quella dell'azione armata sotto il cursore, sulle\n")
+			TEXT("celle %s, stanno insieme sulla board e hanno in comune le celle %s.\n"),
+			*PlateCellsText(Facts.Hover.DeclaredHit), *PlateCellsText(Facts.Hover.Hit), *PlateCellsText(SharedCells));
+		Out += TEXT("Celle in comune, dalle istanze mostrate negli strati delle due aree. La regola della contesa ne vuole una per cella: la vince la priorita'\n");
+		Out += TEXT("della palette piu' alta (il fuoco amico batte l'attacco) e, a pari priorita', lo slot che viene prima, cioe' la dichiarata:\n");
+		for (const FRTPlateSharedCellFact& Shared : Facts.Hover.Shared)
+		{
+			TArray<FString> Shown;
+			for (const FRTAreaBorderInstance& Instance : Shared.Shown)
+			{
+				Shown.Add(PlateHexText(RTAreaBorderPlates::InstanceColor(Instance)));
+			}
+			const auto Role = [](const ERTOverlayMeaning Meaning) { return Meaning == ERTOverlayMeaning::FriendlyFire ? TEXT("alleata") : TEXT("colpita"); };
+			Out += FString::Printf(TEXT("  - %s: %s per la dichiarata, %s per quella sotto il cursore; la regola la da' %s (%s, %s); la board vi mostra %s%s\n"),
+				*PlateCellTextLocal(Shared.Cell), Role(Shared.Declared), Role(Shared.Hover),
+				Shared.bDeclaredWins ? TEXT("alla dichiarata") : TEXT("all'area sotto il cursore"),
+				*UEnum::GetValueAsString(Shared.bDeclaredWins ? Shared.Declared : Shared.Hover), *PlateHexText(Shared.Expected),
+				Shown.IsEmpty() ? TEXT("NESSUNA ISTANZA") : *FString::Join(Shown, TEXT(" ")),
+				Shared.Declared == Shared.Hover ? TEXT(": il colore e' lo stesso nelle due aree, e l'istanza non dice di quale delle due sia la cella") : TEXT(""));
+		}
+		return Out;
+	}
 }
 
 FString RTAreaBorderPlates::CellText(const FRTCellId& Cell)
@@ -305,6 +366,9 @@ FString RTAreaBorderPlates::Describe(const FRTPlateScene& Scene, const FRTPlateB
 		Out += TEXT("\nConfini fra le fasce del ventaglio, dai lati luminosi delle istanze mostrate (quale delle due fasce accende i lati che le dividono):\n");
 		Out += Seams;
 	}
+
+	Out += PlateHoverAreaText(Scene, Facts);
+	Out += PlateSharedCellsText(Facts);
 
 	if (!Facts.Unclaimed.IsEmpty())
 	{

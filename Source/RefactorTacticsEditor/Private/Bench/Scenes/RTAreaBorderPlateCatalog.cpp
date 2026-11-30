@@ -207,6 +207,9 @@ TArray<FRTPlateScene> RTAreaBorderPlates::MakeScenes(const bool bControls)
 	// --- M: il ventaglio diviso in fasce (#4199) ------------------------------------------------------------------------------
 	AddMovementBandScenes(Scenes);
 
+	// --- N: l'area sotto il cursore (#3512) -----------------------------------------------------------------------------------
+	AddHoverAreaScenes(Scenes);
+
 	// --- Z: il controllo positivo delle famiglie ---------------------------------------------------------------------
 	// Tre istanze posate a mano, senza presentatore ne' composizione, nelle due famiglie, sulla mesh delle aree com'e'. Se queste si vedono
 	// e le aree no, il difetto sta a monte (presentatore o composizione); se non si vedono, la famiglia (mesh, materiale, dati) non disegna.
