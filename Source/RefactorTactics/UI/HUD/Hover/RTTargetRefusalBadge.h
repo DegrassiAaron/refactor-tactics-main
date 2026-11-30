@@ -23,13 +23,18 @@ namespace RTTargetRefusalBadge
 
 	/**
 	 * Il segno accanto al cursore: un rifiuto che si mostra (`Shows`), a barra non in sola lettura, a bersaglio non ancora dichiarato. E
-	 * tace anche dove il click farebbe altro: dove accetterebbe (`bAccepted`: con la camera inclinata il corpo di un'unita' puo' coprire la
-	 * cella rifiutata dietro di lui, e la board mostra l'area, che il segno non deve smentire) e col modificatore della camera tenuto
-	 * (`bCameraGesture`: il sinistro e' un gesto della camera, non mira niente). In questi due casi lo slot resta `Invalid`.
+	 * tace anche dove il click farebbe altro, e in questi tre casi lo slot resta `Invalid`:
+	 * - dove accetterebbe (`bAccepted`), cosi' non smentisce l'area. Il rifiuto e' giudicato sulla cella sotto il cursore e l'accettazione
+	 *   sul corpo che il raggio colpisce: sul piano attivo la cella sotto il cursore e' quella del corpo (`ResolveCellUnderCursor`), e i
+	 *   due giudizi sono sulla stessa cella; il rifiuto e l'accettazione stanno insieme solo per un corpo su un altro piano, che il click
+	 *   bersaglia mentre la cella sotto il cursore viene dal piano attivo;
+	 * - col modificatore della camera tenuto (`bCameraGesture`: il sinistro e' un gesto della camera, non mira niente);
+	 * - sul corpo di un'unita' che il click seleziona invece di mirare (`bClickSelectsUnit`: una propria che si comanda, o la selezionata).
 	 *
-	 * ⚠️ **Limite noto, scritto e non corretto**: il rifiuto e' giudicato sulla cella sotto il cursore, come quello dello slot. Col cursore
-	 * sul busto di un nemico rifiutato il cui corpo copre un'altra cella, vuota, non compaiono ne' l'area (il click non accetterebbe) ne'
-	 * il segno (la cella sotto il cursore non ha niente da rifiutare).
+	 * ⚠️ **Limite noto, scritto e non corretto**, della stessa causa: col cursore sul corpo di un nemico rifiutato che sta su un piano
+	 * diverso da quello attivo, mentre la cella del piano attivo sotto il cursore non ha niente da rifiutare, non compaiono ne' l'area (il
+	 * click rifiuta il corpo) ne' il segno (la cella sotto il cursore non rifiuta). Sul piano attivo il segno sul corpo di un nemico
+	 * rifiutato compare.
 	 */
 	REFACTORTACTICS_API bool ShowsFor(const FRTHoverTargetView& View);
 

@@ -1,4 +1,4 @@
-// L'ACCETTAZIONE del click sotto il cursore (#3512, fetta 3, Task 4): la DECISIONE pura, coi fatti scritti a mano. Il rifiuto dello
+// L'ACCETTAZIONE del click sotto il cursore (#3512, fetta 3): la DECISIONE pura, coi fatti scritti a mano. Il rifiuto dello
 // slot ha i suoi in `RTHoverTargetTests.cpp`.
 //
 // Ogni riga parte dai fatti di un bersaglio che il click poserebbe — a terra, su un'unita', una predittiva sul corpo di un'unita' —
@@ -176,9 +176,14 @@ bool FRTHoverTargetAcceptanceTest::RunTest(const FString&)
 	F = Unit;
 	F.bTraceCommandable = true;
 	HoverTargetExpectRefused(*this, TEXT("unita' comandabile: il click la seleziona"), F);
+	TestTrue(TEXT("unita' comandabile: la vista dice che il click la seleziona"), RTHoverTarget::Decide(F).bClickSelectsUnit);
 	F = Unit;
 	F.bTraceIsSelected = true;
 	HoverTargetExpectRefused(*this, TEXT("unita' selezionata"), F);
+	TestTrue(TEXT("unita' selezionata: la vista dice che il click non mira"), RTHoverTarget::Decide(F).bClickSelectsUnit);
+	// Il controllo: sul corpo di un nemico, e sul pavimento, il click non seleziona.
+	TestFalse(TEXT("controllo: sul corpo di un nemico il click mira"), UnitView.bClickSelectsUnit);
+	TestFalse(TEXT("controllo: sul pavimento non c'e' un corpo da selezionare"), GroundView.bClickSelectsUnit);
 	for (const ERTTargetRefusal Refusal : GHoverTargetNotNone)
 	{
 		F = Unit;

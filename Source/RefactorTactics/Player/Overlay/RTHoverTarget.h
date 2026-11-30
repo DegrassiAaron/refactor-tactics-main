@@ -12,8 +12,8 @@ class ARTUnit;
 class UWorld;
 
 /**
- * I fatti che servono a giudicare cio' che sta sotto il cursore per l'azione armata: il rifiuto che lo slot mostra (Task 3) e se il
- * click poserebbe il bersaglio (Task 4). Li raccoglie `Gather`; `Decide` li legge senza mondo.
+ * I fatti che servono a giudicare cio' che sta sotto il cursore per l'azione armata: il rifiuto che lo slot mostra ([D-459]) e se il
+ * click poserebbe il bersaglio ([D-128], [D-635]). Li raccoglie `Gather`; `Decide` li legge senza mondo.
  *
  * ⚠️ **`Gather` si ferma al primo fatto che decide la risposta**, come faceva la funzione del controller da cui viene: i campi
  * dopo quel fatto restano al valore di default. Cosi' le letture del mondo (la mappa della squadra, il giro sulle unita', la
@@ -37,7 +37,7 @@ struct FRTHoverTargetFacts
 	ERTTargetRefusal KnownUnitRefusal = ERTTargetRefusal::None;   // RefusalForKnownTarget su quella unita'
 	ERTTargetRefusal CellRefusal = ERTTargetRefusal::None;        // DescribeCellTargetRefusal(...).Refusal
 
-	// ---- L'accettazione del click (Task 4): ogni campo e' un'uscita della strada del click --------------------------------
+	// ---- L'accettazione del click ([D-635]): ogni campo e' un'uscita della strada del click -----------------------------
 	bool bDockReadOnly = false;               // ARTPlayerController::IsDockReadOnly(): `HandleClickOnUnit`, `HandleClickOnCell`
 	bool bCameraGesture = false;              // `Ctrl` tenuto: in `OnSelect` il sinistro arma un gesto della camera, non mira
 	bool bSelectedCommandable = false;        // la guardia d'autorita' in cima a `OnSelect`: la selezionata si comanda
@@ -68,6 +68,11 @@ struct FRTHoverTargetView
 	bool bDockReadOnly = false;
 	/** `Ctrl` e' tenuto: il click sarebbe un gesto della camera. Il rifiuto dello slot non cambia; chi disegna accanto al cursore tace. */
 	bool bCameraGesture = false;
+	/**
+	 * Il cursore e' sul corpo di un'unita' che il click seleziona invece di mirare: una che il giocatore comanda, o la selezionata. Il
+	 * rifiuto dello slot non cambia ([D-459]); chi disegna accanto al cursore tace.
+	 */
+	bool bClickSelectsUnit = false;
 	/** Bersaglio a terra; altrimenti l'unita' in `TargetUnit`. */
 	bool bTargetsCell = false;
 	/** La cella mirata: quella sotto il cursore, o quella dell'unita' colpita dal raggio. */
@@ -118,7 +123,8 @@ namespace RTHoverTarget
 	 * con una selezionata che non si comanda, senza mappa. Il modificatore non cambia il rifiuto dello slot. Poi
 	 * il corpo, se il raggio ne colpisce uno: `ResolveOutcome` deve dire `Confirm` e l'unita' non dev'essere la selezionata; una
 	 * predittiva vale la regola della cella sulla cella dell'unita', a terra; ogni altra azione vale `TraceUnitRefusal == None`, e
-	 * il bersaglio e' l'unita'. Senza corpo, il pavimento: un'azione a cella, la cella in mappa e `CellRefusal == None`.
+	 * il bersaglio e' l'unita'. Senza corpo, il pavimento: un'azione a cella, la cella in mappa e `CellRefusal == None`. In `Targeting` la
+	 * vista dice anche se il corpo sotto il raggio e' un'unita' che il click seleziona invece di mirare (`bClickSelectsUnit`).
 	 */
 	REFACTORTACTICS_API FRTHoverTargetView Decide(const FRTHoverTargetFacts& Facts);
 

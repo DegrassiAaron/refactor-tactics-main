@@ -10,7 +10,8 @@ bool RTTargetRefusalBadge::Shows(const ERTTargetRefusal Refusal)
 
 bool RTTargetRefusalBadge::ShowsFor(const FRTHoverTargetView& View)
 {
-	return Shows(View.Refusal) && !View.bDockReadOnly && !View.bTargetDeclared && !View.bAccepted && !View.bCameraGesture;
+	return Shows(View.Refusal) && !View.bDockReadOnly && !View.bTargetDeclared && !View.bAccepted && !View.bCameraGesture
+		&& !View.bClickSelectsUnit;
 }
 
 FString RTTargetRefusalBadge::Word(const ERTTargetRefusal Refusal)

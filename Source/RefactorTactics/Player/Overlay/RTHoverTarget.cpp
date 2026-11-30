@@ -100,7 +100,7 @@ FRTHoverTargetFacts RTHoverTarget::Gather(const ARTPlayerController& PC, const A
 	{
 		ActorMap = HexMap->GetHexContext(Origin, HexSize, LayerH);
 	}
-	const URTHexMapAsset* Map = ARTTurnManager::PlayerAimMap(&PC, Unit ? Unit->TeamId : INDEX_NONE, ActorMap); // [D-465] (3), `#2794`
+	const URTHexMapAsset* Map = ARTTurnManager::PlayerAimMap(&PC, Unit->TeamId, ActorMap); // [D-465] (3), `#2794`
 	Facts.bHasMap = HexMap && Map;
 	if (!Facts.bHasMap)
 	{
@@ -199,7 +199,7 @@ FRTHoverTargetFacts RTHoverTarget::Gather(const ARTPlayerController& PC, const A
 
 namespace
 {
-	/** La regola del rifiuto per cella (Task 3), invariata: e' cio' che lo slot mostra. */
+	/** La regola del rifiuto per cella, quella che la funzione del controller aveva: e' cio' che lo slot mostra ([D-459]). */
 	ERTTargetRefusal HoverTargetSlotRefusal(const FRTHoverTargetFacts& Facts)
 	{
 		if (Facts.bInputInert || Facts.Context != ERTPointerContext::Targeting || !Facts.bHasUnit || !Facts.bHasAbility
@@ -232,7 +232,17 @@ namespace
 
 	/**
 	 * **Il click poserebbe il bersaglio?** La strada di `OnSelect`, uscita per uscita: i fatti non dicono niente di piu' di quello
-	 * che il click guarda, e ogni `return` qui ha la sua uscita nel controller (la tabella e' nel report del Task 4 di #3512).
+	 * che il click guarda, e ogni `return` qui ha la sua uscita nel controller. Le uscite, e la porta che le rispecchia:
+	 * - `OnSelect`, il modificatore della camera tenuto -> `bCameraGesture`;
+	 * - `OnSelect`, l'input inerte; e `HandleClickOnUnit`, `HandleTargetCell` -> la guardia di `Decide` (`bInputInert`);
+	 * - `OnSelect`, la selezionata che non si comanda -> `bSelectedCommandable`;
+	 * - `DispatchUnitClick`, `ResolveOutcome` non `Confirm`, o il cliccato e' la selezionata -> `bTraceCommandable`, `bTraceIsSelected`;
+	 * - `HandleClickOnUnit` e `HandleClickOnCell`, la barra in sola lettura -> `bDockReadOnly`; senza mappa -> `bHasMap`;
+	 * - `HandleClickOnUnit`, la carica o il movimento rapido -> `bChargeOrFastMove`;
+	 * - `HandleClickOnUnit`, la predittiva -> `HandleClickOnCell(ClickedUnit->Cell)` -> `bPredictive`, `bTraceCellInMap`, `TraceCellRefusal`;
+	 * - `HandleClickOnUnit`, `ClassifyHexTargeting` non `Ok` o il bersaglio ignoto -> `TraceUnitRefusal`;
+	 * - `HandleClickOnCell`, la cella fuori mappa -> `bHoveredInMap`; in `Targeting` solo il tipo `Cell` va a `HandleTargetCell` -> `Kind`;
+	 * - `HandleTargetCell`, `DescribeCellTargetRefusal` -> `CellRefusal`.
 	 */
 	void HoverTargetAccept(const FRTHoverTargetFacts& Facts, FRTHoverTargetView& View)
 	{
@@ -303,6 +313,11 @@ FRTHoverTargetView RTHoverTarget::Decide(const FRTHoverTargetFacts& Facts)
 	View.AimOrigin = Facts.AimOrigin;
 	View.bDockReadOnly = Facts.bDockReadOnly;
 	View.bCameraGesture = Facts.bCameraGesture;
+	// Il corpo sotto il raggio che il click seleziona e non mira: `DispatchUnitClick` in `Targeting`, con `ResolveOutcome` che risponde
+	// `Select` per un'unita' che si comanda, e «il cliccato e' la selezionata» che non arriva a `HandleClickOnUnit`. Se la selezionata non
+	// si comanda, la guardia d'autorita' di `OnSelect` la deseleziona: nemmeno li' il click mira. Il corpo nei fatti e' noto per costruzione
+	// (`Gather` scarta l'ignoto), e un'unita' che si comanda e' propria: questo campo non dice niente di un nemico ([D-225]).
+	View.bClickSelectsUnit = Facts.bHasTraceUnit && (Facts.bTraceCommandable || Facts.bTraceIsSelected);
 	View.bTargetDeclared = Facts.bTargetDeclared;
 	View.bHoveredInMap = Facts.bHoveredInMap;
 	View.HoveredCell = Facts.HoveredCell;
@@ -313,7 +328,8 @@ FRTHoverTargetView RTHoverTarget::Decide(const FRTHoverTargetFacts& Facts)
 bool FRTHoverTargetView::operator==(const FRTHoverTargetView& Other) const
 {
 	return Refusal == Other.Refusal && bAccepted == Other.bAccepted && bTargetDeclared == Other.bTargetDeclared
-		&& bDockReadOnly == Other.bDockReadOnly && bCameraGesture == Other.bCameraGesture && bTargetsCell == Other.bTargetsCell
+		&& bDockReadOnly == Other.bDockReadOnly && bCameraGesture == Other.bCameraGesture && bClickSelectsUnit == Other.bClickSelectsUnit
+		&& bTargetsCell == Other.bTargetsCell
 		&& TargetCell == Other.TargetCell
 		&& TargetUnit == Other.TargetUnit && AbilityIndex == Other.AbilityIndex && AimOrigin == Other.AimOrigin
 		&& HoveredCell == Other.HoveredCell && bHoveredInMap == Other.bHoveredInMap;

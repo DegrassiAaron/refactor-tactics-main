@@ -8,7 +8,7 @@
 // Che `Gather` raccolga dal mondo i fatti che la funzione del controller leggeva lo provano i test dello slot col mondo vero
 // (`HudViewModel.ArmedSlotTurnsInvalidOnARefusedTargetUnderThePointer`, `HudViewModel.ArmedAreaSlotReadsTheCellGateOfTheClick`).
 //
-// ➕ L'ACCETTAZIONE del click (fetta 3, Task 4) ha i suoi test puri in `RTHoverTargetAcceptanceTests.cpp`; qui restano, della
+// ➕ L'ACCETTAZIONE del click (fetta 3, [D-635]) ha i suoi test puri in `RTHoverTargetAcceptanceTests.cpp`; qui restano, della
 // vista, la previsione (`IsPredicted`) e l'uguaglianza campo per campo.
 
 #include "Misc/AutomationTest.h"
@@ -255,6 +255,7 @@ bool FRTHoverTargetViewEqualityTest::RunTest(const FString&)
 	V = Base; V.bTargetDeclared = true;                                      Changed.Add({ TEXT("bTargetDeclared"), V });
 	V = Base; V.bDockReadOnly = true;                                        Changed.Add({ TEXT("bDockReadOnly"), V });
 	V = Base; V.bCameraGesture = true;                                       Changed.Add({ TEXT("bCameraGesture"), V });
+	V = Base; V.bClickSelectsUnit = true;                                    Changed.Add({ TEXT("bClickSelectsUnit"), V });
 	V = Base; V.bTargetsCell = true;                                         Changed.Add({ TEXT("bTargetsCell"), V });
 	V = Base; V.TargetCell = FRTCellId(1, 2, 0);                             Changed.Add({ TEXT("TargetCell"), V });
 	V = Base; V.TargetUnit = Somebody;                                       Changed.Add({ TEXT("TargetUnit"), V });

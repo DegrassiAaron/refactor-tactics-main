@@ -190,9 +190,9 @@ bool FRTTargetRefusalBadgeSilentWhereTheSlotIsTest::RunTest(const FString&)
 }
 
 /**
- * **Il segno tace dove il click fa altro**: col click che accetterebbe (il corpo di un'unita' che copre la cella rifiutata dietro di
- * lui, con la camera inclinata: la board mostra l'area, e il segno non la smentisce) e col modificatore della camera tenuto (il sinistro
- * e' un gesto della camera, non mira niente).
+ * **Il segno tace dove il click fa altro**: dove accetterebbe (il corpo di un nemico su un piano diverso da quello attivo, che il click
+ * bersaglia mentre la cella sotto il cursore, del piano attivo, rifiuta: la board mostra l'area, e il segno non la smentisce), col
+ * modificatore della camera tenuto (il sinistro e' un gesto della camera) e sul corpo di un'unita' che il click seleziona invece di mirare.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTTargetRefusalBadgeSilentWhereTheClickDoesSomethingElseTest,
 	"RefactorTactics.TargetRefusalBadge.TheBadgeIsSilentWhereTheClickDoesSomethingElse",
@@ -210,6 +210,9 @@ bool FRTTargetRefusalBadgeSilentWhereTheClickDoesSomethingElseTest::RunTest(cons
 	FRTHoverTargetView Camera = Base;
 	Camera.bCameraGesture = true;
 	TestFalse(TEXT("il modificatore della camera tenuto: il segno tace"), RTTargetRefusalBadge::ShowsFor(Camera));
+	FRTHoverTargetView Selects = Base;
+	Selects.bClickSelectsUnit = true;
+	TestFalse(TEXT("il click selezionerebbe l'unita' sotto il cursore: il segno tace"), RTTargetRefusalBadge::ShowsFor(Selects));
 	return true;
 }
 
