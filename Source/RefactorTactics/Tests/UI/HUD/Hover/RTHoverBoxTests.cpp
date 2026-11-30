@@ -7,8 +7,10 @@
 // `RTHudTextBoxTests.cpp`: qui si guarda quale riquadro le riceve.
 
 #include "Misc/AutomationTest.h"
+#include "Combat/RTCombatLibrary.h" // ERTTargetRefusal: la parola del rifiuto nel riquadro (#3512)
 #include "Map/RTCellId.h"
 #include "UI/HUD/Hover/RTHoverBox.h"
+#include "UI/HUD/Hover/RTTargetRefusalBadge.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -35,6 +37,9 @@ namespace
 
 	/** Un colore che non e' il bianco: se il riquadro del click lo perdesse, la sua prima riga uscirebbe bianca e il test lo vedrebbe. */
 	const FLinearColor HoverBoxBandColor(0.2f, 0.6f, 1.f, 1.f);
+
+	/** Il segno del rifiuto (#3512) sulla prima riga del click: spento nei test dell'etichetta, che restano quelli di prima. */
+	constexpr bool HoverBoxNoMark = false;
 
 	/** La riga piu' lunga: con questa larghezza nessuna riga data si spezza, e il test prova quali riquadri, non l'andata a capo. */
 	int32 HoverBoxWidest(const TArray<FString>& A, const TArray<FString>& B)
@@ -66,7 +71,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHoverBoxTheClickLinesAloneSitOnTheHoveredCel
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FRTHoverBoxTheClickLinesAloneSitOnTheHoveredCellTest::RunTest(const FString&)
 {
-	const TArray<FRTHoverBoxItem> Riquadri = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, TArray<FString>(),
+	const TArray<FRTHoverBoxItem> Riquadri = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxNoMark,TArray<FString>(),
 		/*bGlanceAnchorVisible=*/ true, HoverBoxCursor, /*bHoveredAnchorVisible=*/ true, HoverBoxCursor,
 		HoverBoxWidest(HoverBoxClick, TArray<FString>()));
 	if (!TestEqual(TEXT("un riquadro"), Riquadri.Num(), 1))
@@ -88,7 +93,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHoverBoxTheGlanceOnTheSameCellSharesOneBoxTe
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FRTHoverBoxTheGlanceOnTheSameCellSharesOneBoxTest::RunTest(const FString&)
 {
-	const TArray<FRTHoverBoxItem> Riquadri = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxGlance,
+	const TArray<FRTHoverBoxItem> Riquadri = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxNoMark,HoverBoxGlance,
 		/*bGlanceAnchorVisible=*/ true, HoverBoxCursor, /*bHoveredAnchorVisible=*/ true, HoverBoxCursor,
 		HoverBoxWidest(HoverBoxClick, HoverBoxGlance));
 	if (!TestEqual(TEXT("un riquadro solo"), Riquadri.Num(), 1))
@@ -116,7 +121,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHoverBoxTheGlanceOnAnotherCellGetsItsOwnBoxT
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FRTHoverBoxTheGlanceOnAnotherCellGetsItsOwnBoxTest::RunTest(const FString&)
 {
-	const TArray<FRTHoverBoxItem> Riquadri = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxGlance,
+	const TArray<FRTHoverBoxItem> Riquadri = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxNoMark,HoverBoxGlance,
 		/*bGlanceAnchorVisible=*/ true, HoverBoxOther, /*bHoveredAnchorVisible=*/ true, HoverBoxCursor,
 		HoverBoxWidest(HoverBoxClick, HoverBoxGlance));
 	if (!TestEqual(TEXT("due riquadri"), Riquadri.Num(), 2))
@@ -152,7 +157,7 @@ bool FRTHoverBoxAnAnchorBehindTheCameraDrawsNothingThereTest::RunTest(const FStr
 {
 	const int32 Larghezza = HoverBoxWidest(HoverBoxClick, HoverBoxGlance);
 
-	const TArray<FRTHoverBoxItem> SguardoDietro = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxGlance,
+	const TArray<FRTHoverBoxItem> SguardoDietro = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxNoMark,HoverBoxGlance,
 		/*bGlanceAnchorVisible=*/ false, HoverBoxCursor, /*bHoveredAnchorVisible=*/ true, HoverBoxCursor, Larghezza);
 	if (TestEqual(TEXT("sguardo dietro la camera: un riquadro"), SguardoDietro.Num(), 1))
 	{
@@ -161,7 +166,7 @@ bool FRTHoverBoxAnAnchorBehindTheCameraDrawsNothingThereTest::RunTest(const FStr
 			HoverBoxExpectedText(HoverBoxClick));
 	}
 
-	const TArray<FRTHoverBoxItem> CellaDietro = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxGlance,
+	const TArray<FRTHoverBoxItem> CellaDietro = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxNoMark,HoverBoxGlance,
 		/*bGlanceAnchorVisible=*/ true, HoverBoxOther, /*bHoveredAnchorVisible=*/ false, HoverBoxCursor, Larghezza);
 	if (TestEqual(TEXT("cella sotto il cursore dietro la camera: un riquadro"), CellaDietro.Num(), 1))
 	{
@@ -170,11 +175,11 @@ bool FRTHoverBoxAnAnchorBehindTheCameraDrawsNothingThereTest::RunTest(const FStr
 			HoverBoxExpectedText(HoverBoxGlance));
 	}
 
-	const TArray<FRTHoverBoxItem> TutteDietro = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxGlance,
+	const TArray<FRTHoverBoxItem> TutteDietro = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxNoMark,HoverBoxGlance,
 		/*bGlanceAnchorVisible=*/ false, HoverBoxOther, /*bHoveredAnchorVisible=*/ false, HoverBoxCursor, Larghezza);
 	TestEqual(TEXT("entrambe dietro la camera: nessun riquadro"), TutteDietro.Num(), 0);
 
-	const TArray<FRTHoverBoxItem> DivisoConCellaDietro = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxGlance,
+	const TArray<FRTHoverBoxItem> DivisoConCellaDietro = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxNoMark,HoverBoxGlance,
 		/*bGlanceAnchorVisible=*/ true, HoverBoxCursor, /*bHoveredAnchorVisible=*/ false, HoverBoxCursor, Larghezza);
 	if (TestEqual(TEXT("stessa cella, solo l'ancora dello sguardo visibile: un riquadro"), DivisoConCellaDietro.Num(), 1))
 	{
@@ -192,10 +197,56 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHoverBoxNothingToSayDrawsNothingTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FRTHoverBoxNothingToSayDrawsNothingTest::RunTest(const FString&)
 {
-	TestEqual(TEXT("stessa cella: nessun riquadro"), RTHoverBox::Layout(TArray<FString>(), HoverBoxBandColor, TArray<FString>(),
+	TestEqual(TEXT("stessa cella: nessun riquadro"), RTHoverBox::Layout(TArray<FString>(), HoverBoxBandColor, HoverBoxNoMark,TArray<FString>(),
 		true, HoverBoxCursor, true, HoverBoxCursor, 0).Num(), 0);
-	TestEqual(TEXT("due celle: nessun riquadro"), RTHoverBox::Layout(TArray<FString>(), HoverBoxBandColor, TArray<FString>(),
+	TestEqual(TEXT("due celle: nessun riquadro"), RTHoverBox::Layout(TArray<FString>(), HoverBoxBandColor, HoverBoxNoMark,TArray<FString>(),
 		true, HoverBoxOther, true, HoverBoxCursor, 0).Num(), 0);
+	return true;
+}
+
+/**
+ * **La parola del rifiuto apre il riquadro** (#3512, fetta 3): con la parola del rifiuto come riga del click e il flag, il riquadro e'
+ * uno, sulla cella sotto il cursore, e la sua prima riga e' la parola, col segno, nel colore del rifiuto. Con lo sguardo sulla stessa
+ * cella il riquadro diviso si apre con la parola marcata, e le righe dello sguardo non portano il segno.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHoverBoxTheRefusalWordOpensTheBoxTest,
+	"RefactorTactics.HoverBox.TheRefusalWordOpensTheBox",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTHoverBoxTheRefusalWordOpensTheBoxTest::RunTest(const FString&)
+{
+	const TArray<FString> Parola = { RTTargetRefusalBadge::Word(ERTTargetRefusal::Range) };
+	const FLinearColor Colore = RTTargetRefusalBadge::Color();
+	if (!TestFalse(TEXT("premessa: il rifiuto di portata ha una parola"), Parola[0].IsEmpty())
+		|| !TestFalse(TEXT("premessa: il colore del rifiuto non e' il bianco"), Colore.Equals(FLinearColor::White)))
+	{
+		return false;
+	}
+	const int32 Larghezza = HoverBoxWidest(Parola, HoverBoxGlance);
+
+	const TArray<FRTHoverBoxItem> Solo = RTHoverBox::Layout(Parola, Colore, /*bMarkFirstClickLine=*/ true, TArray<FString>(),
+		/*bGlanceAnchorVisible=*/ true, HoverBoxCursor, /*bHoveredAnchorVisible=*/ true, HoverBoxCursor, Larghezza);
+	if (TestEqual(TEXT("da sola: un riquadro"), Solo.Num(), 1) && TestEqual(TEXT("da sola: una riga"), Solo[0].Lines.Num(), 1))
+	{
+		TestFalse(TEXT("da sola: sulla cella sotto il cursore"), Solo[0].bAtGlanceAnchor);
+		TestEqual(TEXT("da sola: la riga e' la parola"), Solo[0].Lines[0].Text, Parola[0]);
+		TestTrue(TEXT("da sola: col segno"), Solo[0].Lines[0].bForbiddenMark);
+		TestEqual(TEXT("da sola: nel colore del rifiuto"), Solo[0].Lines[0].Color, Colore);
+	}
+
+	const TArray<FRTHoverBoxItem> Diviso = RTHoverBox::Layout(Parola, Colore, /*bMarkFirstClickLine=*/ true, HoverBoxGlance,
+		/*bGlanceAnchorVisible=*/ true, HoverBoxCursor, /*bHoveredAnchorVisible=*/ true, HoverBoxCursor, Larghezza);
+	if (TestEqual(TEXT("con lo sguardo: un riquadro"), Diviso.Num(), 1))
+	{
+		TestTrue(TEXT("con lo sguardo: all'ancora dello sguardo"), Diviso[0].bAtGlanceAnchor);
+		TestEqual(TEXT("con lo sguardo: la parola in testa, poi lo sguardo"), HoverBoxLinesText(Diviso[0].Lines),
+			HoverBoxExpectedText(Parola, HoverBoxGlance));
+		for (int32 i = 0; i < Diviso[0].Lines.Num(); ++i)
+		{
+			TestEqual(*FString::Printf(TEXT("con lo sguardo: la riga %d porta il segno solo se e' la parola: %s"), i,
+				*Diviso[0].Lines[i].Text), Diviso[0].Lines[i].bForbiddenMark, i == 0);
+		}
+		TestEqual(TEXT("con lo sguardo: la parola nel colore del rifiuto"), Diviso[0].Lines[0].Color, Colore);
+	}
 	return true;
 }
 

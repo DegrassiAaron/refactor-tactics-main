@@ -5,6 +5,7 @@
 #include "UI/HUD/RTHudViewModel.h"
 #include "UI/HUD/RTHudLayout.h" // #3795: la fascia bassa e la scala, per posare la riga del banco sopra il dock
 #include "UI/HUD/Hover/RTHoverBox.h"       // #3512: lo sguardo e l'etichetta del click, nel riquadro accanto alla cella
+#include "UI/HUD/Hover/RTTargetRefusalBadge.h" // #3512: il colore del rifiuto, del testo in basso e del segno
 #include "UI/Feed/RTUnitOverlayWidget.h" // la sovrapposizione e' un widget, non piu' canvas (#2288)
 #include "RTGameMode.h"
 #include "Unit/RTUnit.h"
@@ -1655,7 +1656,7 @@ void ARTHUD::DrawHUD()
 		const float RX = (Canvas->SizeX - RW) * 0.5f;
 		const float RY = Canvas->SizeY - 120.f;
 		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), RX - 8.f, RY - 4.f, RW + 16.f, RH + 8.f);
-		DrawText(Testo, FLinearColor(1.f, 0.55f, 0.35f, 1.f), RX, RY, nullptr, 1.0f);
+		DrawText(Testo, RTTargetRefusalBadge::Color(), RX, RY, nullptr, 1.0f); // #3512: lo stesso colore del segno accanto al cursore
 	}
 
 

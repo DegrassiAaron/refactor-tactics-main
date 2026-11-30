@@ -28,6 +28,7 @@
 #include "UI/Reaction/RTReactionWindowViewModel.h" // il view model si INTERROGA: qui non si costruisce e non si lega
 #include "UI/Reaction/RTReactionResponseText.h"    // nome e frase delle opzioni della finestra (#3615)
 #include "Combat/RTCombatLibrary.h" // ERTTargetRefusal: la dock scrive la lettura A di D-459 sull'azione armata
+#include "UI/HUD/Hover/RTTargetRefusalBadge.h" // Shows: quali rifiuti lo slot armato mostra (#3512)
 #include "Kismet/GameplayStatics.h"
 #include "Components/Image.h" // ApplyResolvedIconTo imposta il brush: serve il tipo completo
 #include "Blueprint/WidgetTree.h" // ComposeMountReport cammina l'albero COSTRUITO, non quello progettato
@@ -595,8 +596,7 @@ TArray<FRTAbilityCooldownView> URTActionDockWidget::GetActions() const
 		if (const ARTPlayerController* PC = ResolveCommandController())
 		{
 			const ERTTargetRefusal Rifiuto = PC->RefusalUnderPointerForArmed();
-			Azioni[Armata].bTargetRefused =
-				Rifiuto != ERTTargetRefusal::None && Rifiuto != ERTTargetRefusal::Nothing;
+			Azioni[Armata].bTargetRefused = RTTargetRefusalBadge::Shows(Rifiuto); // la stessa regola del segno accanto al cursore (#3512)
 		}
 	}
 	return Azioni;

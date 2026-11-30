@@ -53,7 +53,8 @@ bool FRTHudTextBoxClickLinesComeFirstTest::RunTest(const FString&)
 {
 	const TArray<FString> Click = { TEXT("Corsa: 2 AP"), TEXT("nessuna reazione") };
 	const TArray<FString> Sguardo = { TEXT("Gadget"), TEXT("HP 10/10") };
-	const TArray<FRTHudBoxLine> Righe = RTHudTextBox::Compose(Click, HudTextBoxBandColor, Sguardo, HudTextBoxWidest(Click, Sguardo));
+	const TArray<FRTHudBoxLine> Righe = RTHudTextBox::Compose(Click, HudTextBoxBandColor, /*bMarkFirstClickLine=*/ false, Sguardo,
+		HudTextBoxWidest(Click, Sguardo));
 	if (!TestEqual(*FString::Printf(TEXT("quattro righe: %s"), *HudTextBoxLinesText(Righe)), Righe.Num(), 4))
 	{
 		return false;
@@ -80,8 +81,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHudTextBoxNoLinesNoBoxTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FRTHudTextBoxNoLinesNoBoxTest::RunTest(const FString&)
 {
-	const TArray<FRTHudBoxLine> Righe = RTHudTextBox::Compose(TArray<FString>(), HudTextBoxBandColor, TArray<FString>(),
-		HudTextBoxWidest(TArray<FString>(), TArray<FString>()));
+	const TArray<FRTHudBoxLine> Righe = RTHudTextBox::Compose(TArray<FString>(), HudTextBoxBandColor, /*bMarkFirstClickLine=*/ false,
+		TArray<FString>(), HudTextBoxWidest(TArray<FString>(), TArray<FString>()));
 	TestEqual(*FString::Printf(TEXT("nessuna riga: %s"), *HudTextBoxLinesText(Righe)), Righe.Num(), 0);
 	return true;
 }
@@ -98,7 +99,8 @@ bool FRTHudTextBoxGlanceAloneIsUnchangedTest::RunTest(const FString&)
 {
 	const TArray<FString> Sguardo = { TEXT("Cella vuota"), TEXT("Copertura: nessuna") };
 	const int32 Stretta = 1; // piu' corta di ogni parola: se `Compose` spezzasse lo sguardo, ogni riga diventerebbe due
-	const TArray<FRTHudBoxLine> Righe = RTHudTextBox::Compose(TArray<FString>(), HudTextBoxBandColor, Sguardo, Stretta);
+	const TArray<FRTHudBoxLine> Righe = RTHudTextBox::Compose(TArray<FString>(), HudTextBoxBandColor, /*bMarkFirstClickLine=*/ false,
+		Sguardo, Stretta);
 	if (!TestEqual(*FString::Printf(TEXT("le righe dello sguardo: %s"), *HudTextBoxLinesText(Righe)), Righe.Num(), Sguardo.Num()))
 	{
 		return false;
@@ -135,7 +137,7 @@ bool FRTHudTextBoxClickLinesWrapAndKeepTheirColourTest::RunTest(const FString&)
 		return false;
 	}
 
-	const TArray<FRTHudBoxLine> Righe = RTHudTextBox::Compose(Click, HudTextBoxBandColor, Sguardo, Larghezza);
+	const TArray<FRTHudBoxLine> Righe = RTHudTextBox::Compose(Click, HudTextBoxBandColor, /*bMarkFirstClickLine=*/ false, Sguardo, Larghezza);
 	if (!TestEqual(*FString::Printf(TEXT("i pezzi delle due righe e la riga dello sguardo: %s"), *HudTextBoxLinesText(Righe)), Righe.Num(),
 		Prima.Num() + Seconda.Num() + Sguardo.Num()))
 	{
@@ -156,6 +158,61 @@ bool FRTHudTextBoxClickLinesWrapAndKeepTheirColourTest::RunTest(const FString&)
 	}
 	TestTrue(*FString::Printf(TEXT("l'ultima e' la riga dello sguardo, intera: %s"), *Righe[i].Text), Righe[i].Text.Equals(Sguardo[0], ESearchCase::CaseSensitive));
 	TestEqual(TEXT("e bianca"), Righe[i].Color, FLinearColor::White);
+	return true;
+}
+
+/**
+ * **Il segno di divieto sta sulla sua riga** (#3512, fetta 3): con la prima riga del click marcata la marca sta sulla prima riga, e se
+ * quella riga va a capo solo sul primo pezzo: un pezzo che va a capo non porta il segno, e chi disegna non lo rientra per un segno che non
+ * c'e'. La seconda riga del click e le righe dello sguardo non sono marcate. Senza il flag nessuna riga lo e'.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHudTextBoxTheForbiddenMarkStaysOnItsLineTest,
+	"RefactorTactics.HudTextBox.TheForbiddenMarkStaysOnItsLine",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTHudTextBoxTheForbiddenMarkStaysOnItsLineTest::RunTest(const FString&)
+{
+	const TArray<FString> Click = { TEXT("Fuori portata, e la riga va a capo"), TEXT("seconda riga") };
+	const TArray<FString> Sguardo = { TEXT("Cella vuota") };
+	const int32 Stretta = 16;
+	const int32 PezziDellaPrima = URTGlanceLibrary::WrapLines({ Click[0] }, Stretta).Num();
+	if (!TestTrue(TEXT("premessa: a quella larghezza la prima riga si spezza, e la seconda no"),
+		PezziDellaPrima > 1 && URTGlanceLibrary::WrapLines({ Click[1] }, Stretta).Num() == 1))
+	{
+		return false;
+	}
+
+	// Righe intere: la marca e' sulla prima, e solo li'.
+	const TArray<FRTHudBoxLine> Intere = RTHudTextBox::Compose(Click, HudTextBoxBandColor, /*bMarkFirstClickLine=*/ true, Sguardo,
+		HudTextBoxWidest(Click, Sguardo));
+	if (TestEqual(*FString::Printf(TEXT("intere: tre righe: %s"), *HudTextBoxLinesText(Intere)), Intere.Num(), 3))
+	{
+		for (int32 i = 0; i < Intere.Num(); ++i)
+		{
+			TestEqual(*FString::Printf(TEXT("intere: la riga %d e' marcata solo se e' la prima: %s"), i, *Intere[i].Text),
+				Intere[i].bForbiddenMark, i == 0);
+		}
+	}
+
+	// La prima va a capo: il segno sta sul suo primo pezzo, e i pezzi dopo non lo portano.
+	const TArray<FRTHudBoxLine> Spezzate = RTHudTextBox::Compose(Click, HudTextBoxBandColor, /*bMarkFirstClickLine=*/ true, Sguardo, Stretta);
+	if (TestEqual(*FString::Printf(TEXT("spezzate: i pezzi della prima, la seconda e lo sguardo: %s"), *HudTextBoxLinesText(Spezzate)),
+		Spezzate.Num(), PezziDellaPrima + 2))
+	{
+		for (int32 i = 0; i < Spezzate.Num(); ++i)
+		{
+			TestEqual(*FString::Printf(TEXT("spezzate: la riga %d e' marcata solo se e' il primo pezzo: %s"), i, *Spezzate[i].Text),
+				Spezzate[i].bForbiddenMark, i == 0);
+		}
+	}
+
+	// Senza il flag: nessuna marca, sulle righe intere e su quelle spezzate.
+	for (const int32 Larghezza : { HudTextBoxWidest(Click, Sguardo), Stretta })
+	{
+		for (const FRTHudBoxLine& Riga : RTHudTextBox::Compose(Click, HudTextBoxBandColor, /*bMarkFirstClickLine=*/ false, Sguardo, Larghezza))
+		{
+			TestFalse(*FString::Printf(TEXT("senza il flag, a %d caratteri, nessuna marca: %s"), Larghezza, *Riga.Text), Riga.bForbiddenMark);
+		}
+	}
 	return true;
 }
 

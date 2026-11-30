@@ -50,11 +50,16 @@ namespace RTHoverBox
 	 * Quali riquadri, e dove. Uno solo all'ancora dello sguardo, con le righe del click in testa, se lo sguardo ha righe, la
 	 * sua ancora e' davanti alla camera e riguarda la cella sotto il cursore; altrimenti lo sguardo alla sua ancora (se
 	 * visibile) e le righe del click in un riquadro proprio alla cella sotto il cursore (se visibile). Senza righe, niente.
+	 * `bMarkFirstClickLine` passa a `RTHudTextBox::Compose`: la prima riga del click porta il segno di divieto, dovunque stia.
 	 */
 	REFACTORTACTICS_API TArray<FRTHoverBoxItem> Layout(const TArray<FString>& ClickLines, const FLinearColor& ClickColor,
-		const TArray<FString>& GlanceLines, bool bGlanceAnchorVisible, const FRTCellId& GlanceCell,
+		bool bMarkFirstClickLine, const TArray<FString>& GlanceLines, bool bGlanceAnchorVisible, const FRTCellId& GlanceCell,
 		bool bHoveredAnchorVisible, const FRTCellId& HoveredCell, int32 WrapChars);
 
-	/** Calcola righe e ancore come faceva il blocco di `DrawHUD`, e disegna con `RTHudTextBox::Draw`. */
+	/**
+	 * Calcola righe e ancore come faceva il blocco di `DrawHUD`, e disegna con `RTHudTextBox::Draw`. Le righe del click sono l'etichetta del
+	 * movimento oppure, se `RTTargetRefusalBadge::ShowsFor` e' vero per la vista dell'arbitro, la parola del rifiuto col segno (`#3512`);
+	 * per il rifiuto di portata, prima dei riquadri, la linea tratteggiata dall'origine di mira alla cella sotto il cursore.
+	 */
 	REFACTORTACTICS_API void Draw(ARTHUD& Hud, const FRTHoverBoxContext& Context);
 }
