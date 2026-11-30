@@ -107,6 +107,42 @@ namespace RTSlotRefusalBench
 		return Righe.IsValidIndex(Index) ? Righe[Index] : FRTAbilityCooldownView();
 	}
 
+	/**
+	 * Un'azione del kit di un altro eroe, IN CODA al kit dell'unita' (#3512): serve un'azione che Muiren non ha — un colpo singolo
+	 * su un'unita', una predittiva — senza spostare l'attaccante del banco, su cui stanno le premesse geometriche. Il puntatore si
+	 * copia com'e', come fa `ARTUnit::ConfigureFromHeroData`; `INDEX_NONE` se l'eroe non la dichiara.
+	 *
+	 * ⚠️ In coda, l'azione non ha una casella di ricarica (`AddCoreAbilityInSlot` spiega perche'): si arma e si pianifica, ma un
+	 * test che ne misurasse la ricarica non vedrebbe niente.
+	 */
+	inline int32 AddSlotRefusalHeroAction(ARTUnit* Unit, const URTHeroData* Hero, const FName& ActionId)
+	{
+		if (!Unit || !Hero) { return INDEX_NONE; }
+		for (URTActionData* A : Hero->Actions)
+		{
+			if (A && A->Def.ActionId == ActionId)
+			{
+				Unit->Abilities.Add(A);
+				return Unit->Abilities.Num() - 1;
+			}
+		}
+		return INDEX_NONE;
+	}
+
+	/** La prima azione ad area del kit che mira a una cella, come la cerca `HudViewModel.ArmedAreaSlotReadsTheCellGateOfTheClick`. */
+	inline int32 FindSlotRefusalAreaAction(const ARTUnit* Unit)
+	{
+		for (int32 i = 0; Unit && i < Unit->NumAbilities(); ++i)
+		{
+			const URTActionData* A = Unit->GetAbility(i);
+			if (A && !A->bSelfTarget && A->Shape == ERTAbilityShape::Area && A->Def.StructureOp == ERTStructureOp::None)
+			{
+				return i;
+			}
+		}
+		return INDEX_NONE;
+	}
+
 	/** Le premesse geometriche, chieste al classificatore: senza, un verde potrebbe venire da un'arena diversa. */
 	inline bool SlotRefusalGeometryHolds(FAutomationTestBase& Test, const FSlotRefusalBench& B, const URTActionData* A)
 	{

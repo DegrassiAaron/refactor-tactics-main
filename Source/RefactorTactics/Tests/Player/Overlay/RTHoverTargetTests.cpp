@@ -7,9 +7,14 @@
 //
 // Che `Gather` raccolga dal mondo i fatti che la funzione del controller leggeva lo provano i test dello slot col mondo vero
 // (`HudViewModel.ArmedSlotTurnsInvalidOnARefusedTargetUnderThePointer`, `HudViewModel.ArmedAreaSlotReadsTheCellGateOfTheClick`).
+//
+// ➕ L'ACCETTAZIONE del click (fetta 3, Task 4) ha i suoi test puri in `RTHoverTargetAcceptanceTests.cpp`; qui restano, della
+// vista, la previsione (`IsPredicted`) e l'uguaglianza campo per campo.
 
 #include "Misc/AutomationTest.h"
+#include "Combat/RTHexCombatLibrary.h" // FRTBlastPreview: la previsione la decide anche lo scatto
 #include "Player/Overlay/RTHoverTarget.h"
+#include "Unit/RTUnit.h"               // il bersaglio-unita' della vista, per il confronto campo per campo
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -194,6 +199,69 @@ bool FRTHoverTargetCellTest::RunTest(const FString&)
 		FRTHoverTargetFacts Charge = Facts;
 		Charge.bChargeOrFastMove = true;
 		HoverTargetRefusalIs(*this, Name + TEXT(", con una carica o un movimento rapido armati"), Charge, Refusal);
+	}
+	return true;
+}
+
+/**
+ * L'area e' una previsione quando il bersaglio e' un'unita' (puo' spostarsi) o quando l'origine viene da uno scatto pianificato:
+ * le quattro combinazioni.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHoverTargetPredictedTest,
+	"RefactorTactics.HoverTarget.AUnitOrADashedOriginIsPredicted",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTHoverTargetPredictedTest::RunTest(const FString&)
+{
+	FRTHoverTargetView Ground;
+	Ground.bAccepted = true;
+	Ground.bTargetsCell = true;
+	FRTHoverTargetView OnUnit;
+	OnUnit.bAccepted = true;
+	OnUnit.bTargetsCell = false;
+	FRTBlastPreview Still;
+	Still.bOriginFromPlannedDash = false;
+	FRTBlastPreview Dashed;
+	Dashed.bOriginFromPlannedDash = true;
+
+	TestFalse(TEXT("a terra, senza scatto: confermata"), RTHoverTarget::IsPredicted(Ground, Still));
+	TestTrue(TEXT("a terra, dopo uno scatto: prevista"), RTHoverTarget::IsPredicted(Ground, Dashed));
+	TestTrue(TEXT("su un'unita', senza scatto: prevista"), RTHoverTarget::IsPredicted(OnUnit, Still));
+	TestTrue(TEXT("su un'unita', dopo uno scatto: prevista"), RTHoverTarget::IsPredicted(OnUnit, Dashed));
+	return true;
+}
+
+/**
+ * 🔑 **Ogni campo della vista rompe l'uguaglianza.** E' cio' che rende non vacuo `AnUnknownEnemyIsAnEmptyCell`: quel test confronta
+ * le viste con `operator==`, e un campo che l'operatore non guardasse potrebbe differire fra «nemico ignoto» e «nessuna unita'»
+ * senza che nessuno se ne accorga ([D-225]).
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHoverTargetViewEqualityTest,
+	"RefactorTactics.HoverTarget.EveryViewFieldBreaksEquality",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTHoverTargetViewEqualityTest::RunTest(const FString&)
+{
+	const FRTHoverTargetView Base;
+	TestTrue(TEXT("premessa: una vista e' uguale a se stessa"), Base == FRTHoverTargetView());
+	const ARTUnit* Somebody = GetDefault<ARTUnit>(); // un oggetto qualunque: si confronta il puntatore, non lo si legge
+	if (!TestNotNull(TEXT("premessa: un'unita' da mettere nella vista"), Somebody))
+	{
+		return false;
+	}
+	TArray<TPair<const TCHAR*, FRTHoverTargetView>> Changed;
+	FRTHoverTargetView V = Base; V.Refusal = ERTTargetRefusal::Range;       Changed.Add({ TEXT("Refusal"), V });
+	V = Base; V.bAccepted = true;                                            Changed.Add({ TEXT("bAccepted"), V });
+	V = Base; V.bTargetDeclared = true;                                      Changed.Add({ TEXT("bTargetDeclared"), V });
+	V = Base; V.bDockReadOnly = true;                                        Changed.Add({ TEXT("bDockReadOnly"), V });
+	V = Base; V.bTargetsCell = true;                                         Changed.Add({ TEXT("bTargetsCell"), V });
+	V = Base; V.TargetCell = FRTCellId(1, 2, 0);                             Changed.Add({ TEXT("TargetCell"), V });
+	V = Base; V.TargetUnit = Somebody;                                       Changed.Add({ TEXT("TargetUnit"), V });
+	V = Base; V.AbilityIndex = 3;                                            Changed.Add({ TEXT("AbilityIndex"), V });
+	V = Base; V.AimOrigin = FRTCellId(-1, 0, 0);                             Changed.Add({ TEXT("AimOrigin"), V });
+	V = Base; V.HoveredCell = FRTCellId(0, 1, 0);                            Changed.Add({ TEXT("HoveredCell"), V });
+	V = Base; V.bHoveredInMap = true;                                        Changed.Add({ TEXT("bHoveredInMap"), V });
+	for (const TPair<const TCHAR*, FRTHoverTargetView>& Entry : Changed)
+	{
+		TestFalse(FString::Printf(TEXT("cambiato il solo %s, la vista e' diversa"), Entry.Key), Entry.Value == Base);
 	}
 	return true;
 }
