@@ -3215,6 +3215,7 @@ namespace
 		Actor->SetPreviewMovementFan(Fan);
 		Actor->SetPreviewPath({ A, B });
 		Actor->SetPreviewHitCells({ A }, { B });
+		Actor->SetPreviewHoverHit({ A }, { B }, /*bPredicted=*/ false); // #3512: l'area sotto il cursore, un dato suo
 		Actor->SetPreviewRangeCells({ A });
 		Actor->SetPreviewFocusAreas({ A, B }, { FRTCellId(-1, 0, 0) }); // #3750: le due aree di movimento del fuoco
 		Actor->SetPreviewSkillRange({ A }, { B }, { FRTCellId(-1, 0, 0) }); // #3750, fetta D: la portata a tre stati in hover

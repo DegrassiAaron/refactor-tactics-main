@@ -64,6 +64,9 @@ bool FRTAreaBorderPlanningAreasAloneDoNotTurnTheTickOnTest::RunTest(const FStrin
 	Board->SetPreviewHitCells(Island0, Island1);
 	TestFalse(TEXT("le colpite e le alleate"), Board->IsActorTickEnabled());
 	Board->ClearPlanningPreview();
+	Board->SetPreviewHoverHit(Island0, Island1, /*bPredicted=*/ false);
+	TestFalse(TEXT("le colpite e le alleate sotto il cursore (#3512)"), Board->IsActorTickEnabled());
+	Board->ClearPlanningPreview();
 
 	// Le linee che restano si ridisegnano a ogni fotogramma, quindi il Tick serve: toglierle da `HasAnythingToDraw`
 	// le farebbe sparire dal gioco, perche' il test del line batcher chiama `Tick` a mano e non se ne accorgerebbe.
@@ -146,7 +149,8 @@ bool FRTAreaBorderPlanningClearLeavesNoPlanningInstancesTest::RunTest(const FStr
 	}
 
 	// Ogni slot di pianificazione, dal suo setter: ventaglio e oltre il residuo, portata armata, le due del fuoco, i tre
-	// stati della portata, colpite e alleate, percorso, origine dell'attacco e cella che blocca il tiro.
+	// stati della portata, colpite e alleate, quelle sotto il cursore (#3512), percorso, origine dell'attacco e cella che blocca
+	// il tiro.
 	const TArray<FRTCellId> Island0 = IslandOf(0);
 	const TArray<FRTCellId> Island1 = IslandOf(1);
 	const TArray<FRTCellId> Island2 = IslandOf(2);
@@ -157,6 +161,7 @@ bool FRTAreaBorderPlanningClearLeavesNoPlanningInstancesTest::RunTest(const FStr
 	Board->SetPreviewFocusAreas(Island3, Island0);
 	Board->SetPreviewSkillRange(Island1, Island2, Island3);
 	Board->SetPreviewHitCells(Island0, { Island0[0] });
+	Board->SetPreviewHoverHit(Island2, { Island2[0] }, /*bPredicted=*/ true);
 	Board->SetPreviewPath({ Island1[0], Island1[1], Island1[2] });
 	Board->SetPreviewAttack(Island2[0], Island3[0], /*bValid=*/ true, /*bOriginPredicted=*/ false);
 	Board->SetPreviewSightBlock(/*bBlocked=*/ true, Island3[1], Island0[2]);
@@ -176,7 +181,8 @@ bool FRTAreaBorderPlanningClearLeavesNoPlanningInstancesTest::RunTest(const FStr
 
 	// I conti dell'attore dicono lo stesso: niente area di pianificazione rimasta nel modello.
 	TestEqual(TEXT("e il modello e' vuoto"), Board->NumPreviewReachableCells() + Board->NumPreviewHitCells()
-		+ Board->NumPreviewAllyHitCells() + Board->NumPreviewPathCells(), 0);
+		+ Board->NumPreviewAllyHitCells() + Board->NumPreviewPathCells() + Board->GetPreviewHoverHitArea().Cells.Num()
+		+ Board->GetPreviewHoverAllyArea().Cells.Num(), 0);
 	return true;
 }
 

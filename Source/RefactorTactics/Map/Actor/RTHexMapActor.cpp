@@ -1234,6 +1234,16 @@ void ARTHexMapActor::SetPreviewHitCells(const TArray<FRTCellId>& HitCells, const
 	SetActorTickEnabled(HasAnythingToDraw());
 }
 
+void ARTHexMapActor::SetPreviewHoverHit(const TArray<FRTCellId>& HitCells, const TArray<FRTCellId>& AllyCells, bool bPredicted)
+{
+	// #3512: si copia e basta, come qui sopra, e si posa per la stessa strada (tabella, compositore, posa che salta una cella fuori
+	// mappa) in due slot suoi, che non toccano quelli del bersaglio dichiarato. Come ogni area, non chiede il Tick.
+	PreviewHoverHitArea = RTAreaBorderSlots::HoverHitArea(ERTOverlayMeaning::Attack, HitCells, bPredicted);
+	PreviewHoverAllyArea = RTAreaBorderSlots::HoverHitArea(ERTOverlayMeaning::FriendlyFire, AllyCells, bPredicted);
+	AreaBorderPresenter.SetSlotArea(ERTAreaBorderSlot::HoverHit, PreviewHoverHitArea);
+	AreaBorderPresenter.SetSlotArea(ERTAreaBorderSlot::HoverAllyHit, PreviewHoverAllyArea);
+}
+
 void ARTHexMapActor::SetPreviewMovementFan(const FRTMovementFan& Fan)
 {
 	PreviewFan = Fan;
@@ -1325,6 +1335,7 @@ void ARTHexMapActor::ClearPlanningPreview()
 	SetPreviewFocusAreas(TArray<FRTCellId>(), TArray<FRTCellId>());
 	SetPreviewSkillRange(TArray<FRTCellId>(), TArray<FRTCellId>(), TArray<FRTCellId>());
 	SetPreviewHitCells(TArray<FRTCellId>(), TArray<FRTCellId>());
+	SetPreviewHoverHit(TArray<FRTCellId>(), TArray<FRTCellId>(), /*bPredicted=*/ false); // #3512: anteprima, non il cursore
 	SetPreviewAttack(FRTCellId(), FRTCellId(), /*bValid=*/ false, /*bOriginPredicted=*/ false);
 	SetPreviewPath(TArray<FRTCellId>());
 	SetPreviewSightBlock(/*bBlocked=*/ false, FRTCellId(), FRTCellId());
@@ -1347,8 +1358,9 @@ int32 ARTHexMapActor::NumPlanningPreviewCells(ERTOverlayMeaning Meaning) const
 	case ERTOverlayMeaning::MovementOverBudget:
 		return RTAreaBorderSlots::NumCellsWithMeaning(PreviewFan, Meaning);
 	case ERTOverlayMeaning::PathTrace:       return PreviewPathArea.Cells.Num();
-	case ERTOverlayMeaning::Attack:          return PreviewHitArea.Cells.Num();
-	case ERTOverlayMeaning::FriendlyFire:    return PreviewAllyHitArea.Cells.Num();
+	// L'area del bersaglio dichiarato E quella sotto il cursore (#3512): stesso significato, e una rimasta accesa conta.
+	case ERTOverlayMeaning::Attack:          return PreviewHitArea.Cells.Num() + PreviewHoverHitArea.Cells.Num();
+	case ERTOverlayMeaning::FriendlyFire:    return PreviewAllyHitArea.Cells.Num() + PreviewHoverAllyArea.Cells.Num();
 	// La portata armata E le celle libere della portata in hover (#3750, fetta D): stesso significato, e un'area di portata
 	// rimasta accesa dopo un'uscita deve vedersi nel conto di chi verifica che l'anteprima sia spenta. Bloccate e senza
 	// verdetto sono significati propri ([D-561]): ognuna ha il suo conto, e `AllMeanings` le somma tutte.

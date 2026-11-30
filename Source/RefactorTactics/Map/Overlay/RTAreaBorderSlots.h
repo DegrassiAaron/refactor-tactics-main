@@ -24,7 +24,7 @@ namespace RTAreaBorderSlots
 	 * |---|---|---|---|
 	 * | `ReachableSilent`, `Reachable`, `ReachableRun`, `OverBudget`, `Range`, `SkillFree`, `SkillBlocked` | `Perimeter` | `Base` | no |
 	 * | `ReachableChained`, `ReachableChainedAlt`, `SkillUnverdicted`, `FocusNormal`, `FocusRun` | `Perimeter` | `Base` | si' |
-	 * | `Hit`, `AllyHit` | `PerimeterAndCells` | `Cells` | no |
+	 * | `Hit`, `AllyHit`, `HoverHit`, `HoverAllyHit` | `PerimeterAndCells` | `Cells` | no |
 	 * | `PathCells`, `SightBlock` | `EveryCell` | `Cells` | no |
 	 * | `AttackOrigin` | `Perimeter` | `Cursor` | no |
 	 * | `Hover` | `EveryCell` | `Cursor` | no |
@@ -43,6 +43,13 @@ namespace RTAreaBorderSlots
 	 * un membro in piu'. Un'area vuota non disegna niente, quindi svuota lo slot.
 	 */
 	REFACTORTACTICS_API FRTOverlayArea SingleCellArea(ERTOverlayMeaning Meaning, bool bPresent, const FRTCellId& Cell);
+
+	/**
+	 * L'area che l'azione armata colpirebbe sul bersaglio sotto il cursore (#3512), nel significato `Meaning` (`Attack` per le
+	 * colpite, `FriendlyFire` per le alleate): le celle date, `Predicted` se `bPredicted` e `Confirmed` altrimenti. Si copia e
+	 * basta, come l'area del bersaglio dichiarato: le celle arrivano gia' calcolate. La certezza oggi non cambia il disegno.
+	 */
+	REFACTORTACTICS_API FRTOverlayArea HoverHitArea(ERTOverlayMeaning Meaning, const TArray<FRTCellId>& Cells, bool bPredicted);
 
 	/**
 	 * La richiesta dello slot `EnemyArc` per l'arco di UN nemico (#3762, #4192): un tracciato di linee, non un'area. I lati sono

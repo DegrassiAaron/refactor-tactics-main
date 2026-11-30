@@ -39,6 +39,10 @@ FRTAreaBorderRequest RTAreaBorderSlots::RequestFor(const ERTAreaBorderSlot Slot,
 
 	case ERTAreaBorderSlot::Hit:
 	case ERTAreaBorderSlot::AllyHit:
+	// L'area sotto il cursore (#3512) e' quella del bersaglio dichiarato, prima del click: la stessa riga, perche' il giocatore la
+	// legga allo stesso modo.
+	case ERTAreaBorderSlot::HoverHit:
+	case ERTAreaBorderSlot::HoverAllyHit:
 		Request.Mode = ERTAreaBorderMode::PerimeterAndCells;
 		Request.Layer = ERTAreaBorderLayer::Cells;
 		break;
@@ -90,6 +94,15 @@ FRTOverlayArea RTAreaBorderSlots::SingleCellArea(const ERTOverlayMeaning Meaning
 	{
 		Area.Cells.Add(Cell);
 	}
+	return Area;
+}
+
+FRTOverlayArea RTAreaBorderSlots::HoverHitArea(const ERTOverlayMeaning Meaning, const TArray<FRTCellId>& Cells, const bool bPredicted)
+{
+	FRTOverlayArea Area;
+	Area.Cells = Cells;
+	Area.Meaning = Meaning;
+	Area.Certainty = bPredicted ? ERTOverlayCertainty::Predicted : ERTOverlayCertainty::Confirmed;
 	return Area;
 }
 

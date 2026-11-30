@@ -954,6 +954,15 @@ public:
 	void SetPreviewHitCells(const TArray<FRTCellId>& HitCells, const TArray<FRTCellId>& AllyCells);
 
 	/**
+	 * Le celle che l'azione armata colpirebbe sul bersaglio sotto il cursore (#3512). Un dato suo: non tocca l'anteprima del
+	 * bersaglio dichiarato, e si disegna come quella. Le calcola chi chiama, che non considera un nemico che la squadra non
+	 * conosce: qui si disegna cio' che arriva. `bPredicted` e' la `Certainty` delle due aree.
+	 */
+	void SetPreviewHoverHit(const TArray<FRTCellId>& HitCells, const TArray<FRTCellId>& AllyCells, bool bPredicted);
+	const FRTOverlayArea& GetPreviewHoverHitArea() const { return PreviewHoverHitArea; }
+	const FRTOverlayArea& GetPreviewHoverAllyArea() const { return PreviewHoverAllyArea; }
+
+	/**
 	 * Celle raggiungibili dall'unita' selezionata col budget corrente (vuoto = nessuna anteprima).
 	 * Vengono da `URTHexSimLibrary::ReachableCells`: budget, blocchi, occupanti e archi sono gia' applicati.
 	 * ➕ `OverBudgetCells` (#4155, [D-625] (2); E38 CP 38.16, [D-628] (3)): le celle del tratto che il residuo di Action Point non paga,
@@ -1231,7 +1240,7 @@ public:
 
 	/**
 	 * **Il RESET UNICO delle aree di pianificazione** — `#3511`. Spegne ventaglio, portata, area colpita con i suoi
-	 * alleati, mira, rotta, tratto di linea di tiro e timeline dei ghost, **in un punto solo**.
+	 * alleati (anche quella sotto il cursore, #3512), mira, rotta, tratto di linea di tiro e timeline dei ghost, **in un punto solo**.
 	 *
 	 * 🔴 Esiste perche' l'elenco dei setter viveva nel ramo `Unit == nullptr` di `RTPlanningPreview::Refresh`, e il
 	 * tratto di LOS non c'era: restava a schermo fino al click successivo (`#3064`). Chi aggiunge un'area di
@@ -1401,6 +1410,9 @@ protected:
 	FRTOverlayArea PreviewHitArea;
 	/** Sottoinsieme di `PreviewHitArea` occupato da alleati: fuoco amico. */
 	FRTOverlayArea PreviewAllyHitArea;
+	/** Le stesse due aree per il bersaglio sotto il cursore (#3512): un dato a parte, `SetPreviewHoverHit`. */
+	FRTOverlayArea PreviewHoverHitArea;
+	FRTOverlayArea PreviewHoverAllyArea;
 	/** Il ventaglio per fasce, il tratto che il residuo non paga compreso (#4155, #4199), e il costo del percorso fino a ogni cella. */
 	FRTMovementFan PreviewFan;
 	/** La portata dell'azione armata (`#3507`): in targeting prende il posto del ventaglio, `PreviewFan`. */
