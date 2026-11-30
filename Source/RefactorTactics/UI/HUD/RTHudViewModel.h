@@ -879,6 +879,19 @@ struct FRTAbilityCooldownView
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|HUD")
 	int32 CooldownTurns = 0;
 
+	/**
+	 * Il costo in Action Point dell'azione, dal catalogo e mai negativo (#4207, [D-640]): la colonna `FRTActionDef::ActionPointCost`,
+	 * la stessa che `MakePlanFor` mette nella voce del piano e che `ARTUnit::ActionPointsAfterArming` somma. Nessuna seconda somma.
+	 *
+	 * E' un fatto dell'azione, uguale per chiunque la porti: lo scrive `BuildCatalogActionRow`, e lo portano anche la barra senza
+	 * unita' ([D-460]) e quella di un'unita' osservata (`progettazione-hud.md` §19-bis.5).
+	 * ⛔ Non dice se il piano la paga: quello e' `bOverBudget`, che resta dell'unita' comandata.
+	 *
+	 * ⚠️ Lo `0` di una posizione vuota non e' un costo: il vuoto si riconosce da `ActionId`. `Action.Wait` costa davvero 0.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|HUD")
+	int32 ActionPointCost = 0;
+
 	/** La forma dell'impronta, quella che leggono il click e l'anteprima (`URTActionData::Shape`) — #3419. */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|HUD")
 	ERTAbilityShape Shape = ERTAbilityShape::Single;
