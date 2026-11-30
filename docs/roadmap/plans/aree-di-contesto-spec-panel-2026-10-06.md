@@ -86,8 +86,8 @@ porta i pattern dei Secondary, un Secondary si disegna come **solo perimetro** (
 | Pathing col verso già dichiarato | ventaglio `Movement` | `PathTrace` · **V** col verso dichiarato | #3420 | 🟡 |
 | Facing (selettore aperto, in marcia o da fermo — D-463) | **V** dalla cella finale col lato legale sotto il cursore, lo stesso verso a cui D-463 (4) gira già la mesh | settori pieno/barrato (CURRENT OPTIONAL, #705) | #3420 | 🟡 |
 | Targeting, cursore non su un bersaglio accettato | **R** (il ventaglio sparisce: decisione d'autore in #3507) | — | #3507 | ✅ su `main` (#3513) |
-| Targeting, cursore su un bersaglio accettato | **E** | R, solo perimetro | #3512 | 🟡 |
-| Targeting, bersaglio già dichiarato | anteprima A (E al suo posto sull'hover di un altro bersaglio valido, DR-7 estesa) | R annidata: #3513 la tiene accesa finché l'azione è armata | #3512 (E sull'hover); A è già su `main` | ✅ A |
+| Targeting, cursore su un bersaglio accettato | **E** | R, solo perimetro | #3512 | 🟡 in codice da #3512 dal 2026-11-30, PIE non eseguita (§5) |
+| Targeting, bersaglio già dichiarato | anteprima A (E al suo posto sull'hover di un altro bersaglio valido, DR-7 estesa) | R annidata: #3513 la tiene accesa finché l'azione è armata | #3512 (E sull'hover); A è già su `main` | ✅ A · E al posto di A sull'hover di un altro bersaglio: non in codice, lettura dell'assistente in [D-635](../../decisions/RT_PDR_00_Decision_Log.md) (DR-7 estesa e Q5 aperte) |
 | ResolutionPlayback, Modal | nessuna (un solo reset) | — | #3511 (reset) · #3510 (armo nel playback) | ✅ il reset unico è chiuso da #3511 (`ARTHexMapActor::ClearPlanningPreview`, regola derivata dallo stato); l'armo nel playback da #3510 ([`D-468`](../../decisions/RT_PDR_00_Decision_Log.md)) |
 
 In `Targeting` V è **spenta** — proposta del panel, non ancora una decisione (Q7, da registrare su #1943) —: R è
@@ -156,6 +156,17 @@ DEFERRED.
   piani. Prima di decidere: misurare quante celle di V cadono su un altro piano (esempio V-E).
 
 ## 5. Area E — «che area colpisco se clicco qui»
+
+> ➕ **Stato al 2026-11-30: E è in codice da [#3512](https://github.com/DegrassiAaron/refactor-tactics-main/issues/3512)** ([D-635](../../decisions/RT_PDR_00_Decision_Log.md), terza fetta). Il testo sotto resta la fotografia del 2026-10-06 e non si riscrive. PIE non eseguita: la voce è `PIE-MAP-AREA-SOTTO-CURSORE` di [`test-manuali-pie.md`](../../technical/test-manuali-pie.md).
+>
+> - **AE-1 — fatto, con due differenze.** Il predicato positivo esiste: `RTHoverTarget::Decide` (`Player/Overlay/RTHoverTarget.h`) dice se il click poserebbe il bersaglio seguendo la strada del click uscita per uscita — prima l'unità che il raggio del click colpirebbe, poi la cella —, e non è mai «il rifiuto è `None`». Le celle vengono da `MakeBlastPreview`, attraverso la stessa voce di piano dell'anteprima dopo il click (`URTHudViewModel::MakeBlastPreviewPlanForEntry`). Il motivo del rifiuto non è più ridotto al solo slot: accanto alla cella sotto il cursore compaiono un segno di divieto e una parola per il motivo, con la regola dello slot. ⚠️ Le due differenze da quanto scritto qui sotto. Il bersaglio unità non è soltanto un nemico: è un'unità nota che il click conferma, cioè qualunque unità non comandabile che la squadra conosce, comprese le alleate che non si comandano, perché è ciò che fa il click (`URTPointerLibrary::ResolveOutcome`). E per un'azione a bersaglio unità l'area compare col cursore sul **corpo** dell'unità, non su ogni punto della sua cella, perché è il corpo che il click colpisce.
+> - **AE-2 — fatto per la privacy, Q8 aperta.** Un'unità che la squadra non conosce non entra nei fatti del giudizio: nemico ignoto e cella vuota danno la stessa vista, campo per campo (`RefactorTactics.HoverTarget.AnUnknownEnemyIsAnEmptyCell`). Il contatto noto solo come ultima posizione resta la domanda Q8.
+> - **AE-3 — fatto.** Le forme sono quelle di `MakeBlastPreview`, e le celle fuori mappa non si disegnano (`RefactorTactics.AreaBorder.Planning.AHoverCellOutsideTheMapIsNotDrawn`).
+> - **AE-4 — fatto a metà.** E è un'area propria della board (`ARTHexMapActor::SetPreviewHoverHit`) e non scrive i setter dell'anteprima A (`RefactorTactics.AreaBorder.Planning.TheHoverAreaIsItsOwnData`). **Non fatto**: a bersaglio dichiarato, l'hover su un altro bersaglio valido non mostra E al posto di A, perché il disegno del 2026-11-27 (§5.3) dice che dopo la dichiarazione vale il comportamento di prima; è una lettura dell'assistente, elencata in D-635, e DR-7 estesa e Q5 restano aperte. In più, l'anteprima A di un'azione e la E di un'altra azione armata possono stare insieme sulla board, disegnate uguali.
+> - **AE-5 — fatto.** Il segno legge la sola vista dell'arbitro, e la sua regola è quella dello slot `Invalid` ([D-459](../../decisions/RT_PDR_00_Decision_Log.md)).
+> - **AE-6** — l'owner resta #3512, che rimane aperta: la verifica in PIE aspetta una seduta in partita, e la casella del click su una cella vuota in `Targeting / Unit` è di [#705](https://github.com/DegrassiAaron/refactor-tactics-main/issues/705) ([D-466](../../decisions/RT_PDR_00_Decision_Log.md)).
+> - **CX-4 — fatto nei dati, non a schermo.** E è `Predicted` per un bersaglio unità e quando l'origine viene da uno scatto pianificato (`RTHoverTarget::IsPredicted`, `RefactorTactics.HoverTarget.AUnitOrADashedOriginIsPredicted`), `Confirmed` altrimenti; la composizione delle aree a bordo non legge la certezza, quindi a schermo la distinzione non c'è, ed è dichiarata.
+> - **Verifica.** La famiglia `RefactorTactics.HoverTarget` confronta l'hover coi gestori del click veri sul banco, e `RefactorTactics.HoverArea` il cablaggio nell'arbitro. ⚠️ Il raggio vero del cursore non gira senza finestra, quindi un bersaglio sul corpo di un'unità attraverso l'arbitro non ha un test. Il confronto criterio per criterio con §9 non è stato fatto.
 
 - **AE-1 Quando compare.** E compare **se e solo se il click sarebbe accettato**, deciso da un predicato **positivo** —
   per esempio `CanAcceptTargetUnderPointer()` — che replica le uscite d'accettazione di `HandleTargetCell` e
@@ -361,7 +372,7 @@ migrano al punto d'ingresso unico; `ExposedEdges` confluisce in `ExtractBoundary
   di #2742), mentre la vista vera è direzionale (`VisibleCells`).
 - **IMPLEMENTATION DRIFT** — `spec-pointer-interaction.md` §5.1: le righe `Hover = Preview` in `Targeting`, il
   «Preview percorso e costo» in `Planning`/`Pathing` (`ProbePathTo` ha solo un consumatore Editor) e il «settore
-  pieno/barrato» in `Facing` non hanno produttore.
+  pieno/barrato» in `Facing` non hanno produttore. ➕ *2026-11-30: `Cell` in `Targeting / Cell` ed `EnemyUnit` rilevata in `Targeting / Unit` hanno ora un produttore per le celle colpite ([#3512](https://github.com/DegrassiAaron/refactor-tactics-main/issues/3512), §5); il resto di questa riga è come era.*
 - **CONTRACT CONFLICT** — i contesti di #1943 (Vision Inspection) e di #2597 (ispezione nemica) non esistono fra quelli
   del puntatore; #1943 non ha righe per `Facing`, `ResolutionPlayback` e `Modal`.
 - **STALE ROADMAP** — D-376 affida a #1614 l'Interaction Context, ma il corpo di #1614 non lo dichiara.
