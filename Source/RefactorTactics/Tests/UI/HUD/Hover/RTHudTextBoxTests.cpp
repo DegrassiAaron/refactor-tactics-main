@@ -1,8 +1,8 @@
 // #4199, fetta 2 di #4191 -- **la scatola di testo accanto alla cella**: le righe dell'etichetta del click stanno in testa alla
 // scatola dello sguardo, la prima nel colore della fascia; senza etichetta la scatola e' quella dello sguardo di prima.
 //
-// Qui si provano le righe che la scatola riceve (`Compose`) e la decisione di una scatola sola (`SharesTheBox`). Il disegno
-// (`RTHudTextBox::Draw`) vuole il Canvas di un HUD in un viewport, e non si prova senza finestra.
+// Qui si provano le righe che la scatola riceve (`Compose`), la decisione di una scatola sola (`SharesTheBox`) e la misura della scatola
+// (`Measure`). Il disegno (`RTHudTextBox::Draw`) vuole il Canvas di un HUD in un viewport, e non si prova senza finestra.
 
 #include "Misc/AutomationTest.h"
 #include "Map/RTCellId.h"
@@ -212,6 +212,55 @@ bool FRTHudTextBoxTheForbiddenMarkStaysOnItsLineTest::RunTest(const FString&)
 		{
 			TestFalse(*FString::Printf(TEXT("senza il flag, a %d caratteri, nessuna marca: %s"), Larghezza, *Riga.Text), Riga.bForbiddenMark);
 		}
+	}
+	return true;
+}
+
+/**
+ * **Il segno allarga solo la sua riga** (#3512): la misura che `Draw` usa (`Measure`), senza Canvas. Senza segni i numeri sono quelli del
+ * riquadro dello sguardo di prima: la scatola e' larga la riga piu' larga piu' due margini da 8 pixel, e ogni testo comincia dove
+ * comincia la riga. Una riga col segno e' larga un'altezza di riga in piu' e il suo testo comincia un'altezza di riga piu' in la'; le
+ * altre righe non cambiano, e la scatola si allarga solo se la riga col segno diventa la piu' larga.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHudTextBoxTheMarkWidensOnlyItsLineTest,
+	"RefactorTactics.HudTextBox.TheMarkWidensOnlyItsLine",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTHudTextBoxTheMarkWidensOnlyItsLineTest::RunTest(const FString&)
+{
+	// I numeri del riquadro di prima (#3747), scritti qui e non letti dal codice sotto prova: 8 pixel di margine per parte.
+	constexpr float Margine = 8.f;
+	constexpr float Riga = 20.f;
+	const auto Righe = [](const bool bPrima, const bool bSeconda)
+	{
+		return TArray<FRTHudBoxLine>{ FRTHudBoxLine{ TEXT("prima"), FLinearColor::White, bPrima },
+			FRTHudBoxLine{ TEXT("seconda"), FLinearColor::White, bSeconda } };
+	};
+	struct FCaso
+	{
+		const TCHAR* Nome;
+		bool bPrima;
+		bool bSeconda;
+		float Seconda;   // la larghezza del testo della seconda riga; la prima e' larga 100
+		float Larghezza; // la scatola attesa
+	};
+	const FCaso Casi[] = {
+		{ TEXT("senza segni"), false, false, 60.f, 100.f + 2.f * Margine },
+		{ TEXT("il segno sulla seconda, che resta la piu' corta"), false, true, 60.f, 100.f + 2.f * Margine },
+		{ TEXT("il segno sulla prima, la piu' larga"), true, false, 60.f, 100.f + Riga + 2.f * Margine },
+		{ TEXT("il segno sulla seconda, che diventa la piu' larga"), false, true, 90.f, 90.f + Riga + 2.f * Margine },
+	};
+	for (const FCaso& Caso : Casi)
+	{
+		const TArray<float> Larghezze = { 100.f, Caso.Seconda };
+		const FRTHudBoxMeasure Misura = RTHudTextBox::Measure(Righe(Caso.bPrima, Caso.bSeconda), Larghezze, Riga);
+		if (!TestEqual(*FString::Printf(TEXT("%s: uno scarto per riga"), Caso.Nome), Misura.TextOffsets.Num(), 2))
+		{
+			continue;
+		}
+		TestEqual(*FString::Printf(TEXT("%s: la larghezza della scatola"), Caso.Nome), Misura.Width, Caso.Larghezza);
+		TestEqual(*FString::Printf(TEXT("%s: la prima comincia dopo il suo segno, se lo ha"), Caso.Nome), Misura.TextOffsets[0],
+			Caso.bPrima ? Riga : 0.f);
+		TestEqual(*FString::Printf(TEXT("%s: e la seconda"), Caso.Nome), Misura.TextOffsets[1], Caso.bSeconda ? Riga : 0.f);
 	}
 	return true;
 }

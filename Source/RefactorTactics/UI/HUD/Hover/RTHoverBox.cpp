@@ -88,7 +88,11 @@ void RTHoverBox::Draw(ARTHUD& Hud, const FRTHoverBoxContext& Context)
 	// Il colore della fascia, convertito come il rosso di [D-516] in `ARTHUD::DrawHUD`; per il rifiuto, il suo.
 	const FLinearColor ClickColor = bRefused ? RTTargetRefusalBadge::Color() : FLinearColor(URTOverlayPalette::ColorFor(
 		RTAreaBorderSlots::MeaningForBand(Click.Band, !HexActor || HexActor->GetPreviewMovementFan().bChainedIsRun)));
-	const TArray<FString> ClickLines = bRefused ? TArray<FString>{ RTTargetRefusalBadge::Word(Target.Refusal) } : Click.Lines;
+	// Senza mappa non c'e' una cella sotto il cursore, e il click non ha righe: lo dice questa condizione, non il fatto che `Click` e il
+	// segno siano gia' vuoti senza mappa due istruzioni sopra. E' il `HexActor &&` che il blocco di `DrawHUD` scriveva nella decisione del
+	// riquadro diviso: senza righe del click `Layout` non ha niente da mettere in testa al riquadro dello sguardo.
+	const TArray<FString> ClickLines = !HexActor ? TArray<FString>()
+		: bRefused ? TArray<FString>{ RTTargetRefusalBadge::Word(Target.Refusal) } : Click.Lines;
 	TArray<FString> GlanceText;                 // vuoto: lo sguardo non dice niente, e `Layout` non gli da' un riquadro
 	FVector AnchorScreen = FVector::ZeroVector; // Z = 0: come una proiezione dietro la camera
 	const FRTGlanceTarget& GlanceRaw = GlancePC->GetGlanceTarget();

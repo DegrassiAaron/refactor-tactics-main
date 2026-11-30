@@ -14,7 +14,7 @@ namespace
 	// Il segno di divieto in testa a una riga (#3512): un cerchio barrato. Ogni misura e' in altezze di riga, cosi' segue la scala del testo.
 	constexpr float HudTextBoxMarkAdvance = 1.f;     // lo spazio che il segno prende prima del testo
 	constexpr float HudTextBoxMarkCenterX = 0.42f;   // il centro del cerchio, dal bordo sinistro del testo
-	constexpr float HudTextBoxMarkRadius = 0.36f;    // il cerchio va da 0.06 a 0.78: fra lui e il testo resta un quinto di riga
+	constexpr float HudTextBoxMarkRadius = 0.36f;    // il cerchio va da 0.06 a 0.78, piu' mezzo tratto (0.06): fino al testo restano 0.16 di riga
 	constexpr float HudTextBoxMarkThickness = 0.12f; // lo spessore del tratto, mai sotto un pixel
 	constexpr int32 HudTextBoxMarkSides = 16;        // i lati del poligono che fa il cerchio
 
@@ -65,6 +65,22 @@ bool RTHudTextBox::SharesTheBox(const bool bGlanceValid, const FRTCellId& Glance
 	return bGlanceValid && GlanceCell == HoveredCell;
 }
 
+FRTHudBoxMeasure RTHudTextBox::Measure(const TArray<FRTHudBoxLine>& Lines, const TConstArrayView<float> TextWidths, const float LineH)
+{
+	// Il segno prende il suo posto in testa alla riga che lo porta, e la scatola lo conta: le altre righe sono misurate come prima.
+	const float MarkAdvance = HudTextBoxMarkAdvance * LineH;
+	FRTHudBoxMeasure Out;
+	float TextW = 0.f;
+	for (int32 i = 0; i < Lines.Num(); ++i)
+	{
+		const float Advance = Lines[i].bForbiddenMark ? MarkAdvance : 0.f;
+		TextW = FMath::Max(TextW, (TextWidths.IsValidIndex(i) ? TextWidths[i] : 0.f) + Advance);
+		Out.TextOffsets.Add(Advance);
+	}
+	Out.Width = TextW + 2.f * HudTextBoxPadX;
+	return Out;
+}
+
 void RTHudTextBox::Draw(AHUD& Hud, const FIntPoint& ViewportPixels, const TArray<FRTHudBoxLine>& Lines, const FVector2D& Anchor,
 	const float Scale)
 {
@@ -81,14 +97,9 @@ void RTHudTextBox::Draw(AHUD& Hud, const FIntPoint& ViewportPixels, const TArray
 		TextWidths.Add(W);
 		LineH = FMath::Max(LineH, H);
 	}
-	// Il segno prende il suo posto in testa alla riga che lo porta, e la scatola lo conta: le altre righe sono misurate come prima.
-	const float MarkAdvance = HudTextBoxMarkAdvance * LineH;
-	float TextW = 0.f;
-	for (int32 i = 0; i < Lines.Num(); ++i)
-	{
-		TextW = FMath::Max(TextW, TextWidths[i] + (Lines[i].bForbiddenMark ? MarkAdvance : 0.f));
-	}
-	const FVector2D BoxSize(TextW + 2.f * HudTextBoxPadX, LineH * Lines.Num() + 2.f * HudTextBoxPadY);
+	// La larghezza e lo scarto del testo li da' `Measure`, pura, che conta il posto del segno: qui si misura il testo e si disegna.
+	const FRTHudBoxMeasure Size = Measure(Lines, TextWidths, LineH);
+	const FVector2D BoxSize(Size.Width, LineH * Lines.Num() + 2.f * HudTextBoxPadY);
 	const FBox2D SceneRect = RTHudLayout::SceneRectPixels(ViewportPixels, RTHudLayout::UiScaleFor(ViewportPixels), RTHudLayout::Bands());
 	const FVector2D Where = RTHudLayout::GlancePlacement(Anchor, BoxSize, SceneRect, HudTextBoxAnchorGap);
 	Hud.DrawRect(HudTextBoxFill, Where.X, Where.Y, BoxSize.X, BoxSize.Y);
@@ -99,6 +110,6 @@ void RTHudTextBox::Draw(AHUD& Hud, const FIntPoint& ViewportPixels, const TArray
 		{
 			DrawHudTextBoxMark(Hud, LineAt, LineH, Lines[i].Color);
 		}
-		Hud.DrawText(Lines[i].Text, Lines[i].Color, LineAt.X + (Lines[i].bForbiddenMark ? MarkAdvance : 0.f), LineAt.Y, nullptr, Scale);
+		Hud.DrawText(Lines[i].Text, Lines[i].Color, LineAt.X + Size.TextOffsets[i], LineAt.Y, nullptr, Scale);
 	}
 }

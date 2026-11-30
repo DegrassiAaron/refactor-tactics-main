@@ -11,14 +11,17 @@ class ARTPlayerController;
 class ARTTurnManager;
 class URTHexMapAsset;
 
-/** Cio' che `ARTHUD::DrawHUD` sa gia' e il riquadro legge. Valori, non riferimenti all'HUD. */
+/**
+ * Cio' che `ARTHUD::DrawHUD` sa gia' e il riquadro legge. Valori, non riferimenti all'HUD; `Actors` e' una vista dell'array locale di
+ * `DrawHUD`, che vive per tutta la chiamata di `RTHoverBox::Draw`: niente copia per fotogramma.
+ */
 struct FRTHoverBoxContext
 {
 	const ARTPlayerController* PC = nullptr;
 	const ARTHexMapActor* HexActor = nullptr;
 	const ARTTurnManager* TurnManager = nullptr;
 	const URTHexMapAsset* Map = nullptr;
-	TArray<AActor*> Actors;
+	TConstArrayView<AActor*> Actors;
 	int32 PlayerTeamId = INDEX_NONE;
 	FVector Origin = FVector::ZeroVector;
 	float HexSize = 0.f;

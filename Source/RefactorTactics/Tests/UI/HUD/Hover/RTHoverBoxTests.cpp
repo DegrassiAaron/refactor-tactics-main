@@ -71,7 +71,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHoverBoxTheClickLinesAloneSitOnTheHoveredCel
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FRTHoverBoxTheClickLinesAloneSitOnTheHoveredCellTest::RunTest(const FString&)
 {
-	const TArray<FRTHoverBoxItem> Riquadri = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxNoMark,TArray<FString>(),
+	const TArray<FRTHoverBoxItem> Riquadri = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxNoMark, TArray<FString>(),
 		/*bGlanceAnchorVisible=*/ true, HoverBoxCursor, /*bHoveredAnchorVisible=*/ true, HoverBoxCursor,
 		HoverBoxWidest(HoverBoxClick, TArray<FString>()));
 	if (!TestEqual(TEXT("un riquadro"), Riquadri.Num(), 1))
@@ -93,7 +93,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHoverBoxTheGlanceOnTheSameCellSharesOneBoxTe
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FRTHoverBoxTheGlanceOnTheSameCellSharesOneBoxTest::RunTest(const FString&)
 {
-	const TArray<FRTHoverBoxItem> Riquadri = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxNoMark,HoverBoxGlance,
+	const TArray<FRTHoverBoxItem> Riquadri = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxNoMark, HoverBoxGlance,
 		/*bGlanceAnchorVisible=*/ true, HoverBoxCursor, /*bHoveredAnchorVisible=*/ true, HoverBoxCursor,
 		HoverBoxWidest(HoverBoxClick, HoverBoxGlance));
 	if (!TestEqual(TEXT("un riquadro solo"), Riquadri.Num(), 1))
@@ -121,7 +121,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHoverBoxTheGlanceOnAnotherCellGetsItsOwnBoxT
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FRTHoverBoxTheGlanceOnAnotherCellGetsItsOwnBoxTest::RunTest(const FString&)
 {
-	const TArray<FRTHoverBoxItem> Riquadri = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxNoMark,HoverBoxGlance,
+	const TArray<FRTHoverBoxItem> Riquadri = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxNoMark, HoverBoxGlance,
 		/*bGlanceAnchorVisible=*/ true, HoverBoxOther, /*bHoveredAnchorVisible=*/ true, HoverBoxCursor,
 		HoverBoxWidest(HoverBoxClick, HoverBoxGlance));
 	if (!TestEqual(TEXT("due riquadri"), Riquadri.Num(), 2))
@@ -157,7 +157,7 @@ bool FRTHoverBoxAnAnchorBehindTheCameraDrawsNothingThereTest::RunTest(const FStr
 {
 	const int32 Larghezza = HoverBoxWidest(HoverBoxClick, HoverBoxGlance);
 
-	const TArray<FRTHoverBoxItem> SguardoDietro = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxNoMark,HoverBoxGlance,
+	const TArray<FRTHoverBoxItem> SguardoDietro = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxNoMark, HoverBoxGlance,
 		/*bGlanceAnchorVisible=*/ false, HoverBoxCursor, /*bHoveredAnchorVisible=*/ true, HoverBoxCursor, Larghezza);
 	if (TestEqual(TEXT("sguardo dietro la camera: un riquadro"), SguardoDietro.Num(), 1))
 	{
@@ -166,7 +166,7 @@ bool FRTHoverBoxAnAnchorBehindTheCameraDrawsNothingThereTest::RunTest(const FStr
 			HoverBoxExpectedText(HoverBoxClick));
 	}
 
-	const TArray<FRTHoverBoxItem> CellaDietro = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxNoMark,HoverBoxGlance,
+	const TArray<FRTHoverBoxItem> CellaDietro = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxNoMark, HoverBoxGlance,
 		/*bGlanceAnchorVisible=*/ true, HoverBoxOther, /*bHoveredAnchorVisible=*/ false, HoverBoxCursor, Larghezza);
 	if (TestEqual(TEXT("cella sotto il cursore dietro la camera: un riquadro"), CellaDietro.Num(), 1))
 	{
@@ -175,11 +175,11 @@ bool FRTHoverBoxAnAnchorBehindTheCameraDrawsNothingThereTest::RunTest(const FStr
 			HoverBoxExpectedText(HoverBoxGlance));
 	}
 
-	const TArray<FRTHoverBoxItem> TutteDietro = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxNoMark,HoverBoxGlance,
+	const TArray<FRTHoverBoxItem> TutteDietro = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxNoMark, HoverBoxGlance,
 		/*bGlanceAnchorVisible=*/ false, HoverBoxOther, /*bHoveredAnchorVisible=*/ false, HoverBoxCursor, Larghezza);
 	TestEqual(TEXT("entrambe dietro la camera: nessun riquadro"), TutteDietro.Num(), 0);
 
-	const TArray<FRTHoverBoxItem> DivisoConCellaDietro = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxNoMark,HoverBoxGlance,
+	const TArray<FRTHoverBoxItem> DivisoConCellaDietro = RTHoverBox::Layout(HoverBoxClick, HoverBoxBandColor, HoverBoxNoMark, HoverBoxGlance,
 		/*bGlanceAnchorVisible=*/ true, HoverBoxCursor, /*bHoveredAnchorVisible=*/ false, HoverBoxCursor, Larghezza);
 	if (TestEqual(TEXT("stessa cella, solo l'ancora dello sguardo visibile: un riquadro"), DivisoConCellaDietro.Num(), 1))
 	{
@@ -191,15 +191,47 @@ bool FRTHoverBoxAnAnchorBehindTheCameraDrawsNothingThereTest::RunTest(const FStr
 	return true;
 }
 
+/**
+ * **Lo sguardo senza righe del click resta alla sua ancora**: e' il caso di ogni giorno, il cursore fermo senza niente armato. Con le
+ * sole righe dello sguardo, sulla stessa cella del cursore e su un'altra, il riquadro e' uno, all'ancora dello sguardo, con le sole sue
+ * righe, tutte bianche e senza segno. Il colore della fascia non tinge niente, anche se `Layout` lo riceve.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHoverBoxTheGlanceWithoutClickLinesStaysAtItsAnchorTest,
+	"RefactorTactics.HoverBox.TheGlanceWithoutClickLinesStaysAtItsAnchor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTHoverBoxTheGlanceWithoutClickLinesStaysAtItsAnchorTest::RunTest(const FString&)
+{
+	const TPair<const TCHAR*, FRTCellId> GlanceCells[] = { { TEXT("stessa cella"), HoverBoxCursor }, { TEXT("altra cella"), HoverBoxOther } };
+	for (const TPair<const TCHAR*, FRTCellId>& Glance : GlanceCells)
+	{
+		const TArray<FRTHoverBoxItem> Riquadri = RTHoverBox::Layout(TArray<FString>(), HoverBoxBandColor, HoverBoxNoMark, HoverBoxGlance,
+			/*bGlanceAnchorVisible=*/ true, Glance.Value, /*bHoveredAnchorVisible=*/ true, HoverBoxCursor,
+			HoverBoxWidest(TArray<FString>(), HoverBoxGlance));
+		if (!TestEqual(*FString::Printf(TEXT("%s: un riquadro"), Glance.Key), Riquadri.Num(), 1))
+		{
+			continue;
+		}
+		TestTrue(*FString::Printf(TEXT("%s: all'ancora dello sguardo"), Glance.Key), Riquadri[0].bAtGlanceAnchor);
+		TestEqual(*FString::Printf(TEXT("%s: le sole righe dello sguardo"), Glance.Key), HoverBoxLinesText(Riquadri[0].Lines),
+			HoverBoxExpectedText(HoverBoxGlance));
+		for (const FRTHudBoxLine& Riga : Riquadri[0].Lines)
+		{
+			TestEqual(*FString::Printf(TEXT("%s: la riga e' bianca: %s"), Glance.Key, *Riga.Text), Riga.Color, FLinearColor::White);
+			TestFalse(*FString::Printf(TEXT("%s: e senza segno: %s"), Glance.Key, *Riga.Text), Riga.bForbiddenMark);
+		}
+	}
+	return true;
+}
+
 /** **Niente da dire, niente riquadri**: due liste vuote non danno riquadri, ne' sulla stessa cella ne' su due celle diverse. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHoverBoxNothingToSayDrawsNothingTest,
 	"RefactorTactics.HoverBox.NothingToSayDrawsNothing",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FRTHoverBoxNothingToSayDrawsNothingTest::RunTest(const FString&)
 {
-	TestEqual(TEXT("stessa cella: nessun riquadro"), RTHoverBox::Layout(TArray<FString>(), HoverBoxBandColor, HoverBoxNoMark,TArray<FString>(),
+	TestEqual(TEXT("stessa cella: nessun riquadro"), RTHoverBox::Layout(TArray<FString>(), HoverBoxBandColor, HoverBoxNoMark, TArray<FString>(),
 		true, HoverBoxCursor, true, HoverBoxCursor, 0).Num(), 0);
-	TestEqual(TEXT("due celle: nessun riquadro"), RTHoverBox::Layout(TArray<FString>(), HoverBoxBandColor, HoverBoxNoMark,TArray<FString>(),
+	TestEqual(TEXT("due celle: nessun riquadro"), RTHoverBox::Layout(TArray<FString>(), HoverBoxBandColor, HoverBoxNoMark, TArray<FString>(),
 		true, HoverBoxOther, true, HoverBoxCursor, 0).Num(), 0);
 	return true;
 }
