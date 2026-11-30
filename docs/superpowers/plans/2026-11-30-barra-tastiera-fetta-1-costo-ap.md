@@ -31,7 +31,7 @@
 - **Una fonte sola.** Il costo si legge da `Action->Def.ActionPointCost` con `FMath::Max(0, …)`, com'è in `ARTUnit::ActionPointsAfterArming` e in `URTPlanValidationLibrary::ActionPointsSpent`. Nessuna seconda tabella, nessuna costante di classe nel ViewModel.
 - **Privacy** (`progettazione-hud.md` §19-bis.5, `D-533`). Il costo è catalogo, pubblico come il kit. `bOverBudget` è piano: lo scrive solo `BuildAbilityCooldowns` e così resta. `BuildPublicBar` e `BuildIdleBar` non leggono niente di nuovo dalla partita.
 - **Costo 0.** `Action.Wait` costa 0 e per §19-bis.2 non avrà badge. Una posizione vuota ha il campo al default 0, e il vuoto si riconosce da `ActionId`, come per ogni altro campo della vista.
-- **I test di oggi non si modificano.** `HudViewModel.*` e `ScreenHud.*` restano verdi così come sono.
+- **I test di oggi non si modificano.** `HudViewModel.*` e `ScreenHud.*` restano verdi così come sono. ➕ *Eccezione dopo la revisione finale:* `Privacy.ActionPointsLiveOnlyInTheCommandedView` rifiuta ogni campo che si chiami `ActionPoint` nella vista dello slot, e prende un'eccezione per nome esatto, `ActionPointCost`, che §19-bis.5 ammette e che `HudViewModel.CatalogActionPointCostIgnoresThePlan` prova per valore.
 - **Unity build.** Gli helper nel namespace anonimo del file nuovo hanno nomi propri (`ApCost…`). Nessun test nuovo ha un nome che sia prefisso di un altro, o viceversa.
 - **Cartelle.** `Tests/UI/HUD/ActionBar` ha posto per un file nuovo (`ls Source/RefactorTactics/Tests/UI/HUD/ActionBar | wc -l`, contro il tetto che lo strumento stampa). `python tools/architettura/mappa-cartelle.py --verifica` esce 1 già sulla base per `Tests/Shared`: si confronta l'uscita (`file da spostare: 0`, sopra il tetto la sola `Tests/Shared`), non il codice.
 - **Motore:** uno per macchina. Prima di compilare o lanciare test: `Get-CimInstance Win32_Process -Filter "Name LIKE 'UnrealEditor%'" | Select ProcessId, Name, CommandLine`. Se è di un'altra sessione sullo stesso clone, o qualcuno misura dei tempi, si aspetta o si dichiara `NOT RUN`.
@@ -81,7 +81,7 @@
 
   `RefactorTactics.HudViewModel.IdleBarCommonsCarryTheirActionPointCost` — `BuildIdleBar({ Unit })`: ogni riga con `ActionId` porta lo stesso costo della riga con quello stesso `ActionId` in `BuildAbilityCooldowns(Unit)`; almeno una Comune costa più di 0 (premessa); ogni riga vuota costa `0`.
 
-  `RefactorTactics.HudViewModel.PublicBarCarriesTheActionPointCostAndNoBudget` — un'unità della squadra 1 con `SetActionPointBudget(0)`. Premessa (controllo positivo): in `BuildAbilityCooldowns` almeno una riga ha `bOverBudget`. Poi, per ogni posizione di `BuildPublicBar`: stesso `ActionPointCost` della barra della partita, e `bOverBudget` falso. Infine si porta il budget a `6` e si rilegge la barra pubblica: i costi non cambiano.
+  `RefactorTactics.HudViewModel.PublicBarCarriesTheActionPointCostAndNoBudget` — un'unità della squadra 1 con `SetActionPointBudget(0)`. Premessa (controllo positivo): in `BuildAbilityCooldowns` almeno una riga ha `bOverBudget`. Poi, per ogni posizione di `BuildPublicBar`: stesso `ActionPointCost` della barra della partita, e `bOverBudget` falso. ➕ *Dopo la revisione finale:* la rilettura a budget `6` non provava niente ed è uscita; al suo posto c'è `HudViewModel.CatalogActionPointCostIgnoresThePlan`, con una principale e un percorso di due tratti nel piano.
 
 - [ ] **Step 3: build e test, rossi per la ragione giusta.**
   Run: la build, poi `python tools/suite/esegui.py RefactorTactics.HudViewModel --log <scratchpad>/4207-rosso.log --timeout 15 -v`
@@ -114,7 +114,7 @@
 **Files:** quelli della tabella in testa.
 
 - [ ] **Step 1: `progettazione-hud.md` §19-bis.2.** Una frase: da #4207 il dato è in `FRTAbilityCooldownView::ActionPointCost`, scritto da `BuildCatalogActionRow`; lo portano anche la barra senza unità e la barra pubblica; nessun widget lo disegna ancora.
-- [ ] **Step 2: il disegno.** Stato: fette confermate dall'autore il 2026-11-30, col testo che ha visto in Appendice A. §5 e §8: l'anteprima chiusa per iscritto. Nel gioco l'anteprima dei punti azione nasce dal gesto sotto il cursore (`ARTPlayerController::ActionPointsAfterGestureNow`: lo slot della barra sotto il puntatore, o una cella del ventaglio), mentre un'azione armata è già contata nel piano (`ARTUnit::IsAbilityInPlan`). La tavola 6a li disegna come uno stato solo: come renderli separati è della fetta dello slot.
+- [ ] **Step 2: il disegno.** Stato: fette confermate dall'autore il 2026-11-30, col testo che ha visto in Appendice A. §5 e §8: l'anteprima chiusa per iscritto. ⌫ *Qui il piano diceva che «un'azione armata è già contata nel piano»: è falso per le principali a bersaglio e per gli scatti, e l'ha trovato la revisione finale.* Lo slot armato e non ancora nel piano si riconosce dai dati di oggi; la sua spesa in anteprima no, e va alla fetta 5 (§5 e §8 del disegno).
 - [ ] **Step 3: `D-640`.** Un'annotazione in coda allo Stato: fette confermate, fetta 1 in corso.
 - [ ] **Step 4: commit** `docs(4207): …`, poi radar.
 

@@ -2058,7 +2058,7 @@ public:
 	 * l'indice e senza `ActionId`, che si legge `Empty`, non un salto. `Subject` nullo da' un elenco vuoto.
 	 *
 	 * 🔑 **Solo catalogo.** Ogni riga parte da `BuildCatalogActionRow` e porta quello che `URTActionData` dice:
-	 * identita', icone, fase, gruppo, portata, forma, area, danno, ricarica di catalogo e frase. Il kit e
+	 * identita', icone, fase, gruppo, portata, forma, area, danno, ricarica di catalogo, costo in AP e frase. Il kit e
 	 * l'equipaggiamento di un'unita' osservata sono pubblici (decisione d'autore del 2026-10-20).
 	 *
 	 * ⛔ **Nient'altro, ed e' un elenco POSITIVO**, come quello di `BuildIdleBar`: cio' che non e' scritto qui resta

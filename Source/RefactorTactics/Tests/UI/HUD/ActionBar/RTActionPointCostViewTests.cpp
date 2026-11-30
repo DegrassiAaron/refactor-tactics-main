@@ -5,14 +5,17 @@
 // economie, e questo file e' il posto dove se ne accorge qualcuno.
 //
 // ⚠️ **Da un piano VUOTO.** Per un'azione che riserva un profilo di movimento (l'Overwatch, il `Withdraw`) la spesa dopo l'armo
-// sottrae i tratti che spariscono: con un percorso gia' pianificato la differenza di spesa non e' il costo. Qui nessuna unita' ha
-// un piano, e le due cose coincidono.
+// sottrae i tratti che spariscono: con un percorso gia' pianificato la differenza di spesa non e' il costo. L'oracolo si legge
+// sempre a piano vuoto, dove le due cose coincidono; `CatalogActionPointCostIgnoresThePlan` poi mette un piano e chiede che il
+// numero mostrato non si muova.
 
 #include "Misc/AutomationTest.h"
 #include "Ability/RTActionData.h"
+#include "Ability/Catalog/RTCatalogLibrary.h"
 #include "Ability/Catalog/RTHeroCatalogLibrary.h"
 #include "Ability/RTHeroData.h"
 #include "Map/RTCellId.h"
+#include "Turn/Actions/RTPlanValidationLibrary.h" // ActionPointsSpent, MakePlanFor: la spesa del piano
 #include "UI/HUD/RTHudViewModel.h"
 #include "Unit/RTUnit.h"
 #include "Tests/Shared/RTWorldFixtures.h"
@@ -247,15 +250,87 @@ bool FRTApCostPublicBarTest::RunTest(const FString&)
 	}
 	TestTrue(TEXT("premessa: almeno un'azione del soggetto costa piu' di 0"), bUnaCosta);
 
-	// Il costo non dipende dal budget di chi si osserva: cambiandolo, la barra pubblica dice gli stessi numeri.
-	Soggetto->SetActionPointBudget(6);
-	const TArray<FRTAbilityCooldownView> Dopo = URTHudViewModel::BuildPublicBar(Soggetto);
-	if (TestEqual(TEXT("a budget cambiato, le stesse righe"), Dopo.Num(), Pubblica.Num()))
+	RTWorldFixtures::DestroyWorld(World);
+	return true;
+}
+
+/**
+ * 🔴 **IL COSTO MOSTRATO NON DIPENDE DAL PIANO** ([D-533], `progettazione-hud.md` §19-bis.5).
+ *
+ * E' la prova per VALORE dell'eccezione `ActionPointCost` in `Privacy.ActionPointsLiveOnlyInTheCommandedView`. Gli altri test di
+ * questo file partono da un piano vuoto, e li' «il costo» e «quanto salirebbe la spesa» sono lo stesso numero: una barra pubblica
+ * che scrivesse la seconda passerebbe, e di un nemico osservato direbbe il piano.
+ *
+ * 🔑 **Le due premesse separano i due numeri**: con una principale nel piano, un'altra principale la SOSTITUISCE e la spesa sale
+ * meno del suo costo; con un percorso di due tratti, l'Overwatch riserva il `Withdraw` e il tratto oltre il primo SPARISCE.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTApCostIgnoresThePlanTest,
+	"RefactorTactics.HudViewModel.CatalogActionPointCostIgnoresThePlan",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTApCostIgnoresThePlanTest::RunTest(const FString&)
+{
+	UWorld* World = RTWorldFixtures::MakeWorld();
+	if (!TestNotNull(TEXT("il mondo di prova esiste"), World)) { return false; }
+	ARTUnit* Soggetto = SpawnApCostUnit(World, 1, URTHeroCatalogLibrary::MakeMuiren(), FRTCellId(0, 0, 0));
+	if (!TestNotNull(TEXT("l'unita' esiste"), Soggetto)) { RTWorldFixtures::DestroyWorld(World); return false; }
+
+	// --- piano vuoto: il costo di ogni posizione, detto dal simulatore ---------------------------------------------
+	TArray<int32> Costi;
+	for (int32 i = 0; i < Soggetto->NumAbilities(); ++i)
 	{
-		for (int32 i = 0; i < Dopo.Num(); ++i)
+		Costi.Add(Soggetto->ActionPointsAfterArming(i, /*SpentNow=*/ 0));
+	}
+
+	// --- il piano: una principale a bersaglio che costa, e un percorso di due tratti -------------------------------
+	const int32 Overwatch = ApCostKitIndexOf(Soggetto, FName(TEXT("Action.Overwatch")));
+	TArray<int32> PrincipaliABersaglio;
+	for (int32 i = 0; i < Soggetto->NumAbilities(); ++i)
+	{
+		const URTActionData* A = Soggetto->GetAbility(i);
+		if (A && A->Def.Slot == ERTActionSlot::Main && !A->bSelfTarget && !URTCatalogLibrary::IsFastMovement(A->Def) && Costi[i] > 0)
 		{
-			TestEqual(*FString::Printf(TEXT("posizione %d: il costo non segue il budget"), i),
-				Dopo[i].ActionPointCost, Pubblica[i].ActionPointCost);
+			PrincipaliABersaglio.Add(i);
+		}
+	}
+	if (!TestTrue(TEXT("premessa: l'Overwatch e' nel kit e costa"), Overwatch != INDEX_NONE && Costi[Overwatch] > 0)
+		|| !TestTrue(TEXT("premessa: due principali a bersaglio che costano"), PrincipaliABersaglio.Num() >= 2))
+	{
+		RTWorldFixtures::DestroyWorld(World);
+		return false;
+	}
+	const int32 Pianificata = PrincipaliABersaglio[0];
+	const int32 Altra = PrincipaliABersaglio[1];
+	Soggetto->SetPlannedMainAction(Pianificata);
+
+	const int32 CostoPercorso = Soggetto->MoveBudgetForLegs(1) + 1; // un passo oltre il primo tratto
+	TArray<FRTCellId> Percorso;
+	for (int32 X = 0; X <= CostoPercorso; ++X) { Percorso.Add(FRTCellId(X, 0, 0)); }
+	Soggetto->SetPlannedMove({ Percorso.Last() }, Percorso, CostoPercorso);
+
+	const int32 Spesa = URTPlanValidationLibrary::ActionPointsSpent(URTPlanValidationLibrary::MakePlanFor(Soggetto));
+	if (!TestEqual(TEXT("premessa: il percorso e' di due tratti"), Soggetto->PlannedMoveLegs(), 2)
+		|| !TestTrue(TEXT("premessa: il piano spende"), Spesa > 0)
+		|| !TestNotEqual(TEXT("premessa: per un'altra principale la spesa sale di un numero diverso dal costo"),
+			Soggetto->ActionPointsAfterArming(Altra, Spesa) - Spesa, Costi[Altra])
+		|| !TestNotEqual(TEXT("premessa: per l'Overwatch la spesa sale di un numero diverso dal costo"),
+			Soggetto->ActionPointsAfterArming(Overwatch, Spesa) - Spesa, Costi[Overwatch]))
+	{
+		RTWorldFixtures::DestroyWorld(World);
+		return false;
+	}
+
+	// --- le due barre dicono ancora il costo di catalogo ------------------------------------------------------------
+	const TArray<FRTAbilityCooldownView> Pubblica = URTHudViewModel::BuildPublicBar(Soggetto);
+	const TArray<FRTAbilityCooldownView> Partita = URTHudViewModel::BuildAbilityCooldowns(Soggetto);
+	if (TestEqual(TEXT("barra pubblica: una riga per posizione"), Pubblica.Num(), Costi.Num())
+		&& TestEqual(TEXT("barra della partita: una riga per posizione"), Partita.Num(), Costi.Num()))
+	{
+		for (int32 i = 0; i < Costi.Num(); ++i)
+		{
+			TestEqual(*FString::Printf(TEXT("barra pubblica, posizione %d: il costo non segue il piano"), i),
+				Pubblica[i].ActionPointCost, Costi[i]);
+			TestEqual(*FString::Printf(TEXT("barra della partita, posizione %d: il costo non segue il piano"), i),
+				Partita[i].ActionPointCost, Costi[i]);
 		}
 	}
 
