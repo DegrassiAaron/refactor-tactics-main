@@ -589,6 +589,7 @@ protected:
 public:
 	/** I gesti della camera, per chi li guida senza un tasto: i test, che non hanno un viewport. */
 	FRTCameraGestures& GetCameraGestures() { return CameraGestures; }
+	const FRTCameraGestures& GetCameraGestures() const { return CameraGestures; } // in lettura: l'hover sa se il click e' un gesto (#3512)
 
 	/** La taratura dei gesti, dalle proprieta' `EditAnywhere` qui sopra. Il controller la passa ai gesti a ogni movimento. */
 	FRTCameraGestureTuning GetCameraGestureTuning() const;

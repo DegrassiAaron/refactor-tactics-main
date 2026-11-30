@@ -34,9 +34,9 @@ FRTHoverTargetFacts RTHoverTarget::Gather(const ARTPlayerController& PC, const A
 
 	// ⛔ **Un'unita' che la squadra non conosce non e' il corpo colpito dal raggio, e lo si decide QUI, prima di leggerne
 	// qualunque altra cosa** ([D-225]). Da qui in giu' un nemico ignoto e il pavimento sono la stessa raccolta, quindi la stessa
-	// vista in ogni campo. ⚠️ Il click non la tratta cosi': fra la nascita di un'unita' e il primo tick del velo la sua collisione
-	// e' accesa (`HandleClickOnUnit`, #2741), e in quella finestra il click sul suo corpo esce senza piano. Qui la privacy vince:
-	// annunciare un'area dove il click non la posa costa un'area, distinguere l'ombra dal pavimento costerebbe la presenza.
+	// vista in ogni campo. E' difesa in profondita', non una divergenza dal click: col flag falso la collisione e' spenta
+	// (`ARTUnit::SetKnownToObserver` -> `RefreshComponentVisibility` -> `SetActorEnableCollision`; `Veil.HiddenEnemyIsNotPickable`),
+	// quindi il raggio vero arriva al pavimento, e click e hover rispondono uguale. La guardia regge se un giorno non fosse cosi'.
 	if (TraceUnit && !TraceUnit->IsKnownToObserver())
 	{
 		TraceUnit = nullptr;
@@ -82,6 +82,8 @@ FRTHoverTargetFacts RTHoverTarget::Gather(const ARTPlayerController& PC, const A
 	// i contesti `ResolutionPlayback`, `ReactionWindow` e `Modal`, e qui il contesto e' `Targeting`. Richiederla rileggerebbe il
 	// contesto — un altro giro per il manager del turno — a ogni tick della barra, per una risposta gia' nota.
 	Facts.bDockReadOnly = PC.IsDockReadOnly();
+	// `Ctrl` tenuto: in `OnSelect` il sinistro arma un gesto della camera ed esce, senza selezionare ne' mirare (#1772).
+	Facts.bCameraGesture = PC.GetCameraGestures().IsModifierDown();
 	// La guardia d'autorita' in cima a `OnSelect`: una selezionata che il giocatore non comanda viene deselezionata, e il click
 	// non mira niente.
 	Facts.bSelectedCommandable = HoverTargetCommands(PC, Unit);
@@ -236,11 +238,14 @@ namespace
 	{
 		// Le porte comuni. Carica e scatto non sono in `Targeting` (`GetPointerContext`), e se ci fossero il click li manderebbe
 		// alla cella o li rifiuterebbe a parole; la barra in sola lettura ferma `HandleClickOnUnit` e `HandleClickOnCell`; una
-		// selezionata che non si comanda la deseleziona `OnSelect`; senza mappa nessuno dei due rami mira.
-		if (Facts.bChargeOrFastMove || Facts.bDockReadOnly || !Facts.bSelectedCommandable || !Facts.bHasMap)
+		// selezionata che non si comanda la deseleziona `OnSelect`; senza mappa nessuno dei due rami mira. Con `Ctrl` tenuto il
+		// click e' un gesto della camera (`OnSelect`, prima di ogni altra uscita di gioco).
+		if (Facts.bCameraGesture || Facts.bChargeOrFastMove || Facts.bDockReadOnly || !Facts.bSelectedCommandable || !Facts.bHasMap)
 		{
 			return;
 		}
+		// Il selettore del verso di `OnSelect` non ha una porta qui: in `Targeting` reclama il click solo per un'azione di tipo `None`,
+		// e per quel tipo nessun ramo qui sotto accetta (il pavimento vuole `Cell`; sul corpo un supporto ha portata 0).
 		if (Facts.bHasTraceUnit)
 		{
 			// `DispatchUnitClick`: la riga di matrice e poi «una selezionata diversa da quella cliccata». Il corpo nei fatti e'
@@ -297,6 +302,7 @@ FRTHoverTargetView RTHoverTarget::Decide(const FRTHoverTargetFacts& Facts)
 	View.AbilityIndex = Facts.AbilityIndex;
 	View.AimOrigin = Facts.AimOrigin;
 	View.bDockReadOnly = Facts.bDockReadOnly;
+	View.bCameraGesture = Facts.bCameraGesture;
 	View.bTargetDeclared = Facts.bTargetDeclared;
 	View.bHoveredInMap = Facts.bHoveredInMap;
 	View.HoveredCell = Facts.HoveredCell;
@@ -307,7 +313,8 @@ FRTHoverTargetView RTHoverTarget::Decide(const FRTHoverTargetFacts& Facts)
 bool FRTHoverTargetView::operator==(const FRTHoverTargetView& Other) const
 {
 	return Refusal == Other.Refusal && bAccepted == Other.bAccepted && bTargetDeclared == Other.bTargetDeclared
-		&& bDockReadOnly == Other.bDockReadOnly && bTargetsCell == Other.bTargetsCell && TargetCell == Other.TargetCell
+		&& bDockReadOnly == Other.bDockReadOnly && bCameraGesture == Other.bCameraGesture && bTargetsCell == Other.bTargetsCell
+		&& TargetCell == Other.TargetCell
 		&& TargetUnit == Other.TargetUnit && AbilityIndex == Other.AbilityIndex && AimOrigin == Other.AimOrigin
 		&& HoveredCell == Other.HoveredCell && bHoveredInMap == Other.bHoveredInMap;
 }

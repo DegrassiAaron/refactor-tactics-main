@@ -39,6 +39,7 @@ struct FRTHoverTargetFacts
 
 	// ---- L'accettazione del click (Task 4): ogni campo e' un'uscita della strada del click --------------------------------
 	bool bDockReadOnly = false;               // ARTPlayerController::IsDockReadOnly(): `HandleClickOnUnit`, `HandleClickOnCell`
+	bool bCameraGesture = false;              // `Ctrl` tenuto: in `OnSelect` il sinistro arma un gesto della camera, non mira
 	bool bSelectedCommandable = false;        // la guardia d'autorita' in cima a `OnSelect`: la selezionata si comanda
 	bool bTargetDeclared = false;             // il piano ha gia' un bersaglio per l'azione armata
 	bool bPredictive = false;                 // Def.PredictiveTargeting: `HandleClickOnUnit` la manda alla cella dell'unita'
@@ -65,6 +66,8 @@ struct FRTHoverTargetView
 	bool bTargetDeclared = false;
 	/** La barra e' in sola lettura: lo slot non mostra rifiuti, e nemmeno il segno. */
 	bool bDockReadOnly = false;
+	/** `Ctrl` e' tenuto: il click sarebbe un gesto della camera. Il rifiuto dello slot non cambia; chi disegna accanto al cursore tace. */
+	bool bCameraGesture = false;
 	/** Bersaglio a terra; altrimenti l'unita' in `TargetUnit`. */
 	bool bTargetsCell = false;
 	/** La cella mirata: quella sotto il cursore, o quella dell'unita' colpita dal raggio. */
@@ -111,7 +114,8 @@ namespace RTHoverTarget
 	 * altro tipo `None`.
 	 *
 	 * La regola dell'accettazione, sulla strada del click: mai con l'input inerte, fuori da `Targeting`, senza unita' o azione,
-	 * con una carica o un movimento rapido, con la barra in sola lettura, con una selezionata che non si comanda, senza mappa. Poi
+	 * col modificatore della camera tenuto (`bCameraGesture`), con una carica o un movimento rapido, con la barra in sola lettura,
+	 * con una selezionata che non si comanda, senza mappa. Il modificatore non cambia il rifiuto dello slot. Poi
 	 * il corpo, se il raggio ne colpisce uno: `ResolveOutcome` deve dire `Confirm` e l'unita' non dev'essere la selezionata; una
 	 * predittiva vale la regola della cella sulla cella dell'unita', a terra; ogni altra azione vale `TraceUnitRefusal == None`, e
 	 * il bersaglio e' l'unita'. Senza corpo, il pavimento: un'azione a cella, la cella in mappa e `CellRefusal == None`.

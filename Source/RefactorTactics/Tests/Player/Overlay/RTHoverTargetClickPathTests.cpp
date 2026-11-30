@@ -10,6 +10,8 @@
 #include "Misc/AutomationTest.h"
 #include "Ability/RTActionData.h"
 #include "Ability/Catalog/RTHeroCatalogLibrary.h"
+#include "Camera/RTCameraGestures.h"
+#include "Combat/RTCombatLibrary.h"
 #include "Combat/RTHexCombatLibrary.h"
 #include "Map/Actor/RTHexMapActor.h"
 #include "Player/Overlay/RTHoverTarget.h"
@@ -28,7 +30,8 @@
  * (a) azione a bersaglio unita', nemico noto in portata: il corpo si', il pavimento no — e il click sul pavimento non dichiara niente;
  * (b) azione ad area, corpo di una propria unita' comandabile: no, anche se il pavimento accetterebbe — il click la seleziona;
  * (c) azione ad area, corpo di un nemico noto: si', come bersaglio UNITA', con le celle che l'attore mostra dopo il click;
- * (d) predittiva, corpo di un nemico noto: si', come bersaglio A TERRA sulla cella del nemico (`HandleClickOnUnit` la manda alla cella).
+ * (d) predittiva, corpo di un nemico noto: si', come bersaglio A TERRA sulla cella del nemico (`HandleClickOnUnit` la manda alla cella);
+ *     e no sul corpo di un nemico a due celle, che la porta della cella rifiuta — e il click non pianifica.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHoverTargetSameHexTest,
 	"RefactorTactics.HoverTarget.TheSameHexAnswersLikeTheClickBothWays",
@@ -116,6 +119,23 @@ bool FRTHoverTargetSameHexTest::RunTest(const FString&)
 			TestTrue(TEXT("(d) premessa: l'area ha celle"), Blast.HitCells.Num() > 0);
 			BoardShowsBlast(*this, TEXT("(d)"), B.MapActor, Blast);
 		}
+
+		// (d') la stessa predittiva sul corpo di un nemico a due celle: la regola della cella la rifiuta, e il click non pianifica.
+		const FRTCellId Lontano(-3, 0, 0);
+		const URTActionData* A = B.Mine->GetAbility(Intercept);
+		const ERTTargetRefusal Rule = URTCombatLibrary::DescribeCellTargetRefusal(B.Map, B.Mine->AimOriginFor(A->Def.ResolutionPhase),
+			Lontano, A->RangeCells, A->Def.LineOfSightPolicy, A->Def.MinRangeCells, URTCombatLibrary::CrossLayerAimFor(A->Def)).Refusal;
+		MoveSlotRefusalUnit(B.Nemico, Lontano);
+		B.MapActor->SetHoveredCell(Lontano, /*bValid=*/ true);
+		if (TestTrue(TEXT("(d') premessa: la porta della cella rifiuta la cella del nemico"), Rule != ERTTargetRefusal::None)
+			&& ResetHoverBenchPlan(*this, B.Mine, TEXT("(d')")))
+		{
+			TestFalse(TEXT("(d') il corpo del nemico lontano non e' accettato"), JudgeOnBench(B, B.Nemico).bAccepted);
+			B.PC->DispatchUnitClickForTest(B.Nemico, B.Mine);
+			TestTrue(TEXT("(d') e il click lascia il piano vuoto"),
+				!DeclaresATarget(B.Mine) && B.Mine->GetPlan().PlannedAbilityIndex() == INDEX_NONE);
+		}
+		MoveSlotRefusalUnit(B.Nemico, EnemyHex);
 	}
 
 	RTWorldFixtures::DestroyWorld(B.World);
@@ -183,10 +203,11 @@ bool FRTHoverTargetUnknownEnemyTest::RunTest(const FString&)
 }
 
 /**
- * 🔴 **DOVE IL CLICK E' FERMATO PRIMA, L'AREA NON C'E'**: la barra in sola lettura (`IsDockReadOnly`, un nemico fissato nella scheda)
- * e la partita non presidiata (`IsPlanningInputInert`, l'autobattle). Su un bersaglio che altrimenti sarebbe accettato — premessa
- * asserita prima, e di nuovo dopo aver tolto la barra in sola lettura — `bAccepted` e' falso col cursore sul pavimento e sul corpo
- * del nemico, e il click non dichiara niente. Nel primo caso la vista porta `bDockReadOnly`.
+ * 🔴 **DOVE IL CLICK E' FERMATO PRIMA, L'AREA NON C'E'**: la barra in sola lettura (`IsDockReadOnly`, un nemico fissato nella scheda),
+ * `Ctrl` tenuto (il click e' un gesto della camera) e la partita non presidiata (`IsPlanningInputInert`, l'autobattle). Su un
+ * bersaglio che altrimenti sarebbe accettato — premessa asserita prima, e di nuovo dopo ogni porta tolta — `bAccepted` e' falso col
+ * cursore sul pavimento e sul corpo del nemico, e dove la seam lo consente il click non dichiara niente. La vista porta
+ * `bDockReadOnly` e `bCameraGesture`.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHoverTargetUpstreamTest,
 	"RefactorTactics.HoverTarget.NoAreaWhereTheClickIsRefusedUpstream",
@@ -238,6 +259,24 @@ bool FRTHoverTargetUpstreamTest::RunTest(const FString&)
 	B.PC->PinInspectionForTest(nullptr);
 	if (!TestFalse(TEXT("controllo: sciolta la fissazione la barra torna scrivibile"), B.PC->IsDockReadOnly())
 		|| !TestTrue(TEXT("controllo: e il bersaglio torna accettato"), Accepts()))
+	{
+		RTWorldFixtures::DestroyWorld(B.World);
+		return false;
+	}
+
+	// --- `Ctrl` tenuto: il click e' un gesto della camera (`OnSelect`, #1772) ------------------------------------------------
+	// ⚠️ Qui si prova il solo giudizio: le seam del click partono dopo `OnSelect`, quindi non attraversano la sua uscita del
+	// modificatore, e il click non si puo' mettere a confronto.
+	B.PC->GetCameraGestures().PressModifier();
+	{
+		const FRTHoverTargetView Floor = JudgeOnBench(B, nullptr);
+		const FRTHoverTargetView Body = JudgeOnBench(B, B.Nemico);
+		TestTrue(TEXT("Ctrl: il pavimento non e' accettato e non mostra un'area"), !Floor.bAccepted && !Floor.ShowsArea());
+		TestTrue(TEXT("Ctrl: il corpo del nemico non e' accettato e non mostra un'area"), !Body.bAccepted && !Body.ShowsArea());
+		TestTrue(TEXT("Ctrl: e la vista lo dice"), Floor.bCameraGesture && Body.bCameraGesture);
+	}
+	B.PC->GetCameraGestures().ReleaseModifier();
+	if (!TestTrue(TEXT("controllo: rilasciato Ctrl il bersaglio torna accettato"), Accepts()))
 	{
 		RTWorldFixtures::DestroyWorld(B.World);
 		return false;

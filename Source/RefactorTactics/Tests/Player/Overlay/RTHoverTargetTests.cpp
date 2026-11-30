@@ -205,7 +205,7 @@ bool FRTHoverTargetCellTest::RunTest(const FString&)
 
 /**
  * L'area e' una previsione quando il bersaglio e' un'unita' (puo' spostarsi) o quando l'origine viene da uno scatto pianificato:
- * le quattro combinazioni.
+ * le quattro combinazioni, e una vista non accettata.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHoverTargetPredictedTest,
 	"RefactorTactics.HoverTarget.AUnitOrADashedOriginIsPredicted",
@@ -227,6 +227,8 @@ bool FRTHoverTargetPredictedTest::RunTest(const FString&)
 	TestTrue(TEXT("a terra, dopo uno scatto: prevista"), RTHoverTarget::IsPredicted(Ground, Dashed));
 	TestTrue(TEXT("su un'unita', senza scatto: prevista"), RTHoverTarget::IsPredicted(OnUnit, Still));
 	TestTrue(TEXT("su un'unita', dopo uno scatto: prevista"), RTHoverTarget::IsPredicted(OnUnit, Dashed));
+	// Una vista che il click non accetta non ha un bersaglio-unita', anche se `bTargetsCell` e' falso come in una che lo ha.
+	TestFalse(TEXT("non accettata, senza scatto: non prevista"), RTHoverTarget::IsPredicted(FRTHoverTargetView(), Still));
 	return true;
 }
 
@@ -252,6 +254,7 @@ bool FRTHoverTargetViewEqualityTest::RunTest(const FString&)
 	V = Base; V.bAccepted = true;                                            Changed.Add({ TEXT("bAccepted"), V });
 	V = Base; V.bTargetDeclared = true;                                      Changed.Add({ TEXT("bTargetDeclared"), V });
 	V = Base; V.bDockReadOnly = true;                                        Changed.Add({ TEXT("bDockReadOnly"), V });
+	V = Base; V.bCameraGesture = true;                                       Changed.Add({ TEXT("bCameraGesture"), V });
 	V = Base; V.bTargetsCell = true;                                         Changed.Add({ TEXT("bTargetsCell"), V });
 	V = Base; V.TargetCell = FRTCellId(1, 2, 0);                             Changed.Add({ TEXT("TargetCell"), V });
 	V = Base; V.TargetUnit = Somebody;                                       Changed.Add({ TEXT("TargetUnit"), V });

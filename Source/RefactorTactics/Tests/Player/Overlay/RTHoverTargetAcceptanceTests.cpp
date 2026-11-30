@@ -97,6 +97,9 @@ namespace
 		F.bDockReadOnly = true;
 		HoverTargetExpectRefused(Test, FString::Printf(TEXT("%s, barra in sola lettura"), Name), F);
 		F = Accepted;
+		F.bCameraGesture = true;
+		HoverTargetExpectRefused(Test, FString::Printf(TEXT("%s, Ctrl tenuto: gesto della camera"), Name), F);
+		F = Accepted;
 		F.bSelectedCommandable = false;
 		HoverTargetExpectRefused(Test, FString::Printf(TEXT("%s, unita' selezionata che non si comanda"), Name), F);
 		F = Accepted;
@@ -230,6 +233,25 @@ bool FRTHoverTargetAcceptanceTest::RunTest(const FString&)
 		TestTrue(FString::Printf(TEXT("%s: il rifiuto e' None"), Lie.Key), View.Refusal == ERTTargetRefusal::None);
 		TestFalse(FString::Printf(TEXT("%s: e il click non poserebbe niente"), Lie.Key), View.bAccepted);
 	}
+
+	// --- `Ctrl` tenuto: il click e' un gesto della camera, e il rifiuto dello slot resta quello di prima ---------------------
+	FRTHoverTargetFacts Refusing = Ground;
+	Refusing.CellRefusal = ERTTargetRefusal::Range;
+	const TPair<const TCHAR*, FRTHoverTargetFacts> WithCtrl[] = {
+		{ TEXT("a terra"), Ground }, { TEXT("unita'"), Unit }, { TEXT("predittiva"), Predictive }, { TEXT("a terra, rifiutato"), Refusing },
+	};
+	for (const TPair<const TCHAR*, FRTHoverTargetFacts>& Entry : WithCtrl)
+	{
+		FRTHoverTargetFacts Held = Entry.Value;
+		Held.bCameraGesture = true;
+		const FRTHoverTargetView Without = RTHoverTarget::Decide(Entry.Value);
+		const FRTHoverTargetView With = RTHoverTarget::Decide(Held);
+		TestFalse(FString::Printf(TEXT("%s, Ctrl tenuto: il click non poserebbe niente"), Entry.Key), With.bAccepted);
+		TestTrue(FString::Printf(TEXT("%s, Ctrl tenuto: la vista lo dice"), Entry.Key), With.bCameraGesture);
+		TestTrue(FString::Printf(TEXT("%s, Ctrl tenuto: il rifiuto dello slot non cambia (%s)"), Entry.Key,
+			*HoverAcceptRefusalName(Without.Refusal)), With.Refusal == Without.Refusal);
+	}
+	TestTrue(TEXT("premessa: il caso rifiutato porta un rifiuto"), RTHoverTarget::Decide(Refusing).Refusal == ERTTargetRefusal::Range);
 	return true;
 }
 
