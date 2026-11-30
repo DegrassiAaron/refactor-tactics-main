@@ -1,4 +1,4 @@
-// L'area sotto il cursore scritta dall'arbitro (#3512, fetta 3, Task 6; [D-128]: l'hover annuncia cio' che il click esegue).
+// L'area sotto il cursore scritta dall'arbitro (#3512, fetta 3; [D-128]: l'hover annuncia cio' che il click esegue).
 //
 // 🔑 **Qui si prova il CABLAGGIO, non il giudizio**: che il giudizio accetti dove il click accetta e che `BlastFor` dia le celle che il
 // click disegna lo provano `RTHoverTargetBenchTests.cpp` e `RTHoverTargetClickPathTests.cpp`. Qui si guida l'arbitro come `PlayerTick`
@@ -7,7 +7,8 @@
 //
 // ⚠️ **Il raggio non si inietta attraverso il controller**: l'arbitro chiama `RTHoverTarget::Judge`, il cui raggio senza viewport non
 // colpisce niente. L'oracolo e' quindi il giudizio col cursore sul pavimento, e questi test usano un'azione che mira a terra
-// (`Muiren.CircularTide`). Un bersaglio-unita' attraverso l'arbitro resta senza test. Le uscite sono in `RTHoverAreaExitTests.cpp`.
+// (`Muiren.CircularTide`). Un bersaglio-unita' attraverso l'arbitro, col corpo iniettato da un host di prova, e' in
+// `RTHoverAreaBodyTests.cpp`. Le uscite sono in `RTHoverAreaExitTests.cpp`.
 
 #include "Misc/AutomationTest.h"
 #include "Ability/RTActionData.h"

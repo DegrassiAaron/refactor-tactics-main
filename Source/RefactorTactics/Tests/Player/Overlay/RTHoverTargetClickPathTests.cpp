@@ -204,7 +204,8 @@ bool FRTHoverTargetUnknownEnemyTest::RunTest(const FString&)
 
 /**
  * 🔴 **DOVE IL CLICK E' FERMATO PRIMA, L'AREA NON C'E'**: la barra in sola lettura (`IsDockReadOnly`, un nemico fissato nella scheda),
- * `Ctrl` tenuto (il click e' un gesto della camera) e la partita non presidiata (`IsPlanningInputInert`, l'autobattle). Su un
+ * `Ctrl` tenuto (il click e' un gesto della camera), il selettore del verso aperto (il contesto e' `Facing`, il click e' una direzione)
+ * e la partita non presidiata (`IsPlanningInputInert`, l'autobattle). Su un
  * bersaglio che altrimenti sarebbe accettato — premessa asserita prima, e di nuovo dopo ogni porta tolta — `bAccepted` e' falso col
  * cursore sul pavimento e sul corpo del nemico, e dove la seam lo consente il click non dichiara niente. La vista porta
  * `bDockReadOnly` e `bCameraGesture`.
@@ -282,10 +283,34 @@ bool FRTHoverTargetUpstreamTest::RunTest(const FString&)
 		return false;
 	}
 
+	// --- Il selettore del verso aperto: il contesto e' `Facing`, con l'area ancora armata ---------------------------------------
+	// ⚠️ Si confronta col solo click sul pavimento: le seam del click partono dopo il ramo del verso di `OnSelect`, che col selettore
+	// aperto si prende il click; `HandleClickOnCell`, in `Facing`, fa della cella una direzione e non un bersaglio.
+	B.PC->BeginFacingDeclaration();
+	if (TestEqual(TEXT("verso: premessa, il contesto e' Facing"), B.PC->GetPointerContext(), ERTPointerContext::Facing)
+		&& TestEqual(TEXT("verso: premessa, l'area resta armata"), B.Mine->SelectedAbilityIndex, Area))
+	{
+		const FRTHoverTargetView Floor = JudgeOnBench(B, nullptr);
+		TestTrue(TEXT("verso: il pavimento non e' accettato e non mostra un'area"), !Floor.bAccepted && !Floor.ShowsArea());
+		if (ResetHoverBenchPlan(*this, B.Mine, TEXT("verso")))
+		{
+			B.PC->HandleClickOnCellForTest(Hex);
+			TestFalse(TEXT("verso: il click sul pavimento non dichiara niente"), DeclaresATarget(B.Mine));
+		}
+	}
+	B.PC->EndFacingDeclaration();
+	if (!TestTrue(TEXT("controllo: chiuso il selettore il bersaglio torna accettato"), Accepts()))
+	{
+		RTWorldFixtures::DestroyWorld(B.World);
+		return false;
+	}
+
 	// --- La partita non presidiata (#971): la modalita' si latcha dalla porta vera, come in `RTAutobattleInputInertTests` -------
 	ARTGameMode* GameMode = B.World->SpawnActor<ARTGameMode>();
 	if (TestNotNull(TEXT("non presidiata: premessa, il GameMode"), GameMode))
 	{
+		// L'attivazione della modalita' e' rumorosa per costruzione, due righe `AUTOBATTLE`, come in `JudgeOutsideTargetingIsTheDefaultView`.
+		AddExpectedError(TEXT("AUTOBATTLE"), EAutomationExpectedErrorFlags::Contains, 2);
 		GameMode->bAutobattle = true;
 		GameMode->SetupHexMatch(B.MapActor);
 		// ⚠️ L'autobattle passa al bot anche le unita' gia' nel livello (il log lo dice), e una selezionata del bot chiude un'altra
@@ -293,8 +318,13 @@ bool FRTHoverTargetUpstreamTest::RunTest(const FString&)
 		B.Mine->bIsBotControlled = false;
 		B.PC->SelectActorForTest(B.Mine);
 		B.MapActor->SetHoveredCell(Hex, /*bValid=*/ true);
+		// Le premesse: tolta l'inerzia, il bersaglio sarebbe quello accettato prima. Senza, il caso direbbe solo cio' che dice il test puro.
 		if (TestTrue(TEXT("non presidiata: premessa, l'input e' inerte"), B.PC->IsPlanningInputInert())
 			&& TestEqual(TEXT("non presidiata: premessa, l'area e' ancora armata"), B.Mine->SelectedAbilityIndex, Area)
+			&& TestEqual(TEXT("non presidiata: premessa, il contesto e' ancora Targeting"), B.PC->GetPointerContext(), ERTPointerContext::Targeting)
+			&& TestEqual(TEXT("non presidiata: premessa, l'area mira a una cella"), B.PC->GetPointerTargetKind(), ERTPointerTargetKind::Cell)
+			&& TestTrue(TEXT("non presidiata: premessa, il nemico noto e' ancora sulla cella sotto il cursore"),
+				B.Nemico->Cell == Hex && B.Nemico->IsKnownToObserver() && B.MapActor->GetHoveredCell() == Hex)
 			&& TestFalse(TEXT("non presidiata: premessa, la barra e' scrivibile"), B.PC->IsDockReadOnly())
 			&& TestFalse(TEXT("non presidiata: premessa, la selezionata la comanda il giocatore"), B.Mine->bIsBotControlled))
 		{
@@ -309,7 +339,7 @@ bool FRTHoverTargetUpstreamTest::RunTest(const FString&)
 }
 
 /**
- * ⚡ **FUORI DA `Targeting`, E CON L'INPUT INERTE, `Judge` NON FA IL RAGGIO, E LA VISTA E' QUELLA DI PRIMA** (#3512, Task 6): l'arbitro lo
+ * ⚡ **FUORI DA `Targeting`, E CON L'INPUT INERTE, `Judge` NON FA IL RAGGIO, E LA VISTA E' QUELLA DI PRIMA** (#3512): l'arbitro lo
  * chiede a ogni tick di tutta la pianificazione. Il raggio non si misura senza viewport; si misura la vista: con niente armato, e con
  * l'input inerte e l'area armata, e' quella di default, ed e' quella che `Decide(Gather(PC))` dava. Il controllo positivo: in `Targeting`,
  * su una cella che il click accetterebbe, `Judge` accetta, ed e' il giudizio del pavimento (il raggio di un banco senza viewport non

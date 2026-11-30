@@ -100,11 +100,11 @@ namespace RTHoverTargetBench
 		return RTHoverTarget::Decide(RTHoverTarget::Gather(*B.PC, UnderRay));
 	}
 
-	// ---- L'area sotto il cursore attraverso l'arbitro (Task 6 di #3512): `RTHoverAreaWiringTests.cpp`, `RTHoverAreaExitTests.cpp` ----
+	// ---- L'area sotto il cursore attraverso l'arbitro (#3512): `RTHoverAreaWiringTests.cpp`, `RTHoverAreaExitTests.cpp` --------------
 	//
 	// ⚠️ **Il raggio non si inietta attraverso il controller**: l'arbitro chiama `RTHoverTarget::Judge`, e senza viewport il suo raggio
 	// non colpisce niente. L'oracolo e' quindi il giudizio col cursore sul pavimento (`JudgeOnBench(B, nullptr)`), e questi test usano
-	// un'azione che mira a terra.
+	// un'azione che mira a terra. Il corpo di un'unita' lo inietta un host di prova davanti all'arbitro: `RTHoverAreaBodyTests.cpp`.
 
 	/**
 	 * Arma l'azione ad area del kit (`FindSlotRefusalAreaAction`) e ne ASSERISCE le premesse: armata, in `Targeting`, a bersaglio cella.

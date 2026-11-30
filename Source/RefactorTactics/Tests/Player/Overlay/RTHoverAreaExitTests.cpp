@@ -1,4 +1,4 @@
-// Le uscite dell'area sotto il cursore (#3512, fetta 3, Task 6): dove il click non poserebbe il bersaglio, o la mappa non e' del piano,
+// Le uscite dell'area sotto il cursore (#3512, fetta 3): dove il click non poserebbe il bersaglio, o la mappa non e' del piano,
 // l'arbitro la scrive vuota. Il cablaggio che la accende e' in `RTHoverAreaWiringTests.cpp`, con la stessa avvertenza: il raggio non si
 // inietta attraverso il controller, e questi test usano un'azione che mira a terra (`Muiren.CircularTide`).
 //
@@ -274,6 +274,8 @@ bool FRTHoverAreaPlaybackTest::RunTest(const FString&)
 	if (TestTrue(TEXT("premessa: il playback e' in corso"), TM->IsResolving())
 		&& TestEqual(TEXT("premessa: e il puntatore e' in ResolutionPlayback"), B.PC->GetPointerContext(), ERTPointerContext::ResolutionPlayback))
 	{
+		// Il lock-in da solo non la tocca: a spegnerla e' l'aggiornamento che legge la fase, non un reset del commit.
+		BoardHoverIs(*this, TEXT("dopo il lock-in, prima dell'aggiornamento: l'area e' ancora quella"), B.MapActor, Expected);
 		B.PC->UpdatePlanningOverlay();
 		BoardHoverIsEmpty(*this, TEXT("durante il playback"), B.MapActor);
 		TestTrue(TEXT("durante il playback: la vista che l'HUD legge e' quella di default"), B.PC->GetHoverTargetView() == FRTHoverTargetView());
