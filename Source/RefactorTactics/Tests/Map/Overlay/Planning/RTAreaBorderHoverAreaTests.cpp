@@ -153,6 +153,94 @@ bool FRTAreaBorderPlanningTheHoverAreaIsItsOwnDataTest::RunTest(const FString&)
 	return true;
 }
 
+/**
+ * **A pari significato la dichiarata vince sull'area sotto il cursore** (#3512): la contesa del compositore premia la priorita' della
+ * palette e, a parita', la richiesta che viene prima, e l'ordine delle richieste e' quello degli slot (`ERTAreaBorderSlot`), dove `Hit`
+ * viene prima di `HoverHit`. Una board, due aree d'attacco sovrapposte di una riga: la dichiarata su `r = 0` e `r = 1`, quella sotto il
+ * cursore su `r = 1` e `r = 2`. Ogni cella in comune ha un'istanza sola, coi lati luminosi del perimetro della DICHIARATA; il lato fra le
+ * celle in comune e quelle della sola area sotto il cursore si accende una volta, dalla parte della dichiarata. Se gli slot dell'area
+ * sotto il cursore venissero prima di `Hit`, le celle in comune avrebbero il perimetro dell'altra, e quel lato non si accenderebbe.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTAreaBorderPlanningTheDeclaredAreaWinsTiesWithTheHoverAreaTest,
+	"RefactorTactics.AreaBorder.Planning.TheDeclaredAreaWinsTiesWithTheHoverArea",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTAreaBorderPlanningTheDeclaredAreaWinsTiesWithTheHoverAreaTest::RunTest(const FString&)
+{
+	using namespace RTAreaBorderTest;
+	using namespace RTAreaBorderPlanningTest;
+
+	FPlanningRig Rig;
+	if (!TestTrue(TEXT("premessa: la board, le sue due famiglie e i due line batcher"), Rig.IsReady())) { return false; }
+	TArray<FRTCellId> Declared;
+	TArray<FRTCellId> Hover;
+	TArray<FRTCellId> Shared;
+	TArray<FRTCellId> HoverOnly;
+	for (int32 Q = -2; Q <= 1; ++Q)
+	{
+		Declared.Append({ FRTCellId(Q, 0, 0), FRTCellId(Q, 1, 0) });
+		Hover.Append({ FRTCellId(Q, 1, 0), FRTCellId(Q, 2, 0) });
+		Shared.Add(FRTCellId(Q, 1, 0));
+		HoverOnly.Add(FRTCellId(Q, 2, 0));
+	}
+	// Le premesse: i due perimetri differiscono su ogni cella in comune, cosi' la maschera dice chi l'ha vinta; e fra le celle in comune
+	// e quelle della sola area sotto il cursore ci sono lati, cosi' «acceso una volta» ha qualcosa da contare.
+	int32 SidesBetween = 0;
+	for (const FRTCellId& Cell : Shared)
+	{
+		TestTrue(*FString::Printf(TEXT("premessa: su %s i due perimetri differiscono"), *Cell.ToString()),
+			PerimeterOf(Declared, Cell) != PerimeterOf(Hover, Cell));
+		for (const ERTHexDirection Dir : AllDirections)
+		{
+			SidesBetween += HoverOnly.Contains(URTHexLibrary::Neighbor(Cell, Dir)) ? 1 : 0;
+		}
+	}
+	if (!TestTrue(TEXT("premessa: lati fra le celle in comune e quelle della sola area sotto il cursore"), SidesBetween > 0))
+	{
+		return false;
+	}
+
+	Rig.Board->SetPreviewHitCells(Declared, {});
+	Rig.Board->SetPreviewHoverHit(Hover, {}, /*bPredicted=*/ false);
+
+	for (const FRTCellId& Cell : Shared)
+	{
+		const FString Where = Cell.ToString();
+		TestEqual(*FString::Printf(TEXT("%s, in comune: un'istanza sola"), *Where), Rig.CountAt(Cell, ERTAreaBorderLayer::Cells), 1);
+		const FRTAreaBorderInstance* Instance = Rig.Find(Cell, ERTAreaBorderLayer::Cells);
+		if (!TestNotNull(*FString::Printf(TEXT("%s, in comune: l'istanza c'e'"), *Where), Instance))
+		{
+			continue;
+		}
+		TestTrue(*FString::Printf(TEXT("%s, in comune: nel colore dell'attacco"), *Where), HasColor(*Instance, ERTOverlayMeaning::Attack));
+		TestMask(*this, FString::Printf(TEXT("%s, in comune: i lati luminosi sono il perimetro della dichiarata"), *Where),
+			Instance->GlowMask, PerimeterOf(Declared, Cell));
+		for (const ERTHexDirection Dir : AllDirections)
+		{
+			const FRTCellId Other = URTHexLibrary::Neighbor(Cell, Dir);
+			const FRTAreaBorderInstance* OtherInstance = HoverOnly.Contains(Other) ? Rig.Find(Other, ERTAreaBorderLayer::Cells) : nullptr;
+			if (!OtherInstance)
+			{
+				continue;
+			}
+			uint8 Back = 0; // il lato di `Other` che guarda `Cell`
+			for (const ERTHexDirection Toward : AllDirections)
+			{
+				if (URTHexLibrary::Neighbor(Other, Toward) == Cell)
+				{
+					Back = BitOf(Toward);
+				}
+			}
+			const bool bDeclaredSide = (Instance->GlowMask & BitOf(Dir)) != 0;
+			const bool bHoverSide = (OtherInstance->GlowMask & Back) != 0;
+			TestTrue(*FString::Printf(TEXT("%s verso %s: il lato fra le due aree si accende una volta, dalla parte della dichiarata"), *Where,
+				*Other.ToString()), bDeclaredSide && !bHoverSide);
+		}
+	}
+	TestEqual(TEXT("una istanza per cella delle due aree, ne' una in piu' ne' una in meno"), Rig.ShownCount(),
+		Declared.Num() + HoverOnly.Num());
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTAreaBorderPlanningAHoverCellOutsideTheMapIsNotDrawnTest,
 	"RefactorTactics.AreaBorder.Planning.AHoverCellOutsideTheMapIsNotDrawn",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

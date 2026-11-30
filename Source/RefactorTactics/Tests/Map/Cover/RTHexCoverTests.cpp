@@ -881,6 +881,10 @@ bool FRTCoverEdgeHasPanelSeesBothSidesTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	// Prima della copertura il lato nudo verso il vuoto non ha pannello: il vicino che manca non ne inventa uno. E' la clausola del vicino,
+	// che con la copertura sulla cella stessa non si raggiunge.
+	TestFalse(TEXT("il lato nudo verso il vuoto non ha pannello"),
+		URTHexCoverLibrary::EdgeHasPanel(Map, Bordo, ERTHexDirection::E));
 	SetCoverEdge(Map, Bordo, ERTHexDirection::E, ERTHexCoverType::High);
 	TestTrue(TEXT("la copertura verso il vuoto si vede da chi la porta"),
 		URTHexCoverLibrary::EdgeHasPanel(Map, Bordo, ERTHexDirection::E));

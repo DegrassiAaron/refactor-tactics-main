@@ -148,6 +148,9 @@ public:
 	 * E' cio' che `RebuildInstances` posa con `AddEdgePanel`, che legge `Covers` e `Doors` della cella che li porta.
 	 * Il velo mostra quel pannello se e' accesa una delle due celle (#3691), quindi chi guarda una cella vista lo
 	 * vede gia': chiederlo qui non rivela niente. Una copertura di tipo `None` non e' un pannello; una porta si'.
+	 *
+	 * ⚠️ **Precondizione**: chi chiama chiede solo di celle che la squadra vede o ricorda. La funzione legge la mappa autorevole e non
+	 * guarda il velo: chiesta di una cella mai vista, direbbe un pannello che chi guarda non puo' conoscere.
 	 */
 	static bool EdgeHasPanel(const URTHexMapAsset* Map, const FRTCellId& Cell, ERTHexDirection Edge);
 
