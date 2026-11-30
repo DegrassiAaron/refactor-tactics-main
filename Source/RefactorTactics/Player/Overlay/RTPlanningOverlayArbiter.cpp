@@ -42,7 +42,8 @@ FRTPlanningOverlayInputs FRTPlanningOverlayArbiter::Gather(const FRTPlanningOver
 		Inputs.bHoveredValid = HexMap->IsHoveredCellValid();
 	}
 	// #3512: che cosa farebbe il click sotto il cursore. E' la sola raccolta che fa il raggio del click, e solo in `Targeting`
-	// (`RTHoverTarget::Judge`): la fa qui, una volta per tick, e l'HUD ne legge il risultato. Sta dopo la cella, che il giudizio legge.
+	// (`RTHoverTarget::Judge`). Il giudizio non legge `Inputs.HoveredCell`: cerca da se' l'attore della mappa e ne legge la cella sotto il
+	// cursore, che il tick del controller (`SetHoveredCell`) ha gia' posato prima di chiamare l'arbitro. L'ordine di queste righe non conta.
 	Inputs.HoverTarget = Host.GetOverlayHoverTarget();
 	const TOptional<ERTHexDirection> FacingHoverSector = Host.GetOverlayFacingSector();
 	Inputs.FacingSector = FacingHoverSector.IsSet() ? static_cast<int32>(FacingHoverSector.GetValue()) : INDEX_NONE;
@@ -141,8 +142,12 @@ void FRTPlanningOverlayArbiter::Apply(const FRTPlanningOverlayHost& Host,
 	// ⛔ **Privacy**: la vista non contiene un'unita' che la squadra non conosce (`RTHoverTarget::Gather` la scarta prima di leggerla), e qui
 	// non si legge altro: la vista va a `BlastFor`, il risultato alla board. La vista e' dell'unita' selezionata, che e' `Unit` in ogni
 	// chiamata di produzione (lo stesso presupposto di `Gather` per il contesto).
+	// 🔑 **La vista che l'HUD legge e' quella da cui la board e' disegnata**: la raccolta dove la mappa e' del piano, quella di default
+	// altrimenti. Gli ingressi tengono la raccolta, per il confronto; l'HUD legge questa, e non ha un secondo filtro da ricordare.
+	const bool bPlanHoldsTheBoard = Source == ERTPreviewSource::Plan && Unit != nullptr;
+	AppliedHoverTarget = bPlanHoldsTheBoard ? Inputs.HoverTarget : FRTHoverTargetView();
 	FRTBlastPreview HoverBlast;
-	const bool bShowsHoverArea = Source == ERTPreviewSource::Plan && Unit != nullptr && Inputs.HoverTarget.ShowsArea();
+	const bool bShowsHoverArea = bPlanHoldsTheBoard && AppliedHoverTarget.ShowsArea();
 	if (bShowsHoverArea)
 	{
 		HoverBlast = RTHoverTarget::BlastFor(Host.GetOverlayWorld(), *Unit, Inputs.HoverTarget);

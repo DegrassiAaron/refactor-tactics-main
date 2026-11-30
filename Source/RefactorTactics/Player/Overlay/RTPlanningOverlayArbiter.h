@@ -58,10 +58,12 @@ public:
 	int32 GetPlanComputations() const { return PlanningOverlayPlanComputations; }
 
 	/**
-	 * L'ultima vista sotto il cursore raccolta (`#3512`): quella con cui l'area sotto il cursore e' stata scritta. Sta negli ultimi
-	 * ingressi, che `Apply` aggiorna a ogni cambio: a ingressi uguali sono gia' loro. La legge l'HUD, che non rifa' il giudizio.
+	 * **La vista da cui la board e' stata disegnata** (`#3512`): quella raccolta, se la mappa e' del piano e c'e' un'unita' — la stessa
+	 * condizione sotto cui `Apply` puo' scrivere l'area —, la vista di default altrimenti. La legge l'HUD, che non rifa' il giudizio e non
+	 * la filtra: l'area sulla board e il segno accanto al cursore hanno una condizione sola. ⚠️ Non e' la vista RACCOLTA: sotto la portata
+	 * di una skill, a partita finita o dopo `Refresh(nullptr)` il giudizio puo' accettare mentre la board non mostra niente.
 	 */
-	const FRTHoverTargetView& GetHoverTarget() const { return LastPlanningOverlayInputs.HoverTarget; }
+	const FRTHoverTargetView& GetHoverTarget() const { return AppliedHoverTarget; }
 
 	/**
 	 * **IL SEGNALE DELL'HOVER SU UNA SKILL** (`#3750`, fetta D): lo slot della barra lo manda quando il cursore ci entra.
@@ -144,6 +146,9 @@ private:
 	/** Gli ingressi dell'ultimo calcolo, e se ce n'e' stato uno. */
 	FRTPlanningOverlayInputs LastPlanningOverlayInputs;
 	bool bHasPlanningOverlayInputs = false;
+
+	/** La vista sotto il cursore da cui `Apply` ha disegnato la board (`#3512`): vedi `GetHoverTarget`. */
+	FRTHoverTargetView AppliedHoverTarget;
 
 	/** Sale a ogni `Refresh`: il piano cambia senza che nessun altro ingresso lo dica. */
 	int32 PlanningOverlayRevision = 0;

@@ -49,7 +49,8 @@ public:
 
 	/**
 	 * Che cosa farebbe il click sotto il cursore con l'azione armata (`#3512`): `RTHoverTarget::Judge`, che fa il raggio del click solo
-	 * in `Targeting`. L'arbitro lo chiede a ogni raccolta, cioe' una volta per tick, e l'HUD legge il suo risultato invece di rifarlo.
+	 * in `Targeting`. L'arbitro lo chiede a ogni raccolta, cioe' una volta per tick, e l'HUD legge la vista che l'arbitro ne ha applicato
+	 * alla board invece di rifarlo.
 	 */
 	virtual FRTHoverTargetView GetOverlayHoverTarget() const = 0;
 };

@@ -81,7 +81,8 @@ struct REFACTORTACTICS_API FRTPlanningOverlayInputs
 
 	/**
 	 * Che cosa farebbe il click sotto il cursore con l'azione armata (`#3512`, fetta 3): il giudizio col raggio, chiesto all'host a ogni
-	 * raccolta (`RTHoverTarget::Judge`). E' cio' da cui dipende l'area sotto il cursore, e l'ultimo raccolto e' la vista che l'HUD legge.
+	 * raccolta (`RTHoverTarget::Judge`). E' cio' da cui dipende l'area sotto il cursore. ⚠️ Non e' la vista che l'HUD legge: quella e' la
+	 * vista APPLICATA (`FRTPlanningOverlayArbiter::GetHoverTarget`), di default dove la mappa non e' del piano.
 	 * ⚠️ **Livello dell'hover, non del piano**: un cursore che si sposta rifa' l'area, non il ventaglio (criterio di `#711`). Fuori da
 	 * `Targeting` e' la vista di default, quindi non cambia e non fa ricalcolare niente.
 	 */

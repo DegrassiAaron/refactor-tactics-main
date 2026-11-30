@@ -1649,7 +1649,7 @@ public:
 	/** ...di questi, quanti hanno rifatto ventaglio e portata: i cambi della sola cella non ci sono. */
 	int32 GetPlanningOverlayPlanComputations() const { return Overlay.GetPlanComputations(); }
 
-	/** Che cosa farebbe il click sotto il cursore (#3512): l'ultima vista che l'arbitro ha raccolto, quella dell'area. La legge l'HUD. */
+	/** Il click sotto il cursore (#3512): la vista da cui l'arbitro ha disegnato la board, di default se non e' del piano. La legge l'HUD. */
 	const FRTHoverTargetView& GetHoverTargetView() const { return Overlay.GetHoverTarget(); }
 
 protected:

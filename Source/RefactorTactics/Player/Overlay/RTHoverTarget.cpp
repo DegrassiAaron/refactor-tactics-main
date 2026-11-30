@@ -332,7 +332,10 @@ const ARTUnit* RTHoverTarget::TraceUnitUnderCursor(const ARTPlayerController& PC
 
 FRTHoverTargetView RTHoverTarget::Judge(const ARTPlayerController& PC)
 {
-	// ⚡ **Il raggio solo in `Targeting`, e con l'input vivo**: l'arbitro chiede questo giudizio a ogni tick di tutta la pianificazione.
+	// ⚡ **Il raggio solo in `Targeting`, e con l'input vivo**: l'arbitro chiede questo giudizio a ogni tick della partita — anche in
+	// playback, in modale e a partita finita — e a ogni ricalcolo esplicito (`RefreshPlanningOverlay`). Fuori da `Targeting` costa la sola
+	// lettura del contesto qui sotto (`GetPointerContext`, una ricerca del manager del turno). In `Targeting` il contesto e l'input inerte
+	// si leggono due volte, qui e in `Gather`, e in piu' c'e' il raggio e la raccolta intera.
 	// La vista e' la stessa di prima in ogni stato, e si vede leggendo: sulle stesse due uscite `Gather` esce prima di scrivere un fatto
 	// che il raggio alimenti (il corpo colpito entra nei fatti solo dopo la mappa) e prima di leggere selezione e mappa, e `Decide`
 	// restituisce la vista di default prima di leggere qualunque altro fatto — il rifiuto e' `None` (`HoverTargetSlotRefusal` ha le stesse
