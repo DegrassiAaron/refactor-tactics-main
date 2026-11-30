@@ -3,6 +3,7 @@
 #include "Player/Input/RTInputKeys.h" // le tabelle dei tasti: una sede, letta dalla mappatura, dai binding e dall'HUD (#4065)
 #include "Player/Planning/RTPlanningSnapshot.h" // la fotografia su cui si pianifica (#4065)
 #include "Player/Overlay/RTPlanningPreview.h"   // chi scrive l'anteprima sulla mappa, e le domande sulla mira (#4065)
+#include "Player/Overlay/RTHoverTarget.h"       // RefusalUnderPointerForArmed: il giudizio sotto il cursore (#3512)
 #include "Ability/RTMovementProfileLibrary.h"
 #include "Player/RTPlayerState.h"
 #include "Camera/RTCameraPawn.h"
@@ -51,7 +52,7 @@
 #include "InputActionValue.h"
 #include "InputModifiers.h"
 #include "Kismet/GameplayStatics.h"
-#include "EngineUtils.h" // TActorIterator: RefusalUnderPointerForArmed cerca le unita' NOTE sulla cella puntata
+#include "EngineUtils.h" // TActorIterator: le cariche cercano le unita' NOTE sulla cella (PlannedChargeTargetAt, HoveredArmedChargeTarget)
 
 namespace
 {
@@ -4305,82 +4306,7 @@ bool ARTPlayerController::DoesOverlayDockFollowInspection() const
 
 ERTTargetRefusal ARTPlayerController::RefusalUnderPointerForArmed() const
 {
-	// Le stesse uscite del click, nello stesso ordine: dove il click non mostrerebbe un rifiuto, nemmeno lo
-	// slot lo mostra. Input inerte, nessun targeting — il click li tace o li dice altrove. ⏱️ *Fino a `#3833` apriva
-	// l'elenco anche «azione non pronta»*: da `#3830`, in Pianificazione, quella armata e' sempre pronta.
-	if (IsPlanningInputInert() || GetPointerContext() != ERTPointerContext::Targeting)
-	{
-		return ERTTargetRefusal::None;
-	}
-	const ARTUnit* Unit = GetSelectedUnit();
-	if (!Unit)
-	{
-		return ERTTargetRefusal::None;
-	}
-	const int32 Armed = Unit->SelectedAbilityIndex;
-	const URTActionData* Ability = Unit->GetAbility(Armed);
-	if (!Ability)
-	{
-		return ERTTargetRefusal::None;
-	}
-
-	FVector Origin; float HexSize; float LayerH; const URTHexMapAsset* Map = nullptr;
-	const ARTHexMapActor* HexMap = HexMapWithContext(GetWorld(), Origin, HexSize, LayerH, Map);
-	Map = ARTTurnManager::PlayerAimMap(this, Unit ? Unit->TeamId : INDEX_NONE, Map); // [D-465] (3), `#2794`
-	if (!HexMap || !Map || !HexMap->IsHoveredCellValid())
-	{
-		return ERTTargetRefusal::None;
-	}
-	const FRTCellId Cell = HexMap->GetHoveredCell();
-	if (!Map->ContainsCell(Cell))
-	{
-		return ERTTargetRefusal::None;
-	}
-
-	switch (GetPointerTargetKind())
-	{
-	case ERTPointerTargetKind::Unit:
-	{
-		// Carica e scatto non bersagliano un'unita': il click li manda alla cella o li rifiuta a parole
-		// (`HandleClickOnUnit`), senza un `ERTTargetRefusal`.
-		if (Ability->Def.MovementStyle == ERTMovementStyle::LinearCharge
-			|| URTCatalogLibrary::IsFastMovement(Ability->Def))
-		{
-			return ERTTargetRefusal::None;
-		}
-		// Solo le unita' NOTE: un'ombra sulla cella non accende niente (vedi il docstring). E' la stessa
-		// guardia del click, che su un bersaglio ignoto esce senza dire niente.
-		//
-		// ⚠️ **Il flag si passa VERO anche dopo la guardia, e non `true`**: e' cio' che fa il sito del click,
-		// e per la stessa ragione — `RefusalForKnownTarget` collassa da se' un ignoto su `Nothing`, quindi la
-		// privacy non dipende dalla sola condizione del ciclo (revisione indipendente di #3483).
-		for (TActorIterator<ARTUnit> It(GetWorld()); It; ++It)
-		{
-			const ARTUnit* Bersaglio = *It;
-			if (!Bersaglio || Bersaglio == Unit || !Bersaglio->IsAlive() || Bersaglio->Cell != Cell
-				|| !Bersaglio->IsKnownToObserver())
-			{
-				continue;
-			}
-			// [D-464]: la stessa origine del click che questo stato anticipa — la fase dell'azione ARMATA.
-			return URTCombatLibrary::RefusalForKnownTarget(Map, Unit->AimOriginFor(Ability->Def.ResolutionPhase),
-				Bersaglio->Cell, Ability->RangeCells, Ability->Def.LineOfSightPolicy, Bersaglio->IsKnownToObserver(),
-				Ability->Def.MinRangeCells, URTCombatLibrary::CrossLayerAimFor(Ability->Def));
-		}
-		return ERTTargetRefusal::None;
-	}
-	case ERTPointerTargetKind::Cell:
-		// La porta del click su una cella (`HandleTargetCell`), non la coppia delle unita': una cella non
-		// ha un flag di conoscenza, e il suo rifiuto non guarda chi la occupa (`#2791`).
-		return URTCombatLibrary::DescribeCellTargetRefusal(Map, Unit->AimOriginFor(Ability->Def.ResolutionPhase),
-			Cell, Ability->RangeCells, Ability->Def.LineOfSightPolicy, Ability->Def.MinRangeCells,
-			URTCombatLibrary::CrossLayerAimFor(Ability->Def)).Refusal;
-	case ERTPointerTargetKind::None:
-	case ERTPointerTargetKind::Edge:
-	case ERTPointerTargetKind::Object:
-		break;
-	}
-	return ERTTargetRefusal::None;
+	return RTHoverTarget::Decide(RTHoverTarget::Gather(*this)).Refusal;
 }
 
 void ARTPlayerController::PinInspection(ARTUnit* Unit)
