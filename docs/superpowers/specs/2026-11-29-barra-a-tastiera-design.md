@@ -1,6 +1,6 @@
 # La barra delle azioni «a tastiera» con le icone nude — disegno
 
-> **Data**: 2026-11-29. **Stato**: le scelte dell'autore sono registrate in [`D-640`](../../decisions/RT_PDR_00_Decision_Log.md); la divisione in fette (§7) e le scelte di costruzione marcate «lettura dell'assistente» aspettano la sua conferma. **Misurato su** `origin/main` = `690e7eaf2`.
+> **Data**: 2026-11-29. **Stato**: le scelte dell'autore sono registrate in [`D-640`](../../decisions/RT_PDR_00_Decision_Log.md); la divisione in fette (§7) l'ha confermata il 2026-11-30, sul testo dell'Appendice A.3; le altre scelte di costruzione marcate «lettura dell'assistente» restano ribaltabili. **Misurato su** `origin/main` = `690e7eaf2`.
 > **Epic**: [#4206](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4206). **Tavola scelta**: [`6a-icone-nude.dc.html`](../../research/design/hud/barra-tastiera-2026-11/6a-icone-nude.dc.html).
 > Nessun codice cambia con questo documento e nulla è stato eseguito: i fatti del §5 vengono da una lettura del codice, non da una partita.
 
@@ -70,8 +70,8 @@ Dalla ricognizione del 2026-11-29. I simboli sono in `Source/RefactorTactics/UI/
 | Dock | `URTActionDockWidget`, `WBP_RT_ActionDock`; un solo `SlotBox`, popolato dal grafo Blueprint | due file, numeri e lettere |
 | Slot | `URTActionSlotWidget`, `WBP_RT_ActionSlot`, con porte per nome che `RefreshLook` accende | icona grande senza riquadro, costo in AP, la resa degli stati |
 | Nome, tasto, fase, ricarica, nel piano, non pagabile, vuoto, armata | ci sono: `FRTAbilityCooldownView`, `ERTActionSlotState` | nessun dato; manca la resa di `Invalid` e `Warning` |
-| Costo in AP sullo slot | la fonte c'è (`FRTActionDef::ActionPointCost`, `Ability/Catalog/RTActionDef.h`), il campo nella vista no; la forma era aperta (`HUD-AP-2`) | il campo, e il distintivo |
-| Stato «in anteprima» | lo slot armato è `Selected`; i punti azione in anteprima li dà `BuildActionPoints`, dalla spesa dopo il gesto in corso (`ActionPointsAfterMoving`, `ActionPointsAfterArming`) | con ogni probabilità nessun dato: lo conferma la fetta 1 |
+| Costo in AP sullo slot | la fonte è `FRTActionDef::ActionPointCost` (`Ability/RTActionDef.h`); da [#4207](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4207) la vista dello slot lo porta. Nessuna variante lo cambia. La forma era aperta (`HUD-AP-2`) | il distintivo |
+| Stato «in anteprima» | dello **slot**: un'azione armata che non è nel piano si riconosce da `Selected` e `!bPlanned`. Dei **punti azione**: li dà il gesto sotto il cursore (`ARTPlayerController::ActionPointsAfterGestureNow`), cioè lo slot sotto il puntatore o una cella del ventaglio. Reazioni e azioni su di sé entrano nel piano quando si armano; le principali a bersaglio e gli scatti al click sul bersaglio o sulla cella. Finché non si clicca, la loro spesa non è contata da nessuna parte: col cursore sul loro slot `Preview` vale 0, perché `IsAbilityInPlan` risponde vero per l'azione armata | per lo slot nessun dato; **la spesa in anteprima di un'azione armata e non ancora nel piano manca** (§8, fetta 5). Chiuso così con [#4207](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4207) |
 | Punti azione | `FRTActionPointView`, una fila di pip accanto alla lettura del movimento | esagoni, e la riga che li conta |
 | Elenco del piano | nessun widget; l'ordine c'è in `FRTPhasePreviewEntry::StackIndex` | il widget |
 | Scheda dell'unità | `URTSelectedUnitPanelWidget`, a metà schermo a sinistra (`progettazione-hud.md` §6.4), senza ritratto; sopra di lei gli avvisi di piano (`D-480`) | spostarla in basso, il ritratto |
@@ -113,7 +113,7 @@ La guida completa, con le catture, è un deliverable della fetta dello slot: `do
 
 ## 7. Le fette
 
-Proposta dell'assistente, da confermare. Ogni fetta ha la sua issue, il suo ramo, i suoi test e la sua voce PIE; quelle che toccano un Blueprint si scrivono nel clone principale, con l'Editor.
+Proposta dell'assistente, confermata dall'autore nei punti e nell'ordine dell'Appendice A.3. Ogni fetta ha la sua issue, il suo ramo, i suoi test e la sua voce PIE; quelle che toccano un Blueprint si scrivono nel clone principale, con l'Editor.
 
 1. **Il costo in AP nella vista dello slot** ([#4207](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4207)). Il costo di ogni azione entra in `FRTAbilityCooldownView`, per tutti i produttori della vista: `BuildAbilityCooldowns`, `BuildIdleBar`, `BuildPublicBar`, `BuildCatalogActionRow`. Solo C++ e test; ciò che si vede non cambia. Il confine di privacy: il costo è un dato di catalogo, pubblico come il kit di un nemico osservato (`D-533`); «non pagabile» parla del piano, e resta dell'unità che si comanda, com'è oggi. Con questa fetta si chiude per iscritto la questione dell'anteprima (§5).
 2. **Stile.** I colori delle fasi presi dalle icone e i colori di stato della tavola (la riga lime, l'anello dell'azione armata) diventano token in `progettazione-hud.md` §32 (`D-482`), in `URTUIPalette` e nel generatore dei glifi; i controlli sui colori si rifanno; Kanit e Rubik si importano. Non parte senza le risposte dell'autore del §8.
@@ -137,6 +137,7 @@ Sono risposte che servono dall'autore. Accanto a ognuna, la fetta che ferma.
 - **Fin dove arrivano Kanit e Rubik** (fetta 2): la barra nuova di sicuro; testata, roster e registro, da dire.
 - **La licenza** di Kanit e di Rubik va letta all'import, come si è fatto per Orbitron ed Exo 2.
 - **Come si vedono `Invalid` e `Warning`** (fetta 3), che la tavola non disegna, e `Unavailable` quando il motivo non è il costo.
+- **Un'azione armata e non ancora nel piano** (fette 3 e 5). La tavola disegna questo caso: uno scatto armato, la riga tratteggiata nell'elenco e la sua spesa in anteprima negli esagoni. Lo slot si può disegnare coi dati di oggi (fetta 3). La spesa no (§5): se gli esagoni e l'elenco la mostrano, il dato lo aggiunge la fetta 5, e prima lo decide l'autore, perché cambia ciò che si vede.
 - **L'altezza della fascia** (fetta 4). `D-549` la fissa al 18%; i due pannelli della 6a ne chiedono circa un quarto. Si decide sulla cattura della fetta 3.
 - **Dove vanno gli avvisi di piano** (fetta 5), che oggi stanno sopra la scheda dell'unità (`D-480`), se il lato sinistro resta libero; e i chip `PRINCIPALE`, `MOVIMENTO`, `REAZIONE`, che l'elenco del piano potrebbe sostituire.
 - **Il ritratto** (fetta 5). Non esiste nessun asset.
@@ -211,3 +212,22 @@ Risposta dell'autore: **Kanit e Rubik, come nel mockup (Recommended)**
 
 Risposta dell'autore: **Scende in basso, come nel mockup (Recommended)**
 
+
+### A.3 La conferma delle fette (2026-11-30)
+
+Il testo che l'assistente ha scritto all'autore, e la risposta.
+
+> **Le fette che propongo**
+>
+> 1. **Il costo in AP nella vista dello slot.** Solo codice e test, a schermo non cambia niente.
+> 2. **Stile.** Colori delle fasi e degli stati, Kanit e Rubik. Aspetta le tue risposte sui colori.
+> 3. **Lo slot nudo.** Icona grande, nome, tasto, costo, stati; la tabella delle icone e la guida. Si chiude con una cattura su cui decidi l'altezza della fascia.
+> 4. **Due file.** Numeri e lettere.
+> 5. **Il pannello di sinistra e l'elenco del piano.**
+> 6. **Rifinitura.**
+>
+> Le tue icone si vedranno in partita solo quando arrivano i kit di Steel e di Riktor; fino ad allora la barra nuova mostra i glifi di oggi.
+>
+> Confermi le fette in quest'ordine? Se sì, scrivo il piano della prima e parto.
+
+Risposta dell'autore: **si**

@@ -3778,12 +3778,17 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTActionPointsPrivacyTest,
 bool FRTActionPointsPrivacyTest::RunTest(const FString&)
 {
 	// Per SOTTOSTRINGA: un campo futuro come `RemainingBudget` o `ActionPointBudget` cade qui (revisione di #4153).
-	// ⚠️ **Un'eccezione sola, nominata**: `FRTAbilityCooldownView::bOverBudget` e' un flag di riga della barra condivisa fra la barra
+	// ⚠️ **Due eccezioni, nominate, e solo su questo tipo.** La prima: `FRTAbilityCooldownView::bOverBudget` e' un flag di riga della barra condivisa fra la barra
 	// propria e quella pubblica, come `bPlanned` e `bPlanInvalid`, e la sua privacy si prova per VALORE: la barra pubblica lo lascia
 	// al default (`HudViewModel.UnaffordableActionIsUnavailableWithItsReason`, criterio 4; `DockShowsTheBarOfAReadOnlySubject`; `IdleBar`).
 	const UScriptStruct* const TipoEccezione = FRTAbilityCooldownView::StaticStruct();
 	const FName CampoEccezione(TEXT("bOverBudget"));
 	TestNotNull(TEXT("l'eccezione esiste ancora: se il campo cambia nome, l'eccezione va riletta"), TipoEccezione->FindPropertyByName(CampoEccezione));
+	// La seconda (#4207, [D-640]): `ActionPointCost` e' il costo di CATALOGO della voce, che §19-bis.5 lascia pubblico col kit. Non e' un
+	// campo del piano, e si prova per VALORE: con un piano vero, `HudViewModel.CatalogActionPointCostIgnoresThePlan` chiede che la barra
+	// pubblica dica gli stessi numeri del piano vuoto. ⛔ L'eccezione e' il nome esatto: un `ActionPointBudget` cade ancora.
+	const FName CostoDiCatalogo(TEXT("ActionPointCost"));
+	TestNotNull(TEXT("la seconda eccezione esiste ancora: se il campo cambia nome, l'eccezione va riletta"), TipoEccezione->FindPropertyByName(CostoDiCatalogo));
 	// ➕ #4155: `Preview`, il costo del gesto in corso, e' un campo del piano come gli altri tre (§19-bis.5).
 	const TCHAR* Campi[] = { TEXT("Budget"), TEXT("Committed"), TEXT("Preview"), TEXT("Residual") };
 	auto Ha = [TipoEccezione, CampoEccezione](const UScriptStruct* Tipo, const FString& Nome)
@@ -3814,7 +3819,11 @@ bool FRTActionPointsPrivacyTest::RunTest(const FString&)
 			TestFalse(*FString::Printf(TEXT("%s non ha %s"), *Tipo->GetName(), Campo), Ha(Tipo, Campo));
 		}
 		bool bActionPoint = false;
-		for (TFieldIterator<FProperty> It(Tipo); It; ++It) { bActionPoint |= It->GetName().Contains(TEXT("ActionPoint")); }
+		for (TFieldIterator<FProperty> It(Tipo); It; ++It)
+		{
+			if (Tipo == TipoEccezione && It->GetFName() == CostoDiCatalogo) { continue; }
+			bActionPoint |= It->GetName().Contains(TEXT("ActionPoint"));
+		}
 		TestFalse(*FString::Printf(TEXT("%s non ha niente che si chiami ActionPoint"), *Tipo->GetName()), bActionPoint);
 	}
 
