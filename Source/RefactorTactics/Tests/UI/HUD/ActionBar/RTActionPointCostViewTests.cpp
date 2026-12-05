@@ -114,6 +114,8 @@ bool FRTApCostSlotCarriesItTest::RunTest(const FString&)
 		}
 
 		// I due valori di D-594 che ogni kit porta, scritti come numeri.
+		// ⚠️ La premessa «ogni kit porta Action.Guard» cede quando un eroe avra' la sua Guardia ([D-637]): il test cadra'
+		// sulla premessa, per nome, e va riscritto con l'id della Guardia di quell'eroe.
 		const FRTAbilityCooldownView* Wait = ApCostRowOf(Righe, FName(TEXT("Action.Wait")));
 		const FRTAbilityCooldownView* Guard = ApCostRowOf(Righe, FName(TEXT("Action.Guard")));
 		if (TestNotNull(*FString::Printf(TEXT("%s: premessa, il kit porta Action.Wait"), *Eroe), Wait))
@@ -224,6 +226,16 @@ bool FRTApCostPublicBarTest::RunTest(const FString&)
 	{
 		RTWorldFixtures::DestroyWorld(World);
 		return false;
+	}
+	// Spenta per AP non vuol dire senza costo: il tasto spento dice ancora quanto costerebbe. Una vista che nascondesse il
+	// numero sotto `bOverBudget` cadrebbe qui, e non negli altri test, che partono da un budget che basta.
+	for (int32 i = 0; i < Partita.Num(); ++i)
+	{
+		if (Partita[i].bOverBudget)
+		{
+			TestEqual(*FString::Printf(TEXT("posizione %d spenta per AP: porta ancora il suo costo"), i),
+				Partita[i].ActionPointCost, Soggetto->ActionPointsAfterArming(i, /*SpentNow=*/ 0));
+		}
 	}
 
 	const TArray<FRTAbilityCooldownView> Pubblica = URTHudViewModel::BuildPublicBar(Soggetto);
