@@ -125,7 +125,9 @@ bool FRTHoverAreaUnitBodyThroughTheArbiterTest::RunTest(const FString&)
  * - Una compagna comandabile fuori portata dell'attacco armato (accorciato sulla copia del banco). Sul piano attivo la cella sotto il
  *   cursore e' la sua, e per cella la regola dello slot la rifiuta per portata (premessa: lo slot resta `Invalid`, [D-459]); la vista
  *   dice che il click la seleziona, e il segno tace. Il click vero non e' consumato da `DispatchUnitClick` e non dichiara niente.
- * - La selezionata, con un'area armata a portata minima: la sua cella e' troppo vicina, e il segno tace lo stesso.
+ * - La selezionata, con un'area armata a portata minima: la sua cella e' troppo vicina, e il segno tace lo stesso. La selezionata del
+ *   banco si comanda anche: il termine «o la selezionata» da solo, per una selezionata che non si comanda, lo fissa il test puro di
+ *   `Decide` in `RTHoverTargetAcceptanceTests.cpp`, non questo.
  * - La compagna attraverso l'arbitro: la board non mostra niente, e la vista che l'HUD legge non accende il segno. Il controllo: col
  *   cursore sul pavimento della stessa cella, senza corpo, la vista e' quella dello slot e il segno c'e'.
  */
@@ -216,6 +218,8 @@ bool FRTHoverAreaABodyTheClickSelectsTest::RunTest(const FString&)
 		BoardHoverIsEmpty(*this, TEXT("arbitro, il corpo della compagna"), B.MapActor);
 		TestFalse(TEXT("arbitro: il segno tace"), RTTargetRefusalBadge::ShowsFor(Arbiter.GetHoverTarget()));
 	}
+	// Controllo positivo del MECCANISMO, non un comportamento voluto: sul pavimento dell'esagono della compagna il segno compare perche'
+	// il silenzio vale per il corpo e lo slot giudica la cella, anche se li' il click non bersaglia. E' un limite dichiarato in [D-635] (12).
 	Host.UnderRay = nullptr;
 	Arbiter.Update(Host, B.MapActor);
 	TestTrue(TEXT("controllo, il pavimento della stessa cella: il segno c'e'"), RTTargetRefusalBadge::ShowsFor(Arbiter.GetHoverTarget()));
