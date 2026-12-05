@@ -4,7 +4,7 @@ Questa nota accompagna l'estratto del log di gioco [`seduta-autore-2026-11-30-es
 
 ## Che cos'è l'estratto
 
-Una scelta delle righe del log della finestra di gioco, fatta con un filtro: l'avvio dello scenario, le selezioni, le azioni armate, i click, le righe `Piano:` e i rifiuti, ciascuna copiata così come l'ha scritta il gioco. Il log intero non è nel repository: è rimasto nella cartella temporanea della sessione che ha lanciato la finestra, e riletto lì il 2026-12-06 ha in più, fra le righe del gioco, quelle che il filtro ha lasciato fuori: due disarmi dallo slot della barra, l'armamento della reazione `Condensatore reattivo`, un passo `Back:` e la riga `piano DICHIARATO` di Muiren.
+Una scelta delle righe del log della finestra di gioco, fatta con un filtro: l'avvio dello scenario, le selezioni, le azioni armate, i click, le righe `Piano:` e i rifiuti, ciascuna copiata così come l'ha scritta il gioco. Il log intero non è nel repository: è rimasto nella cartella temporanea della sessione che ha lanciato la finestra, e riletto lì il 2026-12-06 ha in più, fra le righe che il filtro ha lasciato fuori, le righe d'avvio, le richieste di armare una posizione dallo slot della barra, due disarmi dallo slot della barra, l'armamento della reazione `Condensatore reattivo`, un passo `Back:` e la riga `piano DICHIARATO` di Muiren.
 
 ## La seduta
 
