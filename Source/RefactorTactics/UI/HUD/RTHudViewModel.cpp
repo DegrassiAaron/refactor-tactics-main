@@ -1023,6 +1023,8 @@ FRTAbilityCooldownView URTHudViewModel::BuildCatalogActionRow(const URTActionDat
 	// `#3499`: la frase e i numeri del tooltip.
 	View.Description = Action->Description;
 	View.CooldownTurns = FMath::Max(0, Action->Def.CooldownTurns);
+	// #4207: il costo in AP, dalla stessa colonna che il piano somma (`ActionPointsSpent`, `ActionPointsAfterArming`).
+	View.ActionPointCost = FMath::Max(0, Action->Def.ActionPointCost);
 	// #3419: la forma e la variante attiva su QUEST'azione (`FindVariant`, non «la prima variante»).
 	View.Shape = Action->Shape;
 	View.AreaRadius = FMath::Max(0, Action->AreaRadius);
@@ -1438,6 +1440,7 @@ TArray<FRTAbilityCooldownView> URTHudViewModel::BuildIdleBar(const TArray<const 
 				Spenta.bSelfTarget = Riga.bSelfTarget;
 				Spenta.Damage = Riga.Damage;
 				Spenta.CooldownTurns = Riga.CooldownTurns;
+				Spenta.ActionPointCost = Riga.ActionPointCost; // #4207: catalogo anche lui, non piano
 				Spenta.Shape = Riga.Shape;
 				Spenta.AreaRadius = Riga.AreaRadius;
 				Spenta.Group = ERTActionGroup::Common;
