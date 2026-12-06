@@ -589,6 +589,7 @@ protected:
 public:
 	/** I gesti della camera, per chi li guida senza un tasto: i test, che non hanno un viewport. */
 	FRTCameraGestures& GetCameraGestures() { return CameraGestures; }
+	const FRTCameraGestures& GetCameraGestures() const { return CameraGestures; } // in lettura: l'hover sa se il click e' un gesto (#3512)
 
 	/** La taratura dei gesti, dalle proprieta' `EditAnywhere` qui sopra. Il controller la passa ai gesti a ogni movimento. */
 	FRTCameraGestureTuning GetCameraGestureTuning() const;
@@ -1648,6 +1649,9 @@ public:
 	/** ...di questi, quanti hanno rifatto ventaglio e portata: i cambi della sola cella non ci sono. */
 	int32 GetPlanningOverlayPlanComputations() const { return Overlay.GetPlanComputations(); }
 
+	/** Il click sotto il cursore (#3512): la vista da cui l'arbitro ha disegnato la board, di default se non e' del piano. La legge l'HUD. */
+	const FRTHoverTargetView& GetHoverTargetView() const { return Overlay.GetHoverTarget(); }
+
 protected:
 	FRTGlanceDwell GlanceDwell;
 	FRTGlanceTarget GlanceTarget;
@@ -1758,6 +1762,7 @@ private:
 	virtual const ARTUnit* GetOverlayInspectedUnit() const override;
 	virtual bool IsOverlayInspectorPinned() const override;
 	virtual bool DoesOverlayDockFollowInspection() const override;
+	virtual FRTHoverTargetView GetOverlayHoverTarget() const override;
 
 private:
 	/**

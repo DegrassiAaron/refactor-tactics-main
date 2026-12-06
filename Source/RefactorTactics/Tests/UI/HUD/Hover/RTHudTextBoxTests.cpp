@@ -1,8 +1,8 @@
 // #4199, fetta 2 di #4191 -- **la scatola di testo accanto alla cella**: le righe dell'etichetta del click stanno in testa alla
 // scatola dello sguardo, la prima nel colore della fascia; senza etichetta la scatola e' quella dello sguardo di prima.
 //
-// Qui si provano le righe che la scatola riceve (`Compose`) e la decisione di una scatola sola (`SharesTheBox`). Il disegno
-// (`RTHudTextBox::Draw`) vuole il Canvas di un HUD in un viewport, e non si prova senza finestra.
+// Qui si provano le righe che la scatola riceve (`Compose`), la decisione di una scatola sola (`SharesTheBox`) e la misura della scatola
+// (`Measure`). Il disegno (`RTHudTextBox::Draw`) vuole il Canvas di un HUD in un viewport, e non si prova senza finestra.
 
 #include "Misc/AutomationTest.h"
 #include "Map/RTCellId.h"
@@ -53,7 +53,8 @@ bool FRTHudTextBoxClickLinesComeFirstTest::RunTest(const FString&)
 {
 	const TArray<FString> Click = { TEXT("Corsa: 2 AP"), TEXT("nessuna reazione") };
 	const TArray<FString> Sguardo = { TEXT("Gadget"), TEXT("HP 10/10") };
-	const TArray<FRTHudBoxLine> Righe = RTHudTextBox::Compose(Click, HudTextBoxBandColor, Sguardo, HudTextBoxWidest(Click, Sguardo));
+	const TArray<FRTHudBoxLine> Righe = RTHudTextBox::Compose(Click, HudTextBoxBandColor, /*bMarkFirstClickLine=*/ false, Sguardo,
+		HudTextBoxWidest(Click, Sguardo));
 	if (!TestEqual(*FString::Printf(TEXT("quattro righe: %s"), *HudTextBoxLinesText(Righe)), Righe.Num(), 4))
 	{
 		return false;
@@ -80,8 +81,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHudTextBoxNoLinesNoBoxTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FRTHudTextBoxNoLinesNoBoxTest::RunTest(const FString&)
 {
-	const TArray<FRTHudBoxLine> Righe = RTHudTextBox::Compose(TArray<FString>(), HudTextBoxBandColor, TArray<FString>(),
-		HudTextBoxWidest(TArray<FString>(), TArray<FString>()));
+	const TArray<FRTHudBoxLine> Righe = RTHudTextBox::Compose(TArray<FString>(), HudTextBoxBandColor, /*bMarkFirstClickLine=*/ false,
+		TArray<FString>(), HudTextBoxWidest(TArray<FString>(), TArray<FString>()));
 	TestEqual(*FString::Printf(TEXT("nessuna riga: %s"), *HudTextBoxLinesText(Righe)), Righe.Num(), 0);
 	return true;
 }
@@ -98,7 +99,8 @@ bool FRTHudTextBoxGlanceAloneIsUnchangedTest::RunTest(const FString&)
 {
 	const TArray<FString> Sguardo = { TEXT("Cella vuota"), TEXT("Copertura: nessuna") };
 	const int32 Stretta = 1; // piu' corta di ogni parola: se `Compose` spezzasse lo sguardo, ogni riga diventerebbe due
-	const TArray<FRTHudBoxLine> Righe = RTHudTextBox::Compose(TArray<FString>(), HudTextBoxBandColor, Sguardo, Stretta);
+	const TArray<FRTHudBoxLine> Righe = RTHudTextBox::Compose(TArray<FString>(), HudTextBoxBandColor, /*bMarkFirstClickLine=*/ false,
+		Sguardo, Stretta);
 	if (!TestEqual(*FString::Printf(TEXT("le righe dello sguardo: %s"), *HudTextBoxLinesText(Righe)), Righe.Num(), Sguardo.Num()))
 	{
 		return false;
@@ -135,7 +137,7 @@ bool FRTHudTextBoxClickLinesWrapAndKeepTheirColourTest::RunTest(const FString&)
 		return false;
 	}
 
-	const TArray<FRTHudBoxLine> Righe = RTHudTextBox::Compose(Click, HudTextBoxBandColor, Sguardo, Larghezza);
+	const TArray<FRTHudBoxLine> Righe = RTHudTextBox::Compose(Click, HudTextBoxBandColor, /*bMarkFirstClickLine=*/ false, Sguardo, Larghezza);
 	if (!TestEqual(*FString::Printf(TEXT("i pezzi delle due righe e la riga dello sguardo: %s"), *HudTextBoxLinesText(Righe)), Righe.Num(),
 		Prima.Num() + Seconda.Num() + Sguardo.Num()))
 	{
@@ -156,6 +158,110 @@ bool FRTHudTextBoxClickLinesWrapAndKeepTheirColourTest::RunTest(const FString&)
 	}
 	TestTrue(*FString::Printf(TEXT("l'ultima e' la riga dello sguardo, intera: %s"), *Righe[i].Text), Righe[i].Text.Equals(Sguardo[0], ESearchCase::CaseSensitive));
 	TestEqual(TEXT("e bianca"), Righe[i].Color, FLinearColor::White);
+	return true;
+}
+
+/**
+ * **Il segno di divieto sta sulla sua riga** (#3512, fetta 3): con la prima riga del click marcata la marca sta sulla prima riga, e se
+ * quella riga va a capo solo sul primo pezzo: un pezzo che va a capo non porta il segno, e chi disegna non lo rientra per un segno che non
+ * c'e'. La seconda riga del click e le righe dello sguardo non sono marcate. Senza il flag nessuna riga lo e'.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHudTextBoxTheForbiddenMarkStaysOnItsLineTest,
+	"RefactorTactics.HudTextBox.TheForbiddenMarkStaysOnItsLine",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTHudTextBoxTheForbiddenMarkStaysOnItsLineTest::RunTest(const FString&)
+{
+	const TArray<FString> Click = { TEXT("Fuori portata, e la riga va a capo"), TEXT("seconda riga") };
+	const TArray<FString> Sguardo = { TEXT("Cella vuota") };
+	const int32 Stretta = 16;
+	const int32 PezziDellaPrima = URTGlanceLibrary::WrapLines({ Click[0] }, Stretta).Num();
+	if (!TestTrue(TEXT("premessa: a quella larghezza la prima riga si spezza, e la seconda no"),
+		PezziDellaPrima > 1 && URTGlanceLibrary::WrapLines({ Click[1] }, Stretta).Num() == 1))
+	{
+		return false;
+	}
+
+	// Righe intere: la marca e' sulla prima, e solo li'.
+	const TArray<FRTHudBoxLine> Intere = RTHudTextBox::Compose(Click, HudTextBoxBandColor, /*bMarkFirstClickLine=*/ true, Sguardo,
+		HudTextBoxWidest(Click, Sguardo));
+	if (TestEqual(*FString::Printf(TEXT("intere: tre righe: %s"), *HudTextBoxLinesText(Intere)), Intere.Num(), 3))
+	{
+		for (int32 i = 0; i < Intere.Num(); ++i)
+		{
+			TestEqual(*FString::Printf(TEXT("intere: la riga %d e' marcata solo se e' la prima: %s"), i, *Intere[i].Text),
+				Intere[i].bForbiddenMark, i == 0);
+		}
+	}
+
+	// La prima va a capo: il segno sta sul suo primo pezzo, e i pezzi dopo non lo portano.
+	const TArray<FRTHudBoxLine> Spezzate = RTHudTextBox::Compose(Click, HudTextBoxBandColor, /*bMarkFirstClickLine=*/ true, Sguardo, Stretta);
+	if (TestEqual(*FString::Printf(TEXT("spezzate: i pezzi della prima, la seconda e lo sguardo: %s"), *HudTextBoxLinesText(Spezzate)),
+		Spezzate.Num(), PezziDellaPrima + 2))
+	{
+		for (int32 i = 0; i < Spezzate.Num(); ++i)
+		{
+			TestEqual(*FString::Printf(TEXT("spezzate: la riga %d e' marcata solo se e' il primo pezzo: %s"), i, *Spezzate[i].Text),
+				Spezzate[i].bForbiddenMark, i == 0);
+		}
+	}
+
+	// Senza il flag: nessuna marca, sulle righe intere e su quelle spezzate.
+	for (const int32 Larghezza : { HudTextBoxWidest(Click, Sguardo), Stretta })
+	{
+		for (const FRTHudBoxLine& Riga : RTHudTextBox::Compose(Click, HudTextBoxBandColor, /*bMarkFirstClickLine=*/ false, Sguardo, Larghezza))
+		{
+			TestFalse(*FString::Printf(TEXT("senza il flag, a %d caratteri, nessuna marca: %s"), Larghezza, *Riga.Text), Riga.bForbiddenMark);
+		}
+	}
+	return true;
+}
+
+/**
+ * **Il segno allarga solo la sua riga** (#3512): la misura che `Draw` usa (`Measure`), senza Canvas. Senza segni i numeri sono quelli del
+ * riquadro dello sguardo di prima: la scatola e' larga la riga piu' larga piu' due margini da 8 pixel, e ogni testo comincia dove
+ * comincia la riga. Una riga col segno e' larga un'altezza di riga in piu' e il suo testo comincia un'altezza di riga piu' in la'; le
+ * altre righe non cambiano, e la scatola si allarga solo se la riga col segno diventa la piu' larga.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTHudTextBoxTheMarkWidensOnlyItsLineTest,
+	"RefactorTactics.HudTextBox.TheMarkWidensOnlyItsLine",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTHudTextBoxTheMarkWidensOnlyItsLineTest::RunTest(const FString&)
+{
+	// I numeri del riquadro di prima (#3747), scritti qui e non letti dal codice sotto prova: 8 pixel di margine per parte.
+	constexpr float Margine = 8.f;
+	constexpr float Riga = 20.f;
+	const auto Righe = [](const bool bPrima, const bool bSeconda)
+	{
+		return TArray<FRTHudBoxLine>{ FRTHudBoxLine{ TEXT("prima"), FLinearColor::White, bPrima },
+			FRTHudBoxLine{ TEXT("seconda"), FLinearColor::White, bSeconda } };
+	};
+	struct FCaso
+	{
+		const TCHAR* Nome;
+		bool bPrima;
+		bool bSeconda;
+		float Seconda;   // la larghezza del testo della seconda riga; la prima e' larga 100
+		float Larghezza; // la scatola attesa
+	};
+	const FCaso Casi[] = {
+		{ TEXT("senza segni"), false, false, 60.f, 100.f + 2.f * Margine },
+		{ TEXT("il segno sulla seconda, che resta la piu' corta"), false, true, 60.f, 100.f + 2.f * Margine },
+		{ TEXT("il segno sulla prima, la piu' larga"), true, false, 60.f, 100.f + Riga + 2.f * Margine },
+		{ TEXT("il segno sulla seconda, che diventa la piu' larga"), false, true, 90.f, 90.f + Riga + 2.f * Margine },
+	};
+	for (const FCaso& Caso : Casi)
+	{
+		const TArray<float> Larghezze = { 100.f, Caso.Seconda };
+		const FRTHudBoxMeasure Misura = RTHudTextBox::Measure(Righe(Caso.bPrima, Caso.bSeconda), Larghezze, Riga);
+		if (!TestEqual(*FString::Printf(TEXT("%s: uno scarto per riga"), Caso.Nome), Misura.TextOffsets.Num(), 2))
+		{
+			continue;
+		}
+		TestEqual(*FString::Printf(TEXT("%s: la larghezza della scatola"), Caso.Nome), Misura.Width, Caso.Larghezza);
+		TestEqual(*FString::Printf(TEXT("%s: la prima comincia dopo il suo segno, se lo ha"), Caso.Nome), Misura.TextOffsets[0],
+			Caso.bPrima ? Riga : 0.f);
+		TestEqual(*FString::Printf(TEXT("%s: e la seconda"), Caso.Nome), Misura.TextOffsets[1], Caso.bSeconda ? Riga : 0.f);
+	}
 	return true;
 }
 

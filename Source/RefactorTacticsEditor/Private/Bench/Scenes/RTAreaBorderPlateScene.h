@@ -164,6 +164,15 @@ struct FRTPlateScene
 	FRTCellId Hover;
 
 	/**
+	 * `SetPreviewHoverHit` (#3512): le celle che l'azione armata colpirebbe sul bersaglio sotto il cursore, fra loro quelle con un alleato
+	 * dentro, e se l'area e' una previsione (bersaglio unita', o origine da uno scatto pianificato: `RTHoverTarget::IsPredicted`). E' un
+	 * dato suo della board, accanto all'area del bersaglio dichiarato (`Hit`) e non al suo posto: le due possono stare insieme (`N3`).
+	 */
+	TArray<FRTCellId> HoverHit;
+	TArray<FRTCellId> HoverHitAllies;
+	bool bHoverHitPredicted = false;
+
+	/**
 	 * `SetEnemyArcs` + `SetEnemyArcFocus`: il nemico a fuoco. L'arco si calcola come lo calcola il gioco
 	 * (`URTEnemyArcLibrary::ArcsOfEnemiesInView`) da dove sta, dove guarda e quanto vede, non si scrive a mano.
 	 */

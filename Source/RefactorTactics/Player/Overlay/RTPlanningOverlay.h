@@ -4,6 +4,7 @@
 #include "Combat/RTRangeVerdict.h"       // FRTRangeSubject: i valori della portata di una skill in hover (#3750, fetta D)
 #include "Map/RTCellId.h"
 #include "Player/Overlay/RTFocusArea.h"          // FRTFocusMoveSubject: i valori del soggetto a fuoco (#3750)
+#include "Player/Overlay/RTHoverTarget.h"        // FRTHoverTargetView: che cosa farebbe il click sotto il cursore (#3512)
 #include "Player/RTPointerInteraction.h" // ERTPointerContext, ERTPointerTargetKind
 #include "UObject/WeakObjectPtrTemplates.h"
 
@@ -77,6 +78,15 @@ struct REFACTORTACTICS_API FRTPlanningOverlayInputs
 
 	/** Il settore puntato sull'esagono finale in `Facing`, `INDEX_NONE` se nessuno. */
 	int32 FacingSector = INDEX_NONE;
+
+	/**
+	 * Che cosa farebbe il click sotto il cursore con l'azione armata (`#3512`, fetta 3): il giudizio col raggio, chiesto all'host a ogni
+	 * raccolta (`RTHoverTarget::Judge`). E' cio' da cui dipende l'area sotto il cursore. ⚠️ Non e' la vista che l'HUD legge: quella e' la
+	 * vista APPLICATA (`FRTPlanningOverlayArbiter::GetHoverTarget`), di default dove la mappa non e' del piano.
+	 * ⚠️ **Livello dell'hover, non del piano**: un cursore che si sposta rifa' l'area, non il ventaglio (criterio di `#711`). Fuori da
+	 * `Targeting` e' la vista di default, quindi non cambia e non fa ricalcolare niente.
+	 */
+	FRTHoverTargetView HoverTarget;
 
 	/**
 	 * Il piano attivo (`D-255`). ⚠️ **Vive a livello dell'hover, non del piano**: decide quale cella sotto il cursore un click
@@ -167,8 +177,8 @@ struct REFACTORTACTICS_API FRTPlanningOverlayInputs
 	/**
 	 * Uguali **a meno dell'hover**: cio' da cui dipende il PIANO. Una differenza qui rifa il ventaglio e la portata; una
 	 * differenza nel solo hover no (`CX-2`: «nessun produttore all'hover ricalcola il reachable set», criterio di `#711`).
-	 * Stanno FUORI da questo livello la cella sotto il cursore con la sua validita', il settore puntato, il piano attivo e il
-	 * valore esatto del contesto.
+	 * Stanno FUORI da questo livello la cella sotto il cursore con la sua validita', il settore puntato, il piano attivo, il
+	 * valore esatto del contesto e il giudizio sotto il cursore (`HoverTarget`, `#3512`).
 	 */
 	bool SamePlanLevel(const FRTPlanningOverlayInputs& Other) const;
 

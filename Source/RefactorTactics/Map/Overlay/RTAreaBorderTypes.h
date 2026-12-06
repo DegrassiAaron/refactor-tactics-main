@@ -153,12 +153,16 @@ struct FRTAreaBorderInstance
  *
  * I primi sei sono le fasce del ventaglio (#4199), una per `ERTMoveBand` e nel suo ordine, dalla piu' interna alla piu' esterna:
  * a pari priorita' il lato che due fasce si dividono va alla piu' interna (`RTAreaBorderSlots::SlotForBand`).
+ *
+ * `HoverHit` e `HoverAllyHit` (#3512) sono le celle che l'azione armata colpirebbe sul bersaglio sotto il cursore: le righe di
+ * `Hit` e `AllyHit`, subito dopo di loro. A pari significato vince quindi la cella del bersaglio dichiarato; il fuoco amico
+ * vince comunque l'attacco, per priorita'.
  */
 enum class ERTAreaBorderSlot : uint8
 {
 	ReachableSilent, Reachable, ReachableRun, ReachableChained, ReachableChainedAlt, OverBudget,
 	FocusNormal, FocusRun, SkillFree, SkillBlocked, SkillUnverdicted, Range,
-	PathCells, AttackOrigin, SightBlock, Hit, AllyHit, EnemyArc, Hover, Count
+	PathCells, AttackOrigin, SightBlock, Hit, AllyHit, HoverHit, HoverAllyHit, EnemyArc, Hover, Count
 };
 
 /**

@@ -6,6 +6,7 @@ extern TAutoConsoleVariable<float> CVarRTMapStrategicLayerSeparation; // #3632: 
 #include "Map/RTHexMapAsset.h"
 #include "Map/RTHexCellData.h"
 #include "Map/RTHexLibrary.h"
+#include "Map/Cover/RTHexCoverLibrary.h" // EdgeHasPanel: il pannello di bordo si chiede alla libreria delle coperture (#3512)
 #include "Map/Vision/RTHexArcLibrary.h" // IsTransitionLayerSpanLegal: la regola di adiacenza e' una funzione sola (#3348)
 #include "Turn/Format/RTMatchSetupLibrary.h"
 #include "Turn/Playback/RTPlaybackLibrary.h" // #2454: `TracerSegment`, la geometria del tracer — pura, non la riscrive il disegno
@@ -1233,6 +1234,16 @@ void ARTHexMapActor::SetPreviewHitCells(const TArray<FRTCellId>& HitCells, const
 	SetActorTickEnabled(HasAnythingToDraw());
 }
 
+void ARTHexMapActor::SetPreviewHoverHit(const TArray<FRTCellId>& HitCells, const TArray<FRTCellId>& AllyCells, bool bPredicted)
+{
+	// #3512: si copia e basta, come qui sopra, e si posa per la stessa strada (tabella, compositore, posa che salta una cella fuori
+	// mappa) in due slot suoi, che non toccano quelli del bersaglio dichiarato. Come ogni area, non chiede il Tick.
+	PreviewHoverHitArea = RTAreaBorderSlots::HoverHitArea(ERTOverlayMeaning::Attack, HitCells, bPredicted);
+	PreviewHoverAllyArea = RTAreaBorderSlots::HoverHitArea(ERTOverlayMeaning::FriendlyFire, AllyCells, bPredicted);
+	AreaBorderPresenter.SetSlotArea(ERTAreaBorderSlot::HoverHit, PreviewHoverHitArea);
+	AreaBorderPresenter.SetSlotArea(ERTAreaBorderSlot::HoverAllyHit, PreviewHoverAllyArea);
+}
+
 void ARTHexMapActor::SetPreviewMovementFan(const FRTMovementFan& Fan)
 {
 	PreviewFan = Fan;
@@ -1324,6 +1335,7 @@ void ARTHexMapActor::ClearPlanningPreview()
 	SetPreviewFocusAreas(TArray<FRTCellId>(), TArray<FRTCellId>());
 	SetPreviewSkillRange(TArray<FRTCellId>(), TArray<FRTCellId>(), TArray<FRTCellId>());
 	SetPreviewHitCells(TArray<FRTCellId>(), TArray<FRTCellId>());
+	SetPreviewHoverHit(TArray<FRTCellId>(), TArray<FRTCellId>(), /*bPredicted=*/ false); // #3512: anteprima, non il cursore
 	SetPreviewAttack(FRTCellId(), FRTCellId(), /*bValid=*/ false, /*bOriginPredicted=*/ false);
 	SetPreviewPath(TArray<FRTCellId>());
 	SetPreviewSightBlock(/*bBlocked=*/ false, FRTCellId(), FRTCellId());
@@ -1346,8 +1358,9 @@ int32 ARTHexMapActor::NumPlanningPreviewCells(ERTOverlayMeaning Meaning) const
 	case ERTOverlayMeaning::MovementOverBudget:
 		return RTAreaBorderSlots::NumCellsWithMeaning(PreviewFan, Meaning);
 	case ERTOverlayMeaning::PathTrace:       return PreviewPathArea.Cells.Num();
-	case ERTOverlayMeaning::Attack:          return PreviewHitArea.Cells.Num();
-	case ERTOverlayMeaning::FriendlyFire:    return PreviewAllyHitArea.Cells.Num();
+	// L'area del bersaglio dichiarato E quella sotto il cursore (#3512): stesso significato, e una rimasta accesa conta.
+	case ERTOverlayMeaning::Attack:          return PreviewHitArea.Cells.Num() + PreviewHoverHitArea.Cells.Num();
+	case ERTOverlayMeaning::FriendlyFire:    return PreviewAllyHitArea.Cells.Num() + PreviewHoverAllyArea.Cells.Num();
 	// La portata armata E le celle libere della portata in hover (#3750, fetta D): stesso significato, e un'area di portata
 	// rimasta accesa dopo un'uscita deve vedersi nel conto di chi verifica che l'anteprima sia spenta. Bloccate e senza
 	// verdetto sono significati propri ([D-561]): ognuna ha il suo conto, e `AllMeanings` le somma tutte.
@@ -1712,44 +1725,6 @@ namespace
 			Batcher->DrawLine(Da, A, Colore, Profondita, Spessore, Batcher->DefaultLifeTime);
 		}
 	}
-
-	/**
-	 * Vero se sul lato fra `Cella` e il suo vicino in `Lato` sta un PANNELLO DI BORDO — una copertura o una porta —
-	 * da una parte o dall'altra: e' cio' che `RebuildInstances` posa con `AddEdgePanel`, che legge `Covers` e `Doors`
-	 * della cella che li porta. Il velo mostra quel pannello se e' accesa una delle due celle (#3691), quindi chi
-	 * guarda una cella vista lo vede gia': chiederlo qui non rivela niente.
-	 */
-	bool LatoConPannello(const URTHexMapAsset* Map, const FRTCellId& Cella, ERTHexDirection Lato)
-	{
-		if (!Map)
-		{
-			return false;
-		}
-		const auto HaPannello = [](const FRTHexCellData* Dati, ERTHexDirection Bordo)
-		{
-			if (!Dati)
-			{
-				return false;
-			}
-			for (const FRTHexCover& Copertura : Dati->Covers)
-			{
-				if (Copertura.Type != ERTHexCoverType::None && Copertura.Edge == Bordo)
-				{
-					return true;
-				}
-			}
-			for (const FRTHexDoor& Uscio : Dati->Doors)
-			{
-				if (Uscio.Edge == Bordo)
-				{
-					return true;
-				}
-			}
-			return false;
-		};
-		return HaPannello(Map->FindCell(Cella), Lato)
-			|| HaPannello(Map->FindCell(URTHexLibrary::Neighbor(Cella, Lato)), URTHexLibrary::OppositeDirection(Lato));
-	}
 }
 
 void ARTHexMapActor::SetVisionBorder(const TArray<FRTCellId>& VisibleCells)
@@ -1872,7 +1847,7 @@ void ARTHexMapActor::DrawEdgeLines(const TArray<FRTExposedEdge>& Lati, const FCo
 		// sta CENTRATO sul lato e sale dalla cima della cella: sul lato la linea gli starebbe dentro, e non si
 		// vedrebbe da nessuna parte. Si sposta verso il centro della cella vista. Scelta dell'autore del 2026-10-15
 		// («visibile anche li'»), dopo la review: nella tavola V1 il confine correva solo su terreno aperto.
-		const FVector Dentro = LatoConPannello(MapAsset, Lato.Cell, Lato.Direction)
+		const FVector Dentro = URTHexCoverLibrary::EdgeHasPanel(MapAsset, Lato.Cell, Lato.Direction)
 			? -Verso * RTVisionBorderPanelInset : FVector::ZeroVector;
 		DisegnaLineaAnteprima(World, Medio - Lungo + Su + Dentro, Medio + Lungo + Su + Dentro, Colore, SDPG_World,
 			Spessore);

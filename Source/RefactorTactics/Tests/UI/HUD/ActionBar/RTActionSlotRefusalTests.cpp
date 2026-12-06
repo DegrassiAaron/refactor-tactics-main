@@ -38,99 +38,24 @@
 #include "Components/VerticalBox.h"
 #include "Tests/Shared/RTAbilityFixtures.h" // AddCoreAbility: lo slot di reazione del pannello si prova su un'azione vera (#3636)
 #include "Tests/Shared/RTUnitPlanTestAccess.h"
+#include "Tests/UI/HUD/RTSlotRefusalBenchSupport.h" // il banco: FSlotRefusalBench e i suoi helper (#3512)
 
 #if WITH_DEV_AUTOMATION_TESTS
 
 namespace
 {
-	/** Nomi distinti per file: il progetto usa unity build. */
-	ARTUnit* SpawnSlotRefusalUnit(UWorld* World, int32 TeamId, const URTHeroData* Hero, const FRTCellId& Cell)
-	{
-		ARTUnit* U = World->SpawnActorDeferred<ARTUnit>(ARTUnit::StaticClass(), FTransform::Identity);
-		if (!U) { return nullptr; }
-		U->TeamId = TeamId;
-		U->ConfigureFromHeroData(Hero);
-		UGameplayStatics::FinishSpawningActor(U, FTransform::Identity);
-		U->bIsBotControlled = false;
-		U->DispatchBeginPlay();
-		U->PlaceOnCell(Cell, FVector::ZeroVector, 100.f, /*LayerHeight=*/ 250.f);
-		return U;
-	}
-
-	void MoveSlotRefusalUnit(ARTUnit* U, const FRTCellId& Cell)
-	{
-		U->PlaceOnCell(Cell, FVector::ZeroVector, 100.f, /*LayerHeight=*/ 250.f);
-	}
-
-	/** Il mondo minimo in cui «il click rifiuterebbe» ha un senso: mappa, turn manager, controller, dock. */
-	struct FSlotRefusalBench
-	{
-		UWorld* World = nullptr;
-		URTHexMapAsset* Map = nullptr;
-		ARTHexMapActor* MapActor = nullptr;
-		ARTPlayerController* PC = nullptr;
-		ARTUnit* Mine = nullptr;
-		ARTUnit* Nemico = nullptr;
-		URTActionDockWidget* Dock = nullptr;
-	};
-
-	const FRTCellId GSlotRefusalAttaccante(-1, 0, 0);
-	const FRTCellId GSlotRefusalInVista(-2, 0, 0);    // adiacente, dalla stessa parte del muro
-	const FRTCellId GSlotRefusalDietroIlMuro(1, 0, 0); // oltre il muro alla vista
-
-	/** L'attacco base e' il primo del kit di Muiren, ed e' quello che punta un'unita' (`BlindFire`, test 7). */
-	constexpr int32 GSlotRefusalAttacco = 0;
-
-	bool SetUpSlotRefusalBench(FSlotRefusalBench& B)
-	{
-		B.World = RTWorldFixtures::MakeWorld();
-		if (!B.World) { return false; }
-		B.Map = URTMatchSetupLibrary::MakeTestArena(B.World);
-		B.MapActor = B.World->SpawnActor<ARTHexMapActor>();
-		if (!B.MapActor) { return false; }
-		B.MapActor->MapAsset = B.Map;
-		B.World->SpawnActor<ARTTurnManager>(ARTTurnManager::StaticClass());
-		B.Mine = SpawnSlotRefusalUnit(B.World, 0, URTHeroCatalogLibrary::MakeMuiren(), GSlotRefusalAttaccante);
-		B.Nemico = SpawnSlotRefusalUnit(B.World, 1, URTHeroCatalogLibrary::MakeGadget(), GSlotRefusalInVista);
-		B.PC = B.World->SpawnActor<ARTPlayerController>();
-		B.Dock = NewObject<URTActionDockWidget>(B.World);
-		if (!B.Mine || !B.Nemico || !B.PC || !B.Dock) { return false; }
-		// 🔴 **Il soggetto e' il RIFIUTO oltre il muro, e serve un attacco che la linea la CHIEDA.** Da D-490 (#3608)
-		// l'attacco base mira al buio (`BlindAimDirect`): oltre il muro non si rifiuta piu', il colpo parte e il muro
-		// lo ferma. Il banco dichiara `Required` sulla PROPRIA copia (`MakeMuiren` crea dati nuovi a ogni chiamata,
-		// il kit spedito non cambia), e `SlotRefusalGeometryHolds` misura che il rifiuto c'e'.
-		// ⌫ *Fino a #3608 i banchi usavano l'attacco base cosi' com'e'.*
-		if (B.Mine->Abilities.IsValidIndex(GSlotRefusalAttacco) && B.Mine->Abilities[GSlotRefusalAttacco])
-		{
-			B.Mine->Abilities[GSlotRefusalAttacco]->Def.LineOfSightPolicy = ERTLineOfSightPolicy::Required;
-		}
-		B.PC->SelectActorForTest(B.Mine);
-		B.Dock->SetCommandControllerForTest(B.PC);
-		B.Dock->SetSelectedUnitForTest(B.Mine);
-		B.Nemico->SetKnownToObserver(true);
-		return true;
-	}
-
-	/** La riga del kit che la dock consegna allo slot: la stessa strada del gioco, non una vista costruita. */
-	FRTAbilityCooldownView SlotRefusalRow(const FSlotRefusalBench& B, int32 Index)
-	{
-		const TArray<FRTAbilityCooldownView> Righe = B.Dock->GetActions();
-		return Righe.IsValidIndex(Index) ? Righe[Index] : FRTAbilityCooldownView();
-	}
-
-	/** Le premesse geometriche, chieste al classificatore: senza, un verde potrebbe venire da un'arena diversa. */
-	bool SlotRefusalGeometryHolds(FAutomationTestBase& Test, const FSlotRefusalBench& B, const URTActionData* A)
-	{
-		const ERTHexTargetReason InVista = URTCombatLibrary::ClassifyHexTargeting(B.Map, GSlotRefusalAttaccante,
-			GSlotRefusalInVista, A->RangeCells, A->Def.LineOfSightPolicy);
-		const ERTHexTargetReason Dietro = URTCombatLibrary::ClassifyHexTargeting(B.Map, GSlotRefusalAttaccante,
-			GSlotRefusalDietroIlMuro, A->RangeCells, A->Def.LineOfSightPolicy);
-		const bool bInVista = Test.TestEqual(TEXT("premessa: il bersaglio adiacente e' accettato"),
-			InVista, ERTHexTargetReason::Ok);
-		const bool bDietro = Test.TestTrue(TEXT("premessa: il bersaglio oltre il muro e' rifiutato"),
-			Dietro != ERTHexTargetReason::Ok);
-		return bInVista && bDietro;
-	}
+	// Il banco sta in `Tests/UI/HUD/RTSlotRefusalBenchSupport.h` (#3512), dove lo leggono anche i test del giudizio sotto il cursore.
+	// Qui restano i nomi di prima, cosi' i test di questo file si leggono come prima.
+	using RTSlotRefusalBench::SpawnSlotRefusalUnit;
+	using RTSlotRefusalBench::MoveSlotRefusalUnit;
+	using RTSlotRefusalBench::FSlotRefusalBench;
+	using RTSlotRefusalBench::GSlotRefusalAttaccante;
+	using RTSlotRefusalBench::GSlotRefusalInVista;
+	using RTSlotRefusalBench::GSlotRefusalDietroIlMuro;
+	using RTSlotRefusalBench::GSlotRefusalAttacco;
+	using RTSlotRefusalBench::SetUpSlotRefusalBench;
+	using RTSlotRefusalBench::SlotRefusalRow;
+	using RTSlotRefusalBench::SlotRefusalGeometryHolds;
 }
 
 /**

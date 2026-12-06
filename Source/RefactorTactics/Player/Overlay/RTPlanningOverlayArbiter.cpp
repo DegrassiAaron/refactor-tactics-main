@@ -1,6 +1,7 @@
 #include "Player/Overlay/RTPlanningOverlayArbiter.h"
 #include "Player/Overlay/RTPlanningOverlayHost.h"
 #include "Player/Overlay/RTFocusArea.h"
+#include "Player/Overlay/RTHoverTarget.h"          // BlastFor, IsPredicted: l'area sotto il cursore (#3512)
 #include "Player/Overlay/RTPlanningPreview.h"
 #include "Ability/RTActionData.h"
 #include "Combat/RTRangeVerdict.h"
@@ -40,6 +41,10 @@ FRTPlanningOverlayInputs FRTPlanningOverlayArbiter::Gather(const FRTPlanningOver
 		Inputs.HoveredCell = HexMap->GetHoveredCell();
 		Inputs.bHoveredValid = HexMap->IsHoveredCellValid();
 	}
+	// #3512: che cosa farebbe il click sotto il cursore. E' la sola raccolta che fa il raggio del click, e solo in `Targeting`
+	// (`RTHoverTarget::Judge`). Il giudizio non legge `Inputs.HoveredCell`: cerca da se' l'attore della mappa e ne legge la cella sotto il
+	// cursore, che il tick del controller (`SetHoveredCell`) ha gia' posato prima di chiamare l'arbitro. L'ordine di queste righe non conta.
+	Inputs.HoverTarget = Host.GetOverlayHoverTarget();
 	const TOptional<ERTHexDirection> FacingHoverSector = Host.GetOverlayFacingSector();
 	Inputs.FacingSector = FacingHoverSector.IsSet() ? static_cast<int32>(FacingHoverSector.GetValue()) : INDEX_NONE;
 	Inputs.ActiveLayer = Host.GetOverlayActiveLayer();
@@ -84,13 +89,11 @@ void FRTPlanningOverlayArbiter::Apply(const FRTPlanningOverlayHost& Host,
 		{
 			HexMap->ClearPlanningPreview();
 		}
-		return;
 	}
-
-	// ⛔ **Il solo cambio di cella NON rifa' ventaglio e portata** (criterio di `#711`): oggi nessuna area dipende
-	// dall'hover. Quando `#3420` aggiungera' l'area sotto il cursore, il suo calcolo entra qui, accanto a questa riga.
-	if (bPlanChanged)
+	else if (bPlanChanged)
 	{
+		// ⛔ **Il solo cambio di cella NON rifa' ventaglio e portata** (criterio di `#711`). L'area che dipende dall'hover, quella sotto
+		// il cursore (`#3512`), non sta in questo ramo: si scrive qui sotto, a ogni cambio.
 		++PlanningOverlayPlanComputations;
 		if (Source == ERTPreviewSource::Focus)
 		{
@@ -129,6 +132,28 @@ void FRTPlanningOverlayArbiter::Apply(const FRTPlanningOverlayHost& Host,
 			RTPlanningPreview::Refresh(Host.GetOverlayWorld(), Unit, HexMap);
 		}
 	}
+
+	// 🔑 **L'AREA SOTTO IL CURSORE** (`#3512`, fetta 3; [D-128]: l'hover annuncia cio' che il click esegue): le celle che l'azione armata
+	// colpirebbe sul bersaglio che il click poserebbe, se la vista lo dice (`ShowsArea`) e la mappa e' del piano. In ogni altro caso vuota:
+	// col fuoco o con la portata di una skill la mappa e' loro, e senza sorgente non si mostra niente.
+	// ⚠️ **DOPO i rami qui sopra, non prima**: `ClearPlanningPreview` azzera anche quest'area, e lo chiamano il ramo senza sorgente e
+	// `RTPlanningPreview::Refresh` nei rami del fuoco, della skill e senza unita'. Il ramo del piano con un'unita', oggi, non lo chiama;
+	// scritta qui l'area non dipende da questo, e un ricalcolo del piano col cursore fermo la lascia com'e' (`HoverArea.APlanRefreshKeepsItOn`).
+	// ⛔ **Privacy**: la vista non contiene un'unita' che la squadra non conosce (`RTHoverTarget::Gather` la scarta prima di leggerla), e qui
+	// non si legge altro: la vista va a `BlastFor`, il risultato alla board. La vista e' dell'unita' selezionata, che e' `Unit` in ogni
+	// chiamata di produzione (lo stesso presupposto di `Gather` per il contesto).
+	// 🔑 **La vista che l'HUD legge e' quella da cui la board e' disegnata**: la raccolta dove la mappa e' del piano, quella di default
+	// altrimenti. Gli ingressi tengono la raccolta, per il confronto; l'HUD legge questa, e non ha un secondo filtro da ricordare.
+	const bool bPlanHoldsTheBoard = Source == ERTPreviewSource::Plan && Unit != nullptr;
+	AppliedHoverTarget = bPlanHoldsTheBoard ? Inputs.HoverTarget : FRTHoverTargetView();
+	FRTBlastPreview HoverBlast;
+	const bool bShowsHoverArea = bPlanHoldsTheBoard && AppliedHoverTarget.ShowsArea();
+	if (bShowsHoverArea)
+	{
+		HoverBlast = RTHoverTarget::BlastFor(Host.GetOverlayWorld(), *Unit, Inputs.HoverTarget);
+	}
+	HexMap->SetPreviewHoverHit(HoverBlast.HitCells, HoverBlast.AllyCells,
+		bShowsHoverArea && RTHoverTarget::IsPredicted(Inputs.HoverTarget, HoverBlast));
 }
 
 namespace

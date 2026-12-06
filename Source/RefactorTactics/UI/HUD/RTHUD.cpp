@@ -4,9 +4,8 @@
 #include "Ability/RTEquipmentData.h"
 #include "UI/HUD/RTHudViewModel.h"
 #include "UI/HUD/RTHudLayout.h" // #3795: la fascia bassa e la scala, per posare la riga del banco sopra il dock
-#include "UI/HUD/Hover/RTHudTextBox.h"     // #4199: la scatola dello sguardo, che ospita anche l'etichetta del click
-#include "UI/HUD/Hover/RTMoveClickLabel.h"
-#include "Map/Overlay/RTAreaBorderSlots.h" // MeaningForBand: il colore della fascia nella prima riga dell'etichetta
+#include "UI/HUD/Hover/RTHoverBox.h"       // #3512: lo sguardo e l'etichetta del click, nel riquadro accanto alla cella
+#include "UI/HUD/Hover/RTTargetRefusalBadge.h" // #3512: il colore del rifiuto, del testo in basso e del segno
 #include "UI/Feed/RTUnitOverlayWidget.h" // la sovrapposizione e' un widget, non piu' canvas (#2288)
 #include "RTGameMode.h"
 #include "Unit/RTUnit.h"
@@ -1623,65 +1622,23 @@ void ARTHUD::DrawHUD()
 		}
 	}
 
-	// LO SGUARDO (#3747, F2): il riquadro di cio' che e' sotto il cursore, dopo il ritardo. Il bersaglio e' grezzo
-	// (viene dal controller); il cancello di conoscenza, sulla stessa vista e sulla stessa conoscenza delle unita'
-	// (`PlaybackKnowledgeForTeam`, P11), decide se si dice l'unita', la cella o niente. Canvas, non DrawDebug*.
-	if (const ARTPlayerController* GlancePC = Cast<ARTPlayerController>(GetOwningPlayerController()))
-	{
-		// #4199: l'etichetta del click, subito e una volta per fotogramma (compone il piano); dove sta lo dice `RTHudTextBox`.
-		const RTMoveClickLabel::FRTMoveClickLabelView Click =
-			HexActor ? RTMoveClickLabel::ForHoveredCell(*GlancePC, *HexActor) : RTMoveClickLabel::FRTMoveClickLabelView();
-		const FLinearColor ClickColor(URTOverlayPalette::ColorFor( // convertito come il rosso di [D-516] piu' su
-			RTAreaBorderSlots::MeaningForBand(Click.Band, !HexActor || HexActor->GetPreviewMovementFan().bChainedIsRun)));
-		const FIntPoint ViewPx(Canvas->SizeX, Canvas->SizeY);
-		bool bOneBox = false;
-		const FRTGlanceTarget& GlanceRaw = GlancePC->GetGlanceTarget();
-		if (GlanceRaw.IsValid() && TurnManager != nullptr && Map != nullptr)
-		{
-			TArray<ARTUnit*> GlanceUnits;
-			for (AActor* A : Actors)
-			{
-				if (ARTUnit* U = Cast<ARTUnit>(A)) { GlanceUnits.Add(U); }
-			}
-			const FRTKnowledgeView GlanceView = URTHudViewModel::BuildObserverKnowledgeView(TurnManager, GlanceUnits, PlayerTeamId);
-			const FRTTeamKnowledge GlanceKnowledge = TurnManager->PlaybackKnowledgeForTeam(PlayerTeamId);
-
-			const ARTUnit* GlanceUnit = nullptr;
-			if (GlanceRaw.Kind == ERTGlanceKind::Unit)
-			{
-				for (const ARTUnit* U : GlanceUnits)
-				{
-					if (U->StableUnitId == GlanceRaw.StableUnitId) { GlanceUnit = U; break; }
-				}
-			}
-			const FRTGlanceUnitSubject UnitSubject = BuildGlanceUnitSubject(GlanceUnit, !TurnManager->IsResolving());
-			const FRTGlanceCellSubject CellSubject = BuildGlanceCellSubject(Map, GlanceRaw.Cell);
-			FRTGlanceView GlanceLines =
-				URTGlanceLibrary::ResolveGlance(GlanceView, GlanceKnowledge, GlanceRaw, UnitSubject, CellSubject);
-			GlanceLines.Lines = URTGlanceLibrary::WrapLines(GlanceLines.Lines, GlanceWrapChars);
-
-			if (GlanceLines.Lines.Num() > 0)
-			{
-				const bool bForUnit = GlanceUnit != nullptr && URTGlanceLibrary::UnitMayBeNamed(GlanceView, GlanceRaw);
-				// La cella ANIMATA se c'e' (come `URTHudViewModel::BuildObserverKnowledgeView`): in playback `Cell` e' gia' la destinazione.
-				FRTCellId Animated;
-				const bool bHasAnimated = bForUnit && TurnManager->AnimatedCellFor(GlanceUnit, Animated);
-				const FRTCellId AnchorCell = GlanceAnchorCell(bForUnit, bHasAnimated, Animated,
-					bForUnit ? GlanceUnit->Cell : GlanceRaw.Cell, GlanceRaw.Cell);
-				const FVector AnchorScreen = Project(HexCellWorld(AnchorCell, Origin, HexSize, LayerH)
-					+ FVector(0.f, 0.f, bForUnit ? WorldHeadOffset : 0.f));
-				// La cella dello sguardo e' quella sotto il cursore anche per un'unita' (`FRTGlanceTarget::Cell`): li' l'etichetta sta in testa.
-				bOneBox = HexActor && RTHudTextBox::SharesTheBox(AnchorScreen.Z > 0.f, GlanceRaw.Cell, HexActor->GetHoveredCell());
-				const TArray<FRTHudBoxLine> Box = RTHudTextBox::Compose(bOneBox ? Click.Lines : TArray<FString>(), ClickColor, GlanceLines.Lines, GlanceWrapChars);
-				if (AnchorScreen.Z > 0.f) { RTHudTextBox::Draw(*this, ViewPx, Box, FVector2D(AnchorScreen.X, AnchorScreen.Y), GlanceScale); }
-			}
-		}
-		if (!bOneBox && HexActor && Click.Lines.Num() > 0) // senza lo sguardo, o con quello di un'altra cella: una scatola sua, sulla cella
-		{
-			const FVector At = Project(HexCellWorld(HexActor->GetHoveredCell(), Origin, HexSize, LayerH));
-			if (At.Z > 0.f) { RTHudTextBox::Draw(*this, ViewPx, RTHudTextBox::Compose(Click.Lines, ClickColor, {}, GlanceWrapChars), FVector2D(At.X, At.Y), GlanceScale); }
-		}
-	}
+	// Lo sguardo (#3747) e l'etichetta del click (#4199), nel riquadro accanto alla cella: li raccoglie, li colloca e li disegna
+	// `RTHoverBox::Draw` (#3512). Qui si consegna cio' che `DrawHUD` sa gia', compresi i tre valori che in `ARTHUD` sono protetti.
+	FRTHoverBoxContext HoverBox;
+	HoverBox.PC = Cast<ARTPlayerController>(GetOwningPlayerController());
+	HoverBox.HexActor = HexActor;
+	HoverBox.TurnManager = TurnManager;
+	HoverBox.Map = Map;
+	HoverBox.Actors = Actors;
+	HoverBox.PlayerTeamId = PlayerTeamId;
+	HoverBox.Origin = Origin;
+	HoverBox.HexSize = HexSize;
+	HoverBox.LayerHeight = LayerH;
+	HoverBox.ViewportPixels = FIntPoint(Canvas->SizeX, Canvas->SizeY);
+	HoverBox.WorldHeadOffset = WorldHeadOffset;
+	HoverBox.Scale = GlanceScale;
+	HoverBox.WrapChars = GlanceWrapChars;
+	RTHoverBox::Draw(*this, HoverBox);
 
 	// Il rifiuto di bersaglio — `#2741`. Prima esisteva solo in `UE_LOG`, e chi giocava vedeva **il
 	// silenzio**: un click che non produce niente e' indistinguibile da un click non registrato.
@@ -1699,7 +1656,7 @@ void ARTHUD::DrawHUD()
 		const float RX = (Canvas->SizeX - RW) * 0.5f;
 		const float RY = Canvas->SizeY - 120.f;
 		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), RX - 8.f, RY - 4.f, RW + 16.f, RH + 8.f);
-		DrawText(Testo, FLinearColor(1.f, 0.55f, 0.35f, 1.f), RX, RY, nullptr, 1.0f);
+		DrawText(Testo, RTTargetRefusalBadge::Color(), RX, RY, nullptr, 1.0f); // #3512: lo stesso colore del segno accanto al cursore
 	}
 
 

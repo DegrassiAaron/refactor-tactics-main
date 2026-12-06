@@ -484,8 +484,8 @@ bool FRTAimOriginEnvironmentAfterDashTest::RunTest(const FString&)
  * **E10 su una CELLA — lo stesso scatto, poi `CircularTide`, un `Attack` d'area: il click su cella e lo slot.**
  *
  * I due esempi qui sopra mirano un'unita' e passano da `HandleClickOnUnit`; un'azione d'area mira una cella e passa
- * da `HandleTargetCell` e dal ramo `Cell` di `RefusalUnderPointerForArmed`, che hanno la propria chiamata. Dallo
- * scatto (4,0,0) e' a distanza 2 e (-3,0,0) a 5; dalla cella corrente il contrario: 5 e 2.
+ * da `HandleTargetCell` e dal ramo `Cell` di `RTHoverTarget::Gather` (lo slot lo chiede da `RefusalUnderPointerForArmed`),
+ * che hanno la propria chiamata. Dallo scatto (4,0,0) e' a distanza 2 e (-3,0,0) a 5; dalla cella corrente il contrario: 5 e 2.
  *
  * I nemici stanno lontani, in (-4,4,0) e (4,-4,0): il click su una cella non guarda chi la occupa, e il test non deve
  * poterlo far credere.

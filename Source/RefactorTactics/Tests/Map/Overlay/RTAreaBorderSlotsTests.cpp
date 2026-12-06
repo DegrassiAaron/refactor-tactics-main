@@ -45,6 +45,9 @@ namespace
 		{ ERTAreaBorderSlot::FocusRun,            ERTAreaBorderMode::Perimeter,         ERTAreaBorderLayer::Base,   true,  false },
 		{ ERTAreaBorderSlot::Hit,                 ERTAreaBorderMode::PerimeterAndCells, ERTAreaBorderLayer::Cells,  false, false },
 		{ ERTAreaBorderSlot::AllyHit,             ERTAreaBorderMode::PerimeterAndCells, ERTAreaBorderLayer::Cells,  false, false },
+		// L'area sotto il cursore (#3512) si disegna come quella del bersaglio dichiarato: le stesse due righe.
+		{ ERTAreaBorderSlot::HoverHit,            ERTAreaBorderMode::PerimeterAndCells, ERTAreaBorderLayer::Cells,  false, false },
+		{ ERTAreaBorderSlot::HoverAllyHit,        ERTAreaBorderMode::PerimeterAndCells, ERTAreaBorderLayer::Cells,  false, false },
 		{ ERTAreaBorderSlot::PathCells,           ERTAreaBorderMode::EveryCell,         ERTAreaBorderLayer::Cells,  false, false },
 		// L'origine e' a lati luminosi e non sottili (Ruling 17): fra due segni della stessa geometria 70 punti RGB non bastano.
 		{ ERTAreaBorderSlot::AttackOrigin,        ERTAreaBorderMode::Perimeter,         ERTAreaBorderLayer::Cursor, false, false },

@@ -62,6 +62,9 @@ void RTAreaBorderPlates::Apply(ARTHexMapActor& Board, const FRTPlateScene& Scene
 	Board.SetPreviewAttack(Scene.AttackOrigin, Scene.AttackAim, Scene.bAttack, /*bOriginPredicted=*/ false);
 	Board.SetPreviewSightBlock(Scene.bSightBlock, Scene.SightFrom, Scene.SightBlockedAt);
 	Board.SetHoveredCell(Scene.Hover, Scene.bHover);
+	// L'area sotto il cursore (#3512) la scrive l'arbitro delle aree dopo il ramo del piano, e quindi dopo il cursore, che il controller
+	// posa prima di aggiornare le aree: in due slot suoi, che non toccano quelli del bersaglio dichiarato.
+	Board.SetPreviewHoverHit(Scene.HoverHit, Scene.HoverHitAllies, Scene.bHoverHitPredicted);
 
 	if (Scene.bEnemyArc)
 	{
@@ -149,6 +152,8 @@ bool RTAreaBorderPlates::AllCellsExist(const ARTHexMapActor& Board, const FRTPla
 	CheckAll(Scene.SkillUnverdicted, TEXT("portata senza verdetto"));
 	CheckAll(Scene.Hit, TEXT("colpite"));
 	CheckAll(Scene.HitAllies, TEXT("alleate colpite"));
+	CheckAll(Scene.HoverHit, TEXT("colpite sotto il cursore"));
+	CheckAll(Scene.HoverHitAllies, TEXT("alleate sotto il cursore"));
 	CheckAll(Scene.Path, TEXT("percorso"));
 	CheckAll(Scene.Visible, TEXT("in vista"));
 	CheckAll(Scene.Explored, TEXT("ricordate"));

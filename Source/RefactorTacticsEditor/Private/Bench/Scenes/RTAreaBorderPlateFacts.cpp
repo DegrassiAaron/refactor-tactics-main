@@ -115,6 +115,79 @@ namespace
 				Facts.Walls.Num(), Facts.PanelInstances));
 		}
 	}
+
+	/**
+	 * Le celle che l'area del bersaglio dichiarato e quella sotto il cursore hanno in comune (#3512, `N3`). Per ognuna: chi la vince per la
+	 * regola della contesa del compositore (la priorita' della palette piu' alta; a pari priorita' lo slot che viene prima, cioe' la
+	 * dichiarata) e il colore che quella regola attende, contro le istanze che le famiglie mostrano li' negli strati delle due aree. La
+	 * regola si applica alle aree che la BOARD riporta, non a quelle della scena: che le due coincidano lo dicono gia' le righe delle aree.
+	 * Il colore dice chi ha vinto solo quando i due significati sono diversi: su una cella colpita per tutte e due il rosso e' lo stesso.
+	 *
+	 * La regola e' riscritta qui, non chiesta al gioco, per due ragioni: la funzione del compositore che la applica sta in un namespace
+	 * anonimo di `RTAreaBorderComposer.cpp`, e un fatto che chiamasse la funzione del gioco le darebbe ragione per costruzione. Se la
+	 * regola cambia di proposito, la tavola `N3` fallisce: e' il segnale, e questa copia va cambiata con lei.
+	 */
+	void FactsReadSharedCells(const ARTHexMapActor& Board, FRTPlateBoardFacts& Facts)
+	{
+		TArray<FRTCellId> Candidates = Facts.Hover.Hit;
+		for (const FRTCellId& Cell : Facts.Hover.Allies)
+		{
+			Candidates.AddUnique(Cell);
+		}
+		Candidates.Sort([](const FRTCellId& A, const FRTCellId& B) { return URTHexLibrary::StableLess(A, B); });
+
+		for (const FRTCellId& Cell : Candidates)
+		{
+			if (!Board.IsPreviewHitCell(Cell) && !Board.IsPreviewAllyHitCell(Cell))
+			{
+				continue;
+			}
+			FRTPlateSharedCellFact Shared;
+			Shared.Cell = Cell;
+			Shared.Declared = Board.IsPreviewAllyHitCell(Cell) ? ERTOverlayMeaning::FriendlyFire : ERTOverlayMeaning::Attack;
+			Shared.Hover = Facts.Hover.Allies.Contains(Cell) ? ERTOverlayMeaning::FriendlyFire : ERTOverlayMeaning::Attack;
+			const ERTAreaBorderSlot DeclaredSlot = Shared.Declared == ERTOverlayMeaning::FriendlyFire ? ERTAreaBorderSlot::AllyHit : ERTAreaBorderSlot::Hit;
+			const ERTAreaBorderSlot HoverSlot = Shared.Hover == ERTOverlayMeaning::FriendlyFire ? ERTAreaBorderSlot::HoverAllyHit : ERTAreaBorderSlot::HoverHit;
+			const int32 DeclaredPriority = URTOverlayPalette::PriorityFor(Shared.Declared);
+			const int32 HoverPriority = URTOverlayPalette::PriorityFor(Shared.Hover);
+			Shared.bDeclaredWins = DeclaredPriority != HoverPriority ? DeclaredPriority > HoverPriority
+				: static_cast<uint8>(DeclaredSlot) < static_cast<uint8>(HoverSlot);
+			Shared.Expected = URTOverlayPalette::ColorFor(Shared.bDeclaredWins ? Shared.Declared : Shared.Hover);
+
+			// Gli strati li dice la tabella degli slot: se le due aree ne avessero due diversi, la cella avrebbe due istanze, e la regola
+			// di una sola vincitrice non varrebbe piu'.
+			const ERTAreaBorderLayer DeclaredLayer = RTAreaBorderSlots::RequestFor(DeclaredSlot, FRTOverlayArea()).Layer;
+			const ERTAreaBorderLayer HoverLayer = RTAreaBorderSlots::RequestFor(HoverSlot, FRTOverlayArea()).Layer;
+			for (const TArray<FRTAreaBorderInstance>* Family : { &Facts.Behind, &Facts.Front })
+			{
+				for (const FRTAreaBorderInstance& Instance : *Family)
+				{
+					if (Instance.Cell == Cell && (Instance.Layer == DeclaredLayer || Instance.Layer == HoverLayer))
+					{
+						Shared.Shown.Add(Instance);
+					}
+				}
+			}
+			const bool bAsExpected = Shared.Shown.Num() == 1
+				&& Shared.Shown[0].Color.Equals(FLinearColor::FromSRGBColor(Shared.Expected), 1.e-4f);
+			if (!bAsExpected)
+			{
+				TArray<FString> Colors;
+				for (const FRTAreaBorderInstance& Instance : Shared.Shown)
+				{
+					const FColor Color = RTAreaBorderPlates::InstanceColor(Instance);
+					Colors.Add(FString::Printf(TEXT("#%02X%02X%02X"), Color.R, Color.G, Color.B));
+				}
+				Facts.Mismatches.Add(FString::Printf(TEXT("cella %s in comune fra l'area dichiarata e quella sotto il cursore: la regola della contesa "
+					"attende un'istanza #%02X%02X%02X (%s, dell'area %s), la board ne mostra %d (%s)"), *RTAreaBorderPlates::CellText(Cell),
+					Shared.Expected.R, Shared.Expected.G, Shared.Expected.B,
+					*UEnum::GetValueAsString(Shared.bDeclaredWins ? Shared.Declared : Shared.Hover),
+					Shared.bDeclaredWins ? TEXT("dichiarata") : TEXT("sotto il cursore"), Shared.Shown.Num(),
+					Colors.IsEmpty() ? TEXT("nessuna") : *FString::Join(Colors, TEXT(" "))));
+			}
+			Facts.Hover.Shared.Add(Shared);
+		}
+	}
 }
 
 FRTPlateBoardFacts RTAreaBorderPlates::ReadBoard(const ARTHexMapActor& Board, const FRTPlateScene& Scene)
@@ -210,6 +283,29 @@ FRTPlateBoardFacts RTAreaBorderPlates::ReadBoard(const ARTHexMapActor& Board, co
 	AddRow(TEXT("alleate nell'area colpita"), ERTOverlayMeaning::FriendlyFire, Scene.HitAllies,
 		Scene.HitAllies.FilterByPredicate([&Board](const FRTCellId& Cell) { return Board.IsPreviewAllyHitCell(Cell); }),
 		/*bCellsKnown=*/ true, Board.NumPreviewAllyHitCells());
+
+	// L'area sotto il cursore (#3512): un dato suo della board, con righe sue, dai getter della sua area e non da quelli del bersaglio
+	// dichiarato. Se il setter scrivesse nell'area dichiarata, queste righe resterebbero senza celle e quelle qui sopra ne avrebbero di
+	// troppo: la tavola fallirebbe in tutte e due.
+	const FRTOverlayArea& HoverHitArea = Board.GetPreviewHoverHitArea();
+	const FRTOverlayArea& HoverAllyArea = Board.GetPreviewHoverAllyArea();
+	Facts.Hover.Hit = HoverHitArea.Cells;
+	Facts.Hover.Allies = HoverAllyArea.Cells;
+	Facts.Hover.Certainty = HoverHitArea.Certainty;
+	Facts.Hover.DeclaredHit = Scene.Hit.FilterByPredicate([&Board](const FRTCellId& Cell) { return Board.IsPreviewHitCell(Cell); });
+	AddRow(TEXT("colpite sotto il cursore"), ERTOverlayMeaning::Attack, Scene.HoverHit, HoverHitArea.Cells);
+	AddRow(TEXT("alleate nell'area sotto il cursore"), ERTOverlayMeaning::FriendlyFire, Scene.HoverHitAllies, HoverAllyArea.Cells);
+	// La certezza la board la tiene ma la composizione oggi non la legge: nessun pixel la mostra, quindi si confronta qui.
+	const ERTOverlayCertainty AskedCertainty = Scene.bHoverHitPredicted ? ERTOverlayCertainty::Predicted : ERTOverlayCertainty::Confirmed;
+	for (const FRTOverlayArea* Area : { &HoverHitArea, &HoverAllyArea })
+	{
+		if (!Area->Cells.IsEmpty() && Area->Certainty != AskedCertainty)
+		{
+			Facts.Mismatches.Add(FString::Printf(TEXT("area sotto il cursore (%s): la tavola la da' %s, la board la tiene %s"),
+				*UEnum::GetValueAsString(Area->Meaning), *UEnum::GetValueAsString(AskedCertainty), *UEnum::GetValueAsString(Area->Certainty)));
+		}
+	}
+	FactsReadSharedCells(Board, Facts);
 
 	// Il percorso: la board dice solo quante celle ha. Se il conto torna le celle sono quelle date, altrimenti la riga non ne riporta.
 	AddRow(TEXT("percorso (celle)"), ERTOverlayMeaning::PathTrace, Scene.Path,

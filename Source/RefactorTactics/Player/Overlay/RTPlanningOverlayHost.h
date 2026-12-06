@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Map/RTCellId.h"                // ERTHexDirection
+#include "Player/Overlay/RTHoverTarget.h" // FRTHoverTargetView
 #include "Player/RTPointerInteraction.h" // ERTPointerContext, ERTPointerTargetKind
 
 class ARTUnit;
@@ -45,4 +46,11 @@ public:
 	virtual const ARTUnit* GetOverlayInspectedUnit() const = 0;
 	virtual bool IsOverlayInspectorPinned() const = 0;
 	virtual bool DoesOverlayDockFollowInspection() const = 0;
+
+	/**
+	 * Che cosa farebbe il click sotto il cursore con l'azione armata (`#3512`): `RTHoverTarget::Judge`, che fa il raggio del click solo
+	 * in `Targeting`. L'arbitro lo chiede a ogni raccolta, cioe' una volta per tick, e l'HUD legge la vista che l'arbitro ne ha applicato
+	 * alla board invece di rifarlo.
+	 */
+	virtual FRTHoverTargetView GetOverlayHoverTarget() const = 0;
 };
