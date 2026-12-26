@@ -7,7 +7,7 @@
 #include "Turn/Playback/RTPlaybackLibrary.h"          // FRTPhaseTime, FRTBlastSequenceElement, ERTPlaybackStopAt
 #include "Turn/Resolution/RTTurnRules.h"                // ERTMatchPhase
 #include "Map/RTCellId.h"
-#include "UI/Feed/RTActivationLine.h"             // FRTActivationLine: la riga del Registro per un'attivazione mostrata (#4033)
+#include "Turn/Playback/RTActivationLine.h"             // FRTActivationLine: la riga del Registro per un'attivazione mostrata (#4033)
 
 class ARTUnit;
 

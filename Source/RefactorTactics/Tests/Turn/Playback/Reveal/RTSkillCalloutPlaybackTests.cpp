@@ -35,7 +35,7 @@
 #include "Tests/Shared/RTWorldFixtures.h"
 #include "Map/RTHexCellData.h"            // #4059: la porta chiusa dell'interazione
 #include "Map/Cover/RTHexCoverLibrary.h"  // #4059: la premessa che la porta si e' aperta
-#include "UI/Feed/RTActivationLine.h"     // #4059: le righe del Registro delle reazioni
+#include "Turn/Playback/RTActivationLine.h"     // #4059: le righe del Registro delle reazioni
 #include "Map/RTHexLibrary.h"                // #4059: la cella da cui il bersaglio dell'Overwatch entra nella linea
 #include "Ability/RTEquipmentData.h"             // #4059: `Reaction.HazardEscape`, il modulo della fuga dal pericolo
 

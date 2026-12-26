@@ -15,7 +15,7 @@
 #include "Combat/RTHexCombatLibrary.h" // FRTBlastPreviewPlan: il piano dell'anteprima si traduce qui (#3620)
 // FRTPlayerEvent: la vista del feed ne porta l'importanza per valore, e la composizione consuma il tipo.
 #include "UI/Feed/RTPlayerEvent.h"
-#include "UI/Feed/RTActivationLine.h" // FRTActivationLine: la riga d'attivazione che il feed fonde fra gli esiti (#4033)
+#include "Turn/Playback/RTActivationLine.h" // FRTActivationLine: la riga d'attivazione che il feed fonde fra gli esiti (#4033)
 #include "Player/RTPointerInteraction.h" // ERTPointerContext/ERTPointerTargetKind: il prompt li LEGGE, non li sceglie
 #include "RTHudViewModel.generated.h"
 

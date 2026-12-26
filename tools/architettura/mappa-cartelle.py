@@ -63,7 +63,7 @@ PRODUZIONE = {
                          "RTReactionConditionConsole",
         "Turn/Log": "RTTurnLog RTTurnLogLibrary RTCombatLog RTMatchStateHash RTSeenUseLedger",
         "Turn/Pacing": "RTPacing RTPacingConsole RTPacingLibrary RTPacingRecorder",
-        "Turn/Playback": "RTPlaybackLibrary RTPresentationBinding RTPlanPreview RTPlaybackTracer",
+        "Turn/Playback": "RTPlaybackLibrary RTPresentationBinding RTPlanPreview RTPlaybackTracer RTActivationLine",
         "Turn/Format": "RTMatchFormatData RTMatchFormatLibrary RTMatchSetupLibrary",
         "Replay": "RTReplayRecording",
         # Map/: il modello dei dati resta alla radice
@@ -79,7 +79,7 @@ PRODUZIONE = {
         # UI/
         "UI/HUD": "RTHUD RTHudLayout RTHudViewModel RTHudZoneWidget RTScreenHudWidgets RTScreenHudConsole "
                   "RTGameViewportClient RTUIPalette",
-        "UI/Feed": "RTActivationLine RTDamageTokenView RTPlayerEvent RTPlayerEventProjector RTSkillCalloutView "
+        "UI/Feed": "RTDamageTokenView RTPlayerEvent RTPlayerEventProjector RTSkillCalloutView "
                    "RTUnitOverlayWidget RTLayerIndicator",
         "UI/Inspect": "RTInspect RTInspectCardWidget RTGlance RTGlossary RTIconCatalogData RTIconLibrary",
         "UI/HeroProfile": "RTHeroProfileConsole RTHeroProfileLibrary RTHeroProfileView RTHeroProfileWidget "
