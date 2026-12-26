@@ -31,7 +31,7 @@ scelto le decisioni che il piano lasciava aperte (Appendice A).
 | 2. La classe cresce | Regola «sprout»: la gameplay nuova va in funzioni libere fuori dalla classe (`D-641` (4)); la sede la decide `AGENTS.md` §8, il riuso. Il gate resta un avviso. | La regola in `AGENTS.md` §15 e nel template delle PR; la classe scende con le estrazioni, misurate con `--base`. |
 | 3. Sospensioni | Prima #4197 e #4195. Poi una modalità di esecuzione esplicita al posto di `RecordedDecisions.Num()`: il decisore `ReactionDecider` esiste già. Nel Move la richiesta di decisione diventa un valore restituito. | Lo stesso scenario Overwatch in partita e in ri-simulazione dà lo stesso TurnLog; una chiave mancante nella traccia ferma la risoluzione. |
 | 4. Commenti | Un commento dice l'invariante, il perché e il rimando alla decisione; la storia va in commit, PR e Decision Log (`D-641` (3)). Poi una pulizia di massa, col meccanismo di #4216 (lettura (5d)). | Nessuna nuova riga di storia nel diff, contata in Python. |
-| 5. Rete | Nessuna rete prima di E40. Un test di messaggi autosufficienti estende il percorso di riflessione di `Tests/Core/RTServerOnlyGuardTests.cpp`, partendo da `FRTLockedPlan`. `Health` e `Shield` privati arrivano con E40. | Il test è verde e il suo controllo positivo è rosso. |
+| 5. Rete | Nessuna rete prima di E40. Un test di messaggi autosufficienti estende il percorso di riflessione di `Tests/Core/RTServerOnlyGuardTests.cpp`, sui tipi che il server consegna a un client (passo D, con la premessa corretta). `Health` e `Shield` privati arrivano con E40. | Il test è verde e il suo controllo positivo è rosso. |
 | 6. Sintomi minori | `RTActivationLine.h` passa in `Turn/Playback/`: gli header di Turn smettono di includere UI (resta l'include di `UI/HUD/RTHudViewModel.h` in `Turn/Playback/RTPlaybackDirector.cpp`). I membri `*ForTest` muoiono con le estrazioni. | `grep -rn '#include "UI/' Source/RefactorTactics/Turn --include=*.h` non trova righe. |
 
 Da non fare: un'estrazione in blocco; un `URTTurnResolver` come `UObject` (`docs/product/piano-canonico-mvp.md`
@@ -118,14 +118,24 @@ Ogni passo parte quando il precedente è in `main`.
 - **C. Turn senza include di UI** ([#4213](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4213), rilievo 6). `FRTActivationLine` è una struct C++ semplice: l'header passa da
   `UI/Feed/` a `Turn/Playback/`. L'inoltro `GetActivationLines` resta. Accettazione: il `grep` della tabella non
   trova righe; `python tools/architettura/mappa-cartelle.py --verifica` non peggiora; la build compila.
-- **D. Messaggi autosufficienti** ([#4214](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4214), rilievo 5). Nei tipi che passerebbero sul filo nessuna proprietà è un puntatore
-  a oggetto. L'elenco parte da `FRTLockedPlan`; `FRTUnitPlan` è escluso per nome, perché le sue `Entries`
-  sono `FRTPlanEntry`, che porta `TObjectPtr<ARTUnit> AttackTarget`. Accettazione: verde; una struct di prova con un puntatore fa rosso; un
-  elenco vuoto fa rosso.
+  ✅ **Fatto** con [#4222](https://github.com/DegrassiAaron/refactor-tactics-main/pull/4222) (merge `25e4f967d`). Resta l'include di `UI/HUD/RTHudViewModel.h` in
+  `Turn/Playback/RTPlaybackDirector.cpp`, che il criterio sugli header non vede.
+- **D. Messaggi autosufficienti** ([#4214](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4214), rilievo 5). Nei tipi che il server consegna a un client nessuna
+  proprietà è un puntatore a oggetto: l'elenco porta `FRTReactionWindowView` e `FRTReactionWindowOptionView`.
+  `FRTUnitPlan` è il controllo positivo, perché le sue `Entries` sono `FRTPlanEntry`, che porta
+  `TObjectPtr<ARTUnit> AttackTarget`. Accettazione: verde; il controllo positivo fa rosso se il cammino non lo
+  trova; un elenco vuoto fa rosso. ✅ **Fatto** con [#4223](https://github.com/DegrassiAaron/refactor-tactics-main/pull/4223) (merge `7f816c55b`).
+  - ⚠️ **Premessa corretta dalla misura.** Questo passo diceva *«L'elenco parte da `FRTLockedPlan`; `FRTUnitPlan`
+    è escluso per nome»*. Le due cose si contraddicono: `FRTLockedPlan` contiene un `FRTUnitPlan` nel campo
+    `Plan`, e il test lo trova in `RTLockedPlan.Plan.Entries[].AttackTarget`. `FRTLockedPlan` è `RTServerOnly` e
+    non lascia il server, quindi non sta nell'elenco. Il messaggio con cui un client proporrà il proprio piano lo
+    definisce E40: il fatto è annotato in [#773](https://github.com/DegrassiAaron/refactor-tactics-main/issues/773).
 - **E. Il checksum vede marchio e durate residue** ([#4212](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4212), `D-641` (2)). `BuildUnitDigests` aggiunge `MarkedByTeam` e i
   turni che restano a ogni stato; l'hash mescola ogni durata insieme al nome del suo stato. Rigenera il golden nello stesso commit;
   conviene farlo prima del passo 3. Accettazione: due stati che differiscono solo per il marchio, o solo per la
   durata residua di uno stato, danno checksum diversi; `Replay.Verifier.ResimulationIsDeterministic` verde.
+  ✅ **Fatto** con [#4221](https://github.com/DegrassiAaron/refactor-tactics-main/pull/4221) (merge `96f432ac1`). Il golden non si è rigenerato: confronta i TurnLog e
+  non lo `StateHash`. ⏳ Resta aperta in #4212 la rimisura del determinismo sul merge commit da una sessione diversa.
 
 **Rimandato a E40**: `Health` e `Shield` privati dietro accessor. Sono `BlueprintReadOnly`: servono
 `AllowPrivateAccess`, come per `TemporaryShield`, e la compilazione di tutti i Blueprint nel clone principale.
