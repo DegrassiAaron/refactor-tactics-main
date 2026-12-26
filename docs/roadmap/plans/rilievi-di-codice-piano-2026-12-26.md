@@ -30,7 +30,7 @@ scelto le decisioni che il piano lasciava aperte (Appendice A).
 | 1. Stato sugli Actor | `FRTUnitState`, un valore senza puntatori che `ARTUnit` cattura e riapplica. Il digest dell'hash ne diventa una proiezione, con una sola costruzione (`D-084`). Mappa e geometria passano come parametro. | Nasce con la fetta 4 di [#4191](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4191), insieme al suo primo consumatore. `FindInWorld` e `GetHexContext` del TurnManager smettono di leggere il mondo. |
 | 2. La classe cresce | Regola «sprout»: la gameplay nuova va in funzioni libere fuori dalla classe (`D-641` (4)); la sede la decide `AGENTS.md` §8, il riuso. Il gate resta un avviso. | La regola in `AGENTS.md` §15 e nel template delle PR; la classe scende con le estrazioni, misurate con `--base`. |
 | 3. Sospensioni | Prima #4197 e #4195. Poi una modalità di esecuzione esplicita al posto di `RecordedDecisions.Num()`: il decisore `ReactionDecider` esiste già. Nel Move la richiesta di decisione diventa un valore restituito. | Lo stesso scenario Overwatch in partita e in ri-simulazione dà lo stesso TurnLog; una chiave mancante nella traccia ferma la risoluzione. |
-| 4. Commenti | Un commento dice l'invariante, il perché non ovvio e il rimando alla decisione; la cronaca va in commit, PR e Decision Log (`D-641` (3)). Poi una pulizia di massa per cartella. | Nessuna nuova riga di storia nel diff, contata in Python. |
+| 4. Commenti | Un commento dice l'invariante, il perché e il rimando alla decisione; la storia va in commit, PR e Decision Log (`D-641` (3)). Poi una pulizia di massa, col meccanismo di #4216 (lettura (5d)). | Nessuna nuova riga di storia nel diff, contata in Python. |
 | 5. Rete | Nessuna rete prima di E40. Un test di messaggi autosufficienti estende il percorso di riflessione di `Tests/Core/RTServerOnlyGuardTests.cpp`, partendo da `FRTLockedPlan`. `Health` e `Shield` privati arrivano con E40. | Il test è verde e il suo controllo positivo è rosso. |
 | 6. Sintomi minori | `RTActivationLine.h` passa in `Turn/Playback/`: gli header di Turn smettono di includere UI (resta l'include di `UI/HUD/RTHudViewModel.h` in `Turn/Playback/RTPlaybackDirector.cpp`). I membri `*ForTest` muoiono con le estrazioni. | `grep -rn '#include "UI/' Source/RefactorTactics/Turn --include=*.h` non trova righe. |
 
@@ -114,7 +114,7 @@ Ogni passo parte quando il precedente è in `main`.
 - **B. Commenti** (rilievo 4, `D-641` (3)), tre pezzi: la regola (`AGENTS.md` §15, in questa PR); un controllo
   ([#4215](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4215)) Python sulle righe aggiunte del diff, che cerca `⏱️` e `[Ff]ino al (#\d+|\d{4}-\d{2}-\d{2})` (una riga di storia
   aggiunta fa uscire 1, «vale fino al lock-in successivo» in `Unit/RTUnit.h` fa uscire 0); la pulizia di massa ([#4216](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4216)),
-  una PR per cartella, col meccanismo di `D-641` (3c).
+  col meccanismo proposto in `D-641` (5d), da confermare in #4216.
 - **C. Turn senza include di UI** ([#4213](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4213), rilievo 6). `FRTActivationLine` è una struct C++ semplice: l'header passa da
   `UI/Feed/` a `Turn/Playback/`. L'inoltro `GetActivationLines` resta. Accettazione: il `grep` della tabella non
   trova righe; `python tools/architettura/mappa-cartelle.py --verifica` non peggiora; la build compila.

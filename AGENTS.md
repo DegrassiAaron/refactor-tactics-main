@@ -1136,18 +1136,20 @@ La regola scelta: *«la gameplay nuova va in funzioni libere fuori dalla classe�
 - Una passata **esistente** del Blast esce dalla classe *«solo quando una issue tocca già quella passata, una alla
   volta, con golden e TurnLog identici»*. La continuazione del Move non è decisa.
 - Lettura dell'assistente: la funzione va dove §8 la manda, cioè in una libreria del dominio che esiste già (per
-  esempio `URTCombatLibrary`), e in una cartella nuova solo se non c'è; `ARTTurnManager` guadagna al massimo la
-  chiamata.
+  esempio `URTCombatLibrary`, le cui funzioni statiche contano come libere), e in una cartella nuova solo se non
+  c'è; `ARTTurnManager` guadagna al massimo la chiamata.
 
 ### Un commento dice l'invariante, non la cronaca
 
 La regola scelta: *«Un commento dice l'invariante, il perché e il rimando alla decisione; la storia va in commit,
-PR e Decision Log. Un controllo blocca le nuove righe di storia»*, più una pulizia di massa del codice di oggi.
+PR e Decision Log. Un controllo blocca le nuove righe di storia; […]»*, più una pulizia di massa del codice di oggi.
+La parte omessa, «il vecchio si pulisce solo quando si tocca quella funzione», è quella che la pulizia sostituisce.
 
 - Il controllo è [#4215](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4215), da scrivere; fino ad
   allora la regola si applica a mano.
 - La pulizia è [#4216](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4216); il suo meccanismo si
-  conferma in quella issue.
+  conferma in quella issue. Fino ad allora, se una PR pulisca la storia nelle funzioni che tocca è aperto
+  ([`D-641`](docs/decisions/RT_PDR_00_Decision_Log.md) (7b)).
 - Lettura dell'assistente, da confermare in #4215: una riga con `⏱️`, o con «fino al» seguito da una issue o da una
   data (*«fino al #4189»*, *«fino al 2026-11-11»*), è storia; una durata di gioco come *«vale fino al lock-in
   successivo»* non lo è.
