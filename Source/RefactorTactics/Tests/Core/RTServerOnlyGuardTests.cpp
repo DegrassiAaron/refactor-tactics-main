@@ -7,7 +7,6 @@
 #include "RTGameMode.h"                        // HeroUnitClasses: le SOTTOCLASSI che la partita istanzia
 #include "Unit/RTUnit.h"                       // ARTUnit: dove il piano VIVO abita davvero — [D-429]
 #include "Turn/Actions/RTPlanValidationLibrary.h" // E38 CP 38.12: FRTPlannedAction, server-only
-#include "Turn/RTLockedPlan.h"                // FRTLockedPlan: il piano congelato, il primo tipo che andra' sul filo (#4214)
 #include "Turn/RTUnitPlan.h"                  // FRTUnitPlan: il controllo positivo, porta un puntatore nelle Entries
 #include "Turn/Reaction/RTReactionWindowView.h" // FRTReactionWindowView: la finestra di reazione mostrata
 #include "UObject/PropertyOptional.h"
@@ -484,6 +483,11 @@ bool FRTPlanningFieldsOnTheUnitAreNotReplicatedTest::RunTest(const FString&)
 // La rete arriva con E40 (`#773`). Un puntatore a `UObject` non ha senso fuori dal processo che lo ha preso: sul filo
 // un riferimento a un'unita' e' il suo `StableUnitId`, come fa gia' `FRTLockedPlan::AttackTargetStableId`.
 //
+// L'elenco porta i tipi che il server consegna a un client: le viste della finestra di reazione. I tipi `RTServerOnly`
+// non lasciano il server e non ci sono. Fra questi `FRTLockedPlan` porta oggi un puntatore attraverso il suo `Plan`
+// (`RTLockedPlan.Plan.Entries[].AttackTarget`, misurato con questo cammino): il messaggio con cui un client
+// proporra' il proprio piano lo definisce E40.
+//
 // ⚠️ Cosa NON copre: un membro senza `UPROPERTY`, che la riflessione non vede, e i tipi che non sono nell'elenco. Il
 // cammino non scende dentro un puntatore: lo trova e si ferma.
 
@@ -557,7 +561,7 @@ namespace
 }
 
 /**
- * Given i tipi che passeranno sul filo: il piano congelato e la finestra di reazione mostrata
+ * Given i tipi che il server consegna a un client: la finestra di reazione mostrata e le sue opzioni
  * When si percorre la riflessione di ciascuno, dentro le struct annidate e i contenitori
  * Then nessuna proprieta' e' un puntatore a oggetto, e il cammino lo dimostra trovando quello di `FRTUnitPlan`
  */
@@ -566,10 +570,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTWireTypesCarryNoObjectPointersTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FRTWireTypesCarryNoObjectPointersTest::RunTest(const FString&)
 {
-	// ⛔ `FRTUnitPlan` NON e' nell'elenco, ed e' voluto: e' il piano vivo, che resta sul server, e le sue `Entries` sono
-	// `FRTPlanEntry`, che porta `TObjectPtr<ARTUnit> AttackTarget`. Sul filo va `FRTLockedPlan`.
 	const TArray<const UScriptStruct*> WireTypes = {
-		FRTLockedPlan::StaticStruct(),
 		FRTReactionWindowView::StaticStruct(),
 		FRTReactionWindowOptionView::StaticStruct(),
 	};
@@ -591,9 +592,10 @@ bool FRTWireTypesCarryNoObjectPointersTest::RunTest(const FString&)
 			*FString::Join(Pointers, TEXT(", "))), Pointers.Num(), 0);
 	}
 
-	// 🔑 Il controllo positivo: un tipo vero, col puntatore annidato in un contenitore. Se il cammino non lo trova, il
-	// verde qui sopra non dice niente. Se un giorno `FRTPlanEntry` perde il puntatore, questo cade: va scelto un altro
-	// tipo che ne porti uno, non tolto il controllo.
+	// 🔑 Il controllo positivo: un tipo vero, col puntatore annidato in un contenitore. `FRTUnitPlan` e' il piano vivo,
+	// che resta sul server, e le sue `Entries` sono `FRTPlanEntry`, che porta `TObjectPtr<ARTUnit> AttackTarget`. Se il
+	// cammino non lo trova, il verde qui sopra non dice niente. Se un giorno `FRTPlanEntry` perde il puntatore, questo
+	// cade: va scelto un altro tipo che ne porti uno, non tolto il controllo.
 	const TArray<FString> InThePlan = ObjectPointersOf(FRTUnitPlan::StaticStruct());
 	TestTrue(*FString::Printf(TEXT("il cammino trova il puntatore annidato nelle Entries di FRTUnitPlan (trovati: %s)"),
 		*FString::Join(InThePlan, TEXT(", "))),
