@@ -94,6 +94,26 @@ namespace RTScenarioStateDiff
 		{
 			Out.Emplace(TEXT("Statuses"), BeforeTags, AfterTags);
 		}
+		// `D-641` (2): il diff nomina i campi che il checksum mescola, anche marchio e durate.
+		if (Before.MarkedByTeam != After.MarkedByTeam)
+		{
+			Out.Emplace(TEXT("MarkedByTeam"), FString::FromInt(Before.MarkedByTeam), FString::FromInt(After.MarkedByTeam));
+		}
+		// Gli stessi stati con durate diverse; se cambiano gli stati, la voce `Statuses` qui sopra lo dice gia'.
+		if (BeforeTags == AfterTags && Before.StatusTurns != After.StatusTurns)
+		{
+			auto Durate = [](const FRTUnitStateDigest& D)
+			{
+				TArray<FString> Pezzi;
+				for (int32 I = 0; I < D.Statuses.Num(); ++I)
+				{
+					Pezzi.Add(FString::Printf(TEXT("%s:%d"), *D.Statuses[I].ToString(),
+						D.StatusTurns.IsValidIndex(I) ? D.StatusTurns[I] : 0));
+				}
+				return FString::Join(Pezzi, TEXT(" "));
+			};
+			Out.Emplace(TEXT("StatusTurns"), Durate(Before), Durate(After));
+		}
 	}
 
 	/** Ogni `UnitId` e' assegnato (> 0, [D-063]) e compare una volta sola. */

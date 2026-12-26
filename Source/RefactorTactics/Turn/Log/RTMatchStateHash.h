@@ -79,6 +79,17 @@ struct FRTUnitStateDigest
 	UPROPERTY() TArray<FName> Statuses;
 
 	/**
+	 * I turni che restano a ciascuno stato, nello stesso ordine di `Statuses` — `D-641` (2), `#4212`. Il valore e'
+	 * quello di `ARTUnit::GetStatusRemainingTurns`: i turni residui, oppure `ARTUnit::PersistentWhileOnCell` per uno
+	 * stato legato alla cella.
+	 *
+	 * Due unita' con gli stessi stati e durate diverse sono stati diversi: lo stesso stato a uno o a due turni dalla
+	 * fine pesa su turni futuri diversi. `HashMatchState` mescola ogni durata insieme al nome del suo stato, quindi
+	 * l'ordine in cui il chiamante li passa non conta; una voce mancante vale 0.
+	 */
+	UPROPERTY() TArray<int32> StatusTurns;
+
+	/**
 	 * I COOLDOWN delle abilita', per slot — `D-333`, `#2366`.
 	 *
 	 * 🔴 **Senza, due stati che differiscono solo per cosa un'unita' PUO' FARE davano lo stesso digest.**
@@ -109,6 +120,13 @@ struct FRTUnitStateDigest
 	 * ricarica di [D-333]; il modificatore scelto nel piano (l'overclock) e' un intento e qui non entra.
 	 */
 	UPROPERTY() int32 ActionPointBudget = 0;
+
+	/**
+	 * La squadra che ha marcato l'unita', `INDEX_NONE` se non e' marcata — `D-641` (2), `#4212`. Il marchio vale per
+	 * gli attacchi della squadra che l'ha posto (`ARTUnit::ApplyMarkedBy`), quindi lo stesso `Status.Marked` posto da
+	 * due squadre diverse sono due stati diversi.
+	 */
+	UPROPERTY() int32 MarkedByTeam = INDEX_NONE;
 };
 
 /**
