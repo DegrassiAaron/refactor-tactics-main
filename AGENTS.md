@@ -1120,3 +1120,39 @@ preferenza invece che una regola.
 ℹ️ Il precedente meccanico esiste già per un caso: `scenario-notes.ts` confronta i numeri citati nella
 **prosa** di uno scenario con ciò che il file dichiara. Per la prosa di documenti e issue quel gate non
 c'è — ed è la ragione per cui questa sezione è una regola invece di un controllo.
+
+## 15. Codice che scrivi
+
+Due regole di [`D-641`](docs/decisions/RT_PDR_00_Decision_Log.md), scelte dall'autore il 2026-12-26. Il
+perché e le domande alla lettera sono nel
+[referto](docs/roadmap/plans/rilievi-di-codice-piano-2026-12-26.md).
+
+### La gameplay nuova nasce fuori da `ARTTurnManager`
+
+Una regola di gioco nuova va in una **funzione libera su dati**, in una cartella sotto `Turn/Resolution/<Fase>/`.
+`ARTTurnManager` guadagna al massimo la chiamata.
+
+- `python tools/architettura/misure-strutturali.py --check` resta un **avviso** (§9): se esce 1, la PR incolla il
+  delta e dice perché. Non c'è un tetto fisso.
+- Una passata **esistente** del Blast esce dalla classe solo dentro una issue che la deve già cambiare, una alla
+  volta, con corpus golden e TurnLog identici. Non si fanno estrazioni in blocco.
+
+### Un commento dice l'invariante, non la cronaca
+
+Un commento nel codice dice:
+
+- l'invariante che il codice tiene;
+- il perché, quando non è ovvio;
+- il rimando alla decisione (`D-nnn`) o alla issue che lo motiva.
+
+La storia va nel messaggio di commit, nella PR e nel Decision Log: com'era prima, quando è cambiato, chi l'ha
+scoperto. Una riga che comincia con `⏱️`, o che dice «fino al #nnnn» o «fino al 2026-…», è storia. «Vale fino
+al lock-in successivo» è una durata di gioco, e resta.
+
+- Le righe di storia **nuove** le blocca un controllo sul diff
+  ([#4215](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4215), da scrivere). Fino ad allora la
+  regola si applica a mano.
+- Il codice di oggi si pulisce in massa, una PR per cartella
+  ([#4216](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4216)). Il meccanismo si conferma in quella
+  issue: tolti i commenti il codice resta identico, e una riga di storia sparisce solo se il fatto che porta sta
+  già nel Decision Log, in un commit o in una issue.
