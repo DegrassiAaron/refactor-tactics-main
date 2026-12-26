@@ -94,6 +94,44 @@ namespace RTScenarioStateDiff
 		{
 			Out.Emplace(TEXT("Statuses"), BeforeTags, AfterTags);
 		}
+		// `D-641` (2): il diff nomina i campi che il checksum mescola, anche marchio e durate.
+		if (Before.MarkedByTeam != After.MarkedByTeam)
+		{
+			Out.Emplace(TEXT("MarkedByTeam"), FString::FromInt(Before.MarkedByTeam), FString::FromInt(After.MarkedByTeam));
+		}
+		// Le durate degli stati presenti PRIMA E DOPO: uno stato che compare o scompare lo nomina gia' la voce
+		// `Statuses`, mentre quello che resta puo' cambiare durata anche quando un altro scade. Le coppie sono
+		// ordinate per nome, come nell'hash: l'ordine in cui i digest arrivano non produce righe.
+		{
+			auto Durate = [](const FRTUnitStateDigest& D, const FRTUnitStateDigest& Other)
+			{
+				TArray<TPair<FName, int32>> Coppie;
+				for (int32 I = 0; I < D.Statuses.Num(); ++I)
+				{
+					if (Other.Statuses.Contains(D.Statuses[I]))
+					{
+						Coppie.Emplace(D.Statuses[I], D.StatusTurns.IsValidIndex(I) ? D.StatusTurns[I] : 0);
+					}
+				}
+				Coppie.Sort([](const TPair<FName, int32>& A, const TPair<FName, int32>& B)
+				{
+					const int32 ByName = A.Key.Compare(B.Key);
+					return ByName != 0 ? ByName < 0 : A.Value < B.Value;
+				});
+				TArray<FString> Pezzi;
+				for (const TPair<FName, int32>& C : Coppie)
+				{
+					Pezzi.Add(FString::Printf(TEXT("%s:%d"), *C.Key.ToString(), C.Value));
+				}
+				return FString::Join(Pezzi, TEXT(" "));
+			};
+			const FString BeforeTurns = Durate(Before, After);
+			const FString AfterTurns = Durate(After, Before);
+			if (BeforeTurns != AfterTurns)
+			{
+				Out.Emplace(TEXT("StatusTurns"), BeforeTurns, AfterTurns);
+			}
+		}
 	}
 
 	/** Ogni `UnitId` e' assegnato (> 0, [D-063]) e compare una volta sola. */
