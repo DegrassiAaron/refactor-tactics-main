@@ -562,7 +562,7 @@ bool FRTScenarioStateDiffReadsStateNotEventsTest::RunTest(const FString&)
  *
  * Gli stessi stati con un turno in meno, o un marchio passato a un'altra squadra, cambiano lo `StateHash`: un
  * diff che non li nominasse mostrerebbe un hash diverso e nessuna riga che spieghi perche'. Le durate si
- * nominano solo a stati uguali, perche' se cambiano gli stati la riga `Statuses` lo dice gia'.
+ * nominano per gli stati presenti prima e dopo: chi compare o scompare lo dice gia' la riga `Statuses`.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTScenarioStateDiffNamesMarkAndTurnsTest,
 	"RefactorTactics.Scenario.StateDiffNamesMarkAndStatusTurns",
@@ -607,17 +607,42 @@ bool FRTScenarioStateDiffNamesMarkAndTurnsTest::RunTest(const FString&)
 	}
 	TestFalse(TEXT("gli stati sono gli stessi: nessuna riga Statuses"), ByField.Contains(FName(TEXT("Statuses"))));
 
-	// A stati diversi le durate non si ripetono: la riga `Statuses` basta.
-	FRTUnitStateDigest Changed = Before;
-	Changed.Statuses = { FName(TEXT("Status.Slow")) };
-	Changed.StatusTurns = { 3 };
-	const TArray<FRTUnitStateDiff> Other = RTScenarioStateDiff::Build({ Before }, { Changed });
-	if (TestEqual(TEXT("un'unita', a stati cambiati"), Other.Num(), 1))
+	auto RowsOf = [](const FRTUnitStateDigest& A, const FRTUnitStateDigest& B)
 	{
-		TSet<FName> Fields;
-		for (const FRTUnitFieldChange& C : Other[0].Changes) { Fields.Add(C.Field); }
-		TestTrue(TEXT("la riga Statuses c'e'"), Fields.Contains(FName(TEXT("Statuses"))));
-		TestFalse(TEXT("e quella delle durate no"), Fields.Contains(FName(TEXT("StatusTurns"))));
+		TMap<FName, FRTUnitFieldChange> Rows;
+		const TArray<FRTUnitStateDiff> D = RTScenarioStateDiff::Build({ A }, { B });
+		for (const FRTUnitStateDiff& U : D)
+		{
+			for (const FRTUnitFieldChange& C : U.Changes) { Rows.Add(C.Field, C); }
+		}
+		return Rows;
+	};
+
+	// Uno stato scade e l'altro resta, con un turno in meno: la riga `Statuses` dice chi e' scaduto, quella delle
+	// durate dice il turno in meno di chi resta. E' il caso di quasi ogni Cleanup.
+	{
+		FRTUnitStateDigest Expired = Before;
+		Expired.Statuses = { FName(TEXT("Status.Slow")) };
+		Expired.StatusTurns = { 2 };
+		const TMap<FName, FRTUnitFieldChange> Rows = RowsOf(Before, Expired);
+		TestTrue(TEXT("lo stato scaduto lo dice la riga Statuses"), Rows.Contains(FName(TEXT("Statuses"))));
+		if (const FRTUnitFieldChange* Turns = Rows.Find(FName(TEXT("StatusTurns"))))
+		{
+			TestEqual(TEXT("la durata di chi resta, prima"), Turns->Before, FString(TEXT("Status.Slow:3")));
+			TestEqual(TEXT("e dopo"), Turns->After, FString(TEXT("Status.Slow:2")));
+		}
+		else
+		{
+			AddError(TEXT("il turno in meno dello stato che resta non compare nel diff"));
+		}
+	}
+
+	// Stati e durate uguali passati in un altro ordine: lo stesso stato, nessuna riga, come nell'hash.
+	{
+		FRTUnitStateDigest Reordered = Before;
+		Reordered.Statuses = { FName(TEXT("Status.Slow")), FName(TEXT("Status.Marked")) };
+		Reordered.StatusTurns = { 3, 2 };
+		TestEqual(TEXT("lo stesso stato in un altro ordine non produce righe"), RowsOf(Before, Reordered).Num(), 0);
 	}
 
 	return true;

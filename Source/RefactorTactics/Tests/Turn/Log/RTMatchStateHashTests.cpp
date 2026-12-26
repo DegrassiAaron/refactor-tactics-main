@@ -997,6 +997,27 @@ bool FRTChecksumSeesStatusTurnsAndMarkTest::RunTest(const FString&)
 		TestEqual(TEXT("e quella di dopo"), DaUno[0].MarkedByTeam, 1);
 	}
 
+	// --- l'appaiamento nome-durata --------------------------------------------------------------------------
+	// Tre stati con tre durate diverse, uno legato alla cella: un digest che riempisse le durate in un ordine
+	// diverso da quello dei nomi li scambierebbe, e qui si vede.
+	ARTUnit* Paired = World->SpawnActor<ARTUnit>();
+	if (TestNotNull(TEXT("seconda unita'"), Paired))
+	{
+		Paired->StableUnitId = 13;
+		Paired->ApplyStatus(TAG_Status_Slow, 3);
+		Paired->ApplyMarkedBy(/*MarkerTeamId*/ 0, /*Turns*/ 2);
+		Paired->ApplyStatus(TAG_Status_Wet, ARTUnit::PersistentWhileOnCell);
+
+		const TArray<FRTUnitStateDigest> P = URTMatchStateHashLibrary::BuildUnitDigests({ Paired });
+		if (TestEqual(TEXT("un digest"), P.Num(), 1))
+		{
+			TestEqual(TEXT("gli stati, ordinati per nome"), P[0].Statuses,
+				TArray<FName>{ FName(TEXT("Status.Marked")), FName(TEXT("Status.Slow")), FName(TEXT("Status.Wet")) });
+			TestEqual(TEXT("ciascuno con la sua durata, e -1 per quello legato alla cella"), P[0].StatusTurns,
+				TArray<int32>{ 2, 3, ARTUnit::PersistentWhileOnCell });
+		}
+	}
+
 	World->DestroyWorld(false);
 	GEngine->DestroyWorldContext(World);
 	return true;

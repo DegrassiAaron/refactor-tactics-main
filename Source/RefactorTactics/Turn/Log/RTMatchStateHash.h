@@ -86,6 +86,9 @@ struct FRTUnitStateDigest
 	 * Due unita' con gli stessi stati e durate diverse sono stati diversi: lo stesso stato a uno o a due turni dalla
 	 * fine pesa su turni futuri diversi. `HashMatchState` mescola ogni durata insieme al nome del suo stato, quindi
 	 * l'ordine in cui il chiamante li passa non conta; una voce mancante vale 0.
+	 *
+	 * ⚠️ Un tag attivo a tempo E legato alla cella porta la sola durata a tempo, come risponde
+	 * `GetStatusRemainingTurns`: il digest non distingue quel caso dallo stesso stato soltanto a tempo.
 	 */
 	UPROPERTY() TArray<int32> StatusTurns;
 
@@ -157,7 +160,7 @@ public:
 	 * mescola **solo interi** (invariante #4).
 	 *
 	 * Ordine totale e stabile: le unità per `Id`, le celle nell'ordine canonico dell'asset (`SortCells`), gli
-	 * stati ordinati per nome. Permutare gli ingressi non cambia il risultato — è la proprietà che rende il
+	 * stati ordinati per nome, ciascuno con la sua durata (a parità di nome decide la durata). Permutare gli ingressi non cambia il risultato — è la proprietà che rende il
 	 * checksum una prova di determinismo invece di una sua vittima.
 	 *
 	 * @param Map        mappa a fine partita: superfici, coperture, bordi, archi e revisione.
