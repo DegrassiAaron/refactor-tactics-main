@@ -6,6 +6,7 @@
 #include "Map/RTHexMapAsset.h"
 #include "Turn/Log/RTMatchStateHash.h"
 #include "Unit/RTUnit.h"
+#include "Core/RTGameplayTags.h"
 #include "ScenarioHarness/RTScenarioRunner.h"
 #include "ScenarioHarness/Authoring/RTTestScenario.h"
 #include "ScenarioHarness/Report/RTTestResult.h"
@@ -674,6 +675,10 @@ namespace
 		// `D-333`: due slot con ricariche DIVERSE fra loro e diverse da zero. Un array uniforme non
 		// distinguerebbe un `Mix` che guarda solo il primo elemento, ne' uno che ne somma i valori.
 		U.AbilityCooldowns = { 2, 1 };
+		// `D-641` (2): due stati con durate DIVERSE fra loro, e un marchio posto da una squadra.
+		U.Statuses = { FName(TEXT("Status.Slow")), FName(TEXT("Status.Burning")) };
+		U.StatusTurns = { 2, 1 };
+		U.MarkedByTeam = 1;
 		return { U };
 	}
 }
@@ -716,6 +721,9 @@ bool FRTChecksumSeesEveryUnitFieldTest::RunTest(const FString&)
 		{ TEXT("Facing"),     [](FRTUnitStateDigest& U) { U.Facing = ERTHexDirection::W; } },
 		// E38 CP 38.11 ([D-615] (2)): il budget di base del turno. Baseline 0 nelle fixture: qualunque altro valore lo muta.
 		{ TEXT("ActionPointBudget"), [](FRTUnitStateDigest& U) { U.ActionPointBudget = 5; } },
+		// `D-641` (2), `#4212`: la durata di UNO stato, e chi ha marcato l'unita'.
+		{ TEXT("StatusTurns"), [](FRTUnitStateDigest& U) { U.StatusTurns[1] = 3; } },          // baseline {2,1}
+		{ TEXT("MarkedByTeam"), [](FRTUnitStateDigest& U) { U.MarkedByTeam = INDEX_NONE; } },   // baseline 1
 		{ TEXT("Cell.X"),     [](FRTUnitStateDigest& U) { U.Cell = FRTCellId(-1, -1, 0); } },   // baseline (1,-1,0)
 		{ TEXT("Cell.Y"),     [](FRTUnitStateDigest& U) { U.Cell = FRTCellId(1,  1, 0); } },
 		{ TEXT("Cell.Layer"), [](FRTUnitStateDigest& U) { U.Cell = FRTCellId(1, -1, 1); } },
@@ -776,6 +784,22 @@ bool FRTChecksumSeesEveryUnitFieldTest::RunTest(const FString&)
 			HashOf(KitCorto), HashOf(KitLungo));
 	}
 
+	// ⚠️ **La durata appartiene al SUO stato** — `D-641` (2). Gli stessi due stati con le durate scambiate fra
+	// loro sono un altro stato di gioco; gli stessi stati con le stesse durate, passati in un altro ordine,
+	// sono lo stesso. Un hash che ordinasse le durate per conto proprio, staccate dai nomi, passerebbe ogni caso
+	// per-campo qui sopra e fallirebbe il primo di questi due.
+	{
+		TArray<FRTUnitStateDigest> Scambiate = RichBaseUnits();
+		Scambiate[0].StatusTurns = { 1, 2 };
+		TestNotEqual(TEXT("le durate scambiate fra due stati cambiano l'hash"), HashOf(Scambiate), Baseline);
+
+		TArray<FRTUnitStateDigest> AltroOrdine = RichBaseUnits();
+		AltroOrdine[0].Statuses = { FName(TEXT("Status.Burning")), FName(TEXT("Status.Slow")) };
+		AltroOrdine[0].StatusTurns = { 1, 2 };
+		TestEqual(TEXT("gli stessi stati con le stesse durate, in un altro ordine, danno lo stesso hash"),
+			HashOf(AltroOrdine), Baseline);
+	}
+
 	// Stessa domanda per le due coordinate: `(q=2,r=1)` e `(q=1,r=2)` sono celle diverse, e un `MixCell` che
 	// sommasse X e Y le renderebbe lo stesso posto.
 	{
@@ -826,7 +850,7 @@ bool FRTChecksumUnitFieldListIsCompleteTest::RunTest(const FString&)
 	// e quale non è automatico, per questo il test dice cosa è cambiato invece di adattarsi da solo.
 	TArray<FString> Covered = { TEXT("UnitId"), TEXT("Cell"), TEXT("Health"),
 		TEXT("Shield"), TEXT("bAlive"), TEXT("Facing"), TEXT("Statuses"),
-		TEXT("AbilityCooldowns"), TEXT("ActionPointBudget") };
+		TEXT("AbilityCooldowns"), TEXT("ActionPointBudget"), TEXT("StatusTurns"), TEXT("MarkedByTeam") };
 	Covered.Sort();
 
 	TestEqual(
@@ -904,6 +928,95 @@ bool FRTChecksumSeesFacingTest::RunTest(const FString&)
 	const uint32 HashWithPlan = URTMatchStateHashLibrary::HashMatchState(
 		nullptr, URTMatchStateHashLibrary::BuildUnitDigests(Units), NoScores);
 	TestEqual(TEXT("un facing PIANIFICATO non tocca il checksum di stato"), HashWithPlan, HashEast);
+
+	World->DestroyWorld(false);
+	GEngine->DestroyWorldContext(World);
+	return true;
+}
+
+/**
+ * `BuildUnitDigests` porta la durata degli stati e il marchio di un'unita' VERA — `D-641` (2), `#4212`.
+ *
+ * Il test per campo qui sopra lavora su digest scritti a mano: prova che l'hash mescola i campi, non che il
+ * digest li riceve da `ARTUnit`. Qui ogni mutazione passa dalle funzioni di gioco (`TickStatuses`,
+ * `ApplyMarkedBy`), e i nomi degli stati restano gli stessi: a cambiare l'hash puo' essere solo la durata, o la
+ * squadra del marchio.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTChecksumSeesStatusTurnsAndMarkTest,
+	"RefactorTactics.Simulation.ChecksumSeesStatusTurnsAndMarkOfARealUnit",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTChecksumSeesStatusTurnsAndMarkTest::RunTest(const FString&)
+{
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, /*bInformEngineOfWorld=*/ false);
+	if (!TestNotNull(TEXT("mondo"), World)) { return false; }
+	FWorldContext& Ctx = GEngine->CreateNewWorldContext(EWorldType::Game);
+	Ctx.SetCurrentWorld(World);
+
+	ARTUnit* Unit = World->SpawnActor<ARTUnit>();
+	if (!Unit) { World->DestroyWorld(false); GEngine->DestroyWorldContext(World); return false; }
+	Unit->StableUnitId = 12;
+	Unit->Health = 40;
+
+	const TArray<ARTUnit*> Units = { Unit };
+	const TArray<int32> NoScores;
+	auto Digest = [&Units]() { return URTMatchStateHashLibrary::BuildUnitDigests(Units); };
+	auto HashNow = [&Digest, &NoScores]() { return URTMatchStateHashLibrary::HashMatchState(nullptr, Digest(), NoScores); };
+
+	// --- la durata -------------------------------------------------------------------------------------
+	Unit->ApplyStatus(TAG_Status_Slow, 3);
+	const TArray<FRTUnitStateDigest> ATre = Digest();
+	const uint32 HashATre = HashNow();
+	TestEqual(TEXT("lo stesso stato da' lo stesso hash"), HashNow(), HashATre);
+
+	Unit->TickStatuses(); // Slow: da 3 a 2 turni, il nome resta
+	const TArray<FRTUnitStateDigest> ADue = Digest();
+	TestNotEqual(TEXT("cambiata la sola durata residua, il checksum cambia"), HashNow(), HashATre);
+
+	if (TestEqual(TEXT("un digest per volta"), ATre.Num() + ADue.Num(), 2))
+	{
+		TestEqual(TEXT("gli stati sono gli stessi"), ADue[0].Statuses, ATre[0].Statuses);
+		TestEqual(TEXT("con la durata di prima"), ATre[0].StatusTurns, TArray<int32>{ 3 });
+		TestEqual(TEXT("e con quella di dopo"), ADue[0].StatusTurns, TArray<int32>{ 2 });
+		TestEqual(TEXT("senza marchio, la squadra e' INDEX_NONE"), ADue[0].MarkedByTeam, static_cast<int32>(INDEX_NONE));
+	}
+
+	// --- il marchio -------------------------------------------------------------------------------------
+	Unit->ApplyMarkedBy(/*MarkerTeamId*/ 0, /*Turns*/ 2);
+	const TArray<FRTUnitStateDigest> DaZero = Digest();
+	const uint32 HashDaZero = HashNow();
+
+	Unit->ApplyMarkedBy(/*MarkerTeamId*/ 1, /*Turns*/ 2); // stessi stati e stesse durate, un'altra squadra
+	const TArray<FRTUnitStateDigest> DaUno = Digest();
+	TestNotEqual(TEXT("cambiata la sola squadra del marchio, il checksum cambia"), HashNow(), HashDaZero);
+
+	if (TestEqual(TEXT("un digest per volta, col marchio"), DaZero.Num() + DaUno.Num(), 2))
+	{
+		TestEqual(TEXT("gli stati non cambiano"), DaUno[0].Statuses, DaZero[0].Statuses);
+		TestEqual(TEXT("le durate non cambiano"), DaUno[0].StatusTurns, DaZero[0].StatusTurns);
+		TestEqual(TEXT("il digest porta la squadra di prima"), DaZero[0].MarkedByTeam, 0);
+		TestEqual(TEXT("e quella di dopo"), DaUno[0].MarkedByTeam, 1);
+	}
+
+	// --- l'appaiamento nome-durata --------------------------------------------------------------------------
+	// Tre stati con tre durate diverse, uno legato alla cella: un digest che riempisse le durate in un ordine
+	// diverso da quello dei nomi li scambierebbe, e qui si vede.
+	ARTUnit* Paired = World->SpawnActor<ARTUnit>();
+	if (TestNotNull(TEXT("seconda unita'"), Paired))
+	{
+		Paired->StableUnitId = 13;
+		Paired->ApplyStatus(TAG_Status_Slow, 3);
+		Paired->ApplyMarkedBy(/*MarkerTeamId*/ 0, /*Turns*/ 2);
+		Paired->ApplyStatus(TAG_Status_Wet, ARTUnit::PersistentWhileOnCell);
+
+		const TArray<FRTUnitStateDigest> P = URTMatchStateHashLibrary::BuildUnitDigests({ Paired });
+		if (TestEqual(TEXT("un digest"), P.Num(), 1))
+		{
+			TestEqual(TEXT("gli stati, ordinati per nome"), P[0].Statuses,
+				TArray<FName>{ FName(TEXT("Status.Marked")), FName(TEXT("Status.Slow")), FName(TEXT("Status.Wet")) });
+			TestEqual(TEXT("ciascuno con la sua durata, e -1 per quello legato alla cella"), P[0].StatusTurns,
+				TArray<int32>{ 2, 3, ARTUnit::PersistentWhileOnCell });
+		}
+	}
 
 	World->DestroyWorld(false);
 	GEngine->DestroyWorldContext(World);
