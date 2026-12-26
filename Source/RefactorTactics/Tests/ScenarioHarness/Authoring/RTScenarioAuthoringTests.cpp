@@ -558,6 +558,72 @@ bool FRTScenarioStateDiffReadsStateNotEventsTest::RunTest(const FString&)
 }
 
 /**
+ * IL DIFF NOMINA IL MARCHIO E LE DURATE, CHE IL CHECKSUM MESCOLA — `D-641` (2), `#4212`.
+ *
+ * Gli stessi stati con un turno in meno, o un marchio passato a un'altra squadra, cambiano lo `StateHash`: un
+ * diff che non li nominasse mostrerebbe un hash diverso e nessuna riga che spieghi perche'. Le durate si
+ * nominano solo a stati uguali, perche' se cambiano gli stati la riga `Statuses` lo dice gia'.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTScenarioStateDiffNamesMarkAndTurnsTest,
+	"RefactorTactics.Scenario.StateDiffNamesMarkAndStatusTurns",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTScenarioStateDiffNamesMarkAndTurnsTest::RunTest(const FString&)
+{
+	FRTUnitStateDigest Before;
+	Before.UnitId = 4;
+	Before.Statuses = { FName(TEXT("Status.Marked")), FName(TEXT("Status.Slow")) };
+	Before.StatusTurns = { 2, 3 };
+	Before.MarkedByTeam = 0;
+
+	FRTUnitStateDigest After = Before;
+	After.StatusTurns = { 1, 2 };   // un turno dopo: gli stessi stati
+	After.MarkedByTeam = 1;         // e il marchio passato all'altra squadra
+
+	const TArray<FRTUnitStateDiff> Diff = RTScenarioStateDiff::Build({ Before }, { After });
+	if (!TestEqual(TEXT("un'unita'"), Diff.Num(), 1)) { return false; }
+	if (!TestEqual(TEXT("due campi: il marchio e le durate"), Diff[0].Changes.Num(), 2)) { return false; }
+
+	TMap<FName, const FRTUnitFieldChange*> ByField;
+	for (const FRTUnitFieldChange& C : Diff[0].Changes) { ByField.Add(C.Field, &C); }
+
+	if (const FRTUnitFieldChange* const* Mark = ByField.Find(FName(TEXT("MarkedByTeam"))))
+	{
+		TestEqual(TEXT("il marchio, da 0"), (*Mark)->Before, FString(TEXT("0")));
+		TestEqual(TEXT("a 1"), (*Mark)->After, FString(TEXT("1")));
+	}
+	else
+	{
+		AddError(TEXT("il diff non nomina MarkedByTeam"));
+	}
+
+	if (const FRTUnitFieldChange* const* Turns = ByField.Find(FName(TEXT("StatusTurns"))))
+	{
+		TestEqual(TEXT("le durate di prima, appaiate ai nomi"), (*Turns)->Before, FString(TEXT("Status.Marked:2 Status.Slow:3")));
+		TestEqual(TEXT("e quelle di dopo"), (*Turns)->After, FString(TEXT("Status.Marked:1 Status.Slow:2")));
+	}
+	else
+	{
+		AddError(TEXT("il diff non nomina StatusTurns"));
+	}
+	TestFalse(TEXT("gli stati sono gli stessi: nessuna riga Statuses"), ByField.Contains(FName(TEXT("Statuses"))));
+
+	// A stati diversi le durate non si ripetono: la riga `Statuses` basta.
+	FRTUnitStateDigest Changed = Before;
+	Changed.Statuses = { FName(TEXT("Status.Slow")) };
+	Changed.StatusTurns = { 3 };
+	const TArray<FRTUnitStateDiff> Other = RTScenarioStateDiff::Build({ Before }, { Changed });
+	if (TestEqual(TEXT("un'unita', a stati cambiati"), Other.Num(), 1))
+	{
+		TSet<FName> Fields;
+		for (const FRTUnitFieldChange& C : Other[0].Changes) { Fields.Add(C.Field); }
+		TestTrue(TEXT("la riga Statuses c'e'"), Fields.Contains(FName(TEXT("Statuses"))));
+		TestFalse(TEXT("e quella delle durate no"), Fields.Contains(FName(TEXT("StatusTurns"))));
+	}
+
+	return true;
+}
+
+/**
  * L'ELENCO E' ORDINATO PER `UnitId`, E NON DALL'ORDINE DI UNA `TMap` — `#1630`.
  *
  * 🔴 Gli stati nascono iterando `UnitsById`, che è una `TMap`: l'iterazione non è garantita.
