@@ -76,16 +76,32 @@ uint32 URTMatchStateHashLibrary::HashMatchState(const URTHexMapAsset* Map,
 		// Stati ORDINATI: arrivano da `TMap`/`TSet`, la cui iterazione non è deterministica. Senza l'ordine,
 		// due esecuzioni identiche darebbero hash diversi — il checksum diventerebbe la fonte del falso
 		// allarme che dovrebbe scoprire.
-		TArray<FName> SortedStatuses = U.Statuses;
-		SortedStatuses.Sort([](const FName& A, const FName& B) { return A.Compare(B) < 0; });
-		for (const FName& Tag : SortedStatuses)
+		//
+		// Ogni nome porta con se' la sua durata (`D-641` (2)): si ordinano gli INDICI, e a parita' di nome decide la
+		// durata, cosi' anche un digest con un nome ripetuto mescola la stessa sequenza in qualunque ordine arrivi.
+		auto TurnsAt = [&U](int32 I) { return U.StatusTurns.IsValidIndex(I) ? U.StatusTurns[I] : 0; };
+		TArray<int32> StatusOrder;
+		StatusOrder.Reserve(U.Statuses.Num());
+		for (int32 I = 0; I < U.Statuses.Num(); ++I)
 		{
-			MixName(Tag);
+			StatusOrder.Add(I);
+		}
+		StatusOrder.Sort([&U, &TurnsAt](int32 A, int32 B)
+		{
+			const int32 ByName = U.Statuses[A].Compare(U.Statuses[B]);
+			return ByName != 0 ? ByName < 0 : TurnsAt(A) < TurnsAt(B);
+		});
+		for (const int32 I : StatusOrder)
+		{
+			MixName(U.Statuses[I]);
+			Mix(static_cast<uint32>(TurnsAt(I)));
 		}
 
 		// [D-615] (2), E38 CP 38.11: il budget di base, in coda al blocco dell'unita'. E' la voce d'autore che [D-333] chiede
 		// per un campo nuovo del digest.
 		Mix(static_cast<uint32>(U.ActionPointBudget));
+		// `D-641` (2): chi ha marcato l'unita'.
+		Mix(static_cast<uint32>(U.MarkedByTeam));
 	}
 
 	// --- Mappa: terreni modificati e strutture -----------------------------------------------------------
@@ -233,6 +249,12 @@ TArray<FRTUnitStateDigest> URTMatchStateHashLibrary::BuildUnitDigests(const TArr
 		Digest.bAlive = Unit->IsAlive();
 		Digest.Facing = Unit->Facing;
 		Digest.Statuses = Unit->GetActiveStatusNames();
+		// `D-641` (2): la durata di ciascuno stato, nell'ordine dei nomi — `GetActiveStatusNames` deriva dagli stessi tag.
+		for (const FGameplayTag& Tag : Unit->GetActiveStatusTags())
+		{
+			Digest.StatusTurns.Add(Unit->GetStatusRemainingTurns(Tag));
+		}
+		Digest.MarkedByTeam = Unit->GetMarkedByTeam();
 		// `D-333`: quanto manca a ogni abilita', per slot.
 		//
 		// ⚠️ **Si passa dall'accessor, non dal campo.** `ARTUnit::AbilityCooldowns` e' `private` di proposito —
