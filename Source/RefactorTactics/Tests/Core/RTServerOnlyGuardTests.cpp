@@ -7,6 +7,11 @@
 #include "RTGameMode.h"                        // HeroUnitClasses: le SOTTOCLASSI che la partita istanzia
 #include "Unit/RTUnit.h"                       // ARTUnit: dove il piano VIVO abita davvero — [D-429]
 #include "Turn/Actions/RTPlanValidationLibrary.h" // E38 CP 38.12: FRTPlannedAction, server-only
+#include "Turn/RTLockedPlan.h"                // FRTLockedPlan: il piano congelato, il primo tipo che andra' sul filo (#4214)
+#include "Turn/RTUnitPlan.h"                  // FRTUnitPlan: il controllo positivo, porta un puntatore nelle Entries
+#include "Turn/Reaction/RTReactionWindowView.h" // FRTReactionWindowView: la finestra di reazione mostrata
+#include "UObject/PropertyOptional.h"
+#include "UObject/UnrealType.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -468,6 +473,131 @@ bool FRTPlanningFieldsOnTheUnitAreNotReplicatedTest::RunTest(const FString&)
 				*Classe->GetName()), Cdo->GetIsReplicated());
 		}
 	}
+
+	return true;
+}
+
+// =========================================================================================================
+// UN TIPO CHE ANDRA' SUL FILO NON PORTA PUNTATORI A OGGETTO — `#4214`, passo D del piano dei rilievi di codice
+// =========================================================================================================
+//
+// La rete arriva con E40 (`#773`). Un puntatore a `UObject` non ha senso fuori dal processo che lo ha preso: sul filo
+// un riferimento a un'unita' e' il suo `StableUnitId`, come fa gia' `FRTLockedPlan::AttackTargetStableId`.
+//
+// ⚠️ Cosa NON copre: un membro senza `UPROPERTY`, che la riflessione non vede, e i tipi che non sono nell'elenco. Il
+// cammino non scende dentro un puntatore: lo trova e si ferma.
+
+namespace
+{
+	void CollectObjectPointersInProperty(const FProperty* Prop, const FString& Path, TSet<const UStruct*>& Visited,
+		TArray<FString>& Out);
+
+	/** I cammini di ogni proprieta' di `Struct` che e' un puntatore a oggetto, anche annidata o in un contenitore. */
+	void CollectObjectPointers(const UStruct* Struct, const FString& Path, TSet<const UStruct*>& Visited,
+		TArray<FString>& Out)
+	{
+		if (!Struct || Visited.Contains(Struct))
+		{
+			return;
+		}
+		Visited.Add(Struct);
+		for (TFieldIterator<FProperty> It(Struct, EFieldIterationFlags::IncludeSuper); It; ++It)
+		{
+			CollectObjectPointersInProperty(*It, Path + TEXT(".") + It->GetName(), Visited, Out);
+		}
+	}
+
+	/**
+	 * Un puntatore e' ogni proprieta' che lega un oggetto del processo: `TObjectPtr`, i puntatori deboli, morbidi e
+	 * pigri (`FObjectPropertyBase` li comprende tutti), un'interfaccia e un delegato, che lega un oggetto e una funzione.
+	 */
+	void CollectObjectPointersInProperty(const FProperty* Prop, const FString& Path, TSet<const UStruct*>& Visited,
+		TArray<FString>& Out)
+	{
+		if (!Prop)
+		{
+			return;
+		}
+		if (CastField<FObjectPropertyBase>(Prop) || CastField<FInterfaceProperty>(Prop)
+			|| CastField<FDelegateProperty>(Prop) || CastField<FMulticastDelegateProperty>(Prop))
+		{
+			Out.Add(Path);
+			return;
+		}
+		if (const FStructProperty* AsStruct = CastField<FStructProperty>(Prop))
+		{
+			CollectObjectPointers(AsStruct->Struct, Path, Visited, Out);
+		}
+		else if (const FArrayProperty* AsArray = CastField<FArrayProperty>(Prop))
+		{
+			CollectObjectPointersInProperty(AsArray->Inner, Path + TEXT("[]"), Visited, Out);
+		}
+		else if (const FSetProperty* AsSet = CastField<FSetProperty>(Prop))
+		{
+			CollectObjectPointersInProperty(AsSet->ElementProp, Path + TEXT("{}"), Visited, Out);
+		}
+		else if (const FMapProperty* AsMap = CastField<FMapProperty>(Prop))
+		{
+			CollectObjectPointersInProperty(AsMap->KeyProp, Path + TEXT("{key}"), Visited, Out);
+			CollectObjectPointersInProperty(AsMap->ValueProp, Path + TEXT("{value}"), Visited, Out);
+		}
+		else if (const FOptionalProperty* AsOptional = CastField<FOptionalProperty>(Prop))
+		{
+			CollectObjectPointersInProperty(AsOptional->GetValueProperty(), Path + TEXT("?"), Visited, Out);
+		}
+	}
+
+	TArray<FString> ObjectPointersOf(const UScriptStruct* Struct)
+	{
+		TSet<const UStruct*> Visited;
+		TArray<FString> Out;
+		CollectObjectPointers(Struct, Struct ? Struct->GetName() : FString(TEXT("<nullo>")), Visited, Out);
+		return Out;
+	}
+}
+
+/**
+ * Given i tipi che passeranno sul filo: il piano congelato e la finestra di reazione mostrata
+ * When si percorre la riflessione di ciascuno, dentro le struct annidate e i contenitori
+ * Then nessuna proprieta' e' un puntatore a oggetto, e il cammino lo dimostra trovando quello di `FRTUnitPlan`
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRTWireTypesCarryNoObjectPointersTest,
+	"RefactorTactics.Privacy.WireTypesCarryNoObjectPointers",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRTWireTypesCarryNoObjectPointersTest::RunTest(const FString&)
+{
+	// ⛔ `FRTUnitPlan` NON e' nell'elenco, ed e' voluto: e' il piano vivo, che resta sul server, e le sue `Entries` sono
+	// `FRTPlanEntry`, che porta `TObjectPtr<ARTUnit> AttackTarget`. Sul filo va `FRTLockedPlan`.
+	const TArray<const UScriptStruct*> WireTypes = {
+		FRTLockedPlan::StaticStruct(),
+		FRTReactionWindowView::StaticStruct(),
+		FRTReactionWindowOptionView::StaticStruct(),
+	};
+
+	// Un elenco vuoto renderebbe verde il ciclo qui sotto senza guardare niente.
+	if (!TestTrue(TEXT("l'elenco dei tipi da percorrere non e' vuoto"), WireTypes.Num() > 0))
+	{
+		return false;
+	}
+
+	for (const UScriptStruct* Type : WireTypes)
+	{
+		if (!TestNotNull(TEXT("il tipo dell'elenco esiste nella riflessione"), Type))
+		{
+			continue;
+		}
+		const TArray<FString> Pointers = ObjectPointersOf(Type);
+		TestEqual(*FString::Printf(TEXT("%s non porta puntatori a oggetto (trovati: %s)"), *Type->GetName(),
+			*FString::Join(Pointers, TEXT(", "))), Pointers.Num(), 0);
+	}
+
+	// 🔑 Il controllo positivo: un tipo vero, col puntatore annidato in un contenitore. Se il cammino non lo trova, il
+	// verde qui sopra non dice niente. Se un giorno `FRTPlanEntry` perde il puntatore, questo cade: va scelto un altro
+	// tipo che ne porti uno, non tolto il controllo.
+	const TArray<FString> InThePlan = ObjectPointersOf(FRTUnitPlan::StaticStruct());
+	TestTrue(*FString::Printf(TEXT("il cammino trova il puntatore annidato nelle Entries di FRTUnitPlan (trovati: %s)"),
+		*FString::Join(InThePlan, TEXT(", "))),
+		InThePlan.Contains(TEXT("RTUnitPlan.Entries[].AttackTarget")));
 
 	return true;
 }
