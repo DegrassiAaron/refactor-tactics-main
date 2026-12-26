@@ -33,7 +33,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Tests/Shared/RTAbilityFixtures.h"         // AddCoreAbilityInSlot: l'Overwatch
 #include "Tests/Shared/RTReactionWindowFixtures.h"  // la finestra si presenta al trattenimento del playback (#3666)
-#include "UI/Feed/RTActivationLine.h"
+#include "Turn/Playback/RTActivationLine.h"
 #include "UI/HUD/RTHudViewModel.h"
 #include "UI/HUD/RTScreenHudWidgets.h" // URTPlayerEventLogWidget: il Registro che rilegge il feed (#4052)
 #include "Components/Border.h"

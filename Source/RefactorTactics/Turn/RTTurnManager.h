@@ -53,7 +53,7 @@ enum class ERTMovementAdvanceResult : uint8
 #include "Turn/Reaction/RTReactionWindowView.h" // FRTReactionWindowView: il DTO che questo manager consegna alla presentazione
 #include "Turn/Reaction/RTReactionPassResult.h" // FRTReactionPassResult/FRTDisplacementCause: cio' che il pass reazioni raccoglie
 #include "Turn/Resolution/RTBlastContext.h" // FRTBlastContext: lo stato che i pass del Blast si passano l'un l'altro
-#include "UI/Feed/RTActivationLine.h" // FRTActivationLine: la riga del Registro per un'attivazione mostrata (#4033)
+#include "Turn/Playback/RTActivationLine.h" // FRTActivationLine: la riga del Registro per un'attivazione mostrata (#4033)
 #include "RTTurnManager.generated.h"
 
 struct FRTPlanValidation; // `IsPlanRefusedAtLockIn` la riceve per riferimento: basta la dichiarazione
