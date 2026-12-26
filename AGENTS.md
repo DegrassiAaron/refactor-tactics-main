@@ -1123,36 +1123,31 @@ c'è — ed è la ragione per cui questa sezione è una regola invece di un cont
 
 ## 15. Codice che scrivi
 
-Due regole di [`D-641`](docs/decisions/RT_PDR_00_Decision_Log.md), scelte dall'autore il 2026-12-26. Il
-perché e le domande alla lettera sono nel
-[referto](docs/roadmap/plans/rilievi-di-codice-piano-2026-12-26.md).
+Due regole di [`D-641`](docs/decisions/RT_PDR_00_Decision_Log.md), scelte dall'autore il 2026-12-26. Il testo
+che l'autore ha scelto è citato alla lettera; ciò che lo completa è una **lettura dell'assistente**, e lo dice.
+Domande e risposte sono nel [referto](docs/roadmap/plans/rilievi-di-codice-piano-2026-12-26.md), Appendice A.
 
-### La gameplay nuova nasce fuori da `ARTTurnManager`
+### La gameplay nuova va in funzioni libere fuori da `ARTTurnManager`
 
-Una regola di gioco nuova va in una **funzione libera su dati**, in una cartella sotto `Turn/Resolution/<Fase>/`.
-`ARTTurnManager` guadagna al massimo la chiamata.
+La regola scelta: *«la gameplay nuova va in funzioni libere fuori dalla classe»*.
 
 - `python tools/architettura/misure-strutturali.py --check` resta un **avviso** (§9): se esce 1, la PR incolla il
   delta e dice perché. Non c'è un tetto fisso.
-- Una passata **esistente** del Blast esce dalla classe solo dentro una issue che la deve già cambiare, una alla
-  volta, con corpus golden e TurnLog identici. Non si fanno estrazioni in blocco.
+- Una passata **esistente** del Blast esce dalla classe *«solo quando una issue tocca già quella passata, una alla
+  volta, con golden e TurnLog identici»*. La continuazione del Move non è decisa.
+- Lettura dell'assistente: la funzione va dove §8 la manda, cioè in una libreria del dominio che esiste già (per
+  esempio `URTCombatLibrary`), e in una cartella nuova solo se non c'è; `ARTTurnManager` guadagna al massimo la
+  chiamata.
 
 ### Un commento dice l'invariante, non la cronaca
 
-Un commento nel codice dice:
+La regola scelta: *«Un commento dice l'invariante, il perché e il rimando alla decisione; la storia va in commit,
+PR e Decision Log. Un controllo blocca le nuove righe di storia»*, più una pulizia di massa del codice di oggi.
 
-- l'invariante che il codice tiene;
-- il perché, quando non è ovvio;
-- il rimando alla decisione (`D-nnn`) o alla issue che lo motiva.
-
-La storia va nel messaggio di commit, nella PR e nel Decision Log: com'era prima, quando è cambiato, chi l'ha
-scoperto. Una riga che comincia con `⏱️`, o che dice «fino al #nnnn» o «fino al 2026-…», è storia. «Vale fino
-al lock-in successivo» è una durata di gioco, e resta.
-
-- Le righe di storia **nuove** le blocca un controllo sul diff
-  ([#4215](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4215), da scrivere). Fino ad allora la
-  regola si applica a mano.
-- Il codice di oggi si pulisce in massa, una PR per cartella
-  ([#4216](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4216)). Il meccanismo si conferma in quella
-  issue: tolti i commenti il codice resta identico, e una riga di storia sparisce solo se il fatto che porta sta
-  già nel Decision Log, in un commit o in una issue.
+- Il controllo è [#4215](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4215), da scrivere; fino ad
+  allora la regola si applica a mano.
+- La pulizia è [#4216](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4216); il suo meccanismo si
+  conferma in quella issue.
+- Lettura dell'assistente, da confermare in #4215: una riga con `⏱️`, o con «fino al» seguito da una issue o da una
+  data (*«fino al #4189»*, *«fino al 2026-11-11»*), è storia; una durata di gioco come *«vale fino al lock-in
+  successivo»* non lo è.

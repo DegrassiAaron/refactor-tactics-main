@@ -9,8 +9,7 @@ La review del 2026-12-25 ha trovato sei rilievi nel codice. L'autore ha chiesto 
 scelto le decisioni che il piano lasciava aperte (Appendice A).
 
 1. **Lo stato canonico vive sugli Actor.** `Health`, `Shield`, `TemporaryShield`, gli stati, il marchio, i cooldown e
-   il budget di AP stanno su `ARTUnit`. Le proiezioni senza puntatori sono cinque, ognuna col proprio codice di
-   costruzione: `FRTHexSimUnit`, `FRTUnitCombatState`, `FRTUnitStateDigest`, `FRTBotUnitFacts`, `FRTScenarioUnit`.
+   il budget di AP stanno su `ARTUnit`. Le proiezioni senza puntatori hanno ciascuna il proprio codice di costruzione: `FRTHexSimUnit`, `FRTUnitCombatState`, `FRTUnitStateDigest`, `FRTBotUnitFacts`, `FRTScenarioUnit`.
    La fase Blast vive dentro `ARTTurnManager`.
 2. **La classe più grande continua a crescere.** `python tools/architettura/misure-strutturali.py --base 90ed0578d`
    dà, dal 2026-11-11 a `042d33549`, righe di codice di tutti i file della classe da 8039 a 8667 e metodi definiti
@@ -29,11 +28,11 @@ scelto le decisioni che il piano lasciava aperte (Appendice A).
 | Rilievo | Soluzione | Primo passo misurabile |
 | --- | --- | --- |
 | 1. Stato sugli Actor | `FRTUnitState`, un valore senza puntatori che `ARTUnit` cattura e riapplica. Il digest dell'hash ne diventa una proiezione, con una sola costruzione (`D-084`). Mappa e geometria passano come parametro. | Nasce con la fetta 4 di [#4191](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4191), insieme al suo primo consumatore. `FindInWorld` e `GetHexContext` del TurnManager smettono di leggere il mondo. |
-| 2. La classe cresce | Regola «sprout»: la gameplay nuova va in funzioni libere sotto `Turn/Resolution/<Fase>/`, il TurnManager guadagna al massimo la chiamata. Il gate resta un avviso (`D-641` (4)). | La regola in `AGENTS.md` §15 e nel template delle PR; la classe scende con le estrazioni, misurate con `--base`. |
+| 2. La classe cresce | Regola «sprout»: la gameplay nuova va in funzioni libere fuori dalla classe (`D-641` (4)); la sede la decide `AGENTS.md` §8, il riuso. Il gate resta un avviso. | La regola in `AGENTS.md` §15 e nel template delle PR; la classe scende con le estrazioni, misurate con `--base`. |
 | 3. Sospensioni | Prima #4197 e #4195. Poi una modalità di esecuzione esplicita al posto di `RecordedDecisions.Num()`: il decisore `ReactionDecider` esiste già. Nel Move la richiesta di decisione diventa un valore restituito. | Lo stesso scenario Overwatch in partita e in ri-simulazione dà lo stesso TurnLog; una chiave mancante nella traccia ferma la risoluzione. |
 | 4. Commenti | Un commento dice l'invariante, il perché non ovvio e il rimando alla decisione; la cronaca va in commit, PR e Decision Log (`D-641` (3)). Poi una pulizia di massa per cartella. | Nessuna nuova riga di storia nel diff, contata in Python. |
 | 5. Rete | Nessuna rete prima di E40. Un test di messaggi autosufficienti estende il percorso di riflessione di `Tests/Core/RTServerOnlyGuardTests.cpp`, partendo da `FRTLockedPlan`. `Health` e `Shield` privati arrivano con E40. | Il test è verde e il suo controllo positivo è rosso. |
-| 6. Sintomi minori | `RTActivationLine.h` passa in `Turn/Playback/`: Turn smette di includere UI. I membri `*ForTest` muoiono con le estrazioni. | `grep -rn '#include "UI/' Source/RefactorTactics/Turn --include=*.h` non trova righe. |
+| 6. Sintomi minori | `RTActivationLine.h` passa in `Turn/Playback/`: gli header di Turn smettono di includere UI (resta l'include di `UI/HUD/RTHudViewModel.h` in `Turn/Playback/RTPlaybackDirector.cpp`). I membri `*ForTest` muoiono con le estrazioni. | `grep -rn '#include "UI/' Source/RefactorTactics/Turn --include=*.h` non trova righe. |
 
 Da non fare: un'estrazione in blocco; un `URTTurnResolver` come `UObject` (`docs/product/piano-canonico-mvp.md`
 ne descrive uno mai esistito: `STALE ROADMAP`); coroutine per la sospensione; proprietà replicate prima di E40.
@@ -102,16 +101,16 @@ Ogni passo parte quando il precedente è in `main`.
    costruzione del digest. Accettazione: cattura, applicazione su un attore nuovo e seconda cattura danno lo stesso
    valore su ogni scenario del corpus; golden, digest e `StateHash` identici.
 8. **Il mondo del what-if.** Si compone dallo stato filtrato per la vista della squadra e da `PlanningMapFor`: i
-   nemici sono fermi, senza azioni né reazioni (`D-635` (5)), e nessuna finestra si apre. Accettazione:
+   nemici sono fermi, senza azioni né reazioni (design, §5.4; `D-635` (5)), e nessuna finestra si apre. Accettazione:
    `StateHash`, golden, TurnLog e replay della partita identici prima e dopo un giro di what-if (design, §5.4).
 9. **Le passate del Blast come funzioni su dati** (rilievi 1, 2, 3), con `D-641` (1): una passata per issue reale,
-   solo quando quella issue la tocca già. Le chiavi passano da `ARTUnit*` a indice, la continuazione del Move
-   diventa un valore restituito. Accettazione di ogni estrazione: golden e digest identici; un test senza mondo
+   solo quando quella issue la tocca già. Le chiavi passano da `ARTUnit*` a indice. La continuazione del Move, che
+   diventerebbe un valore restituito, non è coperta da `D-641` (1): si chiede all'autore quando una issue la tocca. Accettazione di ogni estrazione: golden e digest identici; un test senza mondo
    pinna la regola estratta; `--base` mostra il calo; nessuna dipendenza nuova verso `ARTGameMode` o UI.
 
 ### Passi indipendenti
 
-- **A. Regola «sprout»** (rilievo 2, `D-641` (4)): `AGENTS.md` §15 e il template delle PR. È in questa stessa PR.
+- **A. Regola «sprout»** (rilievo 2, `D-641` (4)): `AGENTS.md` §15 e il template delle PR, in questa stessa PR.
 - **B. Commenti** (rilievo 4, `D-641` (3)), tre pezzi: la regola (`AGENTS.md` §15, in questa PR); un controllo
   ([#4215](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4215)) Python sulle righe aggiunte del diff, che cerca `⏱️` e `[Ff]ino al (#\d+|\d{4}-\d{2}-\d{2})` (una riga di storia
   aggiunta fa uscire 1, «vale fino al lock-in successivo» in `Unit/RTUnit.h` fa uscire 0); la pulizia di massa ([#4216](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4216)),
@@ -120,11 +119,11 @@ Ogni passo parte quando il precedente è in `main`.
   `UI/Feed/` a `Turn/Playback/`. L'inoltro `GetActivationLines` resta. Accettazione: il `grep` della tabella non
   trova righe; `python tools/architettura/mappa-cartelle.py --verifica` non peggiora; la build compila.
 - **D. Messaggi autosufficienti** ([#4214](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4214), rilievo 5). Nei tipi che passerebbero sul filo nessuna proprietà è un puntatore
-  a oggetto. L'elenco parte da `FRTLockedPlan`; `FRTUnitPlan` è escluso per nome, perché contiene
-  `TObjectPtr<ARTUnit> AttackTarget`. Accettazione: verde; una struct di prova con un puntatore fa rosso; un
+  a oggetto. L'elenco parte da `FRTLockedPlan`; `FRTUnitPlan` è escluso per nome, perché le sue `Entries`
+  sono `FRTPlanEntry`, che porta `TObjectPtr<ARTUnit> AttackTarget`. Accettazione: verde; una struct di prova con un puntatore fa rosso; un
   elenco vuoto fa rosso.
 - **E. Il checksum vede marchio e durate residue** ([#4212](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4212), `D-641` (2)). `BuildUnitDigests` aggiunge `MarkedByTeam` e i
-  turni che restano a ogni stato, nell'ordine di `GetActiveStatusTags`. Rigenera il golden nello stesso commit;
+  turni che restano a ogni stato; l'hash mescola ogni durata insieme al nome del suo stato. Rigenera il golden nello stesso commit;
   conviene farlo prima del passo 3. Accettazione: due stati che differiscono solo per il marchio, o solo per la
   durata residua di uno stato, danno checksum diversi; `Replay.Verifier.ResimulationIsDeterministic` verde.
 
@@ -134,8 +133,9 @@ Ogni passo parte quando il precedente è in `main`.
 ## 4. Le decisioni
 
 Le scelte dell'autore sono registrate in [`D-641`](../../decisions/RT_PDR_00_Decision_Log.md). Una domanda che il
-piano presentava come aperta, che cosa assume il what-if davanti a un Overwatch nemico, era già decisa da `D-635`
-(5), «a nemici fermi», e non è stata richiesta. Due punti del piano non sono stati chiesti e restano dell'assistente:
+piano presentava come aperta, che cosa assume il what-if davanti a un Overwatch nemico, non è stata posta: il design
+della fetta 4, §5.4, dice già «I nemici sono fermi. Niente azioni, niente reazioni armate, niente Guardia», che
+`D-635` (5) registra come «a nemici fermi». Due punti del piano non sono stati chiesti e restano dell'assistente:
 il riallineamento di `piano-canonico-mvp.md` (`STALE ROADMAP`) e un accesso per i test fuori dall'header
 dell'autorità al posto dei membri `*ForTest`.
 
