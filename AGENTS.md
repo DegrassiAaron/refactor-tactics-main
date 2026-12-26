@@ -1120,3 +1120,36 @@ preferenza invece che una regola.
 ℹ️ Il precedente meccanico esiste già per un caso: `scenario-notes.ts` confronta i numeri citati nella
 **prosa** di uno scenario con ciò che il file dichiara. Per la prosa di documenti e issue quel gate non
 c'è — ed è la ragione per cui questa sezione è una regola invece di un controllo.
+
+## 15. Codice che scrivi
+
+Due regole di [`D-641`](docs/decisions/RT_PDR_00_Decision_Log.md), scelte dall'autore il 2026-12-26. Il testo
+che l'autore ha scelto è citato alla lettera; ciò che lo completa è una **lettura dell'assistente**, e lo dice.
+Domande e risposte sono nel [referto](docs/roadmap/plans/rilievi-di-codice-piano-2026-12-26.md), Appendice A.
+
+### La gameplay nuova va in funzioni libere fuori da `ARTTurnManager`
+
+La regola scelta: *«la gameplay nuova va in funzioni libere fuori dalla classe»*.
+
+- `python tools/architettura/misure-strutturali.py --check` resta un **avviso** (§9): se esce 1, la PR incolla il
+  delta e dice perché. Non c'è un tetto fisso.
+- Una passata **esistente** del Blast esce dalla classe *«solo quando una issue tocca già quella passata, una alla
+  volta, con golden e TurnLog identici»*. La continuazione del Move non è decisa.
+- Lettura dell'assistente: la funzione va dove §8 la manda, cioè in una libreria del dominio che esiste già (per
+  esempio `URTCombatLibrary`, le cui funzioni statiche contano come libere), e in una cartella nuova solo se non
+  c'è; `ARTTurnManager` guadagna al massimo la chiamata.
+
+### Un commento dice l'invariante, non la cronaca
+
+La regola scelta: *«Un commento dice l'invariante, il perché e il rimando alla decisione; la storia va in commit,
+PR e Decision Log. Un controllo blocca le nuove righe di storia; […]»*, più una pulizia di massa del codice di oggi.
+La parte omessa, «il vecchio si pulisce solo quando si tocca quella funzione», è quella che la pulizia sostituisce.
+
+- Il controllo è [#4215](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4215), da scrivere; fino ad
+  allora la regola si applica a mano.
+- La pulizia è [#4216](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4216); il suo meccanismo si
+  conferma in quella issue. Fino ad allora, se una PR pulisca la storia nelle funzioni che tocca è aperto
+  ([`D-641`](docs/decisions/RT_PDR_00_Decision_Log.md) (7b)).
+- Lettura dell'assistente, da confermare in #4215: una riga con `⏱️`, o con «fino al» seguito da una issue o da una
+  data (*«fino al #4189»*, *«fino al 2026-11-11»*), è storia; una durata di gioco come *«vale fino al lock-in
+  successivo»* non lo è.
