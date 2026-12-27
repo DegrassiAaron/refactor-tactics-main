@@ -1,4 +1,4 @@
-// CP 11.4 (#80) — gli otto comandi `rt.Debug.*`.
+// CP 11.4 (#80) — i comandi `rt.Debug.*` di ispezione.
 //
 // Ogni comando qui e' un WRAPPER: prende il mondo, trova cio' che serve, delega a
 // `URTDebugReportLibrary` e stampa. Nessuna regola vive in questo file — e' la condizione perche' il
@@ -72,7 +72,7 @@ namespace
 }
 
 // ---------------------------------------------------------------------------------------------------
-// I quattro comandi TESTUALI
+// I comandi TESTUALI
 // ---------------------------------------------------------------------------------------------------
 
 static void RTDebugDumpSnapshotCommand(const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
@@ -117,12 +117,11 @@ static void RTDebugVerifyReplayCommand(const TArray<FString>& Args, UWorld* Worl
 		return;
 	}
 
-	// 🔴 **Il contesto si LEGGE dal file, non si assume.** Una stesura precedente passava
-	// `ERTLogTopology::Hex` e `NAME_None` fissi: `CompareSerializedTraces` guarda il formato **prima** del
-	// contenuto (`RTTurnLogLibrary.cpp:1037`) e ogni traccia registrata porta il `FormatId` vero del
-	// formato di partita — quindi il comando rispondeva `FormatMismatch` su qualunque replay reale e non
-	// poteva **mai** rilevare una divergenza. Il test non se ne accorgeva perche' chiama la funzione pura,
-	// dove il formato lo passa il chiamante.
+	// 🔴 **Il contesto si LEGGE dal file, non si assume.** `CompareSerializedTraces` guarda il formato
+	// **prima** del contenuto, e ogni traccia registrata porta il `FormatId` vero del formato di partita:
+	// con `ERTLogTopology::Hex` e `NAME_None` fissi il comando risponderebbe `FormatMismatch` su qualunque
+	// replay reale e non potrebbe **mai** rilevare una divergenza. Il test non se ne accorgerebbe, perche'
+	// chiama la funzione pura, dove il formato lo passa il chiamante.
 	//
 	// `DeserializeTurnLog` e' il loader del progetto, e' pubblico, e restituisce insieme le voci, la
 	// topologia e il formato: le tre cose che servono qui. Le voci servono anche a LOCALIZZARE la
@@ -151,22 +150,23 @@ static void RTDebugDrawIntentCommand(const TArray<FString>& Args, UWorld* World,
 	}
 	TArray<AActor*> Actors;
 	// ✅ **Passa dal confine della RACCOLTA di [#1500]: e' la stessa identica sequenza di `ARTHUD::DrawHUD`**
-	// (`UI/HUD/RTHUD.cpp:853-854`, `:952`) — `TArray<AActor*>`, nessuna conversione, nessun campo letto, unico
-	// consumatore `BuildAuthoritativeIntents` — e un solo gesto sostitutivo coprirebbe entrambi. Il filtro c'e'
-	// e sta a valle, dentro `URTDebugReportLibrary::DescribeIntents`, che compone da `FilterForTeam`
-	// (`Debug/RTDebugReportLibrary.cpp:38`), la riga che il commento a `:33-35` chiama «il checkpoint intero».
+	// — `TArray<AActor*>`, nessuna conversione, nessun campo letto, unico consumatore
+	// `BuildAuthoritativeIntents` — e un solo gesto sostitutivo coprirebbe entrambi. Il filtro c'e' e sta a
+	// valle, dentro `URTDebugReportLibrary::DescribeIntents`, che compone da `FilterForTeam`: la riga che il
+	// suo commento chiama «il checkpoint intero».
 	//
 	// ⛔ **Non passa invece dal confine dell'OSSERVATORE, e la differenza e' dichiarata, non subita**: qui
 	// l'osservatore e' un ARGOMENTO di console, non `ARTPlayerState::TeamIdOf`. `ObserverTeamFromArgs` fa un
 	// `Atoi` con default `0`, cosi' `rt.Debug.DrawIntent 1` mostra i piani del team 1 **come farebbe il team
-	// 1** — la help string lo dice per esteso (`:457-462`) e classifica il comando come strumento di sviluppo
-	// locale, dove chi lo esegue possiede gia' tutto lo stato.
+	// 1** — la help string di `GRTDebugDrawIntent` lo dice per esteso e classifica il comando come strumento
+	// di sviluppo locale, dove chi lo esegue possiede gia' tutto lo stato.
 	//
-	// ⚠️ **E il comando non e' dietro nessuna guardia di configurazione**: `grep -n "#if\|#endif" su questo file
-	// non risponde nulla, e la registrazione e' una `static FAutoConsoleCommandWithWorldArgsAndOutputDevice` a
-	// scope di file (`:456-463`), quindi entra in ogni configurazione in cui il modulo compila. Non e' scope di
-	// [#1500] chiuderlo — la help string rimanda gia' a M10, dove dovra' essere lato server o non esistere — ma
-	// va detto qui, o un censimento che lo elenca lascia credere che sia gia' delimitato.
+	// ⚠️ **E il comando non e' dietro nessuna guardia di configurazione**: in questo file non c'e' nessuna
+	// direttiva `#if`, e la registrazione (`GRTDebugDrawIntent`) e' una
+	// `static FAutoConsoleCommandWithWorldArgsAndOutputDevice` a scope di file, quindi entra in ogni
+	// configurazione in cui il modulo compila. Non e' scope di [#1500] chiuderlo — la help string rimanda a
+	// M10, dove dovra' essere lato server o non esistere — ma va detto qui, o un censimento che lo elenca
+	// lascia credere che sia gia' delimitato.
 	UGameplayStatics::GetAllActorsOfClass(World, ARTUnit::StaticClass(), Actors);
 
 	// 🔴 La stessa costruzione che usa la HUD, e poi lo stesso filtro. Un comando che leggesse i piani
@@ -185,10 +185,9 @@ static void RTDebugDrawIntentCommand(const TArray<FString>& Args, UWorld* World,
 // ---------------------------------------------------------------------------------------------------
 // I comandi di ISPEZIONE della scena
 //
-// 🔴 **Stampano, non disegnano — e va detto qui invece che scoperto in PIE.** Una stesura precedente di
-// questa intestazione affermava che «accendono il disegno»: falso, nessuno dei tre tocca uno stato di
-// overlay. L'unico comando che disegna davvero e' `rt.Debug.DrawCells`, che chiama
-// `SetCellOverlayEnabled` (`Map/Actor/RTHexOverlayConsole.cpp`).
+// 🔴 **Stampano, non disegnano — e va detto qui invece che scoperto in PIE.** Nessuno fra `DrawPaths`,
+// `DrawCover` e `DrawResolution` tocca uno stato di overlay. Fra i `Draw*` l'unico che disegna davvero e'
+// `rt.Debug.DrawCells`, che chiama `SetCellOverlayEnabled` (`Map/Actor/RTHexOverlayConsole.cpp`).
 //
 // ⏳ **Conseguenza dichiarata**: il DoD di #80 chiede comandi che disegnino, e `PIE-V01-DEBUG` lo
 // verifichera' a schermo. Per `DrawPaths`, `DrawCover` e `DrawResolution` quel lavoro **non e' fatto**:
@@ -224,9 +223,10 @@ static void RTDebugContextInspectorCommand(const TArray<FString>& Args, UWorld* 
 {
 	if (!World) { Ar.Log(TEXT("[RT] Nessun mondo attivo.")); return; }
 
-	// 🔴 Gli argomenti si leggono da una funzione PURA, e non con un `if` qui: la prima stesura
-	// trattava `0` come l'interruttore, mentre in ogni altro `rt.Debug.*` il primo argomento e' il TeamId.
-	// Chi scriveva `rt.Debug.ContextInspector 0` intendendo la squadra 0 spegneva il pannello.
+	// 🔴 Gli argomenti si leggono da una funzione PURA, e non con un `if` qui: nei comandi che prendono un
+	// osservatore (`DrawIntent`, `DrawPaths`) il primo argomento e' il TeamId, e `0` come interruttore
+	// spegnerebbe il pannello a chi chiede la squadra 0.
+	// La regola sta in `ParseCommandArgs`, ed e' provabile li'.
 	const FRTContextInspectorRequest Richiesta = URTContextInspectorLibrary::ParseCommandArgs(Args);
 
 	// Si controlla PRIMA di cercare la mappa: spegnere deve funzionare anche in un livello dove il
@@ -300,11 +300,10 @@ static void RTDebugContextInspectorCommand(const TArray<FString>& Args, UWorld* 
 	// E le stesse righe anche in console: la seduta si giudica a schermo, ma un referto headless deve
 	// poter dire cosa il pannello AVREBBE mostrato senza che qualcuno lo guardi.
 	//
-	// ⛔ `VisibleLines` e non `AllLines`, ed e' il fix di #3320 applicato anche qui. Con `AllLines` il
-	// referto stampava cio' che era stato COMPOSTO — 17 righe sul caso misurato in `U59` — mentre lo
-	// schermo ne mostrava 12 col marcatore di taglio: il commento qui sopra sarebbe diventato falso
-	// proprio nel caso che #3320 ha creato. ⚠️ E cosi' il marcatore e' osservabile **senza uno
-	// schermo**, che e' l'unico canale con cui il difetto era stato misurato in prima battuta.
+	// ⛔ `VisibleLines` e non `AllLines` (#3320). Con `AllLines` il referto stamperebbe cio' che e' stato
+	// COMPOSTO, mentre lo schermo ne mostra al piu' `MaxRighe` col marcatore di taglio: il commento qui
+	// sopra sarebbe falso proprio sul pannello pieno. ⚠️ E cosi' il marcatore e' osservabile **senza uno
+	// schermo**.
 	for (const FString& Riga : URTContextInspectorLibrary::VisibleLines(
 		Vista, URTContextInspectorWidgetBase::MaxRighe))
 	{
@@ -331,8 +330,8 @@ static void RTDebugDrawCoverCommand(const TArray<FString>& Args, UWorld* World, 
 		if (Cell.Covers.Num() == 0) { continue; }
 		// 🔑 Osservatore **onnisciente**, e lo snapshot sopra e' costruito per lo stesso: e' un comando di
 		// console, cioe' una superficie di audit, e chiederlo per nome e' cio' che rende la scelta leggibile.
-		// Prima di #2485 questa riga estraeva l'occupante a mano e `DescribeCell` non poteva sapere da quale
-		// snapshot venisse: passare i due insieme e' cio' che rende l'errore impossibile da esprimere.
+		// `DescribeCell` riceve lo snapshot intero e non un occupante estratto a mano (#2485): passare i due
+		// insieme e' cio' che rende impossibile da esprimere l'errore di comporre dallo snapshot sbagliato.
 		Ar.Logf(TEXT("[RT]   %s"),
 			*URTDebugReportLibrary::DescribeCell(RTObserver::Omniscient, Cell, Snapshot));
 		++Shown;
@@ -351,13 +350,12 @@ static void RTDebugDrawPathsCommand(const TArray<FString>& Args, UWorld* World, 
 		Ar.Log(TEXT("[RT] Nessun percorso: la partita non ha ancora risolto un movimento."));
 		return;
 	}
-	// ⚠️ **L'indice resta cio' che era — un numero d'ordine, non un'identita'** — ma adesso non serve piu':
-	// `FRTMoveRoute` porta lo `StableUnitId` di chi ha percorso la rotta (`#1497`). La stesura che stampava
-	// «unita %d» sull'indice nominava un'unita' che non si era mossa, perche' la raccolta e' COMPATTATA:
-	// `RTTurnManager` vi aggiunge una voce solo quando `Entered.Num() > 0`.
+	// ⚠️ **L'indice e' un numero d'ordine, non un'identita'**: l'unita' la nomina lo `StableUnitId` che
+	// `FRTMoveRoute` porta (`#1497`). Stampare «unita %d» sull'indice nominerebbe un'unita' che non si e'
+	// mossa, perche' la raccolta e' COMPATTATA: `RTTurnManager` vi aggiunge una voce solo quando
+	// `Entered.Num() > 0`.
 	//
-	// 🔴 **Questo comando stampa la rotta INTERA, e adesso e' una scelta invece di un'attesa.** La stesura
-	// precedente rimandava alla «regola scelta in `#1496`»: la regola c'e' da [D-223], ed e' il troncamento
+	// 🔴 **Questo comando stampa la rotta INTERA, ed e' una scelta.** La regola di [D-223] e' il troncamento
 	// per cella che l'HUD applica. Qui non si applica, e si dichiara — chi apre la console possiede gia'
 	// tutto lo stato del client, quindi filtrare non proteggerebbe nulla e toglierebbe l'unico strumento
 	// con cui il filtro si verifica.
@@ -399,11 +397,11 @@ static void RTDebugDrawResolutionCommand(const TArray<FString>& Args, UWorld* Wo
 	// Le voci dell'ultimo round RISOLTO: un dump dell'intera partita e' `rt.Debug.DumpTurnLog`, e
 	// ripeterlo qui renderebbe i due comandi indistinguibili nell'uso.
 	//
-	// 🔴 **Il round da mostrare non e' `GetTurnNumber()`**, ed e' il difetto che questa riga aveva:
-	// `++TurnNumber` avviene alla FINE della risoluzione, subito prima di `StartPlanningTimer()`. Chi apre
-	// la console per capire cosa e' appena successo si trova gia' nel round successivo, e il filtro
-	// `== GetTurnNumber()` restituiva sempre l'insieme vuoto — tranne durante la risoluzione, cioe'
-	// esattamente quando nessuno puo' digitare. Il round giusto e' il massimo presente nel log.
+	// 🔴 **Il round da mostrare non e' `GetTurnNumber()`**: `++TurnNumber` avviene alla FINE della
+	// risoluzione, subito prima di `StartPlanningTimer()`. Chi apre la console per capire cosa e' appena
+	// successo si trova gia' nel round successivo, e il filtro `== GetTurnNumber()` restituirebbe sempre
+	// l'insieme vuoto — tranne durante la risoluzione, cioe' esattamente quando nessuno puo' digitare. Il
+	// round giusto e' il massimo presente nel log.
 	const TArray<FRTTurnLogEntry>& Log = TM->GetTurnLog();
 	if (Log.Num() == 0)
 	{
@@ -470,7 +468,7 @@ static void RTDebugDumpCellPlacementCommand(const TArray<FString>& Args, UWorld*
 	URTHexCoverPlacementLibrary::ComputeFreeRegions(Mask, Regions);
 
 	// Le coperture di BORDO non entrano nella maschera dei settori, e il bake ci manda un segmento che
-	// tocca un bordo. Ometterle faceva rispondere «niente» a una cella che invece porta geometria.
+	// tocca un bordo. Ometterle farebbe rispondere «niente» a una cella che invece porta geometria.
 	const FRTHexCellData* Data = Map->FindCell(Cell);
 	const TArray<FRTHexCover> Covers = Data ? Data->Covers : TArray<FRTHexCover>();
 
@@ -482,14 +480,14 @@ static void RTDebugDumpCellPlacementCommand(const TArray<FString>& Args, UWorld*
 // Registrazione
 // ---------------------------------------------------------------------------------------------------
 
-// `rt.Debug.Refusal` — il caso che la seduta del 2026-09-12 non e' riuscita a raggiungere in cinque
-// tentativi (`#3107`). Due modi, e la differenza e' dichiarata nel nome:
+// `rt.Debug.Refusal` — il rifiuto per copertura, che a occhio non si lascia raggiungere (`#3107`). Due
+// modi, e la differenza e' dichiarata nel nome:
 //
 //     rt.Debug.Refusal setup   ALLESTISCE: sceglie la fixture e spegne l'auto-run
 //     rt.Debug.Refusal         LEGGE: dice se il caso e' in campo adesso, e con quali unita'
 //
 // ⚠️ **`setup` MUTA**, ed e' l'unica funzione di questo file che lo fa. Il resto di `rt.Debug.*` e' sola
-// lettura per contratto; qui la deroga e' esplicita perche' il gesto che serviva era uno, non due, e
+// lettura per contratto; qui la deroga e' esplicita perche' il gesto che serve e' uno, non due, e
 // perche' le due cvar che tocca sono **d'allestimento**, non di stato di gioco.
 extern TAutoConsoleVariable<FString> CVarRTMapFixture;
 extern TAutoConsoleVariable<FString> CVarRTTestScenario;
@@ -502,9 +500,9 @@ static void RTDebugRefusalCommand(const TArray<FString>& Args, UWorld* World, FO
 		// `Setup.WhichFixturesAllowACoverRefusal` misura come produttrici del caso al turno 1.
 		CVarRTMapFixture->Set(TEXT("CoverYard"), ECVF_SetByConsole);
 
-		// ⛔ **E questo e' il passo che da solo ha bruciato un tentativo**: con `rt.Test.Scenario` residua
-		// il GameMode esegue uno scenario in AUTO-RUN invece della partita, e in auto-run non esiste
-		// pianificazione — nessun click, quindi nessun rifiuto possibile.
+		// ⛔ **E questo passo non e' facoltativo**: con `rt.Test.Scenario` residua il GameMode esegue uno
+		// scenario in AUTO-RUN invece della partita, e in auto-run non esiste pianificazione — nessun click,
+		// quindi nessun rifiuto possibile.
 		CVarRTTestScenario->Set(TEXT(""), ECVF_SetByConsole);
 
 		Ar.Log(TEXT("[RT] Allestimento del rifiuto per copertura:"));

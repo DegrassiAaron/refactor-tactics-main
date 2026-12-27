@@ -102,7 +102,7 @@ FRTContextInspectorRequest URTContextInspectorLibrary::ParseCommandArgs(const TA
 	}
 
 	// ⚠️ `Equals` con `IgnoreCase` e non un confronto secco: chi digita in console non ha motivo di
-	// ricordarsi la cassa, e un `OFF` che non spegnesse sarebbe la stessa sorpresa da cui veniamo.
+	// ricordarsi la cassa, e un `OFF` che non spegnesse sarebbe la stessa sorpresa di uno `0` che spegne.
 	if (Args[0].Equals(TEXT("off"), ESearchCase::IgnoreCase))
 	{
 		Richiesta.bOff = true;
@@ -241,8 +241,8 @@ TSharedRef<SWidget> URTContextInspectorWidgetBase::RebuildWidget()
 			.AutoHeight()
 			[
 				SNew(STextBlock)
-					// ⛔ `GetVisibleLines`, non `GetLines`: e' la riga che porta il fix di #3320 a schermo.
-					// Con `GetLines` il taglio tornerebbe a essere l'`IsValidIndex` qui sotto — muto, e con
+					// ⛔ `GetVisibleLines`, non `GetLines`: e' la riga che porta a schermo il taglio dichiarato
+					// (#3320). Con `GetLines` il taglio sarebbe l'`IsValidIndex` qui sotto — muto, e con
 					// `[tecnico]` che cade per prima perche' e' l'ultima di `AllLines`.
 					.Text_Lambda([this, i]()
 					{
