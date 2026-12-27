@@ -51,8 +51,8 @@ FORCEINLINE uint32 GetTypeHash(const FRTExposedEdge& E)
  * Il CONFINE dell'unione visibile di una squadra: da un insieme di celle ai suoi lati esposti.
  *
  * 🔑 **Pura e headless.** Nessun Actor, nessun `UWorld`, nessuna mappa: non consulta la LOS, non conosce il
- * terreno e non sa chi sia il viewer. ➕ *Dal 2026-10-14 (#3761) `ExposedEdgesFacingMapCells` riceve la mappa,
- * e ne legge soltanto quali celle esistono.* Riceve un insieme di celle gia' deciso — `FRTTeamKnowledge::VisibleCells`
+ * terreno e non sa chi sia il viewer. ➕ *`ExposedEdgesFacingMapCells` (#3761) riceve la mappa, e ne legge
+ * soltanto quali celle esistono.* Riceve un insieme di celle gia' deciso — `FRTTeamKnowledge::VisibleCells`
  * o `URTPerceptionLibrary::TeamVisibleCells` — e risponde dove finisce. Chiedere qui la LOS sarebbe la
  * seconda verita' sulla visibilita', ed e' esattamente cio' che questo file non fa.
  *

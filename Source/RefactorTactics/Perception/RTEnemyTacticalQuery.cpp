@@ -171,10 +171,8 @@ bool URTEnemyTacticalQueryLibrary::RegionsFor(const URTHexMapAsset* Map, const F
 	// l'osservatore non vede non deve restringere la regione, o la regione diventerebbe la spia dello status.
 	//
 	// 🔑 **Ma il passo non e' `MovePoints`: e' il budget PIU' ALTO spendibile nella fase Move** (`#3202`).
-	// Fino al 2026-09-12 le due cose coincidevano, perche' l'unica azione che allargava la portata era
-	// `Action.Sprint` e lo Sprint risolveva in `Dash` — quindi finiva nel ramo dello scatto, qui sotto.
-	// [D-116] l'ha portata in `NormalMovement`: risolve **con** il passo, e `IsFastMovement` non la vede
-	// piu'. Senza questo massimo lo Sprint sarebbe uscito da ENTRAMBE le regioni, e chi consuma la query
+	// `Action.Sprint` risolve in `NormalMovement` ([D-116]) — **con** il passo — e `IsFastMovement` non la
+	// vede. Senza questo massimo lo Sprint uscirebbe da ENTRAMBE le regioni, e chi consuma la query
 	// vedrebbe meta' della portata di chi scatta — sul lato che decide se una posizione e' sicura.
 	//
 	// ⚠️ **Il MASSIMO, non la somma**: scatto e passo occupano lo stesso slot Movimento ([D-028]), quindi
@@ -250,16 +248,15 @@ bool URTEnemyTacticalQueryLibrary::RegionsFor(const URTHexMapAsset* Map, const F
 			// PROFILO, come per il passo qui sopra e come fa il resolver (`SimUnit.StepBudget =
 			// Profile.ResolveStepBudget(...)`, [D-378]: anteprima e resolver non divergono).
 			//
-			// 🔴 **Fino al 2026-10-09 leggeva `DeclaredRange(Action)`, cioe' `RangeCells`, e saltava su `<= 0`.**
-			// [D-427] ha portato quel campo a `0` per OGNI azione a stile `Budget`: un kit che dichiari uno scatto
-			// a budget sarebbe uscito da questa regione in silenzio — il secondo caso di `#3202`. Il filtro su
-			// `RangeCells` resta sotto, per le sole mobilita' LINEARI, che la distanza la dichiarano li'.
+			// 🔴 **Non legge `DeclaredRange(Action)`, cioe' `RangeCells`**: [D-427] porta quel campo a `0` per
+			// OGNI azione a stile `Budget`, e saltando su `<= 0` un kit che dichiari uno scatto a budget
+			// uscirebbe da questa regione in silenzio — il secondo caso di `#3202`. Il filtro su `RangeCells`
+			// sta sotto, per le sole mobilita' LINEARI, che la distanza la dichiarano li'.
 			//
-			// ⌫ **Nominava `Action.Sprint`, e dal 2026-09-12 non e' piu' vero** ([D-116]/[#641], misurato da
-			// `#3202`): lo Sprint risolve in `NormalMovement`, quindi `IsFastMovement` lo esclude qui sopra e
-			// il suo budget allarga il PASSO. Nessuna azione del catalogo spedito percorre oggi questo ramo —
-			// resta vivo perche' un kit puo' dichiarare uno scatto a budget, ed e' cio' che copre
-			// `Perception.BudgetComesFromTheCatalogNotAConstant` con un'azione fabbricata.
+			// ⚠️ **Nessuna azione del catalogo spedito percorre oggi questo ramo**: lo Sprint risolve in
+			// `NormalMovement` ([D-116]/[#641], `#3202`), quindi `IsFastMovement` lo esclude qui sopra e il suo
+			// budget allarga il PASSO. Il ramo resta vivo perche' un kit puo' dichiarare uno scatto a budget,
+			// ed e' cio' che copre `Perception.BudgetComesFromTheCatalogNotAConstant` con un'azione fabbricata.
 			// Un profilo assente vale NEUTRO (100%): lo scatto arriva dove arriva il passo, e la regione dello
 			// scatto resta vuota. E' la stessa lettura fail-closed del passo, non un caso speciale.
 			const FRTMovementProfile Profile = URTMovementProfileLibrary::FindProfile(Action->Def.MovementProfileId);
@@ -281,18 +278,18 @@ bool URTEnemyTacticalQueryLibrary::RegionsFor(const URTHexMapAsset* Map, const F
 		// Mobilita' lineare: la risolve `URTMovementActionLibrary`, non questa libreria. Reimplementare la
 		// linearita' sarebbe la seconda autorita' che l'invariante #1 vieta, ed e' la divergenza che #140 ha
 		// gia' chiuso una volta.
-		// ⚠️ **Ogni cella entro la portata, non le sei direzioni** ([D-524] (1)): per `Dash`, `Charge`, `Leap` e `Pass`
-		// "in linea" e' la retta libera fra i centri, quindi ogni cella dello stesso piano a distanza <= `Declared` e' una
-		// destinazione possibile. ⏱️ *Fino a [D-524] qui si enumeravano le sole sei direzioni*: a portata 3 diciotto
-		// destinazioni invece di trentasei, e una minaccia sottostimata — la stessa omissione che il commento sotto
-		// descrive per le distanze intermedie, su un altro asse.
+		// ⚠️ **Ogni cella entro la portata, non le sei direzioni** ([D-524] (1)): per `Dash`, `Charge`, `Leap` e
+		// `Pass` "in linea" e' la retta libera fra i centri, quindi ogni cella dello stesso piano a distanza
+		// <= `Declared` e' una destinazione possibile. Le sole sei direzioni darebbero, a portata 3, diciotto
+		// destinazioni invece di trentasei: una minaccia sottostimata — la stessa omissione che il commento
+		// sotto descrive per le distanze intermedie, su un altro asse.
 		//
-		// ⚠️ **Cio' che questa enumerazione NON modella: una carica verso un bersaglio OLTRE la portata** ([D-516]). Quella
-		// corre lungo il prefisso di `HexLine(Origine, bersaglio lontano)`, e su una retta fuori asse il prefisso non e'
-		// `HexLine(Origine, cella a distanza `Declared`)` — le celle attraversate possono differire anche quando quella
-		// d'arresto coincide. Non lo modellava nemmeno l'enumerazione sulle sei direzioni (un bersaglio lontano e' un
-		// nemico, non una cella dell'area), e nessun consumatore chiama oggi questa funzione: e' un limite dichiarato,
-		// non una regressione (review di #3810).
+		// ⚠️ **Cio' che questa enumerazione NON modella: una carica verso un bersaglio OLTRE la portata**
+		// ([D-516]). Quella corre lungo il prefisso di `HexLine(Origine, bersaglio lontano)`, e su una retta
+		// fuori asse il prefisso non e' `HexLine(Origine, cella a distanza `Declared`)` — le celle attraversate
+		// possono differire anche quando quella d'arresto coincide. Non lo modellerebbero nemmeno le sei
+		// direzioni (un bersaglio lontano e' un nemico, non una cella dell'area), e nessun consumatore chiama
+		// oggi questa funzione: e' un limite dichiarato (review di #3810).
 		for (const FRTCellId& Target : URTHexLibrary::HexArea(Origin, Declared))
 		{
 			if (Target == Origin) { continue; }

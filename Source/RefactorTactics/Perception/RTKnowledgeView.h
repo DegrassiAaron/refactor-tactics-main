@@ -132,10 +132,8 @@ struct FRTKnowledgeView
  *
  * Pura e headless: nessun Actor, nessun `UWorld`, nessuno snapshot. E' anche la ragione per cui NON prende
  * `FRTHexSnapshot`: `MakeCurrentSnapshot` fa `GetAllActorsOfClass` e due `Sort`, e il disegno gira a ogni
- * frame. ⌫ **La seconda ragione che questa riga portava e' SCADUTA**: diceva *«inoltre `FRTHexSimUnit`
- * non porta `TeamId`, quindi non basterebbe»*, e quel campo esiste — `Turn/Resolution/RTHexSim.h`, `int32 TeamId`,
- * dal 2026-09-11 con `#2793`. La prima ragione regge da sola ed e' quella vera; la seconda, lasciata li',
- * avrebbe insegnato al prossimo autore un fatto falso sulla struct che avrebbe dovuto usare (`#1500`).
+ * frame. ⚠️ **Non e' un campo mancante**: `FRTHexSimUnit` porta `TeamId` (`Turn/Resolution/RTHexSim.h`,
+ * `#2793`). La ragione e' il costo, e regge da sola (`#1500`).
  */
 UCLASS()
 class REFACTORTACTICS_API URTKnowledgeViewLibrary : public UBlueprintFunctionLibrary
@@ -150,16 +148,16 @@ public:
 	 * nel corpo. La regola governa i canali calcolati **in lettura** — velo, modello, sagoma del contatto —
 	 * e **non** il combat log, che da [D-223] porta il verdetto congelato alla scrittura.
 	 *
-	 * 🔴 **Chi tocca quella guardia cambia il VELO, non il log**: in produzione questa funzione ha **un solo**
-	 * chiamante, `URTHudViewModel::BuildObserverKnowledgeView` (era `UvViewForObserver` dentro l'HUD; da `#3750` lo chiama
-	 * anche il cancello del fuoco del controller, ma sempre da li').
+	 * 🔴 **Chi tocca quella guardia cambia la vista di conoscenza, non il log**: in produzione questa
+	 * funzione ha **un solo** chiamante, `URTHudViewModel::BuildObserverKnowledgeView`, la cui vista la
+	 * usano il velo, la scheda d'ispezione, l'hover, l'arbitro dell'anteprima e il dock in sola lettura.
 	 * Toglierla per *«far tornare le righe del turno di chi muore»* non restituisce **nessuna** riga: quel
 	 * difetto e' chiuso altrove, da [D-223].
 	 *
-	 * ⚠️ **E oggi non restituirebbe nemmeno un morto sull'overlay**, perche' il ciclo che consuma la vista
-	 * salta gia' i caduti (`if (!Unit || !Unit->IsAlive())`, nella stessa funzione). La guardia e'
-	 * **difesa in profondita'**, non un carico portante — e [D-431] la tiene per questo, non per un
-	 * effetto che non ha.
+	 * ⚠️ **E non restituirebbe un morto nel velo**: un cadavere lascia lo schermo per un atto imperativo,
+	 * `ARTUnit::HideForDefeat()`, e fino a li' resta a schermo apposta ([D-431] (3), `#3253`). Sugli altri
+	 * consumatori [D-431] non misura niente. La guardia e' **difesa in profondita'**, e [D-431] la tiene per
+	 * questo.
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|Knowledge")
 	static FRTKnowledgeView ViewForTeam(const FRTTeamKnowledge& Knowledge,

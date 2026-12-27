@@ -69,13 +69,13 @@ namespace
 		// stessa colonna). Va da testa a testa e si ferma sui pavimenti: chi sta sotto una piattaforma non vede
 		// che cosa ha sopra, e chi sta sul bordo copre chi gli sta dietro.
 		//
-		// 🔑 **Sta QUI e non in `URTHexVisionLibrary::DescribeLineOfSight`, ed e' una scelta misurata.** La prima
-		// stesura di #3741 aveva messo la sua regola nella linea di vista: la suite ha fatto cadere
-		// `Bot.StalemateProbeGeneratedArenaFilterNeverStepsBack` e `…ClosesNoCycleOfAnyPeriod` sulle otto coppie
-		// di celle impilate dell'arena generata. Da una cella esattamente sotto il bersaglio ogni cella che
-		// «vede» e' piu' lontana: il filtro dei bot arretra, e l'orbita di #1287 si chiude. La linea di vista e'
-		// la geometria su cui i bot scelgono le celle; il CONTATTO e' cio' che una squadra sa. La regola e' del
-		// secondo, e colpire un altro piano e' gia' un rifiuto dichiarato (`D-393`, `D-509`).
+		// 🔑 **Sta QUI e non in `URTHexVisionLibrary::DescribeLineOfSight`** (#3741). Nella linea di vista la
+		// regola farebbe cadere `Bot.StalemateProbeGeneratedArenaFilterNeverStepsBack` e
+		// `…ClosesNoCycleOfAnyPeriod` sulle coppie di celle impilate dell'arena generata: da una cella
+		// esattamente sotto il bersaglio ogni cella che «vede» e' piu' lontana, il filtro dei bot arretra, e
+		// l'orbita di #1287 si chiude. La linea di vista e' la geometria su cui i bot scelgono le celle; il
+		// CONTATTO e' cio' che una squadra sa. La regola e' del secondo, e colpire un altro piano e' gia' un
+		// rifiuto dichiarato (`D-393`, `D-509`).
 		if (From.Layer != To.Layer)
 		{
 			return URTPerceptionLibrary::HasSightAcrossLayers(Map, From, To);
@@ -277,13 +277,12 @@ TArray<FRTCellId> URTPerceptionLibrary::VisibleCells(const URTHexMapAsset* Map, 
 	// Non e' una regola nuova sulla verticalita': e' l'allineamento a quella che il gioco gia' applica.
 	// `URTHexVisionLibrary::HasLineOfSight` non guarda il layer — la linea di tiro si valuta sulla proiezione
 	// esagonale — e `HexDistance` nemmeno. Fermare la VISTA alla propria quota mentre la LINEA DI TIRO
-	// l'attraversa erano due verita' sullo stesso spazio; finche' nessuno consumava la vista la differenza
-	// non si vedeva, e CP 13.2 la rende visibile rifiutando ogni ingaggio fra piani diversi.
-	// High Ground resta senza bonus numerico alla vista (canone v0.1): qui non si concede un vantaggio, si
-	// toglie una cecita' che nessuna decisione aveva stabilito.
+	// l'attraversa sarebbero due verita' sullo stesso spazio, e CP 13.2 le renderebbe visibili rifiutando
+	// ogni ingaggio fra piani diversi. High Ground resta senza bonus numerico alla vista (canone v0.1): qui
+	// non si concede un vantaggio.
 	//
-	// ➕ `D-510` (#3741) e poi `D-511` (#3743): la cecita' fra piani ora e' stabilita, ed e' quella di una
-	// linea vera. I candidati restano le celle di ogni piano, e distanza e arco restano sulla proiezione; e' il
+	// ➕ La cecita' fra piani la stabiliscono `D-510` (#3741) e `D-511` (#3743), ed e' quella di una linea
+	// vera. I candidati restano le celle di ogni piano, e distanza e arco restano sulla proiezione; e' il
 	// CONTATTO che fra due piani chiede `DescribeSightAcrossLayers`, da testa a testa e ferma sui pavimenti.
 	// ⚠️ Vale per la CELLA, non solo per chi la occupa (scelta d'autore: «Anche le celle»): chi sta sotto un
 	// mezzanino non ne vede le celle, e il velo le disegna solo se le vede un compagno da fuori o se sono gia'

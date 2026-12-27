@@ -59,11 +59,11 @@ struct FRTVeilTransitionParams
 	FRTVeilTransitionParams() = default;
 
 	/**
-	 * I parametri che **spengono** il filtro: ogni passo arriva al target, cioe' il comportamento che il velo
-	 * ha avuto fino a `#2874`.
+	 * I parametri che **spengono** il filtro: ogni passo arriva al target, cioe' il velo senza filtro
+	 * temporale (`#2874`).
 	 *
 	 * 🔑 **Esiste per essere il ramo di confronto, non per essere una preferenza.** Il consumatore
-	 * (`#2875`) deve poter dimostrare che con il filtro spento la board e' identica a quella di prima: senza
+	 * (`#2875`) deve poter dimostrare che con il filtro spento la board e' identica a quella senza filtro: senza
 	 * un modo NOMINATO di spegnerlo, quella dimostrazione richiederebbe di rimuovere il codice, e un ramo che
 	 * si prova solo cancellandolo non si prova in una suite.
 	 */
