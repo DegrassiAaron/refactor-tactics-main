@@ -150,15 +150,16 @@ namespace
 		return TEXT("<motivo non mappato>");
 	}
 
-	// ⚠️ **Su MSVC — il toolchain di questo progetto — questa e' la rete PRIMARIA, non la secondaria**:
-	// `-Wswitch` avvisa su Clang, ma C4062 e' spento per default e lo `switch` esaustivo qui sopra non
-	// protegge nulla. Da qui i due assert.
+	// ⚠️ **Questa e' la rete PRIMARIA, non la secondaria**: su MSVC C4062 e' spento per default e UBT non
+	// lo accende, e su Clang `-Wswitch` lo spegne `SwitchWarningLevel` (`Off` → `-Wno-switch`, in
+	// `CppCompileWarnings.cs`). Lo `switch` esaustivo qui sopra non protegge nulla su nessuno dei due. Da qui
+	// i due assert.
 	//
 	// ⚠️ **Si pinna il TOTALE, non la posizione dell'ultimo motivo**, e la differenza non e' di stile.
 	// Una relazione del tipo «l'ultimo motivo + 1 == Count» scatta solo per un inserimento **immediatamente
 	// prima** di `Count`: inserendo altrove — dopo `Shutdown`, per dire — tutti gli ordinali successivi
 	// scalano insieme e la relazione resta vera, quindi il motivo nuovo arriva a runtime senza `case` e il
-	// log degrada a `<motivo non mappato>`. Copriva una posizione su sei.
+	// log degrada a `<motivo non mappato>`.
 	// Con il totale, qualunque inserimento fa fallire la compilazione.
 	// ⚠️ Resta scoperto un enumeratore appeso **dopo** `Count`: li' il totale non cambia, e senza reflection
 	// non c'e' difesa. `Count` deve restare l'ultimo — sta nel commento della sentinella.
@@ -265,8 +266,8 @@ void URTHexArchTool::OnGizmoMoved(UTransformProxy* InProxy, FTransform InTransfo
 	//   ma non muove niente a schermo — e `OnTransformChanged` non compare in tutto
 	//   `CombinedTransformGizmo.cpp`: il gizmo **non si iscrive al proprio proxy**. Il `GizmoActor` viene
 	//   posizionato una volta sola in `SetActiveTarget` e poi guidato dai sub-gizmo, quindi scrivere sul
-	//   proxy lasciava il gizmo dov'era: il ri-snap si vedeva al gesto DOPO, quando un sub-gizmo
-	//   ricominciava a interagire e rileggeva lo stato (#931).
+	//   proxy lascerebbe il gizmo dov'era: il ri-snap si vedrebbe al gesto DOPO, quando un sub-gizmo
+	//   ricomincia a interagire e rilegge lo stato (#931).
 	//
 	// ⚠️ `ReinitializeGizmoTransform` e NON `SetNewGizmoTransform`: la seconda «genera gli stessi eventi
 	// Change/Modify, e quindi funziona con Undo/Redo», e un ri-snap automatico nell'undo stack sarebbe un
@@ -394,9 +395,9 @@ void URTHexArchTool::Render(IToolsContextRenderAPI* RenderAPI)
 
 	if (RTHexEditor::ShouldShowSurfaceOverlay(GetToolManager()))
 	{
-		// ⌫ **Il parametro `bIncludeTransitions` non esiste piu'** (#1768). Serviva a non vedere doppie le
-		// frecce, perche' questo tool le disegnava anche per conto proprio; ora le disegna **solo**
-		// `DrawTransitions`, una volta, per tutti e sette gli strumenti.
+		// ⚠️ **Le transizioni le disegna solo `DrawTransitions`** (#1768), una volta, per tutti gli
+		// strumenti: nessun parametro per non vederle doppie, perche' questo tool non le disegna per conto
+		// proprio.
 		RTHexEditor::DrawSurfaceOverlay(PDI, RTHexEditor::FindTargetMapActor(TargetWorld));
 	}
 
@@ -406,19 +407,18 @@ void URTHexArchTool::Render(IToolsContextRenderAPI* RenderAPI)
 	// mente per omissione, ed e' il difetto che #1768 chiude.
 	RTHexEditor::DrawTransitions(PDI, RTHexEditor::FindTargetMapActor(TargetWorld));
 
-	// 🔑 **La selezione condivisa si vede anche da qui** (#1864, casella 2). Senza, lo store era
-	// condiviso per COSTRUZIONE — un `UEditorSubsystem` fuori dai property set — e per NESSUN
-	// consumatore: solo Select lo leggeva e lo disegnava. Un elemento selezionato che sparisce cambiando
+	// 🔑 **La selezione condivisa si vede anche da qui** (#1864, casella 2). Uno store condiviso per
+	// COSTRUZIONE — un `UEditorSubsystem` fuori dai property set — che solo Select leggesse e disegnasse
+	// non sarebbe condiviso per nessun consumatore: un elemento selezionato che sparisce cambiando
 	// strumento e' il difetto di #921 nella sua forma di selezione.
 	RTHexEditor::DrawSharedSelection(PDI, RTHexEditor::FindTargetMapActor(TargetWorld));
 
 	const ARTHexMapActor* Actor = RTHexEditor::FindTargetMapActor(TargetWorld);
 
-	// ⌫ **Il ciclo che disegnava qui le transizioni e' stato rimosso** (#1768). Era l'ultimo residuo del
-	// difetto: le frecce di questo tool erano incondizionate, quelle dell'overlay no, e a overlay spento
-	// restava vero che *«un arco si vede solo mentre il tool Arch e' aperto»*. Ora la sede e' una sola —
-	// `DrawTransitions`, chiamata qui sopra come dagli altri sei — e porta anche i due canali per `Kind` e
-	// per `State` che questo ciclo non aveva.
+	// ⛔ **Nessun ciclo proprio per le transizioni** (#1768): frecce incondizionate qui e condizionate
+	// nell'overlay farebbero dire, a overlay spento, che *«un arco si vede solo mentre il tool Arch e'
+	// aperto»*. La sede e' una sola — `DrawTransitions`, chiamata qui sopra come dagli altri strumenti — e
+	// porta i due canali per `Kind` e per `State`.
 
 	// Arco pendente (indipendente dall'asset).
 	if (bHasFrom)

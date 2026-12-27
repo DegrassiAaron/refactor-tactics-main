@@ -14,10 +14,10 @@ namespace RTMaterialRecipe
 	 *
 	 * 🔴 **Non `UMaterialEditingLibrary::DeleteAllMaterialExpressions`, che ne lascia indietro la meta'.** Quella
 	 * funzione (UE 5.8, `MaterialEditingLibrary.cpp`) scorre `GetExpressions()` mentre `DeleteMaterialExpression`
-	 * toglie dalla stessa collezione: a ogni cancellazione l'elemento dopo scala di un posto e viene saltato.
-	 * Misurato il 2026-10-13 su `M_HexVolume`: dopo una seconda passata della ricetta il materiale aveva DUE nodi
-	 * Custom, e il test di idempotenza lo ha preso. Su un asset gia' esistente ogni rigenerazione lascerebbe nodi
-	 * orfani nel binario — niente a schermo, e un parametro col nome doppio a chi lo apre.
+	 * toglie dalla stessa collezione: a ogni cancellazione l'elemento dopo scala di un posto e viene saltato. Su
+	 * `M_HexVolume` una seconda passata della ricetta lascerebbe DUE nodi Custom: su un asset gia' esistente ogni
+	 * rigenerazione lascerebbe nodi orfani nel binario — niente a schermo, e un parametro col nome doppio a chi
+	 * lo apre.
 	 *
 	 * ➕ #3725: su un grafo di DUE espressioni quella funzione le toglie entrambe. Scorre una vista lunga quanto
 	 * l'elenco all'inizio, e dopo la prima cancellazione il secondo posto contiene ancora la seconda espressione.

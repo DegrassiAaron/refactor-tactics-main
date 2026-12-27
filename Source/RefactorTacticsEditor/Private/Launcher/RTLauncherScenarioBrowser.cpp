@@ -59,13 +59,14 @@ FText FRTLauncherScenarioBrowser::DescribeEmptyState(ERTLauncherListState State)
 	// ⚠️ Nessun `default:`, e non e' pedanteria: e' un enum che ha per unico scopo tenere distinte delle
 	// cause, e un `default` tradurrebbe uno stato nuovo nel messaggio di un altro.
 	//
-	// 🔴 **Ma il compilatore NON lo intercetta, e questo commento diceva il contrario** (#2836). Misurato:
-	// `CppCompileWarnings.SwitchUnhandledEnumeratorWarningLevel` ha `[BasicWarningLevelDefault(WarningLevel.Off)]`
-	// in `Engine/Source/Programs/UnrealBuildTool/Configuration/Rules/CppCompileWarnings.cs`, e nessuno dei
-	// due `Source/*.Target.cs` lo alza — ne' `/we4061` su MSVC ne' `-Wswitch-enum` su Clang. Uno stato
-	// aggiunto domani **cade in fondo**, dove c'e' `FText::GetEmpty()`. Qui la stringa vuota e' comunque la
-	// risposta giusta — e' quella che `Populated` usa, e un messaggio sotto un elenco pieno sarebbe peggio —
-	// quindi il rimedio non e' cambiare il ritorno: e' non fidarsi di una guardia che non esiste.
+	// 🔴 **Ma il compilatore NON lo intercetta** (#2836): in
+	// `Engine/Source/Programs/UnrealBuildTool/Configuration/Rules/CppCompileWarnings.cs`, `SwitchWarningLevel`
+	// (su Clang `-Wno-switch`) e `SwitchUnhandledEnumeratorWarningLevel` (`/we4061`, `-Wswitch-enum`) hanno
+	// entrambi `[BasicWarningLevelDefault(WarningLevel.Off)]`, e nessuno dei due `Source/*.Target.cs` li alza;
+	// C4062, l'avviso di MSVC per uno `switch` senza `default`, e' spento per default e nessun file di UBT lo
+	// nomina. Uno stato aggiunto domani **cade in fondo**, dove c'e' `FText::GetEmpty()`. Qui la stringa vuota
+	// e' comunque la risposta giusta — e' quella che `Populated` usa, e un messaggio sotto un elenco pieno
+	// sarebbe peggio — quindi il rimedio non e' cambiare il ritorno: e' non fidarsi di una guardia che non esiste.
 	switch (State)
 	{
 	case ERTLauncherListState::Populated:
@@ -103,9 +104,8 @@ FString FRTLauncherScenarioBrowser::DescribeTerrain(const FRTScenarioSummary& Su
 		return FString::Printf(TEXT("radius %d"), Summary.MapRadius);
 	}
 
-	// ⚠️ Ne' l'uno ne' l'altro. Il corpus oggi non ha questo caso — misurato il 2026-08-30: 90 scenari,
-	// 21 con una fixture e 69 con un raggio, nessuno senza — ma un readout che
-	// qui stampasse `radius 0` renderebbe un dato assente indistinguibile da un raggio davvero nullo.
+	// ⚠️ Ne' l'uno ne' l'altro: un readout che qui stampasse `radius 0` renderebbe un dato assente
+	// indistinguibile da un raggio davvero nullo.
 	return TEXT("terreno non dichiarato");
 }
 
@@ -215,11 +215,10 @@ FString FRTLauncherScenarioBrowser::CoinUnitId(const TArray<FRTScenarioUnitView>
 
 FText FRTLauncherScenarioBrowser::DescribePlaybackPosition(const FRTReplayPosition& Position)
 {
-	// 🔴 **`Ended` e `BeforeStart` sono DUE stati diversi**, e `HasTurn()` e' falso in entrambi: la
-	// prima stesura guardava solo quello e scriveva *«Posa iniziale»* anche a partita finita. Si vedeva
-	// subito — bastava premere `>` fino in fondo — ma nessun automation test poteva accorgersene, perche'
-	// questa era una stringa di presentazione dentro un pannello Slate. Trovato via MCP il 2026-09-04.
-	// Da #2788 la funzione vive qui, e quel test esiste.
+	// 🔴 **`Ended` e `BeforeStart` sono DUE stati diversi**, e `HasTurn()` e' falso in entrambi: guardare
+	// solo quello scriverebbe *«Posa iniziale»* anche a partita finita. La funzione vive qui e non nel
+	// pannello Slate (#2788) perche' un automation test possa leggerla: dentro il pannello sarebbe una
+	// stringa di presentazione che nessun test vede.
 	if (Position.State == ERTReplayPositionState::Ended)
 	{
 		return LOCTEXT("PlaybackAtEnd", "Fine della risoluzione.");
@@ -352,8 +351,8 @@ namespace
 	 * Cosa il gesto ha PRODOTTO, senza punto finale: la prima meta' della riga di trasporto (#2836).
 	 *
 	 * ⚠️ **Ogni stato ha la sua frase, e a zero turni restano distinti.** E' il punto: `Blocked` ed
-	 * `Errored` con `TurnsPlayed == 0` sono proprio i casi che `RTScenarioSession` produce, e sono quelli
-	 * che prima si leggevano *«Corsa eseguita»*.
+	 * `Errored` con `TurnsPlayed == 0` sono proprio i casi che `RTScenarioSession` produce, e una frase
+	 * sola li leggerebbe come *«Corsa eseguita»*.
 	 */
 	FText DescribeRunHeadline(const FRTLauncherTransportStatus& Status)
 	{
@@ -392,15 +391,16 @@ namespace
 					"Corsa di {Turni} {Turni}|plural(one=turno,other=turni)"), Argomenti);
 		}
 
-		// 🔴 **Una frase, non `FText::GetEmpty()`, e la ragione e' MISURATA** (#2836). Il commento che stava
-		// qui prometteva che *«uno stato aggiunto domani deve rompere la compilazione»*, e non e' vero su
-		// questo progetto: `CppCompileWarnings.SwitchUnhandledEnumeratorWarningLevel` ha
-		// `[BasicWarningLevelDefault(WarningLevel.Off)]` in
-		// `Engine/Source/Programs/UnrealBuildTool/Configuration/Rules/CppCompileWarnings.cs`, e nessuno dei
-		// due `Source/*.Target.cs` lo alza — quindi ne' `/we4061` su MSVC ne' `-Wswitch-enum` su Clang
-		// arrivano alla riga di comando. Uno stato nuovo cadrebbe qui in silenzio, e con una stringa vuota
-		// la riga SPARIREBBE dallo schermo: peggio della frase sbagliata, perche' non lascia niente da
-		// notare. Cosi' invece si legge, e chi la legge sa cosa aggiungere.
+		// 🔴 **Una frase, non `FText::GetEmpty()`, e la ragione e' MISURATA** (#2836): uno stato aggiunto
+		// domani NON rompe la compilazione su questo progetto. In
+		// `Engine/Source/Programs/UnrealBuildTool/Configuration/Rules/CppCompileWarnings.cs`,
+		// `SwitchWarningLevel` (su Clang `-Wno-switch`) e `SwitchUnhandledEnumeratorWarningLevel` (`/we4061`,
+		// `-Wswitch-enum`) hanno entrambi `[BasicWarningLevelDefault(WarningLevel.Off)]`, e nessuno dei due
+		// `Source/*.Target.cs` li alza; C4062, l'avviso di MSVC per uno `switch` senza `default`, e' spento per
+		// default e nessun file di UBT lo nomina. Lo `switch` qui sopra non produce avvisi. Uno stato
+		// nuovo cadrebbe qui in silenzio, e con una stringa vuota la riga SPARIREBBE dallo schermo: peggio
+		// della frase sbagliata, perche' non lascia niente da notare. Cosi' invece si legge, e chi la legge sa
+		// cosa aggiungere.
 		return LOCTEXT("HeadlineUnknown", "Corsa di esito non descritto");
 	}
 
@@ -447,8 +447,8 @@ namespace
 
 		if (Status.TurnsPlayed == 0)
 		{
-			// 🎯 **Il caso che ha ingannato un lettore.** Una corsa senza turni non apre nessun playback, e
-			// la riga diceva «esegui uno scenario» a chi lo aveva appena eseguito. Non e' un errore: e' un
+			// 🎯 **Il caso che inganna.** Una corsa senza turni non apre nessun playback, e una riga che
+			// dicesse «esegui uno scenario» lo direbbe a chi lo ha appena eseguito. Non e' un errore: e' un
 			// esito legittimo, e va detto come tale — ma solo qui, dove l'esito e' davvero `Ran`.
 			return LOCTEXT("TailNoTurns", "nessun turno da riprodurre.");
 		}

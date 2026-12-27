@@ -7,12 +7,10 @@
 /**
  * Posa una PORTA su un bordo di cella di una mappa d'autore, e lo fa in modo ripetibile (`#2330`).
  *
- * 🔴 **Esiste perche' era l'unico anello mancante.** Misurato prima di scriverlo: le mesh del kit sono
- * committate (`SM_Graybox_Door_Panel`, `SM_Graybox_Door_Locked`), `ARTHexMapActor` le disegna sul bordo,
- * `Action.Interact` le apre (CP 10.1, `#74`) e il formato mappa le porta dalla **v4** — ma **niente sapeva
- * crearne una** su un asset. La conseguenza, misurata da `#2312`: nell'intero contenuto versionato **non
- * esiste una porta**, quindi su nessuna mappa caricata da un asset il giocatore ha qualcosa su cui usare
- * `Interact`.
+ * 🔴 **E' l'anello che crea una porta su un asset.** Le mesh del kit sono committate
+ * (`SM_Graybox_Door_Panel`, `SM_Graybox_Door_Locked`), `ARTHexMapActor` le disegna sul bordo,
+ * `Action.Interact` le apre (CP 10.1, `#74`) e il formato mappa le porta dalla **v4**: senza un gesto che
+ * le posi, nessuna mappa caricata da un asset avrebbe qualcosa su cui usare `Interact` (`#2312`).
  *
  * Perche' un commandlet e non quattro clic nell'Editor — sono le parole che `RTSetObjectiveCell` usa gia',
  * e valgono identiche qui: *«un `.uasset` non e' diffabile, quindi il diff di una PR non puo' mostrare cosa

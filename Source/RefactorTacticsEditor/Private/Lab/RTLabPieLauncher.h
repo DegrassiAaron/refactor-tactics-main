@@ -43,8 +43,8 @@ public:
 	 * fixture e' gia' stata scritta.
 	 *
 	 * 🔑 **Esiste perche' il chiamante possa chiedere «si puo' lanciare?» PRIMA di scrivere lo scenario su
-	 * disco** (#3542): il pannello salvava la fixture e solo dopo scopriva che PIE era gia' in corso,
-	 * lasciando un file per un lancio mai avvenuto. Non modifica nulla.
+	 * disco** (#3542): altrimenti il pannello salverebbe la fixture e solo dopo scoprirebbe che PIE e' gia'
+	 * in corso, lasciando un file per un lancio mai avvenuto. Non modifica nulla.
 	 */
 	static bool CanLaunch(FString& OutError);
 

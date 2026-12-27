@@ -103,10 +103,9 @@ void URTHexSelectTool::OnClicked(const FInputDeviceRay& ClickPos)
 	// si ricava nessun angolo.
 	if (URTHexSelectionStore* Store = GEditor ? GEditor->GetEditorSubsystem<URTHexSelectionStore>() : nullptr)
 	{
-		// ⏱️ **Queste venti righe vivevano QUI**, ed erano il gesto di selezione per intero: bordo
-		// mirato, `Ctrl`, aggiungi-o-sostituisci. Sono salite in `RTHexEditor::ApplyClickToSelection`
-		// perche' da `#1864` **anche Geometry** deve poter selezionare, e due stesure dello stesso gesto
-		// divergono — e' la ragione per cui `DrawSelectedElement` era gia' salita di li'.
+		// 🔑 **Il gesto di selezione sta in `RTHexEditor::ApplyClickToSelection`** — bordo mirato, `Ctrl`,
+		// aggiungi-o-sostituisci — perche' da `#1864` **anche Geometry** deve poter selezionare, e due
+		// stesure dello stesso gesto divergono: e' la ragione per cui anche `DrawSelectedElement` sta li'.
 		RTHexEditor::ApplyClickToSelection(Actor, Cell, ClickedPoint);
 
 		Properties->SelectedCount = Store->GetSelection().Num();

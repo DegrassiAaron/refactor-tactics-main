@@ -54,12 +54,9 @@ namespace RTHexEditor
 	 * Overlay debug: ogni cella dell'asset come esagono colorato per superficie; le bloccate con un esagono
 	 * rosso interno, piu' i cerchi delle celle irraggiungibili e le celle di partenza.
 	 *
-	 * ⌫ **Non disegna piu' le transizioni, e il parametro `bIncludeTransitions` non esiste piu'** (#1768).
-	 * Stavano qui dal 2026-09-21 (#921), che le aveva portate fuori dal solo tool Arch — ma sotto il toggle
-	 * `bShowSurfaceOverlay`, e il tool Arch continuava a disegnarle per conto proprio **incondizionatamente**
-	 * per non vederle doppie. 🔴 **Conseguenza misurata: a overlay SPENTO le transizioni tornavano a
-	 * vedersi col solo Arch**, cioe' il difetto che #1768 esiste per chiudere sopravviveva intatto in quella
-	 * condizione. Ora hanno un canale proprio, `DrawTransitions`, che non dipende da nessun toggle.
+	 * ⚠️ **Non disegna le transizioni** (#1768): hanno un canale proprio, `DrawTransitions`, che non dipende
+	 * da nessun toggle. Sotto `bShowSurfaceOverlay` la loro visibilita' dipenderebbe dall'interruttore di
+	 * un'altra cosa, ed e' la famiglia di difetti che #1768 esiste per chiudere.
 	 */
 	void DrawSurfaceOverlay(FPrimitiveDrawInterface* PDI, const ARTHexMapActor* Actor);
 
@@ -149,9 +146,9 @@ namespace RTHexEditor
 	/**
 	 * QUESTO GESTO E' UNA SELEZIONE, o un disegno che non e' riuscito? (#1864, casella 2)
 	 *
-	 * 🔑 **Il tool Geometry disegnava e basta: vedeva la selezione condivisa e non poteva scriverla.**
-	 * La casella 2 chiede che sia condivisa *fra* Select, Geometry e Arch, e Geometry era un consumatore —
-	 * chiamava `DrawSharedSelection` e nient'altro. Questa funzione e' la regola che gli manca.
+	 * 🔑 **E' la regola con cui il tool Geometry SCRIVE la selezione condivisa**, oltre a disegnarla: la
+	 * casella 2 chiede che sia condivisa *fra* Select, Geometry e Arch, e un tool che chiamasse solo
+	 * `DrawSharedSelection` sarebbe un consumatore.
 	 *
 	 * ⛔ **Il gesto che oggi non produce NULLA e' quello libero, ed e' l'unico che si puo' prendere.**
 	 * `OnClickRelease` esce senza toccare la mappa quando lo snap non ha prodotto un segmento; fra i modi
@@ -175,13 +172,13 @@ namespace RTHexEditor
 	 * nessun asse congiunge sta disegnando, e vedersi cambiare la selezione al rilascio e' peggio che non
 	 * vedere niente — perche' il ghost gli aveva gia' detto che il muro non si puo' fare.
 	 *
-	 * 🔴 **E `SameAnchor` DA SOLO non basta, contrariamente a quanto la prima stesura dichiarava.**
-	 * `URTGeometryGrammarLibrary::NearestAnchor` non ha **nessun limite di distanza**: prende il piu' vicino
-	 * fra i tredici anchor della cella, a qualunque distanza si trovi il punto. Ne segue che un gesto
-	 * **lungo** puo' agganciare entrambi gli estremi allo stesso anchor — premere verso il punto medio del
-	 * lato `E` e trascinare oltre il bordo, dentro la cella vicina, resta piu' vicino a *quel* punto medio
-	 * per entrambi gli estremi. Il gesto era un trascinamento, `ExplainPair` dice `SameAnchor`, e la prima
-	 * stesura avrebbe **cancellato la selezione multipla** di chi stava disegnando un muro.
+	 * 🔴 **E `SameAnchor` DA SOLO non basta.** `URTGeometryGrammarLibrary::NearestAnchor` non ha **nessun
+	 * limite di distanza**: prende il piu' vicino fra i tredici anchor della cella, a qualunque distanza si
+	 * trovi il punto. Ne segue che un gesto **lungo** puo' agganciare entrambi gli estremi allo stesso
+	 * anchor — premere verso il punto medio del lato `E` e trascinare oltre il bordo, dentro la cella
+	 * vicina, resta piu' vicino a *quel* punto medio per entrambi gli estremi. Il gesto e' un trascinamento,
+	 * `ExplainPair` dice `SameAnchor`, e con il solo `SameAnchor` si **cancellerebbe la selezione multipla**
+	 * di chi sta disegnando un muro.
 	 *
 	 * ∴ serve anche che il gesto non si sia **mosso**, e la soglia e' in frazione di `HexSize` — cioe' una
 	 * misura del MONDO. ⚠️ Non e' una ricaduta nella soglia che il paragrafo qui sotto critica: quella e'
@@ -206,9 +203,9 @@ namespace RTHexEditor
 	 * falso se chiudera' almeno un bordo come copertura — e allora `OutCoverEdges` li elenca (`#3326`).
 	 *
 	 * 🔑 **Estratta per poter essere provata.** Il ghost disegna su un `FPrimitiveDrawInterface` e nessun
-	 * automation test lo vede; la domanda che ne decide il colore, invece, e' pura. Senza questa funzione il ghost
-	 * poteva tornare a promettere una copertura dove la cottura scrive un muro interno — il difetto che `#3326`
-	 * chiude — e nessun test se ne sarebbe accorto.
+	 * automation test lo vede; la domanda che ne decide il colore, invece, e' pura. Senza questa funzione il
+	 * ghost potrebbe tornare a promettere una copertura dove la cottura scrive un muro interno — il difetto
+	 * che `#3326` chiude — e nessun test se ne accorgerebbe.
 	 *
 	 * ⛔ Non ha una regola propria: chiama `URTGeometryBakeLibrary::CoverEdgesOf`, la sede che condividono cottura,
 	 * `ValidateMap` e move. Il test confronta il suo verdetto con cio' che la cottura scrive davvero. Che il tool
@@ -223,11 +220,11 @@ namespace RTHexEditor
 	 *
 	 * 🔑 **Estratta invece che copiata.** Il gesto e' lo stesso in entrambi i tool — risolvere il bordo
 	 * mirato, leggere `Ctrl`, aggiungere o sostituire, e aggiornare il readout — e due stesure della stessa
-	 * regola divergono: e' la ragione per cui `DrawSelectedElement` era gia' salita qui da
-	 * `URTHexSelectTool`, e vale identica per la scrittura.
+	 * regola divergono: e' la ragione per cui anche `DrawSelectedElement` sta qui, e vale identica per la
+	 * scrittura.
 	 *
-	 * ⚠️ **`Ctrl` si legge QUI**, cosi' i due tool non possono avere due convenzioni: con il modificatore
-	 * si accumula, senza si sostituisce. E' la stessa lettura che Select faceva da solo.
+	 * ⚠️ **`Ctrl` si legge QUI**, cosi' i due tool non possono avere due convenzioni: con il modificatore si
+	 * accumula, senza si sostituisce.
 	 *
 	 * ⛔ Non e' provabile headless — passa da `GEditor->GetEditorSubsystem` — ed e' dichiarato: cio' che
 	 * si poteva rendere puro e' `GestureIsASelection`, che decide *se* arrivare qui. Che i due tool ci
@@ -243,14 +240,14 @@ namespace RTHexEditor
 	/**
 	 * L'arco di transizione piu' vicino al raggio del click, come **handle** (#1864).
 	 *
-	 * 🔑 **Il hit-test di un arco e' di VIEWPORT, e la spec §13.3 lo assegna al tool**: un arco
-	 * collega celle su layer diversi e non giace su un bordo, quindi `URTMapEditLibrary::ElementsAt` —
-	 * che risponde a «che cosa c'e' sotto questo bordo» — non lo raggiunge e non deve fingere di
-	 * farlo. Questa funzione e' quel test, estratto da `URTHexArchTool::RemoveNearestArch` dove viveva
-	 * privato, perche' ora serve anche a **selezionare** e non solo a cancellare.
+	 * 🔑 **Il hit-test di un arco e' di VIEWPORT, e la spec §13.3 lo assegna al tool**: un arco collega celle
+	 * su layer diversi e non giace su un bordo, quindi `URTMapEditLibrary::ElementsAt` — che risponde a «che
+	 * cosa c'e' sotto questo bordo» — non lo raggiunge e non deve fingere di farlo. Questa funzione e' quel
+	 * test per la **selezione** (il ramo `Ctrl` di `URTHexArchTool`); `URTHexArchTool::RemoveNearestArch` ne
+	 * tiene ancora una copia propria, ciclo e soglia compresi.
 	 *
-	 * ⚠️ La soglia e' `HexSize * 0.6`, la stessa che il tool Arch usa da sempre: non e' un numero
-	 * nuovo, e' quello di prima messo dove lo possono leggere in due.
+	 * ⚠️ La soglia e' `HexSize * 0.6`, la stessa di `RemoveNearestArch`: le copie sono due, e cambiarne una
+	 * sola farebbe selezionare un arco che la rimozione non trova, o il contrario.
 	 *
 	 * `false` se non c'e' nessun arco entro la soglia. `OutDistance` e' facoltativo e serve al log.
 	 */
@@ -260,9 +257,9 @@ namespace RTHexEditor
 	/**
 	 * Disegna UN elemento selezionato.
 	 *
-	 * 🔑 **Viveva privato in `URTHexSelectTool` fino al 2026-09-23**, ed e' salito qui perche' il
-	 * criterio di #1864 chiede che la selezione sia condivisa *fra* Select, Geometry e Arch: una selezione
-	 * che solo lo strumento che l'ha fatta sa disegnare non e' condivisa, e' passata di mano.
+	 * 🔑 **Sta qui e non in `URTHexSelectTool`** perche' il criterio di #1864 chiede che la selezione sia
+	 * condivisa *fra* Select, Geometry e Arch: una selezione che solo lo strumento che l'ha fatta sa
+	 * disegnare non e' condivisa, e' passata di mano.
 	 */
 	void DrawSelectedElement(FPrimitiveDrawInterface* PDI, const ARTHexMapActor* Actor,
 		const FRTMapElementHandle& Handle, const FVector& Origin, float HexSize, float LayerHeight);

@@ -231,9 +231,9 @@ ERTAnchorPairRefusal URTHexGeometryTool::UpdatePreview(const FInputDeviceRay& Ra
 	// LA REGOLA NON E' QUI: aggancio, esprimibilita' e segmento vivono nel runtime, dove esistono i test.
 	const FGestureSnap Snap = SnapGestureToAnchors(ActiveCell, LocalStart, LocalEnd, HexSize);
 
-	// ⚠️ **Si azzera SEMPRE per primo.** Prima questa riga non c'era e `bPreviewValid` restava a `true`
-	// dal fotogramma precedente: trascinando da una posa valida a una che non lo e', il ghost continuava
-	// a mostrarsi verde. Un difetto che si vede solo in movimento, cioe' proprio durante il gesto.
+	// ⚠️ **Si azzera SEMPRE per primo.** Altrimenti `bPreviewValid` resterebbe a `true` dal fotogramma
+	// precedente: trascinando da una posa valida a una che non lo e', il ghost continuerebbe a mostrarsi
+	// verde. Un difetto che si vede solo in movimento, cioe' proprio durante il gesto.
 	bPreviewValid = false;
 	IncidentViolation = ERTGeometryViolation::None;
 	IncidentWallIndex = INDEX_NONE;
@@ -345,16 +345,16 @@ void URTHexGeometryTool::OnClickRelease(const FInputDeviceRay& ReleasePos)
 	const ERTAnchorPairRefusal Refusal = UpdatePreview(ReleasePos);
 	if (!bPreviewValid)
 	{
-		// 🔑 **QUI Geometry partecipa alla selezione (#1864, casella 2).** Fino a questa riga il tool
-		// DISEGNAVA la selezione condivisa — `Render` chiama `DrawSharedSelection` — e non poteva
-		// scriverla: era un consumatore, non un partecipante, e il criterio chiede che sia condivisa
-		// *fra* Select, Geometry e Arch.
+		// 🔑 **QUI Geometry partecipa alla selezione (#1864, casella 2).** `Render` la DISEGNA — chiama
+		// `DrawSharedSelection` — e questa riga e' dove il tool la SCRIVE: il criterio chiede che sia
+		// condivisa *fra* Select, Geometry e Arch, cioe' che il tool ne sia partecipante e non solo
+		// consumatore.
 		//
-		// ⛔ **Si prende solo il gesto che gia' non produceva nulla**, e non uno nuovo: fra i modi in cui
-		// lo snap puo' fallire, uno solo significa «non stavo disegnando» — i due estremi sullo stesso
+		// ⛔ **Si prende solo il gesto che non produrrebbe comunque nulla**, e non uno nuovo: fra i modi in
+		// cui lo snap puo' fallire, uno solo significa «non stavo disegnando» — i due estremi sullo stesso
 		// anchor. Gli altri rifiuti dicono che il gesto ERA un disegno e non e' riuscito, e li' il ghost
-		// aveva gia' avvisato: cambiare la selezione al rilascio sarebbe rubare il gesto a chi disegna.
-		// La regola sta in `GestureIsASelection`, che e' pura e provata headless.
+		// ha gia' avvisato: cambiare la selezione al rilascio sarebbe rubare il gesto a chi disegna. La
+		// regola sta in `GestureIsASelection`, che e' pura e provata headless.
 		//
 		// ⚠️ **La misura e' quella della GRAMMATICA, non dei pixel**: `USingleClickOrDragInputBehavior`
 		// dell'engine distingue click e trascinamento con una soglia in pixel di schermo, che dipende
@@ -403,20 +403,19 @@ void URTHexGeometryTool::OnClickRelease(const FInputDeviceRay& ReleasePos)
 
 	// LA COTTURA NON E' QUI: e' quella di #621, chiamata.
 	//
-	// 🔴 Questa riga chiamava `BakeCell`, e il commento che le stava sopra diceva *«idempotente per D-131,
-	// quindi ridisegnare sopra non accumula e non cancella cio' che l'autore ha dipinto a mano»*. Vero
-	// sulle coperture a MANO, e falso sulle generate: `BakeCell` le rimuove tutte prima di riscrivere,
-	// perche' ha un contratto di rebake — «questi segmenti sono lo stato completo della cella». Il tool ne
-	// possiede uno solo, quindi ogni tratto cancellava il precedente. Trovato in `U22` disegnando due muri
-	// che condividono un vertice: il secondo faceva sparire il primo.
+	// 🔴 **Non `BakeCell`.** E' idempotente per D-131 sulle coperture a MANO, ma rimuove tutte le generate
+	// prima di riscrivere, perche' ha un contratto di rebake — «questi segmenti sono lo stato completo
+	// della cella». Il tool ne possiede uno solo, quindi ogni tratto cancellerebbe il precedente: di due
+	// muri che condividono un vertice, il secondo farebbe sparire il primo (`U22`).
 	//
 	// La via additiva non cambia `BakeCell`, che per il suo chiamante e' giusta: aggiunge un ingresso per
 	// chi vede un gesto per volta.
 	//
-	// ➕ **E il gesto attraversa PIU' CELLE.** Prima si cuoceva solo `ActiveCell`, quella della pressione:
-	// un muro tracciato lungo tre esagoni ne riempiva uno e si fermava — *«non si estende oltre il primo
+	// ➕ **E il gesto attraversa PIU' CELLE.** Cuocere solo `ActiveCell`, quella della pressione, farebbe
+	// riempire a un muro tracciato lungo tre esagoni il primo soltanto — *«non si estende oltre il primo
 	// esagono»*. La grammatica e' definita per cella, quindi il gesto va tagliato una volta per ciascuna e
-	// agganciato ai punti notevoli di quella: `SplitSegmentAcrossCells` fa il taglio, il resto e' il ciclo.
+	// agganciato ai punti notevoli di quella: `SplitSegmentAcrossCells` fa il taglio, il resto e' il
+	// ciclo.
 	TArray<URTHexLibrary::FRTCellSegment> Pieces;
 	GestureAcrossCells(ActiveCell, LocalStart, LocalEnd, Origin, HexSize, LayerHeight, Pieces);
 
@@ -576,18 +575,18 @@ void URTHexGeometryTool::Render(IToolsContextRenderAPI* RenderAPI)
 	}
 
 
-	// ➕ **IL GHOST SEGUE IL GESTO SU TUTTE LE CELLE**, come la cottura. Prima disegnava solo `ActiveCell`,
-	// quindi trascinando oltre il primo esagono l'anteprima si fermava mentre il gesto continuava — e da
-	// quando la cottura attraversa le celle, un ghost fermo alla prima direbbe il falso su cio' che sta
-	// per succedere. Lo stesso taglio, chiamato dalle stesse righe: e' l'unico modo perche' non divergano.
+	// ➕ **IL GHOST SEGUE IL GESTO SU TUTTE LE CELLE**, come la cottura. Un ghost che disegnasse solo
+	// `ActiveCell` si fermerebbe al primo esagono mentre il gesto continua, e direbbe il falso su cio' che
+	// sta per succedere. Lo stesso taglio, chiamato dalle stesse righe: e' l'unico modo perche' non
+	// divergano.
 	TArray<URTHexLibrary::FRTCellSegment> Pieces;
 	GestureAcrossCells(ActiveCell, LocalStart, LocalEnd, Origin, HexSize, LayerHeight, Pieces);
 
-	// IL GHOST MOSTRA CIO' CHE VERRA' COTTO, NON IL SEGMENTO — e ora su OGNI cella attraversata.
+	// IL GHOST MOSTRA CIO' CHE VERRA' COTTO, NON IL SEGMENTO — su OGNI cella attraversata.
 	//
-	// 🔴 Prima mostrava il segmento quantizzato in verde ogni volta che la grammatica lo accettava, e `U22`
-	// ha misurato che quella promessa era falsa: il risultato della cottura non e' un segmento, e' un
-	// insieme di **coperture sui bordi** (`CoverEdgesOf`).
+	// 🔴 Il segmento quantizzato in verde ogni volta che la grammatica lo accetta sarebbe una promessa
+	// falsa (`U22`): il risultato della cottura non e' un segmento, e' un insieme di **coperture sui
+	// bordi** (`CoverEdgesOf`).
 	//
 	// La regola, per ciascuna cella che il gesto attraversa:
 	//
@@ -600,14 +599,11 @@ void URTHexGeometryTool::Render(IToolsContextRenderAPI* RenderAPI)
 	//
 	// ⚠️ Il ciclo e' lo STESSO di `OnClickRelease`, con la stessa chiamata a `GestureAcrossCells` e allo
 	// stesso aggancio. Non e' ripetizione da togliere: e' l'unica forma in cui anteprima e risultato non
-	// possono divergere, che e' il difetto che questa seduta ha inseguito sei volte.
+	// possono divergere.
 	//
-	// 🔴 **E per un giro NON e' stato vero, per colpa di una sostituzione fatta a meta'.** `#1895` ha
-	// portato il commit da `SnapToGrammar` a `SnapGestureToAnchors`, e questo ciclo era rimasto sullo
-	// snap tollerante: su una cella dove il gesto forma una delle ventiquattro coppie inesprimibili, il
-	// ghost disegnava un muro — perche' `SnapToGrammar` riesce sempre — che il rilascio poi non produceva.
-	// Il commento qui sopra dichiarava un'invariante che il codice sotto aveva smesso di rispettare, ed e'
-	// il modo in cui un commento vero diventa una bugia senza che nessuno lo tocchi.
+	// 🔴 **Lo snap e' `SnapGestureToAnchors`, come nel commit (`#1895`), e non `SnapToGrammar`**: lo snap
+	// tollerante riesce sempre, quindi su una cella dove il gesto forma una delle ventiquattro coppie
+	// inesprimibili il ghost disegnerebbe un muro che il rilascio poi non produce.
 	if (bPreviewValid)
 	{
 		const float Thickness = (Properties->WallType == ERTHexCoverType::High) ? 6.0f : 3.0f;
@@ -626,9 +622,9 @@ void URTHexGeometryTool::Render(IToolsContextRenderAPI* RenderAPI)
 			const FVector CellCentre = URTHexLibrary::AxialToWorld(Piece.Cell, Origin, HexSize, LayerHeight);
 			const FVector Base(CellCentre.X, CellCentre.Y, Z);
 
-			// La STESSA sede di cottura, `ValidateMap` e move (#3326), passando da un helper puro che si prova
-			// headless: il ghost non promette una copertura dove la cottura scrivera' un muro interno, come
-			// faceva su un diametro `lato -> lato`.
+			// La STESSA sede di cottura, `ValidateMap` e move (#3326), passando da un helper puro che si
+			// prova headless: il ghost non promette una copertura dove la cottura scrivera' un muro
+			// interno, come su un diametro `lato -> lato`.
 			TArray<ERTHexDirection> Edges;
 			const bool bIsInterior = RTHexEditor::GhostPieceIsInteriorWall(Segment, HexSize, Edges);
 
@@ -659,8 +655,7 @@ void URTHexGeometryTool::Render(IToolsContextRenderAPI* RenderAPI)
 			{
 				// ⚠️ `Edge` e' una direzione di VICINATO, i vertici sono numerati per ANGOLO, e le due non
 				// coincidono su quattro bordi. `EdgeIndexForDirection` e' l'unico posto dove quella
-				// conversione vive: la prima stesura di questo blocco faceva `static_cast<int32>(Edge)` e
-				// disegnava il diagonale rispecchiato — lo stesso errore della cottura, nel verso opposto,
+				// conversione vive: un `static_cast<int32>(Edge)` disegnerebbe il diagonale rispecchiato,
 				// che e' esattamente cio' che succede quando una formula viene ricopiata.
 				const int32 Index = URTHexLibrary::EdgeIndexForDirection(Edge);
 				if (Corners.IsValidIndex(Index))

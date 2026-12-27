@@ -27,16 +27,11 @@ namespace
 		TEXT("Runtime state mutation: NONE"),
 	};
 
-	/**
-	 * `Close` · `Tactical` · `Overview`, gli `ArmLength` della seduta `U25`.
-	 *
-	 * ⚠️ Sono la DICHIARAZIONE, non una copia verificabile: `U25` li tiene in prosa. Vedi la doc della
-	 * funzione che li espone.
-	 */
-	// ⛔ I tre bracci NON stanno piu' qui. Erano `{100, 450, 4000}` scritti a mano — e sono, alla lettera,
-	// i valori che `ARTCameraPawn` dichiara come `MinArmLength`, `MatchStartArmLength`, `MaxArmLength`.
-	// Una copia: il legame con la camera del gioco era una **citazione, non un controllo**, ed e' cio' che
-	// la seduta `U41` denunciava. Ora si derivano dal CDO, e non possono divergere.
+	// ⛔ **I tre bracci `Close` · `Tactical` · `Overview`, gli `ArmLength` della seduta `U25`, NON stanno
+	// qui**: `U25` li tiene in prosa, e si derivano dal CDO di `ARTCameraPawn` — `MinArmLength`,
+	// `MatchStartArmLength`, `MaxArmLength` — in `CameraPresetArmLengths`. Una copia scritta a mano
+	// farebbe del legame con la camera del gioco una **citazione, non un controllo** (`U41`), e la copia e
+	// il CDO potrebbero divergere.
 
 	FRTPlaygroundStationInfo MakeInfo(const RTPlayground::FStation& Station)
 	{
@@ -122,10 +117,10 @@ FString URTPlaygroundPanelLibrary::StationOptionLabel(const FRTPlaygroundStation
 	// `%02d` e non `%d`: incolonnate, otto voci si leggono come una lista; disallineate sembrano otto
 	// frasi diverse. E i due spazi separano senza aggiungere un simbolo da interpretare.
 	//
-	// 🔑 **`[PLANNED]` e' il primo consumatore di `bLive`.** Il campo era *dichiarato* e *trasportato*
-	// fin qui, e **letto da nessuno**: la combo elencava otto station tutte uguali, e il `done_when` di
-	// `U41` chiede l'opposto — che una station pianificata **non sembri funzionante**. Un pad con il
-	// signage e nessun sistema dietro, presentato come le altre, e' il pannello che promette.
+	// 🔑 **`[PLANNED]` legge `bLive`.** Senza un lettore, il campo sarebbe *dichiarato* e
+	// *trasportato* fin qui e **letto da nessuno**: la combo elencherebbe station tutte uguali, e il
+	// `done_when` di `U41` chiede l'opposto — che una station pianificata **non sembri funzionante**. Un
+	// pad con il signage e nessun sistema dietro, presentato come le altre, e' il pannello che promette.
 	return Station.bLive
 		? FString::Printf(TEXT("%02d  %s"), Station.Number, *Station.Name)
 		: FString::Printf(TEXT("%02d  %s  [PLANNED]"), Station.Number, *Station.Name);
@@ -327,8 +322,8 @@ TArray<float> URTPlaygroundPanelLibrary::CameraPresetArmLengths()
 
 float URTPlaygroundPanelLibrary::CameraPresetPitch()
 {
-	// 🔴 **Il pannello inquadrava a picco.** Il grafo usava `-90`, un numero che avevo scelto io: fuori
-	// dal clamp `[-89, 0]` che `ARTCameraPawn::AddPitch` impone, e soprattutto **non e' la vista del
-	// gioco**. Chi guardava vedeva i tetti. Il pitch e' quello della camera tattica, e viene da li'.
+	// 🔴 **Non a picco.** Un pitch di `-90` starebbe fuori dal clamp `[-89, 0]` che
+	// `ARTCameraPawn::AddPitch` impone, e soprattutto **non e' la vista del gioco**: chi guarda vedrebbe
+	// i tetti. Il pitch e' quello della camera tattica, e viene da li'.
 	return GetDefault<ARTCameraPawn>()->GetCameraPitch();
 }

@@ -88,18 +88,17 @@ FInputRayHit URTHexPaintTool::CanBeginClickDragSequence(const FInputDeviceRay& P
  * cambia il `BottomZ`, e senza questa famiglia il corpo mantiene la vecchia estensione e attraversa
  * visibilmente la cella appena dipinta per tutta la pennellata.
  *
- * 🔴 **Nemmeno `SurfaceVolumes`**, per la ragione opposta: qui il campo lo scrive il pennello. Il volume con
- * cui una superficie si dichiara nello spazio lo decide `URTHexLibrary::SurfaceVolumeFor(Surface)`, e
- * `Surface` e' uno dei quattro campi. Il fumo dipinto colorava la cella e posava il glifo, ma non il volume.
+ * 🔴 **Nemmeno `SurfaceVolumes`**, per la ragione opposta: qui il campo lo scrive il pennello. Il volume con cui
+ * una superficie si dichiara nello spazio lo decide `URTHexLibrary::SurfaceVolumeFor(Surface)`, e `Surface` e'
+ * uno dei quattro campi. Senza questa famiglia il fumo dipinto colorerebbe la cella e poserebbe il glifo, ma
+ * non il volume.
  *
- * ⚠️ **Entrambi sono incoerenze del TRASCINAMENTO, non dati sbagliati.** `EndStrokeIfActive` ricostruisce
- * tutto al rilascio (`RebuildInstances()` senza maschera), quindi il corpo stantio e il volume mancante
- * durano fino al rilascio e poi si riallineano. Una stesura precedente di questo commento diceva «fino a una
- * gomma o a un cambio d'asset», ereditata dal testo della issue, ed era falsa. Il prezzo e' il lavoro in piu'
- * sul percorso piu' caldo dell'authoring — `DeriveBodies` copia e ordina tutte le celle a ogni chiamata e, per
- * ogni cella che dichiara un corpo, le scorre di nuovo: costo B per N, con B le celle con corpo e N le totali —
- * e **non e' stato misurato**: lo si paga per non mostrare, durante il trascinamento, un corpo che attraversa
- * il pavimento appena dipinto.
+ * ⚠️ **Entrambi sono incoerenze del TRASCINAMENTO, non dati sbagliati.** `EndStrokeIfActive` ricostruisce tutto
+ * al rilascio (`RebuildInstances()` senza maschera), quindi il corpo stantio e il volume mancante durerebbero
+ * fino al rilascio e poi si riallineerebbero. Il prezzo e' il lavoro in piu' sul percorso piu' caldo
+ * dell'authoring — `DeriveBodies` copia e ordina tutte le celle a ogni chiamata e, per ogni cella che dichiara
+ * un corpo, le scorre di nuovo: costo B per N, con B le celle con corpo e N le totali — e **non e' misurato**:
+ * lo si paga per non mostrare, durante il trascinamento, un corpo che attraversa il pavimento appena dipinto.
  *
  * ⛔ **L'ERASE non usa questa maschera, ed e' la ragione per cui la funzione prende `bPaint`**:
  * cancellare una cella la toglie da OGNI famiglia, comprese quelle che il pennello non scrive. Una cella

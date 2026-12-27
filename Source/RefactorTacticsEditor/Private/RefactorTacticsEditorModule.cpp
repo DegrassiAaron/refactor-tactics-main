@@ -79,11 +79,11 @@ void FRefactorTacticsEditorModule::StartupModule()
 
 	// 🔑 **La validazione del map template gira DA SOLA**, al salvataggio e all'apertura di un livello.
 	//
-	// 🔴 Nasce da un difetto misurato il 2026-09-07: `AActor::CheckForErrors` — dove le regole vivevano —
-	// **non** viene invocato dal `MAP CHECKDEP` che l'editor esegue da solo quando apre una mappa. Con uno
-	// spawn duplicato salvato nel livello quel check riportava `0 Error(s)`: la validazione era scritta,
-	// testata e verde, e non la eseguiva nessuno. Restava `Build > Map Check` a mano — cioe' una cosa da
-	// ricordarsi, che e' esattamente cio' che un template deve togliere di mezzo.
+	// 🔴 `AActor::CheckForErrors` **non** viene invocato dal `MAP CHECKDEP` che l'editor esegue da solo
+	// quando apre una mappa: con uno spawn duplicato salvato nel livello quel check riporta `0 Error(s)`.
+	// Senza queste iscrizioni la validazione sarebbe scritta, testata e verde, e non la eseguirebbe
+	// nessuno: resterebbe `Build > Map Check` a mano — cioe' una cosa da ricordarsi, che e' esattamente
+	// cio' che un template deve togliere di mezzo.
 	//
 	// ⚠️ Le iscrizioni stanno PRIMA della guardia sui commandlet qui sotto, e non e' un caso: un
 	// commandlet che salva livelli deve poter far emergere gli stessi difetti. Cio' che la guardia

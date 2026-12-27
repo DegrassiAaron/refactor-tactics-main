@@ -76,8 +76,8 @@ namespace
 	/**
 	 * 🔑 **Ogni widget diventa una VARIABILE.** Senza questo il grafo non ha maniglia: un
 	 * `Variables|WBP_RT_GrayKitPlayground|GetTxt_MapState` semplicemente non esiste, e cablare un testo
-	 * e' impossibile. Misurato il 2026-09-02: il pannello generato aveva variabili solo per bottoni e
-	 * combo, e i cinque `Txt_*` che il grafo scrive hanno dovuto essere convertiti a mano.
+	 * e' impossibile. Il pannello generato avrebbe variabili solo per bottoni e combo, e i `Txt_*` che il
+	 * grafo scrive andrebbero convertiti a mano.
 	 *
 	 * ➕ **E ogni variabile si porta il proprio GUID.** Prende il `UWidgetBlueprint` e non il solo albero
 	 * proprio per questo: la mappa dei GUID vive sul Blueprint, e senza di essa la compilazione ensure.
@@ -100,14 +100,13 @@ namespace
 			Widget->bIsVariable = true;
 
 			// 🔴 **Un widget-variabile AGGIUNTO deve portarsi il proprio GUID, o la compilazione ensure.**
-			// Misurato il 2026-09-05: aggiungendo i controlli a un asset gia' esistente il commandlet e'
-			// uscito `1` con *«Widget [Txt_BodyRadiusLabel] was added but did not get a GUID»*
-			// (`WidgetBlueprintCompiler.cpp:781`, `ValidateAndFixUpVariableGuids`).
+			// Aggiungendo un controllo a un asset gia' esistente senza GUID il commandlet esce `1` con
+			// *«Widget [Txt_BodyRadiusLabel] was added but did not get a GUID»*
+			// (`ValidateAndFixUpVariableGuids`, in `WidgetBlueprintCompiler.cpp`).
 			//
 			// ⚠️ **E' lo SPECCHIO del difetto gia' documentato in `ReconcilePresentation`**: li' togliere
-			// il widget senza togliere il GUID faceva asserire *«was deleted but still has a GUID»*. Le due
-			// meta' della stessa regola — la mappa e l'albero si muovono insieme — e il codice ne
-			// conosceva una sola perche' finora nessuno aveva mai AGGIUNTO un widget a un asset esistente.
+			// il widget senza togliere il GUID fa asserire *«was deleted but still has a GUID»*. Sono le
+			// due meta' della stessa regola: la mappa e l'albero si muovono insieme.
 			//
 			// ⛔ `FindOrAdd` e non `Add`: sovrascrivere il GUID di un widget che ce l'ha gia' romperebbe i
 			// riferimenti esterni che quel GUID esiste per riparare dopo un rename.
@@ -116,13 +115,13 @@ namespace
 	}
 
 	/**
-	 * 🔴 **`AddOption` NON persiste.** Misurato il 2026-09-02: scrive soltanto `Options`, che e' un
-	 * `TArray<TSharedPtr<FString>>` **transiente** e non una `UPROPERTY`. Il campo salvato e'
-	 * `DefaultOptions`, da cui `PostLoad` ricostruisce `Options` — e `DefaultOptions` e' **private**,
-	 * senza setter. Un commandlet che chiamasse `AddOption` scriverebbe un `.uasset` con le combo
-	 * VUOTE e stamperebbe comunque «8 voci», perche' rileggerebbe cio' che ha appena messo in memoria:
-	 * una misura che conferma se stessa. Il rosso di `PanelComboOptionsComeFromTheModel` e' stato
-	 * questo. ∴ si scrive la `UPROPERTY` per riflessione, che ignora l'access specifier.
+	 * 🔴 **`AddOption` NON persiste.** Scrive soltanto `Options`, che e' un `TArray<TSharedPtr<FString>>`
+	 * **transiente** e non una `UPROPERTY`. Il campo salvato e' `DefaultOptions`, da cui `PostLoad`
+	 * ricostruisce `Options` — e `DefaultOptions` e' **private**, senza setter. Un commandlet che
+	 * chiamasse `AddOption` scriverebbe un `.uasset` con le combo VUOTE e stamperebbe comunque «8 voci»,
+	 * perche' rileggerebbe cio' che ha appena messo in memoria: una misura che conferma se stessa. Lo
+	 * vede `PanelComboOptionsComeFromTheModel`. ∴ si scrive la `UPROPERTY` per riflessione, che ignora
+	 * l'access specifier.
 	 */
 	bool SetPersistedComboOptions(UComboBoxString* Combo, const TArray<FString>& Values)
 	{
@@ -188,19 +187,17 @@ namespace
 	}
 
 	/**
-	 * 🔑 **I controlli che la DoD di #1993 chiede e che lo scheletro non aveva.** Idempotente: crea solo
-	 * cio' che manca, quindi gira sia su un albero appena costruito sia su uno gia' salvato — ed e' per
-	 * questo che `-RefreshOptions` puo' aggiungerli **senza rigenerare**, che cancellerebbe il grafo
-	 * autorato (`RTPlaygroundPanelGraph.dsl`).
+	 * 🔑 **I controlli che la DoD di #1993 chiede.** Idempotente: crea solo cio' che manca, quindi gira
+	 * sia su un albero appena costruito sia su uno gia' salvato — ed e' per questo che `-RefreshOptions`
+	 * puo' aggiungerli **senza rigenerare**, che cancellerebbe il grafo autorato
+	 * (`RTPlaygroundPanelGraph.dsl`).
 	 *
-	 * 🔴 **Perche' mancavano, e perche' nessuno se n'era accorto.** Due criteri della DoD —
-	 * *«i cinque parametri si leggono e si modificano dal pannello»* e *«i tre toggle accendono e
-	 * spengono guida, label e bounds»* — non avevano **nessun** widget: misurato il 2026-09-05 sul
-	 * `.uasset`, zero `SpinBox`, zero `CheckBox`, zero `Slider`. Il solo parametro cablato era `Facing`,
-	 * e `ApplyFixtureParameters` era una `UFUNCTION` con **zero chiamanti nel grafo**. ⚠️ E
-	 * `PanelGraphCallsTheModel` era **verde**: elencava dieci funzioni attese e quella non c'era, quindi
-	 * certificava l'assenza invece di trovarla. E' lo stesso difetto di `bLive`, chiuso in questa issue
-	 * il 2026-09-02 — dichiarato nel modello, letto da nessuno.
+	 * 🔴 **Un criterio della DoD senza controllo non si verifica dal pannello**: *«i cinque parametri si
+	 * leggono e si modificano dal pannello»* vuole gli `Spn_*`, *«i tre toggle accendono e spengono guida,
+	 * label e bounds»* almeno `Chk_Labels` (sotto). Senza un controllo che la chiami, una `UFUNCTION` come
+	 * `ApplyFixtureParameters` resta dichiarata nel modello e chiamata da nessuno nel grafo — e un test che
+	 * elenca le funzioni attese, come `PanelGraphCallsTheModel`, certifica l'assenza invece di trovarla se
+	 * quella funzione non e' nel suo elenco.
 	 *
 	 * ⛔ **Un toggle solo, e non tre.** `Chk_Labels` esiste perche' le etichette sono `ATextRenderActor`
 	 * e la classe e' un aggancio stabile. Guida e bounds no: vedi `SetStationLabelsVisible`, e la

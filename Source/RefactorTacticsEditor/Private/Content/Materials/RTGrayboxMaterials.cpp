@@ -41,12 +41,12 @@ namespace RTGraybox
 	 * distinguibili, otterrebbe due porte quasi uguali — e `Graybox.LockedDoorCarriesTraverse` fallirebbe
 	 * comunque.
 	 *
-	 * 🔴 **`0.25` era `0.20` nella prima stesura, e il test lo ha respinto: `|0.30 - 0.20|` vale
-	 * ESATTAMENTE la soglia di separazione, e un valore sul confine non e' un design — e' un'ambiguita'
-	 * che il primo che rilegge la tabella scioglie a caso.** La correzione e' stata sul DATO e non
-	 * sull'asserzione: allentare la soglia a `<=` avrebbe fatto passare il test lasciando `Locked` sul
-	 * confine, cioe' avrebbe cancellato la misura invece del difetto. A `0.25` il rinforzo vale meta'
-	 * soglia, e resta comunque distinguibile da `Cover_High` (`0.25` contro `0.14`).
+	 * 🔴 **`0.25` e non `0.20`: `|0.30 - 0.20|` vale ESATTAMENTE la soglia di separazione, e un valore sul
+	 * confine non e' un design — e' un'ambiguita' che il primo che rilegge la tabella scioglie a caso.**
+	 * Si corregge il DATO e non l'asserzione: allentare la soglia a `<=` farebbe passare
+	 * `Graybox.MaterialsSeparateAmbiguousPairs` lasciando `Locked` sul confine, cioe' cancellerebbe la misura
+	 * invece del difetto. A `0.25` il rinforzo vale meta' soglia, e resta comunque distinguibile da
+	 * `Cover_High` (`0.25` contro `0.14`).
 	 */
 	const FRTGrayboxMaterialSpec KitMaterials[6] = {
 		//  mesh                          istanza                            valore  ruvidita'
@@ -61,11 +61,12 @@ namespace RTGraybox
 	// ⚠️ `MeshName` qui nomina il COMPONENTE che l'istanza veste, non una mesh del kit: queste tre vestono
 	// primitive engine. Vedi la doc nell'header per perche' non stanno nella tabella dei sei.
 	//
-	// 🔴 **Il marker e' l'elemento PIU' CHIARO, e il verso non e' arbitrario.** La prima stesura lo faceva
-	// quasi nero (`0.08`) contro un corpo chiaro: separava dal corpo e spariva contro il PAVIMENTO, che in
-	// `L_GrayKitPlayground` e' `WorldGridMaterial` — un grigio medio. A terra leggeva come un'ombra.
+	// 🔴 **Il marker e' l'elemento PIU' CHIARO, e il verso non e' arbitrario.** Quasi nero (`0.08`) contro
+	// un corpo chiaro, separerebbe dal corpo e sparirebbe contro il PAVIMENTO, che in
+	// `L_GrayKitPlayground` e' `WorldGridMaterial` — un grigio medio: a terra leggerebbe come un'ombra.
 	// Facendolo il piu' chiaro la separazione regge contro entrambi senza dipendere dal valore esatto del
-	// pavimento, che non e' nostro e puo' cambiare. Il guardiano e' `FixtureMarkerIsTheBrightest`.
+	// pavimento, che non e' nostro e puo' cambiare. Il guardiano e'
+	// `Graybox.FixtureMaterialsSeparateBodyAndMarker`.
 	const FRTGrayboxMaterialSpec FixtureMaterials[3] = {
 		//  componente                    istanza                              valore  ruvidita'
 		{ TEXT("UnitBody"),               TEXT("MI_Graybox_Fixture_Body"),      0.45f,  0.85f },

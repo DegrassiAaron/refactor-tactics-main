@@ -86,9 +86,9 @@ TSharedRef<SWidget> SRTLabPanel::CostruisciFiltro()
 	+ SHorizontalBox::Slot().FillWidth(1.f)
 	[
 		SAssignNew(CampoFiltro, SEditableTextBox)
-		// ⚠️ L'hint DICHIARA la forma, e prima non lo faceva (`#3461`): il confronto a valle e' esatto,
-		// quindi `Ivrin` non e' `Hero.Ivrin` e la lista si svuotava senza che nulla lo dicesse. Chi usa il
-		// pannello scrive il nome nudo -- e' la forma che viene in mente -- e il campo non chiedeva altro.
+		// ⚠️ L'hint DICHIARA la forma (`#3461`): il confronto a valle e' esatto, quindi `Ivrin` non e'
+		// `Hero.Ivrin`, e senza l'hint la lista si svuoterebbe senza che nulla lo dica. Chi usa il pannello
+		// scrive il nome nudo -- e' la forma che viene in mente.
 		.HintText(LOCTEXT("TuttiGliEroi",
 			"vuoto = tutto il catalogo canonico · oppure un HeroId completo, es. Hero.Ivrin"))
 		.OnTextCommitted_Lambda([this](const FText& Testo, ETextCommit::Type)
@@ -237,10 +237,10 @@ FReply SRTLabPanel::OnEseguiInPie()
 
 FText SRTLabPanel::TestoIdentita() const
 {
-	// 🔑 **Il perche' lo decide il MODELLO, la frase e' di qui** (`#3461`). Prima questa funzione
-	// chiamava `GetHeroReadout`, che risponde `false` a due domande diverse -- «nessun filtro» e «un filtro
-	// che non matcha» -- e le rendeva con la stessa frase. Nel secondo caso quella frase era il contrario
-	// di cio' che accadeva: l'elenco era vuoto proprio PERCHE' il filtro aveva matchato nulla.
+	// 🔑 **Il perche' lo decide il MODELLO, la frase e' di qui** (`#3461`). `GetHeroReadout` risponde `false`
+	// a due domande diverse -- «nessun filtro» e «un filtro che non matcha» -- e una frase sola per entrambe,
+	// nel secondo caso, direbbe il contrario di cio' che accade: l'elenco e' vuoto proprio PERCHE' il filtro
+	// non ha matchato nulla.
 	FRTHeroLabEntry Eroe;
 	switch (Modello.DescribeFilterState(Eroe))
 	{

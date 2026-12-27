@@ -44,11 +44,9 @@ namespace
 		return FText::GetEmpty();
 	}
 
-	// ⛔ **`DescribePosition` non e' piu' qui.** Viveva in questo anonimo, e il commento nel suo corpo
-	// dichiarava che nessun automation test poteva vederla — accanto a un difetto che solo una seduta in
-	// Editor aveva potuto trovare. Da #2788 e' `FRTLauncherScenarioBrowser::DescribePlaybackPosition`,
-	// insieme alla riga di trasporto che la usa: stesso testo, stesso posto di `DescribeEmptyState`, e un
-	// test che le vede entrambe.
+	// ⛔ **La posizione del playback si descrive in `FRTLauncherScenarioBrowser::DescribePlaybackPosition`**
+	// (#2788), insieme alla riga di trasporto che la usa: stesso posto di `DescribeEmptyState`, e un test
+	// che le vede entrambe. In questo anonimo nessun automation test la raggiungerebbe.
 
 	void ClearScenarioPreview()
 	{
@@ -553,10 +551,9 @@ void SRTLauncherScenarioPanel::ClearSelection()
 	ReadoutLines.Reset();
 	ReadoutError.Reset();
 
-	// 🔴 **E la corsa insieme a loro** (#2836). Questa funzione dimenticava il readout e non la memoria
-	// della corsa, e l'unica sede che la azzerava era `RefreshReadout()` — che da qui non viene chiamata.
-	// Riproduzione: `Esegui` su `Visual.Map.TwoLayersSameColumn`, poi clic nell'area vuota sotto la lista;
-	// la riga continuava a dire *«Corsa eseguita»* sopra un readout vuoto e senza nessuna selezione.
+	// 🔴 **E la corsa insieme a loro** (#2836). `RefreshReadout()` azzera la memoria della corsa, ma da qui
+	// non viene chiamata: senza questa riga, dopo `Esegui` e un clic nell'area vuota sotto la lista, la
+	// riga direbbe *«Corsa eseguita»* sopra un readout vuoto e senza nessuna selezione.
 	//
 	// ⚠️ **Non e' un doppione di `FRTLauncherTransportStatus::bScenarioSelected`.** Quello tiene onesta la
 	// FRASE anche se un giorno una strada nuova dimenticasse di dimenticare; questa riga tiene onesto il
@@ -564,12 +561,12 @@ void SRTLauncherScenarioPanel::ClearSelection()
 	// letta.
 	ForgetLastRun();
 
-	// 🔴 **E l'ANTEPRIMA, che e' la meta' che la prima stesura di #2836 aveva lasciato indietro.** Senza
-	// questa riga il playback restava aperto: `IsPlaybackOpen()` continuava a rispondere `true`, quindi
-	// `Riproduci`, i quattro passi e `Reset` restavano abilitati e i marcatori si muovevano — sotto un
-	// pannello che dichiarava nessuna selezione e una riga di stato che si rifiutava di dire dove fosse
-	// arrivato. E' lo stesso invariante che `RefreshReadout()` applica con `SelectedId` vuoto: nessuna
-	// selezione, nessuna anteprima. Qui mancava perche' `ClearSelection()` non passa di li'.
+	// 🔴 **E l'ANTEPRIMA** (#2836). Senza questa riga il playback resterebbe aperto: `IsPlaybackOpen()`
+	// continuerebbe a rispondere `true`, quindi `Riproduci`, i quattro passi e `Reset` resterebbero
+	// abilitati e i marcatori si muoverebbero — sotto un pannello che dichiara nessuna selezione e una riga
+	// di stato che si rifiuta di dire dove sia arrivato. E' lo stesso invariante che `RefreshReadout()`
+	// applica con `SelectedId` vuoto: nessuna selezione, nessuna anteprima. Va scritto qui perche'
+	// `ClearSelection()` non passa di li'.
 	ClearScenarioPreview();
 	RefreshPerspectiveOptions();
 
@@ -599,7 +596,7 @@ void SRTLauncherScenarioPanel::RefreshReadout()
 	//
 	// 🔑 **Ed e' la ragione per cui i due rami di rifiuto di `OnRunScenarioClicked` scrivono `Failed`
 	// DOPO aver chiamato questa funzione**, non prima: scritto prima, verrebbe cancellato qui. Vale identico
-	// per `ReadoutError`, che quei rami perdevano esattamente cosi'.
+	// per `ReadoutError`, che quei rami perderebbero esattamente cosi'.
 	ForgetLastRun();
 
 	if (SelectedId.IsEmpty())
@@ -918,12 +915,10 @@ FReply SRTLauncherScenarioPanel::OnRemoveUnitClicked()
 
 FReply SRTLauncherScenarioPanel::OnRunScenarioClicked()
 {
-	// 🔴 **La guardia iniziale lasciava il pulsante MUTO** (#2836), ed era letteralmente il difetto di
-	// #2788 sopravvissuto nel quarto ramo mentre gli altri tre venivano corretti: ogni altra uscita di
-	// questa funzione scrive `Failed` o `Ran`, questa non scriveva niente. Con `Authoring` non valido — il
-	// caso in cui `CreateScenarioDraft` ha restituito `null` e `RefreshReadout` si e' limitata a impostare
-	// `ReadoutError` — il click su `Esegui` lasciava la riga su *«Nessun playback: esegui uno scenario.»* a
-	// chi aveva appena premuto Esegui.
+	// 🔴 **Anche la guardia iniziale scrive l'esito** (#2836): ogni uscita di questa funzione scrive
+	// `LastRunState`. Con `Authoring` non valido — il caso in cui `CreateScenarioDraft` ha restituito
+	// `null` e `RefreshReadout` si e' limitata a impostare `ReadoutError` — una guardia muta lascerebbe la
+	// riga su *«Nessun playback: esegui uno scenario.»* a chi ha appena premuto Esegui.
 	//
 	// ⚠️ **Il criterio si verifica per ASSENZA**: da qui in giu' nessun `return` deve poter uscire senza
 	// aver scritto `LastRunState`. Enumerarli leggendo e' il controllo, e questa e' la ragione per cui i tre
@@ -968,9 +963,9 @@ FReply SRTLauncherScenarioPanel::OnRunScenarioClicked()
 		Authoring->Close();
 		RefreshReadout();
 
-		// ⚠️ **Dopo `RefreshReadout()`, non prima**: quella funzione azzera `ReadoutError` in testa. Scritto
-		// prima, il messaggio sopravviveva solo perche' la riapertura falliva a sua volta e ne rimetteva uno
-		// identico — una stesura sbagliata che dava il risultato giusto.
+		// ⚠️ **Dopo `RefreshReadout()`, non prima**: quella funzione azzera `ReadoutError` in testa.
+		// Scritto prima, il messaggio sopravviverebbe solo se la riapertura fallisse a sua volta e ne
+		// rimettesse uno identico.
 		ReadoutError = ApriErrore;
 		ForgetLastRun();
 		LastRunState = ERTLauncherRunState::Failed;
@@ -988,10 +983,10 @@ FReply SRTLauncherScenarioPanel::OnRunScenarioClicked()
 		Authoring->Close();
 		RefreshReadout();
 
-		// 🔴 **`CorsaErrore` arriva sullo schermo solo scrivendolo QUI.** Prima era assegnato davanti a
-		// `RefreshReadout()`, che lo azzera in testa e poi riapre lo scenario — con successo, perche' a
-		// fallire e' stata la CORSA e non l'apertura. Il messaggio della facade non raggiungeva quindi mai
-		// il pannello, mentre il criterio 3 di #2788 lo dava per acquisito.
+		// 🔴 **`CorsaErrore` arriva sullo schermo solo scrivendolo QUI**: `RefreshReadout()` lo azzera in
+		// testa e poi riapre lo scenario — con successo, perche' a fallire e' stata la CORSA e non
+		// l'apertura. Assegnato prima, il messaggio della facade non raggiungerebbe mai il pannello
+		// (criterio 3 di #2788).
 		ReadoutError = CorsaErrore;
 		ForgetLastRun();
 		LastRunState = ERTLauncherRunState::Failed;
@@ -1004,7 +999,7 @@ FReply SRTLauncherScenarioPanel::OnRunScenarioClicked()
 	//
 	// 🔑 **E l'esito si CONTROLLA** (#2836). `ShowScenario` puo' rifiutare — nessun mondo d'editor, nessuna
 	// unita' posata — e in quel caso `OpenPlayback` rifiuta a sua volta. Senza questo controllo la riga
-	// attribuiva il playback chiuso alla TRACCIA, che invece c'e': e' la stessa deduzione sbagliata che
+	// attribuirebbe il playback chiuso alla TRACCIA, che invece c'e': e' la stessa deduzione sbagliata che
 	// `bHasTrace` toglie di mezzo, vista dal lato del pannello.
 	const bool bCampoPosato = Preview->ShowScenario(Authoring.Get());
 	if (bCampoPosato)
@@ -1015,14 +1010,14 @@ FReply SRTLauncherScenarioPanel::OnRunScenarioClicked()
 	Authoring->Close();
 
 	// 🔴 **Qui NON si chiama `RefreshReadout()`, ed e' la riga che fa funzionare il pulsante.** Quella
-	// funzione riapre il draft e rifa' `ShowScenario`, che comincia con `ClearPreview()` — la quale chiude il
-	// playback. Il primo tentativo la chiamava in fondo «per aggiornare il referto», e il risultato era che
-	// il playback si apriva e veniva chiuso una riga dopo: i controlli restavano spenti e il pannello
-	// diceva ancora *«Nessun playback»* dopo una corsa riuscita.
+	// funzione riapre il draft e rifa' `ShowScenario`, che comincia con `ClearPreview()` — la quale chiude
+	// il playback. Chiamata qui «per aggiornare il referto», aprirebbe il playback e lo chiuderebbe una
+	// riga dopo: i controlli resterebbero spenti e il pannello direbbe ancora *«Nessun playback»* dopo una
+	// corsa riuscita.
 	//
-	// ⚠️ **Nessun automation test poteva vederlo**: i test chiamano `OpenPlayback` direttamente, mentre il
-	// difetto stava nella SEQUENZA del pannello. L'ha trovato una sessione d'editor pilotata via MCP, il
-	// 2026-09-04.
+	// ⚠️ **I test che chiamano `OpenPlayback` direttamente non lo vedono**: il difetto starebbe nella
+	// SEQUENZA del pannello, che e' cio' che l'affaccio di #3074 (`SRTLauncherScenarioPanel.h`) espone ai
+	// test.
 	//
 	// Il referto non ne soffre: e' gia' quello dello scenario selezionato, e la riga di stato del trasporto
 	// legge il sottosistema a ogni frame, quindi dice da sola se il playback si e' aperto.
@@ -1038,7 +1033,7 @@ FReply SRTLauncherScenarioPanel::OnRunScenarioClicked()
 	// 🔴 **E l'ESITO viene dal referto insieme a lui** (#2836). `Run() == Success` significa che
 	// l'esecuzione e' avvenuta, non che sia andata bene: `RTScenarioAuthoring.h` lo dichiara, e
 	// `RTScenarioSession` definisce `Blocked` ed `Error` proprio sul caso a zero turni. Scriverne `Ran` qui
-	// faceva leggere *«Corsa eseguita: nessun turno da riprodurre.»* sopra uno scenario bloccato su una
+	// farebbe leggere *«Corsa eseguita: nessun turno da riprodurre.»* sopra uno scenario bloccato su una
 	// capability mancante — un'affermazione falsa, prodotta dal pannello.
 	LastRunState = FRTLauncherScenarioBrowser::ClassifyRun(Referto);
 	LastRunTurns = Referto.TurnsPlayed;

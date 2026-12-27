@@ -84,8 +84,8 @@ void URTHexEditorMode::Enter()
 	//
 	// ⚠️ **Questa chiamata non e' coperta da nessun automation test**, ed e' il limite noto della fetta:
 	// cancellandola la suite resterebbe verde e la griglia non comparirebbe mai. E' la stessa lacuna che
-	// `RTHexOverlaySettingsTests.cpp:116-121` dichiara per la pubblicazione del settings, e come quella e'
-	// a carico di una voce PIE — qui `PIE-MAPED-GRID`.
+	// `FRTHexOverlayPublishAndReadAgreeTest` (`RTHexOverlaySettingsTests.cpp`) dichiara per la
+	// pubblicazione del settings, e come quella e' a carico di una voce PIE — qui `PIE-MAPED-GRID`.
 	//
 	// ⚠️ **Una sola ricerca per entrambi, e non e' un dettaglio di stile.** `FindTargetMapActor`
 	// percorre la selezione **e** tutti gli actor del mondo: chiamarla due volte di seguito la paga due
@@ -143,8 +143,9 @@ void URTHexEditorMode::RefreshMapReadout(ARTHexMapActor* Map)
 	}
 
 	// 🔑 **IL CANALE della casella 8 di `#1864`, e sta PRIMA del return per una ragione precisa.**
-	// Nel modulo Editor `ValidateMap` non era chiamata da nessuna riga di produzione: il rifiuto di un
-	// gesto si nominava, ma uno stato invalido gia' nell'asset non lo segnalava niente.
+	// Qui il modulo Editor fa girare `ValidateMap`, attraverso
+	// `URTHexMapSummaryLibrary::DescriviValidazione`: senza, il rifiuto di un gesto si nominerebbe, ma uno
+	// stato invalido gia' nell'asset non lo segnalerebbe niente.
 	//
 	// ⚠️ **La guardia del readout qui sotto non basta per la validazione, e da sola sarebbe un
 	// difetto.** `ValidateMap()` chiama in coda `ValidateMapDetailed`, che per OGNI cella esegue
@@ -233,11 +234,10 @@ void URTHexEditorMode::RefreshWorkGrid(ARTHexMapActor* Map)
 {
 	const URTHexEditorModeSettings* Settings = Cast<URTHexEditorModeSettings>(SettingsObject);
 
-	// ⚠️ **Lo spegnimento si decide per primo, e resta il ramo piu' corto.** La ricerca dell'actor era
-	// qui dentro proprio per non pagarla a griglia spenta; da `#1186` la paga comunque il readout della
-	// mappa, che deve aggiornarsi anche quando la griglia non si vede. Quindi il chiamante cerca **una
-	// volta** e passa il risultato a entrambi: una ricerca per fotogramma invece di due, e nessun rischio
-	// che i due consumatori vedano mappe diverse.
+	// ⚠️ **Lo spegnimento si decide per primo, e resta il ramo piu' corto.** La ricerca dell'actor la paga
+	// comunque il readout della mappa (`#1186`), che deve aggiornarsi anche quando la griglia non si vede:
+	// il chiamante cerca **una volta** e passa il risultato a entrambi — una ricerca per fotogramma invece
+	// di due, e nessun rischio che i due consumatori vedano mappe diverse.
 	if (Settings == nullptr || !Settings->bShowWorkGrid)
 	{
 		// Si DISTRUGGE e non si svuota: un portatore vuoto lasciato nel mondo farebbe rientrare questo ramo
@@ -441,10 +441,9 @@ void URTHexEditorMode::EraseSelection()
 
 	// 🔴 **Passata a VUOTO prima di toccare qualunque cosa: l'operazione e' tutto-o-niente.**
 	//
-	// Fino al 2026-09-23 il ciclo applicava handle per handle dentro una transazione che si chiudeva
-	// comunque: se il terzo di cinque veniva rifiutato, i primi due restavano cancellati e l'unica traccia
-	// era un `UE_LOG(Warning)`. Una selezione multipla e' **un** gesto dell'autore, e mezzo gesto applicato
-	// e' uno stato che nessuno ha chiesto.
+	// Applicare handle per handle dentro una transazione che si chiude comunque lascerebbe, al terzo
+	// rifiuto su cinque, i primi due cancellati, con un `UE_LOG(Warning)` come unica traccia. Una selezione
+	// multipla e' **un** gesto dell'autore, e mezzo gesto applicato e' uno stato che nessuno ha chiesto.
 	//
 	// ⛔ **E la via che sembrerebbe ovvia non funziona**: `FScopedTransaction::Cancel()` **non
 	// ripristina** — `UTransBuffer::Cancel` (`EditorTransaction.cpp:1411-1462`) toglie la transazione

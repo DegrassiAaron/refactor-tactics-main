@@ -84,11 +84,11 @@ namespace
 		return FString::Printf(TEXT("(q=%d,r=%d,L=%d)"), Id.X, Id.Y, Id.Layer);
 	}
 
-	// ⏱️ **`DescribeOutcome` viveva QUI, privata, e copriva quattro valori su sette**: gli altri tre
-	// cadevano su `default: return TEXT("rifiutata")`, cioe' il silenzio che il commento qui sopra
-	// dichiarava di impedire. E' salita in `URTMapEditLibrary`, accanto all'enum che traduce, con la
-	// disciplina di `URTTurnRules::DescribeOutcome`: due stesure dello stesso vocabolario divergono, e
-	// questa era gia' divergente per meta' dei suoi casi. `#1864`, casella 8.
+	// 🔑 **`DescribeOutcome` sta in `URTMapEditLibrary`**, accanto all'enum che traduce, con la disciplina
+	// di `URTTurnRules::DescribeOutcome`: una copia privata qui coprirebbe solo i valori che chi la scrive
+	// ricorda, e farebbe cadere gli altri su un `default: return TEXT("rifiutata")` — cioe' il silenzio che
+	// il commento qui sopra dichiara di impedire. Due stesure dello stesso vocabolario divergono (`#1864`,
+	// casella 8).
 
 	bool SaveDoorMapPackage(UObject* Asset)
 	{

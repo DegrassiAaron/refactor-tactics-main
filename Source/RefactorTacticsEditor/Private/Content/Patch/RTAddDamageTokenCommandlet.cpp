@@ -16,12 +16,12 @@ namespace
 {
 	// 🔴 **Nomi PREFISSATI, e non e' pedanteria: la unity build condivide la translation unit.**
 	// `RTRemoveEnergyBarCommandlet.cpp` dichiara nel PROPRIO namespace anonimo un `OverlayPath` e un
-	// `SaveWidgetPackage` — gli stessi nomi che questo file aveva alla prima stesura, per la buona ragione
-	// che fanno la stessa cosa sullo stesso asset. Finche' i due file finivano in blob diverse compilava;
-	// il giorno in cui un merge altrove ha cambiato le dimensioni e li ha messi nella stessa, e' uscito
-	// `C2374: ridefinizione` su un file che il diff non toccava. ⚠️ **«Il mio diff non tocca quel file» non
-	// assolve**: il raggruppamento e' per dimensione, quindi la collisione la decide un cambiamento di
-	// qualcun altro. Un prefisso distintivo la rende impossibile invece che improbabile.
+	// `SaveWidgetPackage` — i nomi che verrebbero naturali anche qui, perche' fanno la stessa cosa sullo
+	// stesso asset. Finche' i due file finiscono in blob diverse compila; il giorno in cui un cambiamento
+	// altrove li mette nella stessa, esce `C2374: ridefinizione` su un file che il diff non tocca. ⚠️
+	// **«Il mio diff non tocca quel file» non assolve**: il raggruppamento e' per dimensione, quindi la
+	// collisione la decide un cambiamento di qualcun altro. Un prefisso distintivo la rende impossibile
+	// invece che improbabile.
 	const TCHAR* DamageTokenOverlayPath = TEXT("/Game/RT/UI/Match/WBP_RT_UnitOverlay.WBP_RT_UnitOverlay");
 
 	/** Il nome e' la MANIGLIA del `BindWidgetOptional`: cambiarlo qui scollega il C++ in silenzio. */
@@ -33,11 +33,10 @@ namespace
 	/**
 	 * 🔴 **Piu' grande della vita, e la misura viene da una seduta PIE, non da un gusto.**
 	 *
-	 * La prima stesura usava `18`, e la verifica del 2026-09-06 l'ha trovato **leggibile ma piu' debole del
-	 * testo intorno**: a schermo `-24` risultava piu' piccolo di `60/90` e senza contorno, quindi opaco su
-	 * un fondo chiaro. Il token e' l'unico elemento della sovrapposizione che dura **meno di un secondo e
-	 * non torna**: deve farsi notare senza che l'occhio lo cerchi, mentre gli altri si leggono
-	 * appoggiandocisi.
+	 * A `18` il token e' **leggibile ma piu' debole del testo intorno** (seduta PIE): a schermo `-24`
+	 * risulta piu' piccolo di `60/90` e senza contorno, quindi opaco su un fondo chiaro. Il token e'
+	 * l'unico elemento della sovrapposizione che dura **meno di un secondo e non torna**: deve farsi
+	 * notare senza che l'occhio lo cerchi, mentre gli altri si leggono appoggiandocisi.
 	 *
 	 * ⚠️ La gerarchia la fa la **differenza** fra le dimensioni, non la dimensione in se' — e' la stessa
 	 * ragione gia' scritta in `RTBuildPlaygroundPanel`.
