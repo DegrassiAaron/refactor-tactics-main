@@ -32,7 +32,7 @@ namespace
 		// ⛔ Il discrimine e' CHI l'ha emesso, non quale sia. Un `NOT_JUDGEABLE` premuto da una persona
 		// e' una risposta completa; lo stesso verdetto scritto dal conduttore senza motivo e' un buco.
 		// Con un criterio sul valore, il tasto `3` stamperebbe «(motivo non registrato)» ogni volta:
-		// l'unico tasto di giudizio che il design offre marchierebbe un difetto falso a ogni pressione.
+		// il tasto con cui il design fa dire «non giudicabile» marchierebbe un difetto falso a ogni pressione.
 		return Step.Source == ERTPieVerdictSource::Conductor;
 	}
 }

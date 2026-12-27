@@ -141,8 +141,8 @@ void URTPieSessionSubsystem::OnScenarioFinished(const FRTTestResult& Result, con
 	Step.MachineOutcome = FString::Printf(TEXT("%s %d/%d"), *Result.OutcomeString(),
 		Result.PassedCount(), Result.Assertions.Num());
 
-	// `runId` e `reportDir` vanno scritti pieni, come la spec li mostra: sono il ponte verso il referto
-	// della run, cioe' esattamente cio' che serve al passo successivo (la propagazione al registro).
+	// `runId` e `reportDir` si scrivono dal `ReportDir` della run, come la spec li mostra: sono il ponte verso
+	// il referto della run, cioe' esattamente cio' che serve al passo successivo (la propagazione al registro).
 	Step.ReportDir = ReportDir;
 	Step.RunId = ReportDir.IsEmpty() ? FString() : FPaths::GetCleanFilename(ReportDir);
 

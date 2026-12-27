@@ -26,8 +26,8 @@ bool URTHexPathLibrary::CanTransitCell(const URTHexMapAsset* Map, const FRTCellI
 	// senza geometria interna non ha regioni da separare: qualunque coppia di lati sta nella stessa
 	// regione, e il lato d'ingresso non porta informazione. Rispondere `true` senza guardarlo permette
 	// ai percorritori di NON distinguere lo stato per quelle celle: su una mappa senza muri interni l'ordine
-	// di visita resta quello della sola cella, nessun percorso di pari costo cambia, e il corpus golden non
-	// dipende da questa funzione.
+	// di visita resta quello della sola cella, nessun percorso di pari costo cambia, e una traccia golden
+	// registrata su una mappa senza muri interni non cambia.
 	if (!CellHasInteriorGeometry(Map, Cell))
 	{
 		return true;
