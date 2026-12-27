@@ -65,10 +65,9 @@ struct FRTRefusalProbeUnit
 /**
  * Se un rifiuto per COPERTURA sia raggiungibile adesso, e con quali unita' — `#3107`.
  *
- * 🔑 **Esiste perche' il caso non si lascia trovare a occhio.** La seduta del 2026-09-12 ci ha provato
- * cinque volte in partita libera senza riuscirci: il rifiuto `Cover` vive in una fessura — la conoscenza e'
- * di SQUADRA, la linea di tiro e' per UNITA' — e serve un compagno che veda mentre un altro non ha la
- * linea. Nessuna delle due meta' si vede guardando lo schermo.
+ * 🔑 **Esiste perche' il caso non si lascia trovare a occhio** (#3107): il rifiuto `Cover` vive in una
+ * fessura — la conoscenza e' di SQUADRA, la linea di tiro e' per UNITA' — e serve un compagno che veda
+ * mentre un altro non ha la linea. Nessuna delle due meta' si vede guardando lo schermo.
  */
 USTRUCT()
 struct FRTRefusalReachability
@@ -99,16 +98,18 @@ struct FRTRefusalReachability
 	/**
 	 * Perche' NON e' raggiungibile, quando non lo e'.
 	 *
-	 * ⛔ **Non e' decorazione**: un comando che rispondesse solo «no» lascerebbe chi legge davanti alle
-	 * stesse cinque ipotesi che hanno bruciato la seduta — nessun nemico noto? tutti in vista? nessuna
-	 * unita' propria? La ragione e' la meta' utile della risposta negativa.
+	 * ⛔ **Non e' decorazione**: un comando che rispondesse solo «no» lascerebbe chi legge a indovinare
+	 * fra le ipotesi — nessun nemico noto? tutti in vista? nessuna unita' propria? La ragione e' la meta'
+	 * utile della risposta negativa.
 	 */
 	UPROPERTY()
 	FString Reason;
 };
 
 /**
- * Il CONTENUTO degli otto comandi `rt.Debug.*` (CP 11.4, `#80`), separato dai comandi che lo stampano.
+ * Il CONTENUTO dei comandi di `RTDebugConsole.cpp` (CP 11.4, `#80`) — tranne `ContextInspector`, che
+ * compone in `URTContextInspectorLibrary`, e la riga di `DrawPaths`, scritta nel comando —, separato dai
+ * comandi che lo stampano.
  *
  * **Perche' la separazione esiste.** Un `FAutoConsoleCommand` legge un `UWorld` e scrive su un
  * `FOutputDevice`: non e' verificabile headless, e un DoD che chiedesse solo «il comando esiste» si
@@ -116,9 +117,9 @@ struct FRTRefusalReachability
  * le righe; i comandi in `RTDebugConsole.cpp` sono wrapper sottili sopra di esse. E' la stessa forma di
  * `ARTHUD::ComputePlannedHitMarks`.
  *
- * ⚠️ Vale anche per i quattro comandi che DISEGNANO: l'etichetta di una cella e' testo, e il testo si
- * verifica qui. Che la linea compaia a schermo resta `PIE-V01-DEBUG` (seduta U15), e nessun test di questo
- * file lo dimostra.
+ * ⚠️ Vale anche per i `Draw*`, che il DoD di #80 vuole di disegno e che oggi stampano: l'etichetta di una
+ * cella e' testo, e il testo si verifica qui. Che la linea compaia a schermo resta `PIE-V01-DEBUG`
+ * (seduta U15), e nessun test di questo file lo dimostra.
  *
  * **Sola lettura**: nessuna funzione qui tocca lo stato di gioco. Uno strumento di ispezione che modifica
  * cio' che ispeziona non e' uno strumento di ispezione.
@@ -187,13 +188,12 @@ public:
 	/**
 	 * Una cella con i **sette campi** che il DoD di #80 elenca, in una riga, **per un osservatore**.
 	 *
-	 * 🔴 **La firma prende lo snapshot intero, e prima di #2485 prendeva `OccupantUnitId` e `Revision`
-	 * gia' estratti.** Quei due `int32` erano corretti e **senza provenienza**: questa funzione non poteva
-	 * distinguere un occupante che veniva da uno snapshot onnisciente da uno che veniva da uno snapshot di
-	 * squadra, quindi un errore del CHIAMANTE — comporre una vista giocatore da una fonte onnisciente —
-	 * era invisibile e non provabile. `DescribeIntents` non ha quel difetto perche' prende
-	 * `ObserverTeamId` e filtra dentro; questa lo aveva perche' riceveva il risultato di un filtro altrui
-	 * senza sapere quale.
+	 * 🔴 **La firma prende lo snapshot intero, non `OccupantUnitId` e `Revision` gia' estratti** (#2485).
+	 * Due `int32` sarebbero corretti e **senza provenienza**: questa funzione non potrebbe distinguere un
+	 * occupante che viene da uno snapshot onnisciente da uno che viene da uno snapshot di squadra, quindi
+	 * un errore del CHIAMANTE — comporre una vista giocatore da una fonte onnisciente — sarebbe invisibile
+	 * e non provabile. E' la ragione per cui `DescribeIntents` prende `ObserverTeamId` e filtra dentro: chi
+	 * riceve il risultato di un filtro altrui non sa quale filtro sia stato.
 	 *
 	 * ⛔ **Rifiuta di comporre l'occupante quando `Snapshot.ObserverTeamId` non coincide con
 	 * `ObserverTeamId`**, e lo **dice** invece di ometterlo in silenzio: un campo che sparisce senza
@@ -282,10 +282,8 @@ public:
 	 * Le righe di `rt.Debug.DumpCellPlacement`: la maschera dei dodici settori di una cella e le sue
 	 * regioni libere, ciascuna col proprio `FirstWedge` e `Size`.
 	 *
-	 * 🔑 **Esiste perche' [#1826](https://github.com/DegrassiAaron/refactor-tactics-main/issues/1826) lo
-	 * chiedeva e non c'era**: la sua stessa sezione *Debug / log evidence* dichiarava *«oggi non esiste
-	 * alcun comando che lo faccia, e la misura di questa issue e' stata ottenuta da un test»*. Una regola
-	 * che si puo' osservare solo da un test e' una regola che, in partita, nessuno puo' guardare.
+	 * 🔑 **Esiste perche' una regola che si puo' osservare solo da un test e' una regola che, in partita,
+	 * nessuno puo' guardare** ([#1826](https://github.com/DegrassiAaron/refactor-tactics-main/issues/1826)).
 	 *
 	 * ⚠️ **`Regions` si passa invece di ricalcolarla qui.** Questa funzione formatta e non decide: se
 	 * chiamasse `ComputeFreeRegions` da se', due chiamanti potrebbero stampare regioni diverse da quelle
@@ -294,11 +292,9 @@ public:
 	 * Pinnata da `RefactorTactics.Debug.CellPlacementReportShowsMaskAndRegions`.
 	 *
 	 * 🔴 **`Covers` non e' un di piu': senza, questo report MENTE per omissione.** Un muro che chiude un bordo
-	 * e' una copertura di **bordo**, e la maschera dei settori non la porta. Il comando rispondeva quindi *«zero
-	 * settori, zero muri interni»* a una cella che geometria ne aveva: vero campo per campo, e falso come
-	 * risposta. Misurato in seduta PIE il 2026-09-02, dove e' costato mezz'ora di diagnosi nella direzione
-	 * sbagliata — ⌫ *e il caso d'allora era un raggio dal centro al punto medio di un lato, che il bake scriveva
-	 * come copertura: da `#2085` e' un muro interno, e la ragione di `Covers` resta per i muri sul lato.*
+	 * e' una copertura di **bordo**, e la maschera dei settori non la porta. Senza `Covers` il comando
+	 * risponderebbe *«zero settori, zero muri interni»* a una cella che una geometria ce l'ha: vero campo per
+	 * campo, e falso come risposta, che manda a cercare il difetto nella direzione sbagliata.
 	 */
 	static TArray<FString> DescribeCellPlacement(const FRTCellId& Cell, const FRTOccupancyMask& Mask,
 		const TArray<FRTPlacementRegion>& Regions, const TArray<FRTHexCover>& Covers);
@@ -322,9 +318,9 @@ public:
 	 * Il verdetto del confronto fra due corse **alla granularita' del boundary**: dove divergono, non solo
 	 * che divergono.
 	 *
-	 * 🔴 **E' il consumer che mancava a `#2374`.** `URTBoundaryChecksumLibrary::DescribeDivergence` esisteva,
-	 * era testata e non la chiamava nessuno fuori dai test: la capacita' di dire *«divergono a `T1|Move#1`»*
-	 * era costruita e irraggiungibile. Questa funzione la rende raggiungibile da un consumer di produzione.
+	 * 🔴 **E' il consumer di produzione di `URTBoundaryChecksumLibrary::DescribeDivergence`** (`#2374`):
+	 * senza, la capacita' di dire *«divergono a `T1|Move#1`»* sarebbe costruita, testata e irraggiungibile
+	 * fuori dai test.
 	 *
 	 * ⚠️ **Non riscrive il criterio.** `FirstDivergence` decide *dove*, `DescribeDivergence` decide *come si
 	 * dice*: un compositore che confrontasse gli hash per conto proprio risponderebbe a una domanda diversa

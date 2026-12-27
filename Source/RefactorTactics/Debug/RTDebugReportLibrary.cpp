@@ -182,9 +182,9 @@ FString URTDebugReportLibrary::DescribeCell(int32 ObserverTeamId, const FRTHexCe
 	//
 	// 🔴 **`CellBoundStatusesFor` da sola non basta, e l'header di `RTTerrainLibrary` lo dice per esteso**:
 	// restituisce i soli stati SOSTENUTI (durata 0), mentre `Burning` ha durata 2 e non compare — *«una
-	// cella in fiamme risulterebbe innocua»*. Una stesura precedente di questa funzione faceva esattamente
-	// l'errore che quel commento avverte di non fare, sulla superficie piu' pericolosa del catalogo.
-	// `IsHazardousSurface` esiste per questa domanda e chiede al catalogo, non a un elenco scritto qui.
+	// cella in fiamme risulterebbe innocua»*, e sarebbe l'errore sulla superficie piu' pericolosa del
+	// catalogo. `IsHazardousSurface` esiste per questa domanda e chiede al catalogo, non a un elenco scritto
+	// qui.
 	TArray<FString> Tags;
 	for (const FGameplayTag& Tag : URTTerrainLibrary::CellBoundStatusesFor(Cell.Surface))
 	{
@@ -329,11 +329,10 @@ namespace
 	/**
 	 * Le COPERTURE DI BORDO della cella, che non stanno nella maschera dei settori.
 	 *
-	 * 🔴 **Senza queste righe il comando taceva su meta' della geometria, e la seduta PIE del 2026-09-02
-	 * ci ha perso mezz'ora.** Un raggio disegnato dal centro al punto medio di un lato veniva scritto dal
-	 * bake come copertura di BORDO (prima di #2085) — `EdgesTouchedBy` non vuoto — e il dump rispondeva
-	 * *«0 muri interni, 0 settori occupati»*: vero, e fuorviante. Chi legge concludeva «non e' stato
-	 * scritto niente», mentre era stato scritto altrove.
+	 * 🔴 **Senza queste righe il comando tacerebbe su meta' della geometria.** Un muro appoggiato su un lato
+	 * il bake lo scrive come copertura di BORDO — `EdgesTouchedBy` non vuoto — e il dump risponderebbe
+	 * *«0 muri interni, 0 settori occupati»*: vero, e fuorviante. Chi legge concluderebbe «non e' stato
+	 * scritto niente», mentre e' stato scritto altrove.
 	 *
 	 * ⚠️ **Un report diagnostico che tace su una meta' e' peggio di uno assente**: quello lo si sostituisce,
 	 * questo lo si crede. La riga di conteggio si stampa **sempre**, anche a zero coperture, perche'
@@ -388,7 +387,7 @@ TArray<FString> URTDebugReportLibrary::DescribeCellPlacement(const FRTCellId& Ce
 	if (Regions.Num() == 0)
 	{
 		// Zero regioni non e' «cella vuota»: e' «nessuna posa esiste». La distinzione va detta qui, perche'
-		// e' la stessa che `MSE-4` ha impiegato mesi a rendere visibile.
+		// e' quella che `MSE-4` ha reso visibile ([D-306]).
 		Lines.Add(TEXT("[RT]   nessuna regione libera: in questa cella non esiste una posa."));
 		AppendCoverLines(Lines, Covers);
 		return Lines;
@@ -505,8 +504,8 @@ FRTRefusalReachability URTDebugReportLibrary::DescribeRefusalReachability(
 	}
 	if (NotiAvversari.Num() == 0)
 	{
-		// E' il caso che ha bruciato tre tentativi della seduta del 2026-09-12: senza un nemico NOTO il
-		// rifiuto non e' `Cover`, e chi guarda lo schermo non ha modo di saperlo.
+		// Senza un nemico NOTO il rifiuto non e' `Cover`, e chi guarda lo schermo non ha modo di saperlo
+		// (#3107).
 		Out.Reason = TEXT("nessun avversario NOTO: il rifiuto sarebbe 'Nothing', non 'Cover'");
 		return Out;
 	}

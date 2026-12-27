@@ -63,14 +63,14 @@ struct FRTContextInspectorView
 /**
  * Cosa ha chiesto chi ha digitato `rt.Debug.ContextInspector`.
  *
- * 🔴 **Esiste perche' `0` significava DUE cose, e una era spegnere.** La prima stesura trattava `0`
- * come l'interruttore, mentre in ogni altro `rt.Debug.*` di questo file il primo argomento e' il
- * **TeamId** — `rt.Debug.DrawIntent 1` mostra i piani del team 1. Chi scriveva `rt.Debug.ContextInspector
- * 0` intendendo *«la squadra 0»* spegneva il pannello, e non c'era modo di accorgersene se non a schermo.
- * ⚠️ La precondizione della voce `PIE-DEBUG-CONTEXT` diceva proprio quello: la seduta sarebbe fallita su
- * un pannello che funziona.
+ * 🔴 **Esiste perche' `0` non puo' significare DUE cose, e una sarebbe spegnere.** Nei comandi
+ * di `RTDebugConsole.cpp` che prendono un osservatore (`DrawIntent`, `DrawPaths`) il primo argomento e' il
+ * **TeamId** — `rt.Debug.DrawIntent 1` mostra i piani del team 1. Se `0` fosse l'interruttore, chi
+ * scrive `rt.Debug.ContextInspector 0` intendendo *«la squadra 0»* spegnerebbe il pannello, e non
+ * avrebbe modo di accorgersene se non a schermo: una seduta come `PIE-DEBUG-CONTEXT` fallirebbe su un
+ * pannello che funziona.
  *
- * Ora l'interruttore e' la **parola** `off`, che nessun `TeamId` puo' essere.
+ * L'interruttore e' la **parola** `off`, che nessun `TeamId` puo' essere.
  */
 USTRUCT()
 struct FRTContextInspectorRequest
@@ -141,16 +141,15 @@ public:
 	 * Le righe che ENTRANO in `MaxLines`, col taglio **dichiarato**. **Pura**: nessun widget, nessun
 	 * mondo — percio' provabile, che e' l'intero punto di #3320.
 	 *
-	 * 🔴 **Esiste perche' il troncamento era muto e invisibile ai test.** `RebuildWidget` tagliava con
-	 * un `IsValidIndex` dentro la Slate: `[tecnico]` e' l'ULTIMA riga di `AllLines`, quindi la prima a
-	 * cadere. Misurato nella seduta `U59` del 2026-09-24: sulla cella `(q=0,r=0,L=0)` del banco
-	 * `Visual.Combat.DefenseVsNoneUnderSmallHits` (allora `GuardVsBraceUnderSmallHits`) la vista
-	 * componeva **17** righe contro un tetto di 12.
+	 * 🔴 **Esiste perche' un troncamento dentro la Slate sarebbe muto e invisibile ai test.** Un
+	 * `IsValidIndex` in `RebuildWidget` taglierebbe dal fondo, e `[tecnico]` e' l'ULTIMA riga di
+	 * `AllLines`, quindi la prima a cadere. La misura sta in #3320: banco
+	 * `Visual.Combat.DefenseVsNoneUnderSmallHits` (li' col nome d'allora `GuardVsBraceUnderSmallHits`),
+	 * osservatore onnisciente.
 	 *
-	 * ⛔ **Cosa si perdeva davvero, perche' la prima stesura di questo commento lo diceva sbagliato.**
-	 * NON l'osservatore: quello vive nell'intestazione (`GetHeaderText`), che ha uno slot proprio
-	 * aggiunto PRIMA del ciclo e non e' soggetta al tetto — col pannello pieno si leggeva gia'
-	 * `(q=0,r=0,L=0) — onnisciente`. A cadere era il resto della riga tecnica:
+	 * ⛔ **Cosa cadrebbe davvero.** NON l'osservatore: quello vive nell'intestazione (`GetHeaderText`), che
+	 * ha uno slot proprio aggiunto PRIMA del ciclo e non e' soggetta al tetto — col pannello pieno si legge
+	 * comunque `(q=0,r=0,L=0) — onnisciente`. Cadrebbe il resto della riga tecnica:
 	 * `snapshot costruito per … · autorizza=… · rev=…`.
 	 *
 	 * ⚠️ **E quelli non sono un doppione dell'intestazione.** `vista per X` contro `snapshot costruito
@@ -159,8 +158,8 @@ public:
 	 * l'osservatore ne aveva diritto, e `rev` quale stato si sta guardando. Un pannello pieno che li
 	 * perde non dice piu' **su quale stato** e **con quale titolo** e' composto.
 	 *
-	 * 🔑 E la meta' piu' grave era il taglio MUTO: chi guarda un pannello pieno conclude che su quella
-	 * cella non sia successo altro.
+	 * 🔑 E la meta' piu' grave sarebbe il taglio MUTO: chi guarda un pannello pieno concluderebbe che su
+	 * quella cella non sia successo altro.
 	 *
 	 * Cosa sopravvive al taglio, e perche':
 	 *
@@ -169,7 +168,7 @@ public:
 	 * | cella | **tenuta**, per prima | senza, non si sa di quale esagono si parla |
 	 * | intenti + eventi | tagliate dal fondo | sono il corpo, ed e' quello che eccede |
 	 * | marcatore | **inserito** | `AGENTS.md`: un'azione che non avviene deve dirlo |
-	 * | tecnica | **tenuta**, per ultima | la provenienza, che era quella che cadeva |
+	 * | tecnica | **tenuta**, per ultima | la provenienza, la prima che un taglio dal fondo perderebbe |
 	 *
 	 * ⛔ Se nemmeno le riservate entrano in `MaxLines`, degrada al taglio secco: non c'e' spazio per
 	 * dichiarare niente, e inventarlo produrrebbe un pannello che parla solo del proprio troncamento.
@@ -209,22 +208,15 @@ public:
  *    board e' cio' che si sta guardando.
  * 2. Ogni zona di §6 ha gia' un proprietario dichiarato — alto sinistra il **team roster**, alto centro
  *    turno, fase e **ghost timeline** (§6.6), alto destra **`CONFIRM PLAN` · `UNDO`** (§6.8), mezzo sinistra
- *    l'**unita' selezionata**, lato destro il feed, e **tutta la fascia bassa** la barra dei comandi (§6.7).
- *    ⌫ *Fino al 2026-10-04 questa riga diceva «alto destra l'obiettivo, basso sinistra l'unita' selezionata,
- *    basso centro ghost timeline e action dock»: e' [D-456] a cambiare le assegnazioni, e la convivenza
- *    dichiarata qui sotto resta valida — ora il pannello copre l'estremita' destra della barra.*
- *    ⌫ **Questa riga diceva «`§6` non assegna il basso destra», ed era falso**: `progettazione-hud.md`
- *    ha una **§6.8 «Bottom right»** e la assegna a `CONFIRM PLAN`, `UNDO`, stato piano, warning count e
- *    invalid state. L'enumerazione qui sopra saltava §6.1 e §6.8 e concludeva che l'angolo fosse libero:
- *    la posa e' stata scelta su una premessa che il documento citato smentisce. Corretta il 2026-09-24,
- *    trovata dalla seduta `U59` e dalla verifica di #3319.
- *    🔑 **La convivenza e' quindi DICHIARATA, non assente**, ed e' stata giudicata accettabile a schermo
- *    il 2026-09-24: il pannello condivide la fascia bassa con `§6.7` e `§6.8` — dal 2026-10-04 con la sola
- *    `§6.7`, che la occupa tutta ([D-456]). Cio' che resta vietato e'
- *    il **centro**, punto 1, dove si gioca.
+ *    l'**unita' selezionata**, lato destro il feed, e **tutta la fascia bassa** la barra dei comandi (§6.7,
+ *    [D-456]). Nessun angolo e' libero.
+ *    🔑 **La convivenza e' quindi DICHIARATA, non assente**: il pannello copre l'estremita' destra della
+ *    fascia bassa, che `§6.7` occupa tutta. E' stata giudicata accettabile in `U59` (#3319) sulla griglia di
+ *    prima di [D-456]; con la sola §6.7 non e' stata riosservata (`PIE-DEBUG-CONTEXT`).
+ *    Cio' che resta vietato e' il **centro**, punto 1, dove si gioca.
  * 3. 🔑 E questo pannello viene giudicato **durante una seduta PIE**, quando `URTPieVerdictOverlay`
- *    occupa la colonna **sinistra, centrata in verticale** (#3242). Posarlo li' significherebbe ripetere
- *    esattamente il difetto che quella issue ha chiuso, un anno di lezioni dopo.
+ *    occupa la colonna **sinistra, centrata in verticale** (#3242). Posarlo li' ripeterebbe il difetto che
+ *    quella issue ha chiuso.
  */
 struct FRTContextInspectorPlacement
 {
@@ -236,10 +228,10 @@ struct FRTContextInspectorPlacement
 	/**
 	 * Il padding del bordo e lo stacco sotto l'intestazione — **dati**, non letterali dentro la Slate.
 	 *
-	 * 🔑 **Promossi a dato il 2026-09-24 (#3319), e non e' cosmesi**: senza di loro l'altezza del
-	 * pannello non e' calcolabile da questa struct, e senza l'altezza il rettangolo del pannello ha tre
-	 * lati su quattro — cioe' nessun gate puo' dire se il pannello invada il keep-out centrale. La
-	 * larghezza era gia' un dato; l'altezza non lo era, ed e' l'asse su cui il pannello si muove.
+	 * 🔑 **Sono dati (#3319), e non e' cosmesi**: senza di loro l'altezza del pannello non sarebbe
+	 * calcolabile da questa struct, e senza l'altezza il rettangolo del pannello avrebbe tre lati su
+	 * quattro — cioe' nessun gate potrebbe dire se il pannello resti dentro lo schermo
+	 * (`Debug.ContextInspectorStaysOnScreen`). L'altezza e' l'asse su cui il pannello si muove.
 	 */
 	float BorderPaddingX = 12.f;
 	float BorderPaddingY = 9.f;
@@ -315,28 +307,23 @@ public:
 	 * eventi della prima perderebbe le righe in eccesso, in silenzio. Gli slot sono fissi e le righe le
 	 * riempiono per lambda; quelle che avanzano restano vuote.
 	 *
-	 * ⚠️ **Dodici e' un tetto di RESA, non un limite del contenuto**: `AllLines` restituisce tutto, e
+	 * ⚠️ **`MaxRighe` e' un tetto di RESA, non un limite del contenuto**: `AllLines` restituisce tutto, e
 	 * `VisibleLines` decide che cosa entra.
 	 *
-	 * ⌫ **Era `protected`, e questo commento diceva che il troncamento stava «dove si vede — invece che
-	 * nel compositore, dove sarebbe invisibile ai test».** Il contrario: dentro `RebuildWidget` — Slate,
-	 * `protected` — non era osservabile da NESSUN test, perche' `GetLines()` non tronca e a
-	 * `2c9b7ea75^` l'header non dichiarava nessuna eccezione d'accesso per i test. Un test avrebbe
-	 * dovuto riscrivere `12` a mano, cioe' il numero che invecchia da solo. Reso pubblico e spostato in
-	 * `VisibleLines` con #3320.
+	 * 🔑 **E' pubblico, e il taglio vive in `VisibleLines`, perche' dentro `RebuildWidget` — Slate,
+	 * `protected` — non sarebbe osservabile da NESSUN test**: `GetLines()` non tronca, e un test dovrebbe
+	 * riscrivere il tetto a mano, cioe' il numero che invecchia da solo (#3320).
 	 *
-	 * 🔴 **Era DODICI fino al 2026-09-24, e dodici non ci stavano (#3319).** Il pannello e'
-	 * `VAlign_Bottom`: la sua altezza decide se entra nel keep-out centrale, e dodici righe lo portavano
-	 * a `18 + 21 + 12x15 = 219 px` contro un budget di `192` — dentro il riquadro che nessuno puo'
-	 * toccare, **sempre**, perche' i dodici slot esistono anche quando il pannello mostra due righe.
-	 * ⚠️ E NON si e' risolto con un `MaxDesiredHeight`: quello limita la dimensione *desiderata* e non
-	 * ritaglia, quindi il fondo nero si sarebbe rimpicciolito lasciando il testo disegnato fuori — un
-	 * gate rettangolare verde mentre lo schermo peggiora.
-	 * 🔑 **Nove e non dieci**, ed e' la tolleranza a un capo-riga, decisa quando il pannello doveva stare sotto
-	 * il riquadro centrale. Da #3661 il vincolo non c'e' piu' (D-497 (1) esenta gli strumenti di sviluppo), e
-	 * l'autore ha scelto di tenere 9: lo pinna `Debug.ContextInspectorStaysOnScreen`. Con l'osservatore onnisciente la riga `[tecnico]` supera la larghezza utile e va a capo,
-	 * e dieci righe non lascerebbero spazio per quella. Il prezzo e' dichiarato: il marcatore
-	 * `… e altre N righe` mostra un `N` piu' grande.
+	 * 🔴 **Gli slot esistono anche quando il pannello mostra due righe**, quindi il tetto decide l'altezza
+	 * del pannello `VAlign_Bottom` **sempre**: dodici righe lo porterebbero a `18 + 21 + 12x15 = 219 px`
+	 * (#3319). ⚠️ Un `MaxDesiredHeight` non basterebbe: limita la dimensione *desiderata* e non ritaglia,
+	 * quindi il fondo nero si rimpicciolirebbe lasciando il testo disegnato fuori — un gate rettangolare
+	 * verde mentre lo schermo peggiora.
+	 * 🔑 **Nove e non dieci** e' la tolleranza a un capo-riga, nata dal budget del riquadro centrale; [D-497]
+	 * (1) esenta gli strumenti di sviluppo da quel vincolo (#3661), e l'autore ha scelto di tenere 9: lo
+	 * pinna `Debug.ContextInspectorStaysOnScreen`. Con l'osservatore onnisciente la riga `[tecnico]` supera
+	 * la larghezza utile e va a capo, e dieci righe non lascerebbero spazio per quella. Il prezzo e'
+	 * dichiarato: il marcatore `… e altre N righe` mostra un `N` piu' grande.
 	 */
 	static constexpr int32 MaxRighe = 9;
 
