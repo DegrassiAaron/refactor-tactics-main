@@ -1159,12 +1159,13 @@ La parte omessa, «il vecchio si pulisce solo quando si tocca quella funzione»,
   righe di commento che la PR aggiunge al codice di produzione, ed esce 1 su una riga di storia. Una riga il cui
   commento è identico a quello di una riga di produzione della base, anche in un altro file, non conta: i limiti di
   questo confronto sono nel docstring del controllo.
-- La pulizia è [#4216](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4216): una PR per cartella, col meccanismo che l'autore ha
+- La pulizia è stata [#4216](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4216), chiusa il 2026-12-27: una PR per cartella, col meccanismo che l'autore ha
   confermato in quella issue il 2026-12-27, e con la storia senza glifo compresa. Ogni PR prova che il codice è
   identico tolti i commenti, `python tools/commenti/codice-identico.py`, e porta a zero le forme della cartella,
   `python tools/commenti/righe-di-storia.py --inventario <cartella>`. La storia senza glifo nessun comando la misura:
-  la PR dice che cosa ha letto. Finché la pulizia non è finita, se una PR pulisca la storia nelle funzioni che tocca è
-  aperto ([`D-641`](docs/decisions/RT_PDR_00_Decision_Log.md) (7b)).
+  la PR dice che cosa ha letto. Con la pulizia finita, la domanda di [`D-641`](docs/decisions/RT_PDR_00_Decision_Log.md)
+  (7b) — se una PR pulisca la storia nelle funzioni che tocca — cade col suo termine, «fino a #4216»: da qui vale il
+  controllo sulle righe aggiunte.
 - Le forme che il controllo ferma le ha scelte l'autore il 2026-12-27 in #4215, fra due opzioni: *«⏱️, ⌫, e «fino
   a/al/ad/alla» seguito da una issue (#N), una decisione (D-N), una data o un CP. Più righe ferme, nessun falso
   positivo nel mese misurato.»* Lettura dell'assistente: la formattazione fra «fino a» e il riferimento (un backtick,
