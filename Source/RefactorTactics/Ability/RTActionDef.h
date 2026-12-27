@@ -101,9 +101,9 @@ enum class ERTActionSlot : uint8
 /**
  * Quanto di un'azione sopravvive a un `Action.Interrupt` che la coglie ([D-298]).
  *
- * Nasce come apertura del `bool bCanBeInterrupted`, non come secondo meccanismo: il controllo resta dove
- * era — `ARTTurnManager::ApplyInterrupts` per il piano, `URTActionEffectLibrary::ProduceEvents` per gli
- * effetti — e questo enum dice soltanto *quanto* viene tolto. Un `Action.Interrupt` non porta con se' alcun
+ * Apre il «si puo' interrompere?» di `CanBeInterrupted()`, non e' un secondo meccanismo: il controllo sta in
+ * `ARTTurnManager::ApplyInterrupts` per il piano e in `URTActionEffectLibrary::ProduceEvents` per gli
+ * effetti, e questo enum dice soltanto *quanto* viene tolto. Un `Action.Interrupt` non porta con se' alcun
  * flag: e' la VITTIMA a dichiarare cosa perde.
  *
  * ⚠️ **Descrive un PERMESSO**, come `bAllowsReaction` e `bFriendlyFire`: il default e' il valore piu'
@@ -174,10 +174,10 @@ enum class ERTInterruptPolicy : uint8
  *
  * ## 🔴 Perche' e' un dato dell'AZIONE e non una deduzione dal bersaglio
  *
- * Fino a qui il requisito era cablato dentro `URTCombatLibrary::ClassifyHexTargeting`, che lo applicava a
- * chiunque: un'azione ad area finiva rifiutata su una cella non visibile esattamente come un tiro mirato.
- * ∴ *forma dell'area* e *requisito di linea* erano la stessa riga di codice, e nessuna azione poteva
- * dissociarli — granata, mortaio, blast oltre un ostacolo e velo di nebbia non erano rappresentabili.
+ * Cablato dentro `URTCombatLibrary::ClassifyHexTargeting`, il requisito varrebbe per chiunque: un'azione ad
+ * area finirebbe rifiutata su una cella non visibile esattamente come un tiro mirato, *forma dell'area* e
+ * *requisito di linea* sarebbero la stessa riga di codice, e granata, mortaio, blast oltre un ostacolo e
+ * velo di nebbia non sarebbero rappresentabili.
  *
  * ⛔ **Dedurlo dal fatto che il bersaglio sia una CELLA sarebbe sbagliato**, ed e' la scorciatoia che
  * questa enum esiste per non prendere: `Shape::Area` dice dove cade l'esplosione, non se il tiratore debba
@@ -188,7 +188,7 @@ enum class ERTInterruptPolicy : uint8
  *
  * Lo **zero** dell'enum E' il requisito. Un pin Blueprint che nessuno riempie, un `Def` costruito in codice
  * che si dimentica il campo e un `FRTHexAttackIntent` inizializzato di default restano quindi
- * **fail-closed**, cioe' col comportamento storico. Un `bRequiresLineOfSight` avrebbe lo stesso significato
+ * **fail-closed**, cioe' col requisito di linea. Un `bRequiresLineOfSight` avrebbe lo stesso significato
  * e il verso opposto: non dichiararlo varrebbe `false`, cioe' *«il tiro indiretto e' concesso»* — fail-OPEN
  * su un vincolo di legalita', che e' il modo in cui un permesso si estende a chi non l'ha chiesto.
  *
@@ -254,14 +254,13 @@ enum class ERTLineOfSightPolicy : uint8
  * l'unica via sarebbe un `if (ActionId == TEXT("Action.LineAttack"))` dentro il resolver, cioe' l'eccezione
  * hard-coded che il motore azioni esiste per togliere ([D-046]).
  *
- * ⚠️ **`None` e' lo zero apposta**: un'azione che non dichiara il campo — cioe' ogni azione del catalogo
- * prima di questo commit — conserva esattamente il comportamento che aveva. I valori nuovi vanno **in coda**,
- * perche' il valore serializzato e' l'indice.
+ * ⚠️ **`None` e' lo zero apposta**: un'azione che non dichiara il campo colpisce il bersaglio puntato, senza
+ * percorrere la linea. I valori nuovi vanno **in coda**, perche' il valore serializzato e' l'indice.
  */
 UENUM(BlueprintType)
 enum class ERTLineResolution : uint8
 {
-	/** L'azione non risolve lungo una linea: il bersaglio e' quello puntato. Comportamento storico. */
+	/** L'azione non risolve lungo una linea: il bersaglio e' quello puntato. */
 	None,
 
 	/**
@@ -315,7 +314,7 @@ enum class ERTReactionTrigger : uint8
 	 *
 	 * ⚠️ Scatta solo per un controllo che **cambierebbe qualcosa**: chi e' gia' sotto quello stato non spende
 	 * l'attivazione per un rinnovo. Il limite dichiarato che ne segue e' che il prolungamento di un controllo
-	 * gia' attivo non e' intercettabile — deciso in sessione il 2026-08-12, insieme al criterio di scelta.
+	 * gia' attivo non e' intercettabile — una decisione di sessione, presa insieme al criterio di scelta.
 	 *
 	 * Quali stati siano «di controllo», e in che ordine di gravita', lo dice
 	 * `URTReactionLibrary::ControlStatusesBySeverity`.
@@ -330,8 +329,8 @@ enum class ERTReactionTrigger : uint8
 	 * prima non c'e' ancora niente di pericoloso; uno dopo l'unita' ha gia' `Burning` addosso e fuggire non
 	 * glielo toglie — la fuga sarebbe teatro.
 	 *
-	 * Ha potuto esistere solo dopo [#570]: finche' una superficie che nasceva sotto un'unita' ferma non le
-	 * faceva niente, non c'era alcun danno imminente da evitare e il modulo sarebbe stato inerte.
+	 * Presuppone [#570]: se una superficie che nasce sotto un'unita' ferma non le facesse niente, non ci
+	 * sarebbe alcun danno imminente da evitare e il modulo sarebbe inerte.
 	 */
 	CellBecameHazardous
 };
@@ -390,8 +389,8 @@ enum class ERTMovementStyle : uint8
 	 * Come `LinearDash`, ma si ferma ADIACENTE al primo nemico incontrato e lo colpisce (`Charge`).
 	 *
 	 * ⚠️ **Adiacente, non «sul»**: la cella d'arrivo e' quella PRECEDENTE al bersaglio — `Result.Final`
-	 * resta a `Current`, che il ciclo non fa avanzare sull'occupante. Questa riga diceva «SUL» fino a
-	 * [D-296]. La regola e' pinnata da `HexMatch.ChargeStopsOnEnemyAndHits`.
+	 * resta a `Current`, che il ciclo non fa avanzare sull'occupante ([D-296]). La regola e' pinnata da
+	 * `HexMatch.ChargeStopsOnEnemyAndHits`.
 	 */
 	LinearCharge,
 	/** Salto: ignora unita' e celle intermedie, conta solo dove si atterra (`Leap`). */
@@ -569,11 +568,11 @@ struct FRTActionDef
 
 	/** Portata in celle esagonali, e `0` significa **tre cose diverse** a seconda di chi legge.
 	 *
-	 *  1. **su se stessi** — il caso originario, per un'azione che non ha un bersaglio a distanza;
+	 *  1. **su se stessi** — per un'azione che non ha un bersaglio a distanza;
 	 *  2. **«prendi la portata dal portatore»** — `RTTurnManager_Blast.cpp`: un'istanza senza `ActionId` o
 	 *     con portata non positiva eredita `Ability->RangeCells`, cioe' l'arma di chi la usa;
 	 *  3. 🔑 **«il budget vive nel PROFILO»** — per le azioni a `ERTMovementStyle::Budget` (`Move`,
-	 *     `Sprint`, `Withdraw`), dal 2026-09-18 ([D-427]). Il loro numero non e' piccolo: **non e' qui**.
+	 *     `Sprint`, `Withdraw`, [D-427]). Il loro numero non e' piccolo: **non e' qui**.
 	 *     Chi aggiunge una quarta azione a quello stile scrive `0` e dichiara il moltiplicatore in
 	 *     `URTMovementProfileLibrary`; scriverne uno qui ricostruirebbe la seconda sede che quella voce ha
 	 *     chiuso, e `RefactorTactics.Catalog.BudgetActionsDeclareNoRange` diventa rosso.
@@ -587,17 +586,13 @@ struct FRTActionDef
 	 * Contributo dell'azione al MODIFICATORE del costo per cella ([D-117]), non un costo da spendere.
 	 *
 	 * 🔴 **Nessuno lo produce ancora**, ed e' una decisione: [D-190] gli assegna il ruolo che D-117 gli
-	 * destina — l'asse *«cosa fai»* dentro `max(0, MoveCost - 1 + MoveCostModifier)` — e toglie dal
-	 * validatore il ramo che lo sommava contro `MoveBudget`. I budget del movimento **non stanno qui** — e
-	 * dal 2026-09-18 non stanno nemmeno in `RangeCells` ([D-427]): li possiede `FRTMovementProfile`, come
-	 * moltiplicatore del budget dell'unita'. ⏱️ *Fino ad allora questa riga diceva: «vivono in `RangeCells`
-	 * con `ERTMovementStyle::Budget` (`Move` 5 · `Sprint` 8 · `Withdraw` 2)», e quei tre numeri erano una
-	 * seconda sede che [D-412] aveva gia' superato.*
+	 * destina — l'asse *«cosa fai»* dentro `max(0, MoveCost - 1 + MoveCostModifier)` — e il validatore non lo
+	 * somma contro `MoveBudget`. I budget del movimento **non stanno qui**, ne' in `RangeCells` ([D-427]): li
+	 * possiede `FRTMovementProfile`, come moltiplicatore del budget dell'unita' ([D-412]).
 	 *
-	 * ⚠️ Questa riga diceva *«Costo in punti movimento (0 = nessun costo di movimento)»*, ed era la fonte
-	 * canonica della lettura che D-190 ha respinto. Il segno: `URTCatalogLibrary::ValidateActions` rifiuta
-	 * ancora i valori negativi, ma D-117 li rende **legittimi** — quel controllo va tolto quando D-117
-	 * atterra, non prima.
+	 * ⚠️ **Non e' un costo in punti movimento** (*«0 = nessun costo di movimento»*): e' la lettura che D-190
+	 * respinge. Il segno: `URTCatalogLibrary::ValidateActions` rifiuta ancora i valori negativi, ma D-117 li
+	 * rende **legittimi** — quel controllo va tolto quando D-117 atterra, non prima.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RefactorTactics|Catalog")
 	int32 CostMP = 0;
@@ -684,11 +679,11 @@ struct FRTActionDef
 	/**
 	 * Che cosa l'azione fa a una STRUTTURA di bordo (CP 9.5). `None` per tutto il resto.
 	 *
-	 * Esiste per la stessa ragione di `MovementStyle`, e la sua assenza si sarebbe pagata subito: erigere una
-	 * copertura e' semantica di **tre** identita' diverse — l'azione core, l'abilita' di Riktor e il gadget
-	 * portatile — e senza un dato il resolver avrebbe tre `if` sull'ActionId, cioe' un ramo per eroe nel core.
-	 * `Ignite`, `CreateWater` ed `Electrify` sono ancora riconosciute per ActionId: la' i produttori sono uno
-	 * ciascuno, e il campo si aggiungera' quando smetteranno di esserlo.
+	 * Esiste per la stessa ragione di `MovementStyle`: erigere una copertura e' semantica di **tre** identita'
+	 * diverse — l'azione core, l'abilita' di Riktor e il gadget portatile — e senza un dato il resolver avrebbe
+	 * tre `if` sull'ActionId, cioe' un ramo per eroe nel core. Per la stessa ragione `Ignite`, `CreateWater` ed
+	 * `Electrify` non si riconoscono per ActionId: le dichiarano `bCreatesSurface`/`SurfaceCreated` e
+	 * `PropagationLimit`.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RefactorTactics|Catalog")
 	ERTStructureOp StructureOp = ERTStructureOp::None;
@@ -709,13 +704,10 @@ struct FRTActionDef
 	 * Coppia flag+valore come `bTargetsCell`/`TargetCell`: l'enum delle superfici non ha un valore «nessuna»,
 	 * e `Floor` e' una superficie legittima, quindi non puo' fare da «non dichiarato».
 	 *
-	 * Prima il resolver sceglieva la superficie confrontando l'ActionId letterale
-	 * (`if (Id == "Action.CreateWater")`). Il commento di allora lo ammetteva e rimandava: «inventare un campo
-	 * SurfaceCreated per due sole azioni sarebbe un dato che nessun'altra azione userebbe; quando le azioni
-	 * ambientali saranno molte, il posto giusto e' quel campo». La condizione e' arrivata da un'altra
-	 * direzione: con D-046 un EROE possiede un'azione ambientale, e `Phase.FluidTrail` non puo' chiamarsi
-	 * `Action.CreateWater`. Un confronto per nome non sa esprimere «e' quell'azione con un nome d'eroe» —
-	 * un campo si', ed e' la stessa strada di `PropagationLimit`, che infatti funzionava gia'.
+	 * ⛔ **Non e' un confronto sull'ActionId** (`if (Id == "Action.CreateWater")`): con D-046 un EROE possiede
+	 * un'azione ambientale col proprio nome — per esempio `Hero.Muiren.MistVeil` (#353), che deriva da
+	 * `Action.Ignite` e crea fumo — e un confronto per nome non sa esprimere «e' quell'azione con un nome
+	 * d'eroe». Un campo si', ed e' la stessa strada di `PropagationLimit`.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RefactorTactics|Catalog")
 	bool bCreatesSurface = false;
@@ -730,10 +722,9 @@ struct FRTActionDef
 	 * non colpisce nessuno — forma `Single` — e allaga comunque sette celle. Tenerli separati costa un campo;
 	 * unificarli costerebbe la prima azione che danneggia un raggio e ne allaga un altro.
 	 *
-	 * Nasce con lo stesso argomento di `SurfaceCreated` (D-046): il resolver cablava
-	 * `(Created == ShallowWater) ? 1 : 0`, cioe' proprio il ramo che il commento accanto dichiarava di voler
-	 * evitare. Finche' i produttori erano due il ramo reggeva; con `Phase.MistVeil` (issue #353) i raggi
-	 * dichiarati diventano tre e il ramo dovrebbe indovinare quale superficie vuole quale area.
+	 * Lo stesso argomento di `SurfaceCreated` (D-046): un `(Created == ShallowWater) ? 1 : 0` nel resolver
+	 * sarebbe proprio il ramo per nome che quel campo toglie, e dovrebbe indovinare quale superficie vuole
+	 * quale area (`Hero.Muiren.MistVeil`, issue #353, dichiara il suo raggio).
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RefactorTactics|Catalog")
 	int32 SurfaceRadius = 0;
@@ -780,26 +771,25 @@ struct FRTActionDef
 	 * L'azione si applica a CHI LA USA: nessun bersaglio da scegliere, nessuna portata da validare.
 	 *
 	 * Lo dichiara il catalogo perche' e' una proprieta' dell'azione, non una deduzione: `Action.Guard` e
-	 * `Action.Brace` hanno gia' `Range (self) 0` e applicano il proprio stato a chi le pianifica, ma finche'
-	 * il flag non esisteva nel `Def` nessuno dei tre consumatori lo sapeva — il giocatore chiedeva un
-	 * bersaglio per un'azione che non ne ha, il bot le valutava fra le candidate d'ATTACCO (con `Power` 0),
-	 * e il ramo «se ferito usa un supporto» non trovava mai niente da usare.
+	 * `Action.Brace` hanno `Range (self) 0` e applicano il proprio stato a chi le pianifica, ma senza il flag
+	 * nel `Def` nessuno dei tre consumatori lo saprebbe — il giocatore chiederebbe un bersaglio per un'azione
+	 * che non ne ha, il bot le valuterebbe fra le candidate d'ATTACCO (con `Power` 0), e il ramo «se ferito
+	 * usa un supporto» non troverebbe mai niente da usare.
 	 *
-	 * Dedurlo da `RangeCells == 0` sarebbe stato sbagliato: anche `Action.Wait` ha portata 0 e non e' un
+	 * Dedurlo da `RangeCells == 0` sarebbe sbagliato: anche `Action.Wait` ha portata 0 e non e' un
 	 * supporto su di se'.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RefactorTactics|Catalog")
 	bool bSelfTarget = false;
 
 	/**
-	 * L'azione colpisce anche gli ALLEATI di chi la usa. **Default vero** (decisione dell'autore, 2026-08-08):
+	 * L'azione colpisce anche gli ALLEATI di chi la usa. **Default vero** (decisione dell'autore):
 	 * il fuoco amico e' attivo di base, non l'eccezione di una singola azione. Chi piazza un'area lo fa
 	 * sapendo dove sono i suoi.
 	 *
-	 * Il default era falso e nessun eroe lo ribaltava — `MakeHeroAction` non aveva nemmeno il parametro —
-	 * quindi il `bFriendlyFire = true` di `Action.CircularAoE` non raggiungeva il roster: in partita non si
-	 * attivava mai. Invertire il default e' il modo che NON lascia scoperto un eroe futuro; una lista di
-	 * azioni da marcare a mano si dimentica, un default no.
+	 * Un default falso non raggiungerebbe il roster: `MakeHeroAction` non ha il parametro, quindi il fuoco
+	 * amico di `Action.CircularAoE` non si attiverebbe mai in partita. Il default vero e' il modo che NON
+	 * lascia scoperto un eroe futuro; una lista di azioni da marcare a mano si dimentica, un default no.
 	 *
 	 * Resta un `UPROPERTY` per azione perche' una singola azione possa dichiarare il contrario (una cura ad
 	 * area che non deve colpire i nemici, o viceversa), non perche' sia normale doverlo impostare.
@@ -851,33 +841,33 @@ struct FRTActionDef
 	ERTPredictionBoundary PredictionBoundary = ERTPredictionBoundary::None;
 
 	/**
-	 * Se l'azione ha bisogno della linea di tiro (`#2870`, [D-378]). Default `Required`: il comportamento di
-	 * ogni azione del catalogo prima di questo campo, quindi introdurlo non sposta nulla.
+	 * Se l'azione ha bisogno della linea di tiro (`#2870`, [D-378]). Default `Required`: un'azione che non
+	 * dichiara il campo chiede la linea di tiro.
 	 *
-	 * ⛔ **Sta nei DATI e non nel codice**, come `bFriendlyFire` e `SurfaceCreated` prima di lui: altrimenti
+	 * ⛔ **Sta nei DATI e non nel codice**, come `bFriendlyFire` e `SurfaceCreated`: altrimenti
 	 * il tiro indiretto sarebbe un `if (ActionId == ...)` dentro il classificatore, cioe' l'eccezione
 	 * hard-coded che il motore azioni esiste per togliere ([D-046]).
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RefactorTactics|Catalog")
 	ERTLineOfSightPolicy LineOfSightPolicy = ERTLineOfSightPolicy::Required;
 
-	// ⌫ *Qui c'era `RequiresLineOfSight()`, «la domanda binaria che i tre gate pongono». Da D-490 (#3608) le
-	// domande sono DUE — mirare (pianificazione) e viaggiare dritto (risoluzione) — e per `BlindAimDirect` hanno
-	// risposte opposte: un booleano solo avrebbe risposto a una delle due spacciandosi per entrambe. Si leggono
-	// `URTCombatLibrary::RequiresSightToAim` e `URTCombatLibrary::TravelsDirect`.*
+	// ⛔ **Nessuna domanda binaria sulla linea di tiro qui** (D-490, #3608): le domande sono DUE — mirare
+	// (pianificazione) e viaggiare dritto (risoluzione) — e per `BlindAimDirect` hanno risposte opposte, quindi un
+	// booleano solo risponderebbe a una delle due spacciandosi per entrambe. Si leggono
+	// `URTCombatLibrary::RequiresSightToAim` e `URTCombatLibrary::TravelsDirect`.
 
 	/**
 	 * Come l'azione risolve il bersaglio lungo la direzione mirata (`#2929`, [D-386] emendata).
 	 *
-	 * 🔴 **Il campo nasce perche' la dichiarazione e l'implementazione non concordavano.** Il catalogo
-	 * descriveva `Action.LineAttack` come *«22 danni al PRIMO bersaglio valido»* e nominava
-	 * `URTOffensiveActionLibrary::ResolveLineAttack`, che **non aveva chiamanti di produzione**: l'intento
-	 * nasceva `ERTAbilityShape::Single` — perche' `FRTActionDef` non porta uno `Shape` — e il colpo arrivava
-	 * alla cella puntata scavalcando chi stava in mezzo.
+	 * 🔴 **Il campo tiene insieme la dichiarazione e l'implementazione.** Il catalogo descrive
+	 * `Action.LineAttack` come un colpo al *PRIMO bersaglio valido* e nomina
+	 * `URTOffensiveActionLibrary::ResolveLineAttack`; senza il campo l'intento nascerebbe
+	 * `ERTAbilityShape::Single` — perche' `FRTActionDef` non porta uno `Shape` — e il colpo arriverebbe alla
+	 * cella puntata scavalcando chi sta in mezzo.
 	 *
-	 * ⚠️ **Emenda [D-386] punto (2)**, che diceva *«non nasce nessun campo»*. L'argomento contro un
-	 * `bPiercing` su `URTActionData` regge e non e' stato riaperto — non arriverebbe mai a un'azione di
-	 * catalogo — ma la chiave dichiarativa doveva esistere da qualche parte, e questa e' la casa dell'azione.
+	 * ⚠️ **Emenda [D-386] punto (2)** (*«non nasce nessun campo»*). L'argomento contro un `bPiercing` su
+	 * `URTActionData` regge — non arriverebbe mai a un'azione di catalogo — ma la chiave dichiarativa deve
+	 * esistere da qualche parte, e questa e' la casa dell'azione.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RefactorTactics|Catalog")
 	ERTLineResolution LineResolution = ERTLineResolution::None;
@@ -885,14 +875,13 @@ struct FRTActionDef
 	/**
 	 * Distanza MINIMA in celle: sotto questa, l'azione non parte (`#2950`). `0` = nessun minimo.
 	 *
-	 * 🔴 **Nasce perche' il vocabolario aveva un solo verso.** `RangeCells` e' un massimo e basta, quindi
-	 * nessuna azione poteva esistere che richiedesse distanza — un mortaio, un arco, un'arma pesante
-	 * inutile in mischia. L'unica via era un ramo per `ActionId` dentro il classificatore, cioe'
-	 * l'eccezione hard-coded che [D-046] esiste per togliere. Stesso difetto che [D-378] ha chiuso
-	 * sull'asse della linea di tiro.
+	 * 🔴 **Da' al vocabolario il secondo verso.** `RangeCells` e' un massimo e basta: senza un minimo,
+	 * un'azione che richieda distanza — un mortaio, un arco, un'arma pesante inutile in mischia — vorrebbe un
+	 * ramo per `ActionId` dentro il classificatore, cioe' l'eccezione hard-coded che [D-046] esiste per
+	 * togliere. E' lo stesso argomento di [D-378] sull'asse della linea di tiro.
 	 *
-	 * ⚠️ **Lo zero e' il default apposta**: ogni azione del catalogo prima di questo campo conserva il
-	 * comportamento che aveva, e un test lo prova sul catalogo invece che a memoria.
+	 * ⚠️ **Lo zero e' il default apposta**: un'azione che non lo dichiara non ha minimo, e un test lo prova
+	 * sul catalogo invece che a memoria.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RefactorTactics|Catalog")
 	int32 MinRangeCells = 0;

@@ -86,12 +86,12 @@ public:
 	 * Danno aggiunto all'attacco base, **per fascia** del danno base ([D-087]); negativo per le varianti
 	 * che comprano altro col danno.
 	 *
-	 * ⚠️ **I tre valori sono oggi UGUALI fra loro, e non e' una svista**: la migrazione da un intero unico
-	 * a questo campo ha conservato il comportamento, perche' i delta per fascia sono `PROPOSED FOR PLAYTEST`
-	 * (`WV-2`) e questa issue porta la STRUTTURA, non la taratura. `WV-2` lo dice: i numeri *«si chiudono
-	 * con una partita, non con un documento — e vanno misurati DOPO che le fasce esistono nel codice»*.
+	 * ⚠️ **I tre valori sono UGUALI fra loro, e non e' una svista**: valori uguali danno il comportamento di
+	 * un delta unico, e il campo porta la STRUTTURA, non la taratura, perche' i delta per fascia sono
+	 * `PROPOSED FOR PLAYTEST` (`WV-2`). `WV-2` lo dice: i numeri *«si chiudono con una partita, non con un
+	 * documento — e vanno misurati DOPO che le fasce esistono nel codice»*.
 	 * ⚠️ Fra `D-087` (baseline `+3/+5/+6` per `Overcharge`) e `D-090` (`+8/+14/+18`) c'e' una divergenza
-	 * aperta: nessuno dei due insiemi e' entrato qui, per non trasformare in decisione la prima riga scritta.
+	 * aperta: nessuno dei due insiemi sta qui, per non trasformare in decisione la prima riga scritta.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RefactorTactics|Catalog")
 	TMap<ERTAttackDamageBand, int32> DamageDeltaByBand;
@@ -114,7 +114,7 @@ public:
 
 	/**
 	 * ⚠️ **Dichiarato e NON consumato**, con la ragione scritta: `Weapon.Split` compra un bersaglio in piu' con
-	 * −6 danni, ma il motore della v0.1 non ha alcun concetto di «numero di bersagli» — `FRTActionDef` descrive
+	 * −60 danni, ma il motore della v0.1 non ha alcun concetto di «numero di bersagli» — `FRTActionDef` descrive
 	 * la forma (`ERTAbilityShape`) e il raggio, non una cardinalita'. Verificato: nessun `MaxTargets`,
 	 * `NumTargets` o `TargetCount` esiste in `Source/`.
 	 *

@@ -14,14 +14,14 @@ TArray<FRTReactionProfileDef> URTCatalogLibrary::GetReactionProfileCatalog()
 	// perche' `Hold Ground` fa gia' cio' che il suo `ANCHOR` avrebbe fatto. Vedi il commento della
 	// dichiarazione — qui non si ripete, si esegue.
 	//
-	// I token NON portano il prefisso d'eroe: `Profile.Sidestep` e non `Phase.Sidestep`. E' cio' che permette
+	// I token NON portano il prefisso d'eroe: `Profile.Sidestep` e non `Muiren.Sidestep`. E' cio' che permette
 	// di riassegnare un profilo quando il roster cresce, senza che il rename tocchi un dato di gioco.
 	//
 	// ⚠️ **`static const`, e non e' micro-ottimizzazione**: questi dati sono costanti di compilazione, e la
 	// funzione e' sulla strada calda di tre chiamanti diversi — il loader la interroga **per decisione** (due
 	// volte sul ramo d'errore, per comporre il messaggio), l'harness **per finestra**, e il resolver **per
-	// unita' in `Brace` per Blast**. Senza lo `static` ogni giro ricostruiva tre `FRTReactionProfileDef` con
-	// i loro `TArray` annidati e le `FString`. Misurato da una code review, non supposto.
+	// unita' in `Brace` per Blast**. Senza lo `static` ogni giro ricostruirebbe tre `FRTReactionProfileDef`
+	// con i loro `TArray` annidati e le `FString`.
 	//
 	// 🔴 **Gli EFFETTI ci sono per uno solo dei tre, e le due assenze sono un registro.** `spec-reaction-clash-e14.md`
 	// §2.5 e [D-132] dichiarano aperti «Charge del `Grounding`» e «ampiezza della deviazione»: sono
@@ -42,14 +42,12 @@ TArray<FRTReactionProfileDef> URTCatalogLibrary::GetReactionProfileCatalog()
 		// ⚠️ **`1` non e' un numero nuovo**: e' l'`Amount` che quelle due reazioni portano da D-093. La
 		// «ampiezza della deviazione» che §2.5 lascia aperta riguarda `GLANCE`, non questo.
 		//
-		// 🔴 **La GEOMETRIA e' cambiata il 2026-08-19, e questo commento diceva il contrario.** Sosteneva che
-		// ci si allontana lungo la linea di chi spinge, e che «la scelta vera esiste contro le spinte di 2».
-		// Una code review ha misurato che e' falso: il ramo `Status.Braced` blocca la spinta a QUALUNQUE
-		// distanza, quindi contro la spinta di 2 `Hold Ground` tiene la cella e `SIDESTEP` la cedeva — a
-		// danno identico. Era una risposta **strettamente dominata**, cioe' un prompt che non compra niente.
-		// Ora lo scarto ESCE dalla linea: `URTReactionLibrary::FindSidestepCell`, spec §2.5-bis.
+		// 🔴 **Lo scarto ESCE dalla linea di chi spinge** (`URTReactionLibrary::FindSidestepCell`, spec
+		// §2.5-bis). Allontanarsi lungo la linea sarebbe una risposta **strettamente dominata**: il ramo
+		// `Status.Braced` blocca la spinta a QUALUNQUE distanza, quindi contro la spinta di 2 `Hold Ground`
+		// terrebbe la cella e `SIDESTEP` la cederebbe — a danno identico, cioe' un prompt che non compra niente.
 		//
-		// ⚠️ **L'`Amount` non e' piu' una distanza e resta `1` di proposito**: uno scarto e' di una cella per
+		// ⚠️ **L'`Amount` non e' una distanza e resta `1` di proposito**: uno scarto e' di una cella per
 		// definizione — «esci dalla linea» non ha un multiplo. Il valore serve al resolver per DISTINGUERE una
 		// risposta che sposta da una che non sposta, ed e' l'unico modo in cui il catalogo puo' dirlo senza un
 		// ramo per token. La primitiva resta quella di D-093, non ne nasce una nuova.
@@ -102,7 +100,7 @@ TArray<FString> URTCatalogLibrary::BraceExecutableResponses(const FName& Profile
 {
 	// `Hold Ground` c'e' sempre e per prima, come sopra: e' la risposta universale ed e' il fallback che §9
 	// assegna al difensore allo scadere della finestra. Non ha effetti dichiarati e non e' un'eccezione a
-	// questa funzione — il suo esito e' il ramo `Status.Braced` del resolver, che gira da CP 5.2.
+	// questa funzione — il suo esito e' il ramo `Status.Braced` del resolver (CP 5.2).
 	TArray<FString> Responses = { TEXT("Hold Ground") };
 	for (const FRTReactionResponseDef& Extra : FindReactionProfile(ProfileId).ExtraResponses)
 	{
@@ -340,11 +338,12 @@ TArray<FString> URTCatalogLibrary::ValidateActions(const TArray<FRTActionDef>& A
 			Errors.Add(FString::Printf(TEXT("%s: Ultimate con costo %d, deve costare %d in qualunque fase (D-613 (4))"),
 				*Where, Action.ActionPointCost, ActionPointCostUltimate));
 		}
-		// [D-634] (29), #4189: una reazione costa almeno la sua classe. Ogni riga dichiara il proprio costo ([D-594] (3)), e
-		// per la reazione la classe, che era il default, e' anche il pavimento: sotto, la riga arma una reazione piu' a buon
-		// mercato di quanto le regole ammettano. Il confine e' lo SLOT: `Action.Overwatch` si arma nel Prep (`Slot == Main`)
-		// e resta a 1. E' un pavimento e non un'uguaglianza (una reazione a 3 e' legale) e sta sotto l'Ultimate: una reazione
-		// marcata Ultimate costa 3, e i due controlli rispondono ciascuno per se' (a 1 sbagliano entrambi, ed e' vero).
+		// [D-634] (29), #4189: una reazione costa almeno la sua classe. Ogni riga dichiara il proprio costo
+		// ([D-594] (3)), e per la reazione la classe e' anche il pavimento: sotto, la riga arma una reazione piu'
+		// a buon mercato di quanto le regole ammettano. Il confine e' lo SLOT: `Action.Overwatch` si arma nel Prep
+		// (`Slot == Main`) e resta a 1. E' un pavimento e non un'uguaglianza (una reazione a 3 e' legale) e sta
+		// sotto l'Ultimate: una reazione marcata Ultimate costa 3, e i due controlli rispondono ciascuno per se'
+		// (a 1 sbagliano entrambi, ed e' vero).
 		if (Action.Slot == ERTActionSlot::Reaction && Action.ActionPointCost < ActionPointCostReaction)
 		{
 			Errors.Add(FString::Printf(TEXT("%s: reazione con costo %d, deve costare almeno %d, la sua classe (D-634 (29))"),
@@ -463,9 +462,8 @@ namespace
 	/** Scheletro comune delle sei varianti: cambia solo cio' che ciascuna compra e cio' con cui lo paga. */
 	/** Porta un delta unico sulle tre fasce, senza tararle.
 	 *
-	 *  ⚠️ E' la forma con cui #509 ha migrato il campo: la struttura per fascia esiste, i VALORI no.
-	 *  Tre valori uguali sono la dichiarazione che la taratura non e' stata fatta — non una svista — e
-	 *  conservano esattamente il comportamento che il gioco aveva col vecchio intero unico.
+	 *  ⚠️ La struttura per fascia esiste (#509), i VALORI no. Tre valori uguali sono la dichiarazione che
+	 *  la taratura non e' stata fatta — non una svista — e danno il comportamento di un delta unico.
 	 *  I numeri si chiudono con una partita (`WV-2`), non qui. */
 	void SetFlatDelta(URTEquipmentData* V, int32 Delta)
 	{
@@ -499,7 +497,7 @@ TArray<URTEquipmentData*> URTCatalogLibrary::MakeWeaponVariants()
 	// (ogni variante paga qualcosa), non i singoli valori, cosi' una ritaratura del catalogo non fa cadere
 	// sei test che non c'entrano.
 
-	// Precisione — +1 portata, −4 danni. La variante del tiratore che vuole restare fuori dalla mischia.
+	// Precisione — +1 portata, −40 danni. La variante del tiratore che vuole restare fuori dalla mischia.
 	URTEquipmentData* Precision = WeaponVariant(TEXT("Weapon.Precision"), TEXT("Precisione"),
 		TEXT("+1 cella di portata"), TEXT("-4 danni"));
 	Precision->RangeDeltaCells = 1;
@@ -512,31 +510,27 @@ TArray<URTEquipmentData*> URTCatalogLibrary::MakeWeaponVariants()
 	Impact->RangeDeltaCells = -1;
 	// Zero DICHIARATO su tutte e tre le fasce, non omesso: `Impact` paga in portata e in `Push`, non
 	// in danno. Il validator rifiuta una fascia mancante proprio perche' «non dichiarata» e «zero» sono
-	// cose diverse — la prima e' un'omissione, la seconda una scelta. Trovato dal validator stesso
-	// durante #509: questa riga mancava.
+	// cose diverse — la prima e' un'omissione, la seconda una scelta.
 	SetFlatDelta(Impact, 0);
 	Impact->AddedEffects.Add(FRTActionEffectSpec(ERTActionEffect::Push, 1));
 	Variants.Add(Impact);
 
-	// Sovraccarico — +6 danni, +2 turni di ricarica. E' l'unica che paga in TEMPO invece che in numeri
+	// Sovraccarico — +60 danni, +2 turni di ricarica. E' l'unica che paga in TEMPO invece che in numeri
 	// dell'attacco: il colpo e' migliore, ma l'attacco base smette di essere disponibile ogni turno.
 	//
 	// 🔴 **Il costo e' `2` e non `1`, e la differenza NON e' di taratura**: `TickCooldowns()` gira nel
 	// Cleanup dello STESSO turno in cui l'attacco e' stato usato, quindi un `1` si azzera subito e
-	// significa «ogni turno» — cioe' nessuna pausa. [D-090] lo ha misurato e ha scartato la traduzione
-	// letterale del catalogo («+1 turno di ricarica») proprio per questo, fissando `+2`.
-	// ⚠️ Questa riga ha portato `1` dal 2026-08-11 al 2026-08-25 (#1387): il codice e' stato scritto alle
-	// 09:57 e la decisione presa alle 15:23 dello stesso giorno, e nessuno le ha riavvicinate. Il test
-	// `Equipment.WeaponVariantHasTradeoff` non poteva accorgersene — chiede `CooldownDeltaTurns > 0`, e
-	// l'`1` lo soddisfaceva restando gratis. Lo pinna `Equipment.OverchargeCostSurvivesTheCleanup`.
-	// ➕ Il `+6` di danno resta un intero unico ed e' un'ALTRA issue: #509 lo porta alle fasce (D-087).
+	// significa «ogni turno» — cioe' nessuna pausa. [D-090] scarta la traduzione letterale del catalogo
+	// («+1 turno di ricarica») proprio per questo, fissando `+2`.
+	// ⚠️ `Equipment.WeaponVariantHasTradeoff` non basta a pinnarlo — chiede `CooldownDeltaTurns > 0`, e un
+	// `1` lo soddisferebbe restando gratis (#1387). Lo pinna `Equipment.OverchargeCostSurvivesTheCleanup`.
 	URTEquipmentData* Overcharge = WeaponVariant(TEXT("Weapon.Overcharge"), TEXT("Sovraccarico"),
 		TEXT("+6 danni"), TEXT("+1 turno di ricarica: l'attacco base non e' piu' disponibile ogni turno"));
 	SetFlatDelta(Overcharge, 60);  // stesso valore sulle tre fasce: la taratura per fascia e' `WV-2`
 	Overcharge->CooldownDeltaTurns = 2;
 	Variants.Add(Overcharge);
 
-	// Multiplo — un bersaglio in piu', −6 danni. ⚠️ Meta' dichiarata e non consumata: vedi `ExtraTargets`.
+	// Multiplo — un bersaglio in piu', −60 danni. ⚠️ Meta' dichiarata e non consumata: vedi `ExtraTargets`.
 	URTEquipmentData* Split = WeaponVariant(TEXT("Weapon.Split"), TEXT("Multiplo"),
 		TEXT("un bersaglio aggiuntivo (dichiarato: il motore v0.1 non ha cardinalita' dei bersagli)"),
 		TEXT("-6 danni"));
@@ -544,7 +538,7 @@ TArray<URTEquipmentData*> URTCatalogLibrary::MakeWeaponVariants()
 	Split->ExtraTargets = 1;
 	Variants.Add(Split);
 
-	// Soppressione — applica `Slow`, −5 danni. Stesso mestiere dell'attacco base di Riktor (ADR-0007), che
+	// Soppressione — applica `Slow`, −50 danni. Stesso mestiere dell'attacco base di Riktor (ADR-0007), che
 	// e' la prova che lo `Slow` su un attacco base e' gia' rappresentabile e gia' osservato in partita.
 	URTEquipmentData* Suppressive = WeaponVariant(TEXT("Weapon.Suppressive"), TEXT("Soppressione"),
 		TEXT("l'attacco base applica Status.Slow per 1 turno"), TEXT("-5 danni"));
@@ -552,7 +546,7 @@ TArray<URTEquipmentData*> URTCatalogLibrary::MakeWeaponVariants()
 	Suppressive->AddedEffects.Add(FRTActionEffectSpec(ERTActionEffect::Status, TAG_Status_Slow, /*Turni*/ 1));
 	Variants.Add(Suppressive);
 
-	// Ambientale — hazard migliorati, −5 danni diretti. Il vantaggio resta **prosa**: «migliorare un hazard»
+	// Ambientale — hazard migliorati, −50 danni diretti. Il vantaggio resta **prosa**: «migliorare un hazard»
 	// non e' un delta dell'attacco base ma una modifica di come l'ambiente reagisce, e nessun campo del
 	// catalogo lo esprime. Si dichiara cio' che e' vero — lo svantaggio, che e' numerico — invece di
 	// inventare un modificatore che nessuno applicherebbe.
@@ -584,7 +578,7 @@ TArray<URTEquipmentData*> URTCatalogLibrary::MakeGadgets()
 		return G;
 	};
 
-	// `Gadget.Medkit` — cura 18 su `Action.Heal`, che ne cura 20: il gadget e' la versione portatile di una
+	// `Gadget.Medkit` — cura 180 su `Action.Heal`, che ne cura 200: il gadget e' la versione portatile di una
 	// capacita' che il catalogo core ha gia', e paga due turni di ricarica in piu' (3 contro 1).
 	Gadgets.Add(Gadget(TEXT("Gadget.Medkit"), TEXT("Medkit"), TEXT("Action.Heal"),
 		TEXT("cura 18 punti a un alleato entro 3 celle, senza essere un curatore"),
@@ -624,13 +618,7 @@ TArray<URTEquipmentData*> URTCatalogLibrary::MakeGadgets()
 	// `Gadget.PortableCover` — gia' costruito in CP 9.5, non riscritto qui.
 	Gadgets.Add(MakePortableCoverGadget());
 
-	// ⛔ I TRE ASSENTI, con la ragione ciascuno — sono tre ragioni diverse, non «mancano».
-	//
-	// Erano QUATTRO. `Gadget.SmokeEmitter` e' uscito con `#2087`, che ha aggiunto `Action.CreateSmoke` al
-	// catalogo core: era l'unico dei quattro il cui blocco fosse un'azione mancante e non un'epic assente.
-	// ⚠️ La ragione scritta qui prima era per meta' STANTIA: diceva che `Phase.MistVeil` «risolve in
-	// `Preparation` — e la fase e' proprio il difetto che `#353` ha documentato». `#353` e' chiusa e MistVeil
-	// e' passata a `Environment` da allora. Restava vera una sola meta': l'azione era d'eroe e non core.
+	// ⛔ GLI ASSENTI, con la ragione ciascuno — ragioni diverse, non «mancano».
 	//
 	// - `Gadget.Insulator` (immunita' a una propagazione elettrica): e' un PASSIVO, e non concede un'azione.
 	//   Il motore non ha un modello di immunita' per categoria — `RT-FEAT-STATUS-FRAMEWORK` (E36) lo
@@ -639,7 +627,7 @@ TArray<URTEquipmentData*> URTCatalogLibrary::MakeGadgets()
 	//   catalogo stesso dichiara raggio e durata «non specificati dalla fonte», quindi mancano anche i numeri.
 	// - `Gadget.Anchor` (impedisce **una** spinta): il campo `PushResistance` esiste ma e' una SOGLIA
 	//   permanente, non un contatore. Darlo a chi porta l'ancora lo renderebbe immune a OGNI spinta del gioco
-	//   — tutte valgono 1 — cioe' esattamente l'immunita' non decisa che `D-075` ha appena tolto a Riktor.
+	//   — tutte valgono 1 — cioe' esattamente l'immunita' non decisa che `D-075` toglie a Riktor.
 	//   «Una» spinta richiede un consumo per turno che non esiste.
 
 	return Gadgets;
@@ -667,7 +655,7 @@ TArray<URTEquipmentData*> URTCatalogLibrary::MakeReactionModules()
 		return M;
 	};
 
-	// `Reaction.CounterShot` — 14 danni su chi ti ha colpito. Costruito su `Action.Counter`, che e' gia' una
+	// `Reaction.CounterShot` — 140 danni su chi ti ha colpito. Costruito su `Action.Counter`, che e' gia' una
 	// reazione con `HitByDirectAttack`: il modulo non introduce ne' un trigger ne' un pass suo. I 14 sono del
 	// catalogo equipaggiamento §3 e stanno **sotto** i 16 dell'azione core — e' il prezzo di averla come
 	// equipaggiamento invece che come abilita' d'eroe.
@@ -676,12 +664,12 @@ TArray<URTEquipmentData*> URTCatalogLibrary::MakeReactionModules()
 		TEXT("14 danni invece dei 16 di Action.Counter"),
 		{ FRTActionEffectSpec(ERTActionEffect::Damage, 140) }));
 
-	// `Reaction.ReactiveShield` — scudo 15 quando subisci danno. Stesso trigger del contrattacco, effetto
+	// `Reaction.ReactiveShield` — scudo 150 quando subisci danno. Stesso trigger del contrattacco, effetto
 	// opposto: e' la prova che il regime non dipende dall'azione ma dai DATI (ADR-0004 §2), e che due moduli
 	// possono condividere il trigger senza condividere il mestiere.
 	//
 	// ⚠️ Non e' costruito su `Action.Shield`, che pure esiste: quella e' in **Preparation** e non e' una
-	// reazione (nessun `ReactionTrigger`, scudo 25). Ci si scherma in preparazione, non in risposta — e
+	// reazione (nessun `ReactionTrigger`, scudo 250). Ci si scherma in preparazione, non in risposta — e
 	// costruirci sopra un modulo darebbe un'abilita' che il pass delle reazioni non guarda mai.
 	Modules.Add(Module(TEXT("Reaction.ReactiveShield"), TEXT("Scudo reattivo"), TEXT("Action.Counter"),
 		TEXT("15 punti scudo quando subisci un colpo diretto"),
@@ -709,7 +697,7 @@ TArray<URTEquipmentData*> URTCatalogLibrary::MakeReactionModules()
 		TEXT("nessun danno e nessuna protezione: sposta soltanto, e se non c'e' dove andare si spreca"),
 		{ FRTActionEffectSpec(ERTActionEffect::SelfReposition, 1) }));
 
-	// `Reaction.Anchor` — annulla lo spostamento che stai per subire. E' l'unico dei cinque costruito su
+	// `Reaction.Anchor` — annulla lo spostamento che stai per subire. E' l'unico modulo costruito su
 	// `Action.Anchor`, perche' e' l'unica azione core con `AboutToBeDisplaced`: sopra `Action.Counter`
 	// erediterebbe il trigger dei colpi e reagirebbe alla cosa sbagliata.
 	//
@@ -726,10 +714,9 @@ TArray<URTEquipmentData*> URTCatalogLibrary::MakeReactionModules()
 	//
 	// Con due controlli nello stesso Blast ne annulla **il piu' grave**, e non si spende affatto se il
 	// controllo in arrivo non cambierebbe nulla — chi e' gia' radicato non brucia la reazione per un rinnovo.
-	// `Reaction.HazardEscape` — l'ULTIMO dei sette, e il piu' lungo da arrivare. Non gli mancava un dato ne'
-	// un momento: gli mancava l'EVENTO. Finche' una superficie che nasceva sotto un'unita' ferma non le faceva
-	// niente (`#570`), nel Cleanup non c'era nessun danno imminente da cui fuggire e il modulo sarebbe stato
-	// inerte — la trappola di `Phase.MistVeil` (`#353`).
+	// `Reaction.HazardEscape` — vive di un EVENTO: una superficie che nasce sotto un'unita' ferma le fa danno
+	// (`#570`), e quello e' il danno imminente del Cleanup da cui fuggire. Senza quell'evento il modulo
+	// sarebbe inerte, come un'abilita' dichiarata in una fase che non la raggiunge (`#353`).
 	//
 	// Si fugge verso la cella che si ha DAVANTI, e il facing lo dichiara il giocatore: la fuga e' prevedibile
 	// guardando il campo invece che arbitraria. Se davanti non si puo', si ripiega sull'ordine canonico delle
@@ -759,7 +746,7 @@ TArray<FString> URTCatalogLibrary::WarnOnVariantForAttack(const FRTActionDef& Ba
 		*Variant->EquipmentId.ToString(), *BasicAttack.ActionId.ToString());
 
 	// 1. STATUS DUPLICATO. E' la regola generale dietro un caso concreto: `Weapon.Suppressive` applica
-	// `Slow`, e `Riktor.ImpactShot` lo applica gia' — quindi la variante fa pagare 5 danni su 8 per un
+	// `Slow`, e `Riktor.ImpactShot` lo applica gia' — quindi la variante fa pagare 50 danni su 80 per un
 	// effetto che l'eroe possiede. Non e' subottimale, e' priva di senso, e D-086 la vieta. La regola non
 	// nomina Riktor: vale per ogni eroe futuro il cui attacco base porti gia' uno status.
 	for (const FRTActionEffectSpec& Aggiunto : Variant->AddedEffects)
@@ -870,12 +857,12 @@ FName URTCatalogLibrary::DefaultWeaponVariantFor(const FName& HeroId)
 	// alternativa del giocatore. E' una tabella e non una catena di `if`: il giorno in cui il roster cresce
 	// si aggiunge una riga, e un eroe senza riga ottiene `None` invece di un default silenzioso e sbagliato.
 	//
-	// ⚠️ Nessuno usa `Weapon.Overcharge`, ed e' deliberato: il suo costo e' `WV-1`, ancora aperto (#510). Un
-	// default il cui prezzo si decide dopo cambierebbe insieme a quella risposta.
+	// ⚠️ Nessuno usa `Weapon.Overcharge`: §4 del catalogo non lo assegna a nessun eroe. Il suo costo
+	// (`WV-1`, #510) e' deciso da [D-090].
 	static const TMap<FName, FName> Defaults = {
-		// Gadget vede a 7 e sparava a 4: `Precision` e' l'unica che riduce quel divario (18 a portata 5).
+		// Gadget vede a 7 e spara a 4: `Precision` e' l'unica che riduce quel divario (180 a portata 5).
 		{ FName(TEXT("Hero.Gadget")),    FName(TEXT("Weapon.Precision")) },
-		// Phase e' il setter del roster, e `Impact` porta la sua spinta da 1 a 2 (D-085).
+		// Muiren e' il setter del roster, e `Impact` porta la sua spinta da 1 a 2 (D-085).
 		{ FName(TEXT("Hero.Muiren")),    FName(TEXT("Weapon.Impact")) },
 		// Ivrin e' il piu' mobile (Move 6): `Suppressive` gli da' come impedirlo agli altri.
 		{ FName(TEXT("Hero.Ivrin")),  FName(TEXT("Weapon.Suppressive")) },
@@ -892,9 +879,8 @@ FName URTCatalogLibrary::DefaultGadgetFor(const FName& HeroId)
 	// Fonte: **§4 di `docs/balance/RT_EquipmentCatalog_v0.1.md`**, colonna «Gadget». Le righe qui sotto sono
 	// una COPIA di quella tabella, e la parola conta: il markdown decide, il C++ esegue.
 	//
-	// 🔴 **Nulla impedisce piu' che divergano in silenzio.** Le confrontava per ID
-	// `scripts/check-equipment-defaults.py`, rimosso con **D-182** il 2026-08-21: la copia c'e' ancora,
-	// il guardiano no. Chi cambia un valore qui apra §4 del catalogo, e viceversa.
+	// 🔴 **Nulla impedisce che divergano in silenzio**: il guardiano che le confrontava per ID e' rimosso
+	// con **D-182**. Chi cambia un valore qui apra §4 del catalogo, e viceversa.
 	//
 	// ⚠️ Il catalogo motiva per esteso la sola variante d'arma (D-089). Per gadget e moduli dichiara la
 	// scelta senza argomentarla, e qui NON si inventa una motivazione che la fonte non da': si scrive cosa
@@ -902,8 +888,8 @@ FName URTCatalogLibrary::DefaultGadgetFor(const FName& HeroId)
 	static const TMap<FName, FName> Defaults = {
 		// Isolante: immunita' a **una** propagazione elettrica. Gadget e' l'eroe elettrico del roster.
 		{ FName(TEXT("Hero.Gadget")), FName(TEXT("Gadget.Insulator")) },
-		// Sprinkler: acqua raggio 1. Dal 2026-08-16 e' anche l'unico produttore d'acqua che il roster puo'
-		// portare in campo — `Hero.Muiren.FluidTrail` l'ha persa con D-046 superata (#1006).
+		// Sprinkler: acqua raggio 1, l'unico produttore d'acqua che il roster puo' portare in campo —
+		// `Hero.Muiren.FluidTrail` non ne crea (#1006, che supera D-046).
 		{ FName(TEXT("Hero.Muiren")), FName(TEXT("Gadget.Sprinkler")) },
 		// Copertura portatile: crea una copertura bassa su un bordo. Riktor e' l'eroe delle strutture.
 		{ FName(TEXT("Hero.Riktor")), FName(TEXT("Gadget.PortableCover")) },
@@ -918,18 +904,18 @@ FName URTCatalogLibrary::DefaultReactionModuleFor(const FName& HeroId)
 {
 	// Fonte: §4 del catalogo equipaggiamento, colonna «Reazione». Vale la stessa nota di `DefaultGadgetFor`.
 	static const TMap<FName, FName> Defaults = {
-		// Scudo reattivo: scudo 15 quando subisci danno.
+		// Scudo reattivo: scudo 150 quando subisci danno.
 		{ FName(TEXT("Hero.Gadget")), FName(TEXT("Reaction.ReactiveShield")) },
 		// Fuga hazard: `Reposition 1` quando la cella diventa pericolosa.
 		{ FName(TEXT("Hero.Muiren")), FName(TEXT("Reaction.HazardEscape")) },
-		// 🔴 **Purificazione, non interposizione** (`#1403`, [D-218]). §4 prescriveva
+		// 🔴 **Purificazione, non interposizione** (`#1403`, [D-218]). §4 prescrive
 		// `Reaction.AllyIntercept`, costruito su `Action.Intercept` — e la reazione di KIT di Riktor,
 		// `Hero.Riktor.Interposition`, e' costruita sullo **stesso** `Action.Intercept`. Lo slot di loadout
-		// spendeva su cio' che l'eroe ha gia': due voci per una capacita' sola, e nessuna scelta reale al
+		// spenderebbe su cio' che l'eroe ha gia': due voci per una capacita' sola, e nessuna scelta reale al
 		// giocatore. `Reaction.Cleanse` non gli toglie niente e gli da' l'unica risposta esistente allo
 		// `Status.Slow` che `Hero.Riktor.ImpactShot` — il suo **attacco base** — applica a ogni colpo
 		// (`#1479`). ⚠️ Questa riga si scosta da §4 del catalogo equipaggiamento, e lo dichiara: la fonte
-		// prescriveva un duplicato, e per [D-210] il codice recepito prevale su un catalogo di `balance/`.
+		// prescrive un duplicato, e per [D-210] il codice recepito prevale su un catalogo di `balance/`.
 		{ FName(TEXT("Hero.Riktor")), FName(TEXT("Reaction.Cleanse")) },
 		// Dash d'emergenza: `Reposition 1` quando sei bersagliato.
 		{ FName(TEXT("Hero.Ivrin")), FName(TEXT("Reaction.EmergencyDash")) },
@@ -948,14 +934,13 @@ TArray<FName> URTCatalogLibrary::DefaultLoadoutFor(const FName& HeroId)
 	//
 	// 1. Un pezzo non DICHIARATO (`None`): l'eroe non ha una riga in §4.
 	// 2. Un pezzo dichiarato ma **non spedito**: §4 lo prescrive e il catalogo v0.1 non lo costruisce.
-	//    Non e' un'ipotesi — succede a due eroi su quattro. §4 assegna `Gadget.Insulator` a Gadget e
-	//    `Gadget.Sensor` a Ivrin, e `MakeGadgets` li dichiara assenti con la loro ragione: il primo e' un
-	//    PASSIVO e il motore non ha immunita' per categoria (`RT-FEAT-STATUS-FRAMEWORK`, E36); il secondo
-	//    dipende dalla conoscenza parziale, che e' E13 e non esiste — e il catalogo stesso ne dichiara
-	//    raggio e durata «non specificati dalla fonte».
+	//    Non e' un'ipotesi: §4 assegna `Gadget.Insulator` a Gadget e `Gadget.Sensor` a Ivrin, e `MakeGadgets`
+	//    li dichiara assenti con la loro ragione: il primo e' un PASSIVO e il motore non ha immunita' per
+	//    categoria (`RT-FEAT-STATUS-FRAMEWORK`, E36); il secondo dipende dalla conoscenza parziale, che e' E13 e
+	//    non esiste — e il catalogo stesso ne dichiara raggio e durata «non specificati dalla fonte».
 	//
-	// ⚠️ **La condizione 2 si misura, non si elenca.** La tentazione era scrivere «Gadget e Ivrin non hanno
-	// default»: sarebbe vero oggi e falso il giorno in cui E36 atterra, e nessuno tornerebbe a correggerlo.
+	// ⚠️ **La condizione 2 si misura, non si elenca.** Scrivere «Gadget e Ivrin non hanno default» sarebbe
+	// vero oggi e falso il giorno in cui E36 atterra, e nessuno tornerebbe a correggerlo.
 	// Chiedendo invece al catalogo se il pezzo esiste, il default di Gadget comincia a funzionare **da se'**
 	// quando `Gadget.Insulator` viene spedito, senza che questa funzione cambi di una riga.
 	//
@@ -1061,37 +1046,35 @@ URTActionData* URTCatalogLibrary::MakeEquipmentAction(const URTEquipmentData* It
 	Action->Def = Core;
 	Action->Def.ActionId = Item->EquipmentId;   // nel TurnLog si legge il gadget, non l'azione generica
 	// ...e proprio per questo la provenienza va conservata: sovrascrivere `ActionId` con l'ID del pezzo
-	// cancellava l'unica traccia di QUALE azione core questo pezzo concede. Senza, il gate della
+	// cancellerebbe l'unica traccia di QUALE azione core questo pezzo concede. Senza, il gate della
 	// raggiungibilita' deve ricopiare a mano «Sprinkler concede CreateWater» in una stringa di prosa —
 	// che e' esattamente il difetto che il campo esiste per chiudere.
 	Action->Def.DerivedFromActionId = Item->GrantedActionId;
 	Action->Def.CooldownTurns = Item->CooldownTurns;
 
-	// 🔴 **Il nome visibile, che questa funzione non scriveva mai** (`#3275`). L'azione arrivava nel dock
-	// con `DisplayName` vuoto e `ARTHUD::ComposeAbilityLine` componeva **`"6. "`**: il giocatore vedeva il
-	// tasto, il punto e la ricarica, e nient'altro. Accadeva in ogni partita di default su meta' roster —
-	// Muiren e Riktor ricevono il proprio loadout — e fra le voci mute c'era `Reaction.Cleanse`, che
-	// [D-218] mette li' apposta come unica risposta allo `Status.Slow` dell'attacco base di Riktor.
+	// 🔴 **Il nome visibile** (`#3275`). Senza, l'azione arriverebbe nel dock con `DisplayName` vuoto e
+	// `ARTHUD::ComposeAbilityLine` comporrebbe **`"6. "`**: tasto, punto e ricarica, e nient'altro. Fra le
+	// voci mute ci sarebbe `Reaction.Cleanse`, che [D-218] mette li' apposta come unica risposta allo
+	// `Status.Slow` dell'attacco base di Riktor.
 	//
-	// 🔑 **E' il nome del PEZZO, e non e' una preferenza: e' l'unico che esiste.** Misurato il 2026-09-23:
-	// i dodici pezzi che concedono un'azione nominano **dieci** azioni core distinte (`Anchor`, `Counter`,
-	// `CreateCover`, `CreateSmoke`, `CreateWater`, `Evade`, `Heal`, `HeavyAttack`, `Intercept`, `Purge`) e
-	// **nessuna delle dieci ha un nome leggibile**. L'unica mappa chiavata su `Action.*` e'
-	// `GenericActionDisplayName`, che ne copre cinque: `Wait`, `Guard`, `Brace`, `Overwatch`, `Interact`.
+	// 🔑 **E' il nome del PEZZO, e non e' una preferenza: e' l'unico che esiste.** Le azioni core che i
+	// pezzi concedono (`Anchor`, `Counter`, `CreateCover`, `CreateSmoke`, `CreateWater`, `Evade`, `Heal`,
+	// `HeavyAttack`, `Intercept`, `Purge`) **non hanno un nome leggibile**. L'unica mappa chiavata su
+	// `Action.*` e' `GenericActionDisplayName`, che copre le generiche: `Wait`, `Guard`, `Brace`,
+	// `Overwatch`, `Interact`.
 	//
-	// ⚠️ **E l'altra mappa non e' un secondo posto dove ho guardato**: `HeroActionDisplayName` e' chiavata su
-	// `Hero.<eroe>.<azione>` (`Hero.Gadget.ArcPulse`, ...), quindi **per costruzione** non puo' contenere un
-	// `Action.*` — cercarvi `Action.Purge` da' zero per il vocabolario, non per i fatti. Dirlo cosi' evita
-	// di far passare una ricerca a vuoto per una copertura.
+	// ⚠️ `HeroActionDisplayName` e' chiavata su `Hero.<eroe>.<azione>` (`Hero.Gadget.ArcPulse`, ...), quindi
+	// **per costruzione** non puo' contenere un `Action.*` — cercarvi `Action.Purge` da' zero per il
+	// vocabolario, non per i fatti.
 	//
 	// Quindi il nome dell'azione core non e' un'alternativa piu' povera: **non c'e'**, e una composizione
-	// «pezzo — core» avrebbe la seconda meta' vuota. Renderla possibile vuol dire prima SCRIVERE dieci nomi.
+	// «pezzo — core» avrebbe la seconda meta' vuota. Renderla possibile vuol dire prima SCRIVERE quei nomi.
 	//
 	// ⚠️ E coincide con la scelta gia' fatta due righe sopra: `ActionId` diventa quello del pezzo perche' nel
 	// TurnLog si legge il gadget, e `MakeActionIconId` porta `Gadget.Sprinkler` → `UI.Icon.Action.Sprinkler`.
 	// Id, icona e nome seguono tutti e tre il pezzo: farne divergere uno solo sarebbe la scelta da motivare.
 	// ⛔ Il gesto NON e' perduto: `DerivedFromActionId` lo conserva, ed e' la fonte per chi un giorno volesse
-	// mostrarlo — ma mostrarlo richiede prima di **scrivere** quei dieci nomi, che oggi non esistono.
+	// mostrarlo — ma mostrarlo richiede prima di **scrivere** quei nomi, che oggi non esistono.
 	Action->DisplayName = EquipmentActionDisplayName(Item->DisplayName, Item->EquipmentId);
 
 	// Gli effetti PROPRI sostituiscono quelli del core (CP 7.3): un modulo di reazione eredita dal core cio'
@@ -1106,9 +1089,8 @@ URTActionData* URTCatalogLibrary::MakeEquipmentAction(const URTEquipmentData* It
 	Action->CooldownTurns = Action->Def.CooldownTurns;
 	// Stessi campi specchio di `MakeGenericActions`, e per la stessa ragione: `URTActionData` li ha a 5 e 30
 	// (default legacy dell'MVP quadrato), quindi non copiarli fa entrare nel kit un gadget con portata e
-	// potenza inventate. Oggi l'unico equipaggiamento concede `Action.CreateCover` e non si nota; il giorno
-	// che ne concedesse una self-target — `Guard`, `Brace` — il gadget la porterebbe come azione d'attacco
-	// da 30 danni, che e' esattamente il difetto appena chiuso per gli eroi.
+	// potenza inventate: un pezzo che concedesse un'azione self-target — `Guard`, `Brace` — la porterebbe
+	// come azione d'attacco da 300 danni, lo stesso difetto che `MakeHeroActionFromCore` evita per gli eroi.
 	Action->bSelfTarget = Action->Def.bSelfTarget;
 	Action->Power = 0;
 	for (const FRTActionEffectSpec& Spec : Action->Def.Effects)
@@ -1246,67 +1228,51 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 
 	// `Action.Sprint` (catalogo v0.1 §2) — **×2** del budget dell'unita' ([D-412]), occupa il SOLO slot
 	// movimento [D-028], applica `Status.Exposed` fino al Cleanup. Il budget e' in punti movimento e non in
-	// celle: su terreno difficile si arriva meno lontano.
-	//
-	// ⏱️ *Fino al 2026-09-18 questo commento diceva «8 MP» e aggiungeva che «per le azioni di mobilita'
-	// rapida `RangeCells` e' il BUDGET». Entrambe le cose sono finite: il numero e' del profilo ([D-427]) e
-	// lo Sprint non e' una mobilita' rapida da [D-116].*
+	// celle: su terreno difficile si arriva meno lontano. Il numero e' del profilo ([D-427]), e lo Sprint
+	// non e' una mobilita' rapida ([D-116]).
 	//
 	// Lo svantaggio dello scatto lungo e' `Exposed`, dichiarato come EFFETTO: chi corre allo scoperto incassa
 	// +5 dal primo colpo. Niente di tutto cio' e' scritto nell'orchestratore.
 	//
-	// 🔴 **Migrato a `NormalMovement` il 2026-09-12** ([D-116] voce 1, `#641`): lo scatto **smette di
-	// sparare da una posizione nuova**, che e' cio' che il catalogo §2.1 gli attribuiva da sempre e che
-	// questo codice contraddiceva. Supera [D-068].
+	// 🔴 **In `NormalMovement`** ([D-116] voce 1, `#641`, che supera [D-068]): lo scatto **non spara da una
+	// posizione nuova**, come gli attribuisce il catalogo §2.1.
 	//
-	// ⚠️ **La migrazione non si fa da sola, e le voci di D-116 non sono separabili**: la fase da sola
-	// produrrebbe l'**upgrade puro** che [D-015] vieta — il doppio del budget contro il budget pieno,
-	// nessun cooldown, `Exposed`
-	// inerte. Gli altri due prezzi che accompagnano questa riga sono `Exposed` a **2** turni (qui sotto) e
-	// il divieto di reazione, che da oggi si valuta **sul piano** e non piu' dentro `ResolveDash`, dove
-	// uno scatto in fase Move non passa piu' (`ARTTurnManager::ValidatePlansAtLockIn`).
+	// ⚠️ **Le voci di D-116 non sono separabili**: la fase da sola produrrebbe l'**upgrade puro** che
+	// [D-015] vieta — il doppio del budget contro il budget pieno, nessun cooldown, `Exposed` inerte. Gli
+	// altri due prezzi sono `Exposed` a **2** turni (qui sotto) e il divieto di reazione, che si valuta
+	// **sul piano** (`ARTTurnManager::ValidatePlansAtLockIn`) e non dentro `ResolveDash`, dove uno scatto in
+	// fase Move non passa.
 	Catalog.Add(ShippedAction(TEXT("Action.Sprint"), ERTResolutionPhase::NormalMovement, /*Priority*/ 60,
-		// 🔑 **`0`, e non `8`: il budget lo possiede il PROFILO** ([D-427]). Valeva `8` per tutti fino al
-		// 2026-09-18; [D-412] lo rende un moltiplicatore del budget dell'unita' (`Sprint` ×2), che sul roster
-		// spedito da' **10 · 10 · 8 · 12** — cioe' un numero diverso per tre eroi su quattro. Tenerlo qui
-		// sarebbe una seconda sede della stessa risposta, e lo era gia': chi leggeva questa e chi leggeva il
-		// profilo ottenevano numeri diversi. ⛔ Nemmeno un valore derivato: sarebbe una terza sede, che
-		// invecchia da sola appena un eroe cambia `MovePoints`.
+		// 🔑 **`0`: il budget lo possiede il PROFILO** ([D-427]). [D-412] lo rende un moltiplicatore del
+		// budget dell'unita' (`Sprint` ×2), quindi diverso per eroi con `MovePoints` diversi. Un assoluto qui
+		// sarebbe una seconda sede della stessa risposta: chi leggesse questa e chi leggesse il profilo
+		// otterrebbe numeri diversi. ⛔ Nemmeno un valore derivato: sarebbe una terza sede, che invecchia da
+		// sola appena un eroe cambia `MovePoints`.
 		/*Range: il profilo, non qui*/ 0, /*Cooldown*/ 0, ERTActionFallback::Stop,
 		// `Exposed` **2** turni ([D-116] voce 4): con lo scatto dopo il Blast, un turno solo lo renderebbe
 		// **inerte** — verrebbe applicato quando tutti hanno gia' sparato, e scadrebbe nel Cleanup subito
-		// dopo. Due turni sono cio' che restituisce allo Sprint il prezzo che la migrazione gli toglie.
+		// dopo. Due turni restituiscono allo Sprint il prezzo che la fase dopo il Blast gli toglie.
 		{ FRTActionEffectSpec(ERTActionEffect::Status, TAG_Status_Exposed, /*Turni*/ 2) },
 		ERTInterruptPolicy::InterruptBeforeEffect, ERTActionSlot::Movement, ERTMovementStyle::Budget));
 	// Il profilo che lo scatto dichiara (`#653`): e' da qui che `ProfileForPlan` ricava il budget senza che
-	// nessuno debba rileggere `RangeCells`, che per il Move normale e' gia' oggi un numero morto.
-	//
-	// ✅ **La divergenza che questa nota dichiarava e' chiusa dal 2026-09-18** ([D-427],
-	// [#3198](https://github.com/DegrassiAaron/refactor-tactics-main/issues/3198)). ⏱️ *Diceva: «dal
-	// 2026-09-13 i due numeri DIVERGONO — [D-412] rende il budget del profilo un moltiplicatore (`Sprint`
-	// ×2, cioe' 10 per un eroe da 5), mentre `RangeCells` qui resta l'assoluto `8`. Va chiusa da chi porta
-	// lo Sprint fuori da `FastMovement` ([#641]/[D-116]): quella e' la migrazione che rende il numero qui
-	// morto».* L'innesco e' scattato il 2026-09-12, e il `RangeCells` di questa voce e' ora `0`: la sede
-	// vecchia non resta vuota, **non esiste**.
+	// nessuno debba rileggere `RangeCells`, che per le azioni a budget e' `0` ([D-427], #3198).
 	//
 	// 🔑 **Chi vuole il budget chiede al profilo**, che e' la sede unica: `ProfileForPlan(Plan)` →
-	// `FRTMovementProfile::ResolveMoveBudget(UnitMoveRange)`. Il resolver del movimento
-	// (`RTTurnManager_Movement.cpp`), il validatore del piano e la ViewModel dell'HUD gia' facevano cosi'.
+	// `FRTMovementProfile::ResolveMoveBudget(UnitMoveRange)`. Cosi' fanno il resolver del movimento
+	// (`RTTurnManager_Movement.cpp`), il validatore del piano e la ViewModel dell'HUD.
 	Catalog.Last().MovementProfileId = URTMovementProfileLibrary::ProfileSprint;
 
-	// ⛔ **`Action.Sneak` NON entra in questo passaggio, e la ragione e' misurata.** Una voce del catalogo
-	// core rende obbligatoria la chiave icona corrispondente — `URTIconLibrary::RequiredIconIds()` la deriva
-	// da OGNI azione — e `DA_IconCatalog` non ha `UI.Icon.Action.Sneak`: il gate
-	// `RefactorTactics.IconCatalog.RealCatalogCoversRequiredIds` diventerebbe rosso. Misurato: su `main` le
-	// azioni core senza icona sono **zero**, e con l'aggiunta sarebbe stata una.
+	// ⛔ **`Action.Sneak` non e' una voce del catalogo core.** Una voce rende obbligatoria la chiave icona
+	// corrispondente — `URTIconLibrary::RequiredIconIds()` la deriva da OGNI azione — e `DA_IconCatalog` non
+	// ha `UI.Icon.Action.Sneak`: il gate `RefactorTactics.IconCatalog.RealCatalogCoversRequiredIds`
+	// diventerebbe rosso.
 	//
 	// 🔑 **E non e' un rinvio per comodita': e' il confine giusto.** [D-412] chiude `AE-5` dando i numeri al
-	// PROFILO, e il profilo non ha bisogno dell'azione finche' non esiste chi la sceglie. L'azione che nomina
-	// `MovementProfile.Sneak` — con il suo glifo e la sua voce di catalogo icone — appartiene a [#1410],
-	// che porta il selettore e che sta gia' aggiungendo `Action.Withdraw` per la stessa ragione.
+	// PROFILO, e lo Sneak si dichiara come profilo (`URTMovementProfileLibrary::IsDeclarableProfile`,
+	// [#1410]), senza un'azione che lo nomini.
 
-	// `Action.Wait` (catalogo v0.1 §1) — non fa nulla e risolve per ultima (priorita' 100). Serve gia' ora
-	// perche' e' cio' in cui `Fallback.Wait` trasforma un'azione: senza, il fallback dovrebbe inventarsi in
+	// `Action.Wait` (catalogo v0.1 §1) — non fa nulla e risolve per ultima (priorita' 100). Serve perche'
+	// e' cio' in cui `Fallback.Wait` trasforma un'azione: senza, il fallback dovrebbe inventarsi in
 	// codice un'azione vuota, cioe' una seconda definizione della stessa cosa.
 	//
 	// Il catalogo le da' fallback «—»: l'enum non ha un valore "nessuno", e per un'azione che non muove e non
@@ -1316,21 +1282,20 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 		/*Range*/ 0, /*Cooldown*/ 0, ERTActionFallback::Stop, {},
 		ERTInterruptPolicy::None, ERTActionSlot::None));
 
-	// `Action.Withdraw` — il RIPIEGAMENTO dichiarato ([D-070]), **×0,25** del budget dell'unita' ([D-412]:
-	// `1` per tutto il roster spedito). ⏱️ *Diceva «2 punti» fino al 2026-09-18, quando quel numero viveva su
-	// questa riga; ora e' del profilo ([D-427]).*
+	// `Action.Withdraw` — il RIPIEGAMENTO dichiarato ([D-070]), **×0,25** del budget dell'unita' ([D-412]);
+	// il numero e' del profilo ([D-427]).
 	//
-	// 🔴 **Non esisteva come azione fino al 2026-09-13**, e la sua assenza non era neutra: [D-070] riserva
-	// lo slot movimento di chi arma l'`Overwatch` al solo `Withdraw`, quindi senza questa voce quella
-	// riserva inchiodava l'unita' all'immobilita' invece che al ripiegamento. Il PROFILO esisteva gia'
-	// (`#653`); mancava l'azione che lo nomina, cioe' il modo di metterlo in un piano.
+	// 🔴 **L'azione serve a [D-070]**: lo slot movimento di chi arma l'`Overwatch` e' riservato al solo
+	// `Withdraw`, quindi senza questa voce quella riserva inchioderebbe l'unita' all'immobilita' invece che
+	// al ripiegamento. Il PROFILO (`#653`) non basta: serve l'azione che lo nomina, cioe' il modo di metterlo
+	// in un piano.
 	//
 	// ⚠️ **Fase `NormalMovement` come il `Move`**: il ripiegamento e' un profilo della stessa famiglia
 	// ([D-015]), non una mobilita' rapida. `Fallback::Stop` per la stessa ragione del `Move` — chi non
 	// riesce a ripiegare si ferma, non annulla il turno.
 	Catalog.Add(ShippedAction(TEXT("Action.Withdraw"), ERTResolutionPhase::NormalMovement, /*Priority*/ 50,
 		// `0` per la stessa ragione dello `Sprint` ([D-427]): il budget e' `ProfileWithdraw` ×0,25, che per un
-		// eroe da 5 vale **1** e non i `2` che questa riga dichiarava.
+		// eroe da 5 vale **1**.
 		/*Range: il profilo, non qui*/ 0, /*Cooldown*/ 0, ERTActionFallback::Stop, {},
 		ERTInterruptPolicy::InterruptBeforeEffect, ERTActionSlot::Movement, ERTMovementStyle::Budget));
 	Catalog.Last().MovementProfileId = URTMovementProfileLibrary::ProfileWithdraw;
@@ -1340,15 +1305,11 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 	// duplicherebbe quella decisione in un secondo posto.
 	Catalog.Add(ShippedAction(TEXT("Action.Move"), ERTResolutionPhase::NormalMovement, /*Priority*/ 50,
 		// `0` come le altre due a budget ([D-427]): il passo dell'unita' e' `GetEffectiveMoveRange()` per il
-		// profilo `Move` (×1), non questo campo. Dichiarava `5` per tutti mentre il roster vale `5 · 5 · 4 · 6`,
-		// ed era gia' non-autorevole: `RTEnemyTacticalQueryTests` esiste per pinnare che il passo segue
+		// profilo `Move` (×1), non questo campo: `RTEnemyTacticalQueryTests` pinna che il passo segue
 		// `MovePoints` e non `Action.Move.RangeCells`.
 		/*Range: il profilo, non qui*/ 0, /*Cooldown*/ 0, ERTActionFallback::Stop, {},
 		ERTInterruptPolicy::InterruptBeforeEffect, ERTActionSlot::Movement, ERTMovementStyle::Budget));
 	// Il profilo neutro (`#653`). ⚠️ **Eredita il budget dall'unita'**, che e' `ARTUnit::GetEffectiveMoveRange()`.
-	// ⏱️ *Questa riga diceva «quindi il `5` qui sopra resta il numero morto che era»: dal 2026-09-18 quel `5`
-	// non c'e' piu' — `RangeCells` e' `0` per le tre azioni a budget ([D-427]), e il numero morto e' stato
-	// tolto invece che dichiarato.*
 	Catalog.Last().MovementProfileId = URTMovementProfileLibrary::ProfileMove;
 
 	// `Action.BasicAttack` — identita', fase, priorita' e fallback stanno qui; DANNO e PORTATA no, perche'
@@ -1365,11 +1326,9 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 	// ostacolo sul percorso lo ferma, come per ogni azione `Required` (e lo danneggia solo se l'azione dichiara
 	// `DamageStructure`: l'attacco base non lo dichiara).
 	//
-	// 🔑 **Perche' NON la licenza del mortaio.** `NotRequired` ([D-380]) toglie anche la TRAIETTORIA: misurato su
-	// `eef73d71a` (branch di #3230), con l'attacco base a `NotRequired` i muri non lo fermavano piu', coperture e
-	// strutture sul percorso non venivano piu' colpite — e [D-418] (3) dice che il prezzo del mortaio compra
-	// proprio la traiettoria. ⌫ *Fra il 2026-10-10 (scorporo da #3230) e #3608 questa riga mancava, e l'attacco
-	// base restava `Required`.*
+	// 🔑 **Perche' NON la licenza del mortaio.** `NotRequired` ([D-380]) toglie anche la TRAIETTORIA: con
+	// l'attacco base a `NotRequired` i muri non lo fermerebbero, e coperture e strutture sul percorso non
+	// verrebbero colpite — e [D-418] (3) dice che il prezzo del mortaio compra proprio la traiettoria.
 	//
 	// ⚠️ La derivazione verso gli eroi e' `MakeHeroBasicAttack`, che copia questo campo: cambia qui, cambia per
 	// ogni attacco base d'eroe. Gate: `HeroCatalog.EveryBasicAttackTakesTheCorePolicy`.
@@ -1379,14 +1338,6 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 	// dell'arco frontale ([D-408] + [D-206]), resiste a una spinta di 1 cella, scade nel Cleanup. Non
 	// interrompibile (catalogo §1). Il valore lo dichiara il personaggio (`URTHeroData::GuardReduction`);
 	// `URTCombatLibrary::GuardReductionDefault` ne e' il default di catalogo.
-	//
-	// ⏱️ *E' la SECONDA riscrittura di questa riga. Diceva «pool di 15 danni assorbibili che i colpi
-	// dell'arco frontale consumano finche' dura ([D-292])» dal 2026-09-03 al 2026-09-20, quando [D-408] ha
-	// ritirato il pool per la sola `Guard`.*
-	//
-	// ⏱️ *La riga diceva «-15 al primo danno diretto» fino al 2026-09-03, cioe' la regola che D-292 ha
-	// sostituito il 2026-08-31. Il numero non cambia e il catalogo nemmeno: cambia cosa il numero E', e
-	// quindi cosa succede al secondo colpo.*
 	Catalog.Add(ShippedAction(TEXT("Action.Guard"), ERTResolutionPhase::Preparation, /*Priority*/ 40,
 		/*Range (self)*/ 0, /*Cooldown*/ 0, ERTActionFallback::Cancel,
 		{ FRTActionEffectSpec(ERTActionEffect::Status, TAG_Status_Guarded, /*Turni*/ 1) },
@@ -1395,51 +1346,47 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 
 	// `Action.Interact` — portata 1: solo oggetti ADIACENTI.
 	//
-	// ✅ **Dichiara `SetDoorState` verso `Open`** ([D-148] + [D-151], 2026-08-16/17). Questa riga diceva
-	// «nessun effetto dichiarato finche' non esistono oggetti da attivare»: le porte esistono da CP 9.3, e
-	// mancava soltanto **questo** anello — l'effetto era applicabile (`RTHexDoorLibrary::SetDoorState`),
-	// trasportabile (`RTTurnManager` lo traduce in `bChangesDoor`/`DoorState`) e raccolto
-	// (`RTHexCombatLibrary` su `FirstDoorEdge`), e nessuna azione lo DICHIARAVA. Un effetto che nessuno
-	// dichiara non e' un'azione che esiste (#1014).
+	// ✅ **Dichiara l'effetto sulla porta** ([D-148], [D-151], commutato da [`INT-7`]). L'effetto e'
+	// applicabile (`RTHexDoorLibrary::SetDoorState`), trasportabile (`RTTurnManager` lo traduce in
+	// `bChangesDoor`/`bTogglesDoor`) e raccolto (`RTHexCombatLibrary`), e senza questa riga nessuna azione lo
+	// DICHIAREREBBE. Un effetto che nessuno dichiara non e' un'azione che esiste (#1014).
 	//
 	// [D-148] — l'effetto sta nel catalogo **core** e non in un profilo d'eroe perche' aprire una porta e'
 	// UNIVERSALE: chiunque la apre allo stesso modo. E' il confine di [D-033], che tiene invece fuori
 	// portata ed effetto di `BasicAttack` e `Overwatch`, dove dipendono dall'eroe.
 	//
-	// ⏱️ *Questa riga diceva «`Open` e nient'altro» ed era [D-151], del 2026-08-17. Dal 2026-09-05
 	// `Action.Interact` **COMMUTA** ([`INT-7`] chiusa, `#2380`): porta la porta allo stato OPPOSTO, su
-	// `Open <-> Closed`.*
+	// `Open <-> Closed`.
 	//
-	// [D-151] limitava l'azione ad `Open` per un motivo tecnico preciso, e quel motivo non e' scaduto — e'
-	// stato soddisfatto per un'altra via. `CanTransition` vieta `Locked -> Open` ma AMMETTE
-	// `Locked -> Closed`, che a una porta bloccata toglie il lock; limitarsi ad `Open` teneva quel percorso
-	// fuori portata **senza toccare `CanTransition`**. La commutazione lo tiene fuori portata con la stessa
+	// Il limite ad `Open` di [D-151] ha un motivo tecnico preciso, che la commutazione soddisfa per un'altra
+	// via. `CanTransition` vieta `Locked -> Open` ma AMMETTE `Locked -> Closed`, che a una porta bloccata
+	// toglie il lock; limitarsi ad `Open` terrebbe quel percorso fuori portata **senza toccare
+	// `CanTransition`**. La commutazione lo tiene fuori portata con la stessa
 	// tecnica: si definisce **solo** su `Open <-> Closed`, quindi `Locked` non e' mai una sorgente valida —
 	// e' un RIFIUTO con reason code (`ERTActionInvalidReason::DoorLocked`), come `Destroyed`.
 	//
-	// L'obiezione che sembrava piu' pesante — «commutare rende l'esito dipendente dall'ordine, vince
-	// l'ultimo» — era gia' risolta prima di essere sollevata: `URTHexDoorLibrary::ApplyDoorOps` fonde per
-	// bordo e a parita' vince lo stato piu' RESTRITTIVO. Cio' che la rende corretta e' **dove** si risolve
-	// il bersaglio: una volta sola, dallo stato pre-Blast, in `URTHexCombatLibrary::CollectHexAttacks`.
-	// Risolvendolo per-operazione due commutazioni si annullerebbero e l'ordine tornerebbe a decidere.
+	// L'obiezione piu' pesante — «commutare rende l'esito dipendente dall'ordine, vince l'ultimo» — non
+	// regge: `URTHexDoorLibrary::ApplyDoorOps` fonde per bordo e a parita' vince lo stato piu' RESTRITTIVO.
+	// Cio' che la rende corretta e' **dove** si risolve il bersaglio: una volta sola, dallo stato pre-Blast, in
+	// `URTHexCombatLibrary::CollectHexAttacks`. Risolvendolo per-operazione due commutazioni si annullerebbero e
+	// l'ordine tornerebbe a decidere.
 	//
-	// ⚠️ **Effetto proprio, non un `Amount` sentinella.** `ToggleDoorState` non legge `Amount`: lo stato
-	// non c'e' piu' da dichiarare. A distinguere «dichiarato» da «campo di default» resta `bChangesDoor`,
+	// ⚠️ **Effetto proprio, non un `Amount` sentinella.** `ToggleDoorState` non legge `Amount`: non c'e'
+	// uno stato da dichiarare. A distinguere «dichiarato» da «campo di default» resta `bChangesDoor`,
 	// che `RTTurnManager` alza trovando la spec e non leggendone il valore — senza quel flag ogni azione
 	// del catalogo ordinerebbe di toccare ogni porta sulla propria linea di tiro.
 	//
 	// ⚠️ **Il ramo REMOTO non commuta** (`CP 23.4`, `#833`): una leva comanda N porte che possono divergere,
-	// e commutare «il gruppo» e' la sotto-domanda che `INT-7` aveva sollevato e che resta aperta. Il confine
+	// e commutare «il gruppo» e' la sotto-domanda di `INT-7` che resta aperta. Il confine
 	// e' nel resolver, con il suo test.
 	//
-	// ⚠️ **Questo commento diceva che il meccanismo di CP 9.3 vale per `Interact` senza modifiche, e dal
-	// 2026-08-28 non e' piu' vero** (CP 10.1, `#74`). Diceva: «con portata 1 la prima porta sulla traiettoria
-	// che `FirstDoorEdge` cerca **e'** il bordo bersagliato». Non lo e': la cella bersaglio ha sei facce, e
-	// la traiettoria ne guarda una sola — quella condivisa con chi agisce. Se il giocatore ne clicca un'altra,
-	// `FirstDoorEdge` non trova nulla o trova **un'altra porta**, ed era il difetto che [D-149] registrava in
-	// coda a se stessa come aperto.
+	// ⚠️ **Il meccanismo di CP 9.3 non vale per `Interact` senza modifiche** (CP 10.1, `#74`): con portata 1
+	// la prima porta sulla traiettoria che `FirstDoorEdge` cerca NON e' per forza il bordo bersagliato. La
+	// cella bersaglio ha sei facce, e la traiettoria ne guarda una sola — quella condivisa con chi agisce. Se
+	// il giocatore ne clicca un'altra, `FirstDoorEdge` non trova nulla o trova **un'altra porta**: il difetto
+	// che [D-149] registra in coda a se stessa come aperto.
 	//
-	// Oggi il resolver usa il bordo DICHIARATO (`FRTHexAttackIntent::DeclaredDoorEdge`), e in partita
+	// Il resolver usa il bordo DICHIARATO (`FRTHexAttackIntent::DeclaredDoorEdge`), e in partita
 	// `FirstDoorEdge` non viene mai chiamato per `Interact`: `TargetKindForAction` forza il targeting a
 	// `Edge` per ogni azione che dichiara uno `StructureOp`, quindi il piano porta sempre un bordo. Il ramo
 	// della traiettoria resta per chi un bordo non lo dichiara — un'azione ad area che apre la porta che
@@ -1448,15 +1395,13 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 	// La portata **1** resta quella di [D-149], per la ragione che la decisione da' davvero: il giocatore
 	// punta la SORGENTE, che e' adiacente, e i bersagli remoti li raggiunge il grafo di `#833`.
 	//
-	// `Action.Activate` NON E' PIU' NEL CATALOGO (#199). [D-014] la dichiarava «assorbita semanticamente da
-	// `Interact`» e [D-025] lo ha confermato scegliendo le sette generiche senza di lei: il catalogo la
-	// spediva comunque, cioe' due azioni per una cosa sola — la doppia verita' runtime che l'issue vieta.
-	// Toglierla ORA costa una riga; dopo CP 10.1, quando gli oggetti interagibili esisteranno davvero, il
-	// costo sarebbe ogni consumatore scritto nel frattempo.
+	// `Action.Activate` NON E' NEL CATALOGO (#199). [D-014] la dichiara «assorbita semanticamente da
+	// `Interact`» e [D-025] sceglie le generiche senza di lei: spedirla darebbe due azioni per una cosa sola
+	// — la doppia verita' runtime che l'issue vieta.
 	//
-	// Lo Stable ID e' stato cancellato del tutto con [D-134], che supera la clausola di D-014 «gli Stable ID
-	// legacy non si cancellano»: quella regola proteggeva le tracce gia' scritte, e nessuna traccia versionata
-	// contiene `Action.Activate` — il corpus golden porta solo `Action.Move`.
+	// Nemmeno lo Stable ID esiste ([D-134], che supera la clausola di D-014 «gli Stable ID legacy non si
+	// cancellano»): quella regola proteggeva le tracce gia' scritte, e nessuna traccia versionata contiene
+	// `Action.Activate`.
 	Catalog.Add(ShippedAction(TEXT("Action.Interact"), ERTResolutionPhase::Attack, /*Priority*/ 80,
 		/*Range*/ 1, /*Cooldown*/ 0, ERTActionFallback::Cancel,
 		{ FRTActionEffectSpec(ERTActionEffect::ToggleDoorState, /*Amount inutilizzato*/ 0) },
@@ -1468,8 +1413,8 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 	Catalog.Last().StructureOp = ERTStructureOp::SetDoorState;
 
 	// `Action.Overwatch` (CP 14.5) — si ARMA nel Prep e reagisce durante i micro-step del Move. E' l'azione
-	// che rende reale l'infrastruttura di E14: fino a qui `FRTOverwatchWatcher` esisteva e lo costruivano solo
-	// i test, quindi nessuna partita poteva aprire una finestra.
+	// che rende reale l'infrastruttura di E14: senza, `FRTOverwatchWatcher` lo costruirebbero solo i test, e
+	// nessuna partita potrebbe aprire una finestra.
 	//
 	// PORTATA ed EFFETTO restano fuori di proposito, ed e' la stessa scelta di `Action.BasicAttack` poche
 	// righe sopra: area, arco, raggio e «cosa scatta» sono il **profilo**, non l'azione
@@ -1479,10 +1424,10 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 	// numero scritto qui ne sceglierebbe uno arbitrario per tutti — indistinguibile, dopo un mese, da una
 	// decisione presa davvero.
 	//
-	// Non interrompibile, con cooldown 1 ([D-615] (4), E38 CP 38.13: «overwatch ha cooldown»). Con [D-614] entra al piu'
-	// una volta nel piano, e resta disponibile ogni turno: il cooldown si imposta quando si arma, nel Prep, e si sconta
-	// nel Cleanup dello stesso turno (`ConsumeAbility`, `TickCooldowns`). Fino a CP 38.13 valeva 0. Il cono NON e' un
-	// parametro: **e' il facing** dell'unita' (ADR-0005 §4c), quindi non c'e' una direzione da dichiarare qui.
+	// Non interrompibile, con cooldown 1 ([D-615] (4), E38 CP 38.13: «overwatch ha cooldown»). Con [D-614]
+	// entra al piu' una volta nel piano, e resta disponibile ogni turno: il cooldown si imposta quando si arma,
+	// nel Prep, e si sconta nel Cleanup dello stesso turno (`ConsumeAbility`, `TickCooldowns`). Il cono NON e'
+	// un parametro: **e' il facing** dell'unita' (ADR-0005 §4c), quindi non c'e' una direzione da dichiarare.
 	Catalog.Add(ShippedAction(TEXT("Action.Overwatch"), ERTResolutionPhase::Preparation, /*Priority*/ 45,
 		/*Range*/ 0, /*Cooldown*/ 1, ERTActionFallback::Cancel, {},
 		ERTInterruptPolicy::None, ERTActionSlot::Main));
@@ -1493,8 +1438,9 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 	// entrera' nel cono e' esattamente cio' che al momento di armare non si sa. Il bersaglio si sceglie al
 	// `FIRE`, dentro la finestra, e non e' un dato di catalogo.
 	// ⚠️ Il flag ha un secondo effetto voluto: tiene l'Overwatch fuori dalle candidate d'ATTACCO del bot
-	// (`RTTurnManager.cpp` ~610), dove sarebbe entrato con `Power` 0. Non lo fa invece entrare nel ramo «se
-	// ferito usa un supporto» (~242), che richiede anche un effetto che ripristini — e qui non ce ne sono.
+	// (`URTBotPlanningLibrary::PlanTurn`), dove entrerebbe con `Power` 0. Non lo fa invece entrare nel ramo
+	// «se ferito usa un supporto» dello stesso `PlanTurn`, che richiede anche un effetto che ripristini — e
+	// qui non ce ne sono.
 	Catalog.Last().bSelfTarget = true;
 
 	// --- Mobilita' LINEARI (catalogo §2) ---------------------------------------------------------------
@@ -1505,10 +1451,10 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 	// `Dodge` — 3 celle su una delle sei direzioni. Occupa lo slot MOVIMENTO (D-028): chi scatta si e' mosso
 	// per questo turno e non prosegue col Move, ma l'azione principale gli resta — *schivo e sparo*.
 	//
-	// ⚠️ **Si chiamava `Action.Dash` fino a D-230**, e il nome faceva due lavori: la macro-fase e l'azione.
-	// Un turno risolve `ERTMatchPhase::Dash`, e dentro quella fase ci sono `Dodge`, `Charge`, `Leap`,
-	// `Reposition` e `Sprint`: `Dash` e' il MOMENTO, non una delle cose che ci accadono. Finche' era
-	// entrambi, «lo scatto risolve nel Dash» era una frase che non si poteva disambiguare.
+	// ⚠️ **Non si chiama `Action.Dash`** (D-230): il nome farebbe due lavori, la macro-fase e l'azione.
+	// Un turno risolve `ERTMatchPhase::Dash`, e dentro quella fase ci sono `Dodge`, `Charge`, `Leap` e
+	// `Reposition`: `Dash` e' il MOMENTO, non una delle cose che ci accadono. Con un nome per
+	// entrambi, «lo scatto risolve nel Dash» sarebbe una frase che non si puo' disambiguare.
 	//
 	// ⛔ **Non e' `Action.Evade`, e non si consolida con lei.** Quella e' una REAZIONE — slot
 	// `ERTActionSlot::Reaction`, trigger `CellBecameHazardous`, valutata nel Cleanup — e condivide con
@@ -1518,7 +1464,7 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 		/*Range*/ 3, /*Cooldown*/ 1, ERTActionFallback::Stop, {},
 		ERTInterruptPolicy::InterruptBeforeEffect, ERTActionSlot::Movement, ERTMovementStyle::LinearDash));
 
-	// `Charge` — 3 celle, si ferma ADDOSSO al primo nemico e lo colpisce: 20 danni piu' una spinta di 1.
+	// `Charge` — 3 celle, si ferma ADDOSSO al primo nemico e lo colpisce: 200 danni piu' una spinta di 1.
 	// Gli effetti sono dichiarati qui, ma si applicano nel Blast (codice 20/30 del catalogo): il movimento e'
 	// fase 20, l'impatto e' controllo, e il controllo risolve per priorita' dentro il Blast.
 	//
@@ -1536,10 +1482,9 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 		ERTInterruptPolicy::SuppressSecondary, ERTActionSlot::Movement, ERTMovementStyle::LinearCharge));
 	Catalog.Last().bCountsAsAttack = true; // consegna danno a un'unita' [`INT-8`]
 	// Occupa il MOVIMENTO come ogni altra mobilita' rapida [D-191]: che una carica faccia danno a chi raggiunge
-	// non cambia CHE COSA ha speso. Fino al 2026-08-26 questo capoverso diceva l'opposto - «l'unica mobilita'
-	// lineare che resta sulla principale, e chi carica conserva il movimento» - seguendo la clausola di D-028
-	// che D-191 ha superato: con la carica sulla principale Riktor pianificava `Ram` E l'attacco base, e il
-	// resolver eseguiva entrambe. Chi vuole che una mobilita' costi ANCHE la principale lo dichiara con
+	// non cambia CHE COSA ha speso. Con la carica sulla principale — la clausola di D-028 che D-191 supera —
+	// Riktor pianificherebbe `Ram` E l'attacco base, e il resolver eseguirebbe entrambe. Chi vuole che una
+	// mobilita' costi ANCHE la principale lo dichiara con
 	// `MovementAndMain`, che oggi nessuna azione dei cataloghi usa.
 
 	// `Leap` — 3 celle scavalcando cio' che sta in mezzo (unita', coperture basse). La cella d'atterraggio
@@ -1559,20 +1504,19 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 	// Tutte nel Blast tranne la soppressione, che si PREPARA. La priorita' e' cio' che le distingue davvero:
 	// dentro la stessa macro-fase risolvono nell'ordine 40 (marchio) → 55 (linea) → 60 (precisione) →
 	// 65 (area) → 80 (pesante). Il marchio arriva per primo perche' il suo +60 deve poter valere sui colpi
-	// dello stesso turno; il pesante per ultimo perche' e' cio' che il catalogo compra con i suoi 35 danni.
+	// dello stesso turno; il pesante per ultimo perche' e' cio' che il catalogo compra con i suoi 350 danni.
 
-	// `PrecisionAttack` — 24 danni fissi, portata dell'arma +1 (la mette MakePrecisionAttack: qui, come per
+	// `PrecisionAttack` — 240 danni fissi, portata dell'arma +1 (la mette MakePrecisionAttack: qui, come per
 	// `BasicAttack`, un numero sarebbe arbitrario). E' usabile DOPO uno Sprint da [D-028], e non per un `if`
 	// sull'ActionId: lo scatto lungo occupa il solo slot movimento, quindi la principale resta libera - *corro
-	// e sparo*, la stessa forma di *schivo e sparo*. Prima di D-028 il catalogo la dichiarava illegale e
-	// ValidateActionSlots lo otteneva come caso della regola generale; oggi la stessa regola generale la
-	// AMMETTE, ed e' cio' che pinna `RefactorTactics.Actions.PrecisionAttack.WeaponRangePlusOne`.
+	// e sparo*, la stessa forma di *schivo e sparo*. `ValidateActionSlots` la AMMETTE come caso della regola
+	// generale, ed e' cio' che pinna `RefactorTactics.Actions.PrecisionAttack.WeaponRangePlusOne`.
 	Catalog.Add(ShippedAction(TEXT("Action.PrecisionAttack"), ERTResolutionPhase::Attack, /*Priority*/ 60,
 		/*Range*/ 0, /*Cooldown*/ 1, ERTActionFallback::Cancel,
 		{ FRTActionEffectSpec(ERTActionEffect::Damage, 240) }));
 	Catalog.Last().bCountsAsAttack = true; // aggressione dichiarata [`INT-8`]
 
-	// `HeavyAttack` — 35 danni e priorita' 80: risolve tardi, ed e' il prezzo che paga per essere il colpo
+	// `HeavyAttack` — 350 danni e priorita' 80: risolve tardi, ed e' il prezzo che paga per essere il colpo
 	// piu' duro. Interrompibile: se un `Action.Interrupt` la coglie prima del Blast non produce NULLA — non
 	// mezzo danno, non un effetto parziale (lo garantisce URTActionEffectLibrary::ProduceEvents).
 	// Contro le STRUTTURE vale 20, non 35 (DoD di CP 9.2): un colpo pesante scalfisce un muro meno di una
@@ -1584,45 +1528,45 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 		  FRTActionEffectSpec(ERTActionEffect::DamageStructure, 20) }));
 	Catalog.Last().bCountsAsAttack = true; // aggressione dichiarata [`INT-8`]
 
-	// `LineAttack` — 22 danni al PRIMO bersaglio valido su una delle sei direzioni, portata 5. Non e' la
+	// `LineAttack` — 220 danni al PRIMO bersaglio valido su una delle sei direzioni, portata 5. Non e' la
 	// `Shape::Line` delle abilita' d'archetipo (che colpisce tutti quelli attraversati): la risolve
 	// URTOffensiveActionLibrary::ResolveLineAttack, che si ferma sul primo che incontra.
 	// `Fallback.AttackCell`: se il bersaglio si sposta, la linea parte comunque dov'era puntata.
 	//
-	// ⚠️ **Fino al 2026-09-10 questo commento descriveva un resolver che nessuno chiamava** (`#2929`,
-	// [D-386]): l'azione si risolveva come colpo SINGOLO sulla cella puntata, scavalcando chi stava in
-	// mezzo. La riga `LineResolution` qui sotto e' cio' che lo rende vero — la dichiarazione non basta.
+	// ⚠️ **La dichiarazione non basta** (`#2929`, [D-386]): senza la riga `LineResolution` qui sotto l'azione
+	// si risolverebbe come colpo SINGOLO sulla cella puntata, scavalcando chi sta in mezzo.
 	Catalog.Add(ShippedAction(TEXT("Action.LineAttack"), ERTResolutionPhase::Attack, /*Priority*/ 55,
 		/*Range*/ 5, /*Cooldown*/ 1, ERTActionFallback::AttackCell,
 		{ FRTActionEffectSpec(ERTActionEffect::Damage, 220) }));
 	Catalog.Last().LineResolution = ERTLineResolution::StopAtFirstTarget;
 	Catalog.Last().bCountsAsAttack = true; // aggressione dichiarata [`INT-8`]
 
-	// `CircularAoE` — 18 danni in un esagono di raggio 1, centro entro 4 celle. `RangeCells` e' la portata
+	// `CircularAoE` — 180 danni in un esagono di raggio 1, centro entro 4 celle. `RangeCells` e' la portata
 	// del CENTRO, il raggio dell'area sta nell'intento (`FRTHexAttackIntent::AreaRadius`): sono due numeri
 	// diversi e confonderli farebbe esplodere l'area a quattro celle di distanza.
 	//
-	// **Friendly fire**: non serve piu' dichiararlo qui. Dal 2026-08-08 `bFriendlyFire` e' vero di DEFAULT
-	// (vedi `FRTActionDef`), perche' la riga esplicita qui sotto non raggiungeva il roster: gli eroi si
-	// costruiscono con `MakeHeroAction`, che non aveva il parametro, e «la copia da qui e basta» non e'
-	// avvenuto — `Gadget.Overload` aveva preso danno e raggio ma non il fuoco amico.
+	// **Friendly fire**: non si dichiara qui. `bFriendlyFire` e' vero di DEFAULT (vedi `FRTActionDef`),
+	// perche' una riga esplicita qui non raggiungerebbe il roster: gli eroi si costruiscono con
+	// `MakeHeroAction`, che non ha il parametro, e `Hero.Gadget.Overload` prenderebbe danno e raggio ma non il
+	// fuoco amico.
 	Catalog.Add(ShippedAction(TEXT("Action.CircularAoE"), ERTResolutionPhase::Attack, /*Priority*/ 65,
 		/*Range (centro)*/ 4, /*Cooldown*/ 2, ERTActionFallback::AttackCell,
 		{ FRTActionEffectSpec(ERTActionEffect::Damage, 180) }));
 	Catalog.Last().bCountsAsAttack = true; // aggressione dichiarata [`INT-8`]
 
-	// `Mortar` — la PRIMA azione che fa DANNO senza aver bisogno della linea di tiro (`#2890`, [D-380]).
+	// `Mortar` — l'azione core che fa DANNO senza chiedere la linea di tiro ne' per mirare ne' per viaggiare
+	// (`NotRequired`; `#2890`, [D-380]).
 	//
-	// 🔑 **Perche' esiste, e perche' non bastava `MistVeil`.** [D-378] ha reso il requisito della linea un
-	// dato dell'azione, ma l'ha dichiarato su un'azione che non colpisce: `bCountsAsAttack` falso, nessun
-	// `Damage`, quindi *«la licenza non riprezza niente»*. Il motore sapeva gia' fare tiro indiretto e
-	// nessuna azione lo usava per colpire — granata, mortaio e artiglieria restavano non rappresentabili
-	// per assenza di una DECISIONE, non di un meccanismo.
+	// 🔑 **Perche' esiste, e perche' non basta `MistVeil`.** [D-378] rende il requisito della linea un dato
+	// dell'azione, ma lo dichiara su un'azione che non colpisce: `bCountsAsAttack` falso, nessun `Damage`,
+	// quindi *«la licenza non riprezza niente»*. Senza il mortaio il motore saprebbe fare tiro indiretto e
+	// nessuna azione lo userebbe per colpire — granata, mortaio e artiglieria resterebbero non
+	// rappresentabili per assenza di una DECISIONE, non di un meccanismo.
 	//
 	// ## Il prezzo, e perche' e' su due assi invece che su uno
 	//
 	// Si confronta con `Action.CircularAoE` qui sopra, che e' la stessa forma con la linea richiesta:
-	// **12 danni invece di 18** e **ricarica 3 invece di 2**. Due leve morbide invece di una dura, perche'
+	// **120 danni invece di 180** e **ricarica 3 invece di 2**. Due leve morbide invece di una dura, perche'
 	// una sola avrebbe dovuto essere severa abbastanza da bastare — e un'azione che colpisce quanto l'altra
 	// ma quasi mai non insegna quando usarla, mentre una che colpisce molto meno non si prende mai.
 	//
@@ -1637,21 +1581,21 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 		{ FRTActionEffectSpec(ERTActionEffect::Damage, 120) }));
 	Catalog.Last().bCountsAsAttack = true; // aggressione dichiarata [`INT-8`]
 	Catalog.Last().LineOfSightPolicy = ERTLineOfSightPolicy::NotRequired; // `#2890`, [D-380]
-	// ➕ **Il mortaio non spara da vicino** (`#3093`, `D-532`): sotto 2 celle il colpo non nasce. E' l'unica azione
-	// del catalogo con un minimo, ed e' cio' che da' a `TooClose` un produttore — fino a qui il valore, il testo e il
-	// ramo del classificatore erano completi e nessuna azione poteva arrivarci. Il prezzo del mortaio resta
-	// quello di [D-418] (potenza, ricarica, area, traiettoria): il minimo ne aggiunge uno di POSIZIONE, e non
-	// accorcia la portata, che [D-418] voleva intatta.
+	// ➕ **Il mortaio non spara da vicino** (`#3093`, `D-532`): sotto 2 celle il colpo non nasce. E' l'unica
+	// azione del catalogo con un minimo, ed e' cio' che da' a `TooClose` un produttore — senza, il valore, il
+	// testo e il ramo del classificatore sarebbero completi e nessuna azione potrebbe arrivarci. Il prezzo del
+	// mortaio resta quello di [D-418] (potenza, ricarica, area, traiettoria): il minimo ne aggiunge uno di
+	// POSIZIONE, e non accorcia la portata, che [D-418] vuole intatta.
 	Catalog.Last().MinRangeCells = 2;
-	// ⏱️ **Questa riga e' oggi ancora un'esclusiva, e [D-415] punto 3 la renderebbe comune** all'attacco base:
-	// e' in #3608, scorporato da #3230 il 2026-10-10 perche' `NotRequired` toglie anche la traiettoria.
-	// ⛔ **I numeri del mortaio restano comunque** ([D-418]): cio' che il suo prezzo compra sono
+	// ⛔ **Fra le azioni core, la licenza `NotRequired` resta del solo mortaio**: l'attacco base mira al buio
+	// con `BlindAimDirect` ([D-415] punto 3, D-490, #3608), perche' `NotRequired` toglie anche la traiettoria.
+	// ⛔ **E i numeri del mortaio restano** ([D-418]): cio' che il suo prezzo compra sono
 	// **area, gittata e traiettoria** — il gemello `Action.CircularAoE` non ha nessuna delle tre insieme — e
 	// non il permesso di sparare al buio. `MortarPaysAPriceAgainstItsLineOfSightTwin` misura quel prezzo
 	// contro il gemello e resta verde: e' una relazione fra due voci, non una costante.
 
 	// `SuppressiveLine` — si PREPARA (fase 10, quindi macro-fase Prep) e si attiva su un trigger: il primo
-	// nemico che entra in una cella controllata durante il Move prende 16 danni e si ferma li'. Una sola
+	// nemico che entra in una cella controllata durante il Move prende 160 danni e si ferma li'. Una sola
 	// attivazione per turno. Non interrompibile: una volta preparata la linea, c'e'.
 	//
 	// E' l'unica offensiva che non risolve nel Blast, e la ragione e' che il suo effetto non ha un bersaglio
@@ -1667,8 +1611,8 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 	// della difesa ([D-634] (35)). Priorita' 40, la piu' bassa delle
 	// offensive, perche' un marchio che arrivasse dopo i colpi non servirebbe a nulla.
 	// `Range 0` = **portata del portatore**, come `Action.PrecisionAttack` («range dell'arma +1», catalogo §3):
-	// non e' un'azione a portata nulla. La traduzione la fa `ARTTurnManager` sull'istanza (CP 8.2), che prima
-	// copriva le sole azioni non catalogate e lasciava quindi queste due invalidabili per fuori portata.
+	// non e' un'azione a portata nulla. La traduzione la fa `ARTTurnManager` sull'istanza (CP 8.2), anche per
+	// le azioni catalogate: altrimenti queste due sarebbero invalidabili per fuori portata.
 	Catalog.Add(ShippedAction(TEXT("Action.MarkTarget"), ERTResolutionPhase::Attack, /*Priority*/ 40,
 		/*Range*/ 0, /*Cooldown*/ 1, ERTActionFallback::Cancel,
 		{ FRTActionEffectSpec(ERTActionEffect::Status, TAG_Status_Marked, /*Turni*/ 1) }));
@@ -1689,7 +1633,7 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 	// colpito, chiunque sia — la portata di un colpo di ritorno non e' un dato che il catalogo fornisce, e
 	// inventarne uno cambierebbe quali attacchi si possono punire.
 
-	// `Counter` — contrattacco da 16 danni contro chi ha colpito, DOPO il colpo ricevuto. Il danno e'
+	// `Counter` — contrattacco da 160 danni contro chi ha colpito, DOPO il colpo ricevuto. Il danno e'
 	// dichiarato qui come effetto: il resolver lo legge dal `Def`, non da una costante propria.
 	{
 		FRTActionDef Counter = ShippedAction(TEXT("Action.Counter"), ERTResolutionPhase::Control, /*Priority*/ 20,
@@ -1700,13 +1644,13 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 		Catalog.Add(Counter);
 	}
 
-	// `Deflect` — apre un pool di 20 danni assorbibili sui colpi diretti del boundary che l'ha innescata
-	// ([D-309]; prima di quella voce era uno sconto sul solo colpo innescante), DICHIARANDOLO come effetto
-	// (`ERTActionEffect::DamageReduction`, CP 5.5). Fino a CP 5.2 il numero viveva solo come
-	// `URTCombatLibrary::DeflectDamageReduction` letta da un `if (ActionId == "Action.Deflect")` nel
-	// `TurnManager`: la costante resta la fonte del valore, ma chi lo applica ora lo legge dai dati — cosi' una
-	// reazione d'eroe puo' riusare la stessa semantica con un numero proprio senza un secondo ramo.
-	// Resta diverso dal -15 di `Action.Guard`, che non e' una reazione: quello e' uno stato di Prep.
+	// `Deflect` — apre un pool di `URTCombatLibrary::DeflectDamageReduction` danni assorbibili sui colpi
+	// diretti del boundary che l'ha innescata ([D-309]), DICHIARANDOLO come effetto
+	// (`ERTActionEffect::DamageReduction`, CP 5.5). La costante resta la fonte del valore, ma chi lo applica
+	// lo legge dai dati e non da un `if (ActionId == "Action.Deflect")`: cosi' una reazione d'eroe puo'
+	// riusare la stessa semantica con un numero proprio senza un secondo ramo.
+	// Resta diverso dalla riduzione di `Action.Guard` (`URTCombatLibrary::GuardReductionDefault`), che non e'
+	// una reazione: quello e' uno stato di Prep.
 	{
 		FRTActionDef Deflect = ShippedAction(TEXT("Action.Deflect"), ERTResolutionPhase::Control, /*Priority*/ 15,
 			/*Range*/ 0, /*Cooldown*/ 2, ERTActionFallback::Cancel,
@@ -1734,7 +1678,7 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 	}
 
 	// `Anchor` (CP 7.5, `#505`) — chi la dichiara NON viene spostato dalla spinta o dalla trazione di questo
-	// Blast. E' la reazione core dello spostamento, e la quarta del catalogo.
+	// Blast. E' la reazione core dello spostamento.
 	//
 	// Esiste come azione core, e non solo come modulo di equipaggiamento, perche' e' dall'azione core che un
 	// modulo eredita cio' che lo rende una reazione: fase, priorita' e soprattutto il TRIGGER. Costruito su
@@ -1758,13 +1702,13 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 	}
 
 	// `Purge` (CP 7.5, `#505`) — la reazione core del CONTROLLO: annulla lo stato di controllo che stai per
-	// ricevere. Quinta e ultima reazione core della v0.1.
+	// ricevere.
 	//
 	// ⚠️ **Non si chiama `Cleanse`, e la differenza non e' cosmetica**: `Action.Cleanse` esiste gia' ed e'
 	// un'azione PRINCIPALE che sceglie fra gli stati **gia' posseduti** seguendo la lista che il giocatore
 	// dichiara in pianificazione (`ARTUnit::PlannedCleansePriority`). Li' l'ambiguita' e' reale e la scelta
 	// va dichiarata; qui lo stato lo determina l'evento, e con piu' controlli si annulla il piu' grave. Due
-	// mestieri diversi sotto lo stesso nome sarebbero diventati un ramo `if` nel resolver.
+	// mestieri diversi sotto lo stesso nome diventerebbero un ramo `if` nel resolver.
 	//
 	// Priorita' **5** come `Action.Anchor`: risolve in un punto del turno tutto suo, dove nessun'altra
 	// reazione arriva, quindi non contende niente a nessuno.
@@ -1778,12 +1722,12 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 	}
 
 	// `Evade` (CP 7.5, `#505`) — la reazione core dell'AMBIENTE: ti sposti di una cella quando quella sotto di
-	// te diventa pericolosa. Sesta e ultima reazione core della v0.1.
+	// te diventa pericolosa.
 	//
 	// L'unica che risolve fuori dal Blast: il suo trigger nasce nel Cleanup, dove le superfici vengono create.
 	// La fase dichiarata resta `Control` come le altre reazioni — a portarla nel Cleanup e' il PUNTO di
 	// valutazione (`URTReactionLibrary::PassPointFor`), non la fase dell'azione: sono due cose diverse, e
-	// confonderle qui avrebbe fatto risolvere l'azione nel Blast insieme al resto.
+	// confonderle qui farebbe risolvere l'azione nel Blast insieme al resto.
 	//
 	// Non si chiama `HazardEscape` per la stessa ragione per cui `Purge` non si chiama `Cleanse`: quello e' il
 	// nome del MODULO nel catalogo §3, e l'azione core e' un'altra entita'.
@@ -1796,10 +1740,11 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 		Catalog.Add(Evade);
 	}
 
-	// `Brace` — azione PRINCIPALE di Prep. Dichiara DUE stati: `Braced` (-10 a ogni danno diretto e blocca la
-	// prima spinta) e `Root` (blocca il movimento volontario). Root e' riuso 1:1 di un meccanismo gia'
-	// collaudato — azzera movimento e scatto, non tocca attacchi ne' spostamento subito, che e' esattamente
-	// cio' che il catalogo chiede a chi si irrigidisce: si pianta per incassare, non smette di combattere.
+	// `Brace` — azione PRINCIPALE di Prep. Dichiara DUE stati: `Braced` (toglie
+	// `URTCombatLibrary::BraceDamageReduction` a ogni danno diretto e blocca la prima spinta) e `Root`
+	// (blocca il movimento volontario). Root e' riuso 1:1 di un meccanismo gia' collaudato — azzera movimento
+	// e scatto, non tocca attacchi ne' spostamento subito, che e' esattamente cio' che il catalogo chiede a
+	// chi si irrigidisce: si pianta per incassare, non smette di combattere.
 	Catalog.Add(ShippedAction(TEXT("Action.Brace"), ERTResolutionPhase::Preparation, /*Priority*/ 30,
 		/*Range (self)*/ 0, /*Cooldown*/ 1, ERTActionFallback::Cancel,
 		{ FRTActionEffectSpec(ERTActionEffect::Status, TAG_Status_Braced, /*Turni*/ 1),
@@ -1832,7 +1777,7 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 	// nell'ordine 20 (Interrupt) → 25 (Root) → 40 (Push/Pull) → 50 (Slow) — sotto la piu' bassa offensiva
 	// (MarkTarget, anch'essa 40): un'interruzione o un radicamento devono valere prima che qualunque colpo
 	// parta, non dopo. Range 1 per Push/Root/Interrupt/Slow, **2 per Pull**: la tabella del catalogo non
-	// dichiarava una portata (unica sezione senza colonna Range), quindi il numero e' deciso qui — e per Pull
+	// dichiara una portata (unica sezione senza colonna Range), quindi il numero e' deciso qui — e per Pull
 	// e' diverso dagli altri quattro per un motivo geometrico dichiarato sotto, non per svista.
 	//
 	// Push/Root/Slow riusano la STESSA pipeline di `ResolveCombat` che gia' applica gli effetti di
@@ -1859,14 +1804,13 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 
 	// `Root` — blocca il movimento per 1 turno. Cancella i micro-step di movimento NON ANCORA risolti (fase
 	// Move, dopo il Blast) tramite `GetEffectiveMoveRange`, che azzera il budget per chi e' radicato — non
-	// impedisce attacchi, Guard o Activate, che non passano da quel budget.
+	// impedisce attacchi, Guard o Interact, che non passano da quel budget.
 	Catalog.Add(ShippedAction(TEXT("Action.Root"), ERTResolutionPhase::Control, /*Priority*/ 25,
 		/*Range*/ 1, /*Cooldown*/ 2, ERTActionFallback::Cancel,
 		{ FRTActionEffectSpec(ERTActionEffect::Status, TAG_Status_Root, /*Turni*/ 1) }));
 	Catalog.Last().bCountsAsAttack = true; // controllo OSTILE: raggiunge il bersaglio come colpo, come `MarkTarget` [`INT-8`]
 
-	// `Slow` — +1 al costo di OGNI cella per 1 turno (non dimezza il raggio: e' un meccanismo diverso da
-	// quello che `Ranger.Burst` applicava allo stesso tag prima di questo checkpoint — vedi
+	// `Slow` — +1 al costo di OGNI cella per 1 turno (non dimezza il raggio — vedi
 	// `URTCombatLibrary::EffectiveMoveRange` e il modificatore di costo in `FRTHexSimUnit`). Non riduce la
 	// portata delle mobilita' lineari (Dash/Charge/Leap/Reposition): quelle non hanno un costo per cella da
 	// aumentare, e la v0.1 le dichiara fuori dall'effetto di Slow.
@@ -1884,9 +1828,8 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 	// 🔑 **Il suo mestiere e' cogliere chi AGISCE, e chi agisce si e' appena mosso.** `Action.Interrupt` sta
 	// in fase `Control` con portata **1**: risolve dopo il Dash, quindi il bersaglio che vuole fermare e'
 	// tipicamente arrivato li' in questo stesso turno. Congelarle la mira al lock-in la farebbe puntare la
-	// cella di partenza e mancare per costruzione — misurato: senza questa riga
-	// `Actions.Charge.ImpactSurvivesInterrupt` diventa rosso, perche' l'interruzione non raggiunge piu' il
-	// caricatore e la vittima viene spinta.
+	// cella di partenza e mancare per costruzione: senza questa riga `Actions.Charge.ImpactSurvivesInterrupt`
+	// e' rosso, perche' l'interruzione non raggiunge il caricatore e la vittima viene spinta.
 	//
 	// ⚠️ **La dichiarazione NON cambia il ripiego**: il ramo `AttackTarget` di `URTActionFallbackLibrary`
 	// annulla esattamente come `Cancel` — *«qui il bersaglio NON e' valido, quindi non c'e' nessuno da
@@ -1904,8 +1847,8 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 	// **Cleanup**, dopo il Move: cosi' colpisce anche chi e' appena entrato nell'acqua, che e' il punto
 	// tattico dell'azione. Portata 4, cooldown 2, danno iniziale 20 (catalogo azioni §6).
 	//
-	// `PropagationLimit = 3` e' il primo valore non nullo di quel campo: fino a qui esisteva solo come regola
-	// del validator («una propagazione illimitata rende il turno impredicibile», errore dichiarato §17). Il
+	// `PropagationLimit = 3`: un limite c'e' sempre, perche' il validator rifiuta una propagazione illimitata
+	// («una propagazione illimitata rende il turno impredicibile», errore dichiarato §17). Il
 	// danno PROPAGATO (12) non e' un secondo `Effects`, perche' non e' un effetto dell'azione sul bersaglio
 	// ma il valore che l'ambiente porta oltre: vive come `URTCombatLibrary::PropagatedElectricDamage`,
 	// accanto alle altre costanti di calcolo (Guard, Deflect, Brace, Burning).
@@ -1928,8 +1871,8 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 	//
 	// **Durata 2 turni** per entrambe, dal catalogo terreni §2 (fuoco) e dal catalogo azioni §6 (acqua).
 	// La superficie creata e' un DATO dell'azione, non un ramo nel resolver: cosi' un'abilita' d'eroe che
-	// copia questa definizione (D-046: `Phase.FluidTrail`) eredita il comportamento senza che nessuno debba
-	// aggiungere il suo nome a un `if`.
+	// deriva da qui (`Hero.Muiren.MistVeil` da `Action.Ignite`) dichiara la sua superficie come dato, senza
+	// che nessuno debba aggiungere il suo nome a un `if`.
 	{
 		FRTActionDef Ignite = ShippedAction(TEXT("Action.Ignite"), ERTResolutionPhase::Environment, /*Priority*/ 60,
 			/*Range*/ 4, /*Cooldown*/ 2, ERTActionFallback::Cancel, {});
@@ -1943,18 +1886,17 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 			/*Priority*/ 60, /*Range*/ 4, /*Cooldown*/ 2, ERTActionFallback::Cancel, {});
 		CreateWater.bCreatesSurface = true;
 		CreateWater.SurfaceCreated = ERTHexSurface::ShallowWater;
-		CreateWater.SurfaceRadius = 1; // «acqua raggio 1» (catalogo azioni §6): era cablato nel resolver
+		CreateWater.SurfaceRadius = 1; // «acqua raggio 1» (catalogo azioni §6): un dato, non il resolver
 		Catalog.Add(CreateWater);
 	}
 
-	// `CreateSmoke` — la TERZA ambientale, e nasce da `#2087`. Il fumo era l'unica delle otto superfici che
-	// nessuna azione CORE sapeva creare: `Hero.Muiren.MistVeil` lo crea, ma e' d'eroe, e un gadget non si
-	// costruisce su un'abilita' di Phase. `Gadget.SmokeEmitter` sta a questa azione come `Gadget.Sprinkler`
-	// sta a `CreateWater` — ed e' la ragione per cui l'azione esiste prima del gadget, non insieme.
+	// `CreateSmoke` (`#2087`) — l'azione CORE che crea fumo: `Hero.Muiren.MistVeil` lo crea, ma e' d'eroe, e
+	// un gadget non si costruisce su un'abilita' d'eroe. `Gadget.SmokeEmitter` sta a questa azione come
+	// `Gadget.Sprinkler` sta a `CreateWater` — ed e' la ragione per cui l'azione esiste.
 	//
 	// I numeri NON sono inventati qui: fase `Environment`, portata 4, priorita' 60 e cooldown 2 sono quelli
 	// di `Ignite` e `CreateWater`, le altre due ambientali. Il raggio 1 e' «fumo raggio 1», lo stesso che
-	// `MistVeil` gia' dichiara: le due azioni creano la STESSA superficie, quindi non c'e' un secondo fumo.
+	// `MistVeil` dichiara: le due azioni creano la STESSA superficie, quindi non c'e' un secondo fumo.
 	//
 	// ⚠️ Il fumo NON blocca la linea di vista, e chi legge «fumo» potrebbe aspettarselo: `GetTerrainCatalog`
 	// gli da' `bBlocksLineOfSight = false`, `MaxTargetingRangeThrough = 2` e `Status.Obscured` all'ingresso.
@@ -1972,11 +1914,10 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 	// per questo che la DoD chiede che **incrementi la revisione** della mappa — il numero che invalida le
 	// cache di percorso.
 	//
-	// **Fase cambiata in CP 9.4** (2026-08-08), da `Environment` (Cleanup) ad `Attack` (Blast). La ragione
-	// scritta qui prima — «cambiare un arco a meta' Blast renderebbe invalido un percorso gia' calcolato in
-	// questo stesso turno» — era vera quando e' stata scritta e non lo e' piu': `TruncatePathToTopology`
-	// (CP 9.3) tronca il percorso al primo passo che il grafo non offre piu', quindi un percorso invalidato
-	// non produce un fantasma ma una fermata con reason code (`BlockedByTopology`).
+	// **Fase `Attack` (Blast), non `Environment` (Cleanup)** (CP 9.4). Cambiare un arco a meta' Blast non
+	// lascia un percorso gia' calcolato in questo stesso turno invalido: `TruncatePathToTopology` (CP 9.3)
+	// tronca il percorso al primo passo che il grafo non offre piu', quindi un percorso invalidato non
+	// produce un fantasma ma una fermata con reason code (`BlockedByTopology`).
 	//
 	// Il guadagno e' l'uniformita': porte, muri e ponti cambiano tutti a fase conclusa nel Blast e il Move che
 	// segue li vede. Due tempi diversi per due oggetti topologici sarebbero una regola che nessun giocatore
@@ -1991,9 +1932,9 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 	// esprimere. Integrita' 30 e durata 2 turni vengono dal catalogo terreni (`Structure.KineticPanel`), e
 	// stanno nel resolver insieme alla nozione di turno.
 	//
-	// **Fase `Preparation`, non `Attack`** — e qui il catalogo azioni v0.1 (che diceva Blast) e' stato
-	// allineato al catalogo eroi, non viceversa (D-a, 2026-08-09). La ragione che porto' `ModifyArc` nel Blast
-	// a CP 9.4 — «porte, muri e ponti cambiano tutti nello stesso momento, e il Move che segue li vede» —
+	// **Fase `Preparation`, non `Attack`** — qui il catalogo azioni v0.1 si allinea al catalogo eroi, non
+	// viceversa (D-a). La ragione che tiene `ModifyArc` nel Blast (CP 9.4) — «porte, muri e ponti cambiano
+	// tutti nello stesso momento, e il Move che segue li vede» —
 	// riguarda la TOPOLOGIA: un arco o una porta cambiano il grafo, e un percorso gia' calcolato va troncato.
 	// Una copertura BASSA non tocca ne' il grafo ne' la vista (E9.1): riduce il danno. Non c'e' nessun percorso
 	// da invalidare, quindi l'uniformita' topologica non la riguarda — mentre la ragione opposta si': eretta
@@ -2006,16 +1947,16 @@ TArray<FRTActionDef> URTCatalogLibrary::GetCoreActionCatalog()
 		Catalog.Add(CreateCover);
 	}
 
-	// `Heal` — cura 20, portata 3, e **puo' bersagliare se stessi** (catalogo azioni §6). Priorita' 70, ma la cura
+	// `Heal` — cura 200, portata 3, e **puo' bersagliare se stessi** (catalogo azioni §6). Priorita' 70, ma la cura
 	// arriva comunque DOPO il danno simultaneo, qualunque sia la priorita' ([D-503]): il 70 ne ordina solo il
 	// racconto. Cura quindi le ferite di questo turno e non quelle del turno prima.
 	// A differenza delle ambientali risolve nel **Blast**: e' un'azione di supporto, non una modifica del campo.
 	//
 	// 🔑 **La cura AGGANCIA l'alleato** — D-493 (#3609), l'eccezione dichiarata che [D-419] ammette. Decisione
-	// d'autore del 2026-10-10: *«il cura ha un tipo di tiro diverso da un normale shoot»*. Un colpo si spara verso
+	// d'autore: *«il cura ha un tipo di tiro diverso da un normale shoot»*. Un colpo si spara verso
 	// una cella, e la mira congelata dice dove; una cura a bersaglio singolo si da' a QUALCUNO, e lo segue dove va.
 	// La dichiarazione e' `Fallback = AttackTarget` (`FRTActionDef::DeclaresTracking`): come ripiego fa cio' che
-	// faceva `Cancel`, quindi non cambia chi resta senza cura — gli da' solo la mira viva.
+	// fa `Cancel`, quindi non cambia chi resta senza cura — gli da' solo la mira viva.
 	// ⚠️ **Vale per la cura SINGOLA**: la cura ad area (`Hero.Muiren.CircularTide`) agisce sulle celle attorno alla
 	// mira congelata e ridichiara `Cancel`, perche' `MakeHeroActionFromCore` copierebbe questo valore.
 	{
@@ -2139,10 +2080,9 @@ TArray<FString> URTCatalogLibrary::ValidateActionSlots(const TArray<FRTActionDef
 
 FRTActionDef URTCatalogLibrary::FindCoreAction(const FName& ActionId)
 {
-	// Nessuna traduzione: l'ID che arriva e' l'ID che si cerca. Fino a [D-134] qui passava
-	// `ResolveLegacyActionId`, che traduceva gli Stable ID ritirati nel loro erede; la macchina e' stata
-	// rimossa perche' non aveva nulla da proteggere — il corpus di tracce versionate non contiene un solo
-	// ID ritirato, e il gioco non e' ancora uscito.
+	// Nessuna traduzione: l'ID che arriva e' l'ID che si cerca ([D-134]). Un resolver che traducesse gli
+	// Stable ID ritirati nel loro erede non avrebbe nulla da proteggere — il corpus di tracce versionate non
+	// contiene ID ritirati, e il gioco non e' ancora uscito.
 	for (const FRTActionDef& Def : GetCoreActionCatalog())
 	{
 		if (Def.ActionId == ActionId) { return Def; }
@@ -2156,18 +2096,17 @@ TArray<FName> URTCatalogLibrary::GetGenericActionIds()
 	// indici stabili. Cambiarlo sposta gli indici di ogni unita' — e `PlannedAbilityIndex` e' un indice.
 	//
 	// ⚠️ `Action.Overwatch` entra IN CODA (CP 14.5), e la posizione non e' estetica: in D-025 e' comunque
-	// l'ultima delle sette, ma soprattutto accodarla lascia `Wait`/`Guard`/`Brace` agli indici 0/1/2 che
-	// avevano. Inserirla in mezzo avrebbe spostato `Guard` e `Brace` sotto i piedi di ogni piano gia' scritto
+	// l'ultima delle sette, ma soprattutto accodarla lascia `Wait`/`Guard`/`Brace` agli indici 0/1/2.
+	// Inserirla in mezzo sposterebbe `Guard` e `Brace` sotto i piedi di ogni piano gia' scritto
 	// — `PlannedAbilityIndex` e `PlannedReactionAbility` sono indici — senza che nulla smettesse di compilare.
 	// Pinnato da `Overwatch.ActionIsInCoreCatalog`, che confronta la lista per intero e non solo l'ultima.
 	//
-	// ⚠️ `Action.Interact` entra IN CODA per la stessa ragione, e con la stessa storia: fino al 2026-08-26 era
-	// fuori perche' *«nessun codice risolve un'interazione»*, e quel motivo e' scaduto. Oggi l'azione dichiara
-	// `ToggleDoorState` ([D-148]/[D-151], commutata da [`INT-7`]), `ARTTurnManager` traduce l'effetto in
-	// `bChangesDoor`/`bTogglesDoor` per QUALUNQUE principale pianificata, `URTHexCombatLibrary` raccoglie
-	// l'op sul bordo dichiarato risolvendo lo stato opposto **pre-Blast**, e `URTHexDoorLibrary::SetDoorState`
-	// la applica. L'altra meta' esiste: e' il criterio con cui
-	// erano entrate `Guard`, `Brace` e poi `Overwatch`.
+	// ⚠️ `Action.Interact` entra IN CODA per la stessa ragione, e c'e' perche' un codice risolve
+	// l'interazione: l'azione dichiara `ToggleDoorState` ([D-148]/[D-151], commutata da [`INT-7`]),
+	// `ARTTurnManager` traduce l'effetto in `bChangesDoor`/`bTogglesDoor` per QUALUNQUE principale
+	// pianificata, `URTHexCombatLibrary` raccoglie l'op sul bordo dichiarato risolvendo lo stato opposto
+	// **pre-Blast**, e `URTHexDoorLibrary::SetDoorState` la applica. E' lo stesso criterio di `Guard`,
+	// `Brace` e `Overwatch`: una generica entra quando la sua altra meta' esiste.
 	//
 	// ⚠️ Entra con UN bersaglio funzionante — le porte. Consolle, ascensori, generatori, sprinkler, ponti e
 	// obiettivi del catalogo §1 non esistono, e questa riga non li promette.
@@ -2186,10 +2125,9 @@ namespace
 	 * meccanismo di `HeroActionDisplayName`: una generica aggiunta domani senza nome si fa notare subito
 	 * invece di comparire in partita come `[RT] RTUnit_0: abilita' attiva -> `.
 	 *
-	 * 🔴 **Fino al 2026-08-26 questa tabella non esisteva e le generiche entravano nel kit SENZA nome.**
-	 * Il difetto era invisibile perche' nessun tasto le raggiungeva: [#1439](https://github.com/DegrassiAaron/refactor-tactics-main/pull/1439)
-	 * ha dato loro un tasto, e la prima pressione lo avrebbe mostrato a schermo. E' la stessa famiglia di
-	 * [#892], che aveva coperto le venti abilita' d'eroe e non queste — perche' allora non si vedevano.
+	 * 🔴 **Senza questa tabella le generiche entrerebbero nel kit SENZA nome**, e da quando hanno un tasto
+	 * (`#1439`) la prima pressione lo mostrerebbe a schermo. E' la stessa famiglia di [#892], che copre le
+	 * abilita' d'eroe.
 	 */
 	FText GenericActionDisplayName(const FName& Id)
 	{
@@ -2216,19 +2154,19 @@ URTActionData* URTCatalogLibrary::MakeCoreAction(const FName& Id, UObject* Outer
 	}
 	URTActionData* Action = NewObject<URTActionData>(Outer);
 	Action->Def = Def;
-	// Campi SPECCHIO allineati al catalogo. `ARTPlayerController` e `ARTTurnManager` leggono ancora
-	// questi e non il `Def`, e i loro default sono quelli legacy dell'MVP quadrato: `RangeCells` 5 e
-	// `Power` 30. Senza questa propagazione ogni azione generica entrava nel kit con portata 5 e potenza
-	// 30 QUALUNQUE cosa il catalogo dichiarasse — e il bot valutava `Action.Wait`, che di portata ne ha
-	// 0 e di danno nessuno, fra le candidate d'ATTACCO come un colpo da 30 a distanza 5.
+	// Campi SPECCHIO allineati al catalogo. `ARTPlayerController` e `ARTTurnManager` leggono anche
+	// questi e non solo il `Def`, e i loro default sono quelli legacy dell'MVP quadrato: `RangeCells` 5 e
+	// `Power` 300. Senza questa propagazione ogni azione generica entrerebbe nel kit con portata 5 e potenza
+	// 300 QUALUNQUE cosa il catalogo dichiari — e il bot valuterebbe `Action.Wait`, che di portata ne ha
+	// 0 e di danno nessuno, fra le candidate d'ATTACCO come un colpo da 300 a distanza 5.
 	Action->RangeCells = Def.RangeCells;
 	Action->bSelfTarget = Def.bSelfTarget;
-	// 🔴 La RICARICA mancava, e non era un dettaglio di test (#1552). `ConsumeAbility` legge questo
-	// specchio e non il `Def`: con lo zero di default non scriveva niente in `AbilityCooldowns`,
-	// `CanUseAbility` rispondeva sempre `true`, e `Action.Brace` — che il catalogo dichiara con
-	// `Cooldown 1` — era riarmabile ogni turno da OGNI eroe del roster, perche' le generiche si
-	// accodano al kit di tutti. Gli altri tre costruttori la copiavano gia' (`MakeHeroAction`,
-	// `MakeEquipmentAction`, l'attacco base): questo era l'unico che non lo faceva.
+	// 🔴 Anche la RICARICA, e non e' un dettaglio di test (#1552). `ConsumeAbility` legge questo
+	// specchio e non il `Def`: con lo zero di default non scriverebbe niente in `AbilityCooldowns`,
+	// `CanUseAbility` risponderebbe sempre `true`, e `Action.Brace` — che il catalogo dichiara con
+	// `Cooldown 1` — sarebbe riarmabile ogni turno da OGNI eroe del roster, perche' le generiche si
+	// accodano al kit di tutti. La copiano anche gli altri costruttori (`MakeHeroAction`,
+	// `MakeEquipmentAction`, l'attacco base).
 	Action->CooldownTurns = Def.CooldownTurns;
 	Action->Power = 0;
 	for (const FRTActionEffectSpec& Spec : Def.Effects)

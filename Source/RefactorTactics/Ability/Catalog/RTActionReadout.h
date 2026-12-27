@@ -18,10 +18,10 @@ class URTActionData;
  *      dell'MVP quadrato, che `ARTTurnManager` e il bot leggono ancora;
  *   3. `Def.Effects[]` — dove vive il DANNO, che nel `Def` **non ha un campo**.
  *
- * E la regola che decide quale vince — `Def.ActionId.IsNone() ? specchio : Def` — e' ricopiata a mano in tre
- * punti (`RTPlayerController.cpp:1376`, `RTTurnManager.cpp:1124`, `:3725`) e **non e' applicata da tutti**:
- * il bot pianifica su `Ability->RangeCells` e `Ability->Power` senza ternario (`RTTurnManager.cpp:1271`,
- * `:1329`), e `ConsumeAbility` legge `URTActionData::CooldownTurns`.
+ * E la regola che decide quale vince — `Def.ActionId.IsNone() ? specchio : Def` — e' ricopiata a mano
+ * (`ARTUnit::EffectiveDashRangeOf`, `DeclaredRange` in `RTEnemyTacticalQuery.cpp`) e **non e' applicata da
+ * tutti**: il bot pianifica su `Ability->RangeCells` e `Ability->Power` senza ternario
+ * (`URTBotPlanningLibrary::PlanTurn`), e `ARTUnit::ConsumeAbility` legge `URTActionData::CooldownTurns`.
  *
  * ∴ **non esiste "il valore effettivo"**: esiste cio' che il catalogo dichiara e cio' che un dato consumatore
  * legge. Questo readout espone entrambi invece di sceglierne uno, perche' uno strumento che scegliesse
@@ -38,11 +38,11 @@ class URTActionData;
 /**
  * Le chiavi stabili dei parametri, in **una casa sola**.
  *
- * ⚠️ Erano letterali ripetuti nel solo `RTActionReadout.cpp` finche' un solo lettore le usava. Con il
- * secondo — la variante sperimentale, che sovrascrive i parametri che questo readout espone — due elenchi
- * della stessa cosa sarebbero divergenti al primo parametro aggiunto a uno solo dei due. E' esattamente il
- * difetto che questa famiglia di issue esiste per chiudere: `#1953` ha misurato **tre** case per lo stesso
- * valore, e la risposta non puo' essere aggiungerne una quarta per le sue etichette.
+ * ⚠️ I lettori sono due: questo readout e la variante sperimentale (`RTWorkbenchVariant.cpp`), che
+ * sovrascrive i parametri che il readout espone. Due elenchi della stessa cosa sarebbero divergenti al primo
+ * parametro aggiunto a uno solo dei due. E' esattamente il difetto che questa famiglia di issue esiste per
+ * chiudere: `#1953` ha misurato **tre** case per lo stesso valore, e la risposta non puo' essere
+ * aggiungerne una quarta per le sue etichette.
  *
  * Funzioni e non variabili di header: una `const FName` in un header ne crea una per unita' di
  * traduzione, e l'inizializzazione statica di `FName` non e' ordinata rispetto al motore.

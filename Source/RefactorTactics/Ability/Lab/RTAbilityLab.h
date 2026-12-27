@@ -221,9 +221,9 @@ public:
 	 * L'insieme canonico delle ability: l'**unione** dei kit d'eroe (`URTHeroCatalogLibrary::GetHeroRoster`
 	 * → `URTHeroData::Actions`) e del catalogo core (`URTCatalogLibrary::GetCoreActionCatalog`).
 	 *
-	 * ⚠️ Sono due sorgenti e non una: il corpo di #2599 diceva *«via `URTCatalogLibrary`»*, e quella
-	 * libreria conosce solo le azioni core. Un selettore costruito su di essa non mostrerebbe **nessuna**
-	 * ability d'eroe — cioe' esattamente cio' che l'Ability Lab esiste per eseguire.
+	 * ⚠️ Sono due sorgenti e non una: `URTCatalogLibrary` conosce solo le azioni core, e un selettore
+	 * costruito su di essa non mostrerebbe **nessuna** ability d'eroe — cioe' esattamente cio' che l'Ability
+	 * Lab esiste per eseguire (#2599).
 	 *
 	 * Ordine stabile: prima i kit nell'ordine del roster, poi le core nell'ordine del catalogo. Nessun
 	 * `Sort` su `FName`, che varia con l'ordine di creazione dei nomi.
