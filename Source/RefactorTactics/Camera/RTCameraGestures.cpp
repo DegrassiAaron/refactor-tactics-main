@@ -23,10 +23,9 @@ ERTPrimaryRelease FRTCameraGestures::ReleasePrimary(bool bGameplayInputBlocked, 
 		return ERTPrimaryRelease::NotAGesture; // rilascio di un click di selezione normale: non e' un gesto camera
 	}
 
-	// 🔴 **Il gesto puo' finire dentro una modale aperta a meta'** (code review, 2026-08-30): si preme il modificatore
-	// col sinistro mentre si pianifica, il turno finisce o si apre la pausa, si rilascia — e senza questa guardia il Set
-	// Pivot spostava la camera dietro la schermata. Lo stato del gesto si disarma comunque, altrimenti resterebbe armato
-	// per sempre.
+	// 🔴 **Il gesto puo' finire dentro una modale aperta a meta'**: si preme il modificatore col sinistro mentre si
+	// pianifica, il turno finisce o si apre la pausa, si rilascia — e senza questa guardia il Set Pivot sposterebbe la
+	// camera dietro la schermata. Lo stato del gesto si disarma comunque, altrimenti resterebbe armato per sempre.
 	const bool bWasDrag = PrimaryDragDistance > FMath::Max(ClickDragThreshold, 0.f);
 	bPrimaryDown = false;
 	PrimaryDragDistance = 0.f;
@@ -72,9 +71,9 @@ bool FRTCameraGestures::Route(ARTCameraPawn& Cam, const FVector2D& Delta, const 
 
 	// `Ctrl`+`RMB`: dolly. Il verticale, perche' e' il gesto che tutti gli editor 3D usano per avvicinare.
 	//
-	// 🔴 **`Delta` e' in PIXEL, `AddZoom` moltiplica per `ZoomStep` (150), e il gesto era inusabile** (code review,
-	// 2026-08-30): un movimento ordinario di 10 px/frame cambiava il braccio di 1500 unita', cioe' quasi mezzo intervallo
-	// `[100, 4000]` in un frame. La rotella consegna ±1 e per quella `ZoomStep` e' tarato; un delta di puntatore no.
+	// 🔴 **`Delta` e' in PIXEL, `AddZoom` moltiplica per `ZoomStep` (150)**: passato nudo, un movimento ordinario di
+	// 10 px/frame cambierebbe il braccio di 1500 unita', cioe' quasi mezzo intervallo `[100, 4000]` in un frame. La
+	// rotella consegna ±1 e per quella `ZoomStep` e' tarato; un delta di puntatore no.
 	// `DollySensitivity` fa la conversione, come `PeekSensitivity` la fa per il peek e `PrecisionPanScale` per il pan.
 	if (bSecondaryDown)
 	{
@@ -89,12 +88,11 @@ bool FRTCameraGestures::Route(ARTCameraPawn& Cam, const FVector2D& Delta, const 
 
 	// `Ctrl`+`MMB`: precision pan. Stessa direzione del pan normale, sensibilita' ridotta.
 	//
-	// 🔴 **Era piu' VELOCE del pan che doveva raffinare** (code review, 2026-08-30). `AddPlanarMovement` si aspetta un
-	// valore d'ASSE — `WASD` consegna 1, cioe' 25 unita' per frame (`PanUnitDistance`) — mentre qui arrivava un delta in
-	// **pixel**: 10 px/frame davano `10 * 0.25 * 25 = 62,5` unita', due volte e mezzo la tastiera. Un gesto chiamato
-	// «precision» che si muove piu' in fretta di quello grezzo non e' una taratura sbagliata: e' un'unita' di misura
-	// sbagliata, e `PrecisionPanScale` clampato a `1.0` non poteva ripararlo. `PixelsPerPanUnit` fa la conversione
-	// **prima** che la scala si applichi.
+	// 🔴 **`AddPlanarMovement` si aspetta un valore d'ASSE, non un delta in pixel.** `WASD` consegna 1, cioe' 25 unita'
+	// per frame (`PanUnitDistance`), mentre 10 px/frame passati nudi darebbero `10 * 0.25 * 25 = 62,5` unita', due volte e
+	// mezzo la tastiera. Un gesto chiamato «precision» che si muove piu' in fretta di quello grezzo non e' una taratura
+	// sbagliata: e' un'unita' di misura sbagliata, e `PrecisionPanScale` clampato a `1.0` non potrebbe ripararla.
+	// `PixelsPerPanUnit` fa la conversione **prima** che la scala si applichi.
 	if (bOrbiting)
 	{
 		const float ToAxis = 1.f / FMath::Max(Tuning.PixelsPerPanUnit, 1.f);
@@ -125,8 +123,7 @@ void FRTCameraGestures::Orbit(ARTCameraPawn& Cam, const FVector2D& Delta) const
 	}
 	// X orizzontale → yaw, Y verticale → pitch. **Una sola** scrittura di trasformata: chiamare i due `Add*` in fila
 	// aggiornerebbe il braccio due volte per frame di trascinamento. Il verso verticale e' una preferenza del pawn
-	// (`bInvertOrbitPitch`), non una costante decisa qui: vedi la nota su quel campo — il default non e' stato verificato
-	// con le mani.
+	// (`bInvertOrbitPitch`), non una costante decisa qui: vedi la nota su quel campo.
 	Cam.AddOrbit(Delta.X, Delta.Y);
 }
 
@@ -234,10 +231,10 @@ void FRTCameraGestures::Zoom(ARTCameraPawn& Cam, float Axis, bool bCursorInsideS
 
 	// L'ancora e' la **CELLA** sotto il cursore, convertita col centro del piano — non il punto d'impatto del raycast.
 	//
-	// 🔴 La prima stesura passava `Hit.ImpactPoint`, ed era lo stesso difetto di `#887` ripetuto: se il cursore sta su
-	// un'unita', l'impatto e' sul cilindro, **180 unita' sopra il piano** (`UnitHalfHeight` + `VisualZOffset`). A pitch
-	// -40° quella quota si traduce in ~215 unita' di scarto orizzontale — **oltre una cella**, cioe' piu' del doppio della
-	// tolleranza di mezza cella che il DoD e il nome del test dichiarano. Trovato in code review.
+	// 🔴 **Non `Hit.ImpactPoint`**, che e' il difetto di `#887`: se il cursore sta su un'unita', l'impatto e' sul
+	// cilindro, **180 unita' sopra il piano** (`UnitHalfHeight` + `VisualZOffset`). A pitch -40° quella quota si traduce
+	// in ~215 unita' di scarto orizzontale — **oltre una cella**, cioe' piu' del doppio della tolleranza di mezza cella
+	// che il DoD e il nome del test dichiarano.
 	if (Anchor)
 	{
 		Cam.ZoomTowards(Axis, *Anchor);

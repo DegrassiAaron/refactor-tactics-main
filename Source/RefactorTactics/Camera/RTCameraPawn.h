@@ -30,8 +30,8 @@ enum class ERTHomeFraming : uint8
 /**
  * Pawn camera tattica top-down/tre-quarti: braccio inclinato con zoom e pan sul piano.
  *
- * Non usa fisica: si sposta scrivendo la posizione, che da `#864` passa sempre per `ClampToSoftBounds`.
- * (Prima usava `AddActorWorldOffset`, e questa riga lo diceva ancora dopo che il codice era cambiato.)
+ * Non usa fisica: si sposta scrivendo il pivot (`SetCameraPivot`), che passa sempre per `ClampToSoftBounds`
+ * (`#864`); la posizione ne e' derivata (`#1770`).
  */
 UCLASS(Config = Game) // #1838: `bEdgePanEnabled` si spegne da ini
 class REFACTORTACTICS_API ARTCameraPawn : public APawn
@@ -98,12 +98,8 @@ public:
 	 * Posizione normalizzata dentro l'intervallo di zoom: `0` al braccio minimo, `1` al massimo.
 	 *
 	 * E' la **sorgente unica** da cui i consumatori dello zoom derivano il proprio valore, invece di
-	 * rileggere `TargetArmLength` e normalizzarlo ciascuno a modo suo. Prima di #1834 esisteva una sola
-	 * derivazione — la scala del pan — scritta accanto al proprio consumatore come rapporto grezzo
-	 * `TargetArmLength / DefaultArmLength`: corretta, ma non normalizzata e senza tetto (`0.125` a zoom
-	 * minimo, `5.0` al massimo). Il difetto non era quella riga: era che la seconda curva sarebbe stata
-	 * scritta allo stesso modo, e due formule accanto ai rispettivi consumatori non si possono confrontare
-	 * ne' tarare insieme.
+	 * rileggere `TargetArmLength` e normalizzarlo ciascuno a modo suo (#1834): due formule scritte accanto ai
+	 * rispettivi consumatori non si possono confrontare ne' tarare insieme.
 	 *
 	 * Monotona crescente con la distanza. Senza `SpringArm` restituisce `0`.
 	 */
@@ -134,8 +130,7 @@ public:
 	 * ⏳ **L'errore di prospettiva NON e' misurato**: il test verifica che il pivot si sposti come la
 	 * formula prescrive, non di quanto il punto scivoli a schermo in proiezione prospettica — servirebbe
 	 * proiettare, e in headless non c'e' un viewport. La tolleranza di mezza cella vincola la formula, e
-	 * il giudizio «lo zoom va dove guardo» resta una verifica PIE. Una stesura precedente affermava qui
-	 * che «questa formula sta molto sotto» la tolleranza: era una dichiarazione senza evidenza.
+	 * il giudizio «lo zoom va dove guardo» resta una verifica PIE.
 	 *
 	 * Se il braccio e' gia' al limite (`Min`/`Max`) il pivot **non si muove**: senza quella guardia,
 	 * continuare a girare la rotellina a fondo corsa trascinerebbe la vista verso il cursore all'infinito.
@@ -181,15 +176,13 @@ public:
 	 * Il **pivot**: il punto del mondo che la camera sta guardando, e il riferimento di tutto il resto.
 	 * La posizione dell'attore ne e' **derivata** — `Pivot + PeekOffset` — e non il contrario.
 	 *
-	 * 🔴 **Esiste da `#1770` perche' prima non c'era**, e la ragione e' la stessa che ha prodotto
-	 * `DefaultPitch` in `#863`: «dove guarda la camera» e «dove sta il pawn» erano la stessa variabile.
-	 * Finche' nessuno applicava offset temporanei la cosa non si vedeva; ma un peek, una transizione o
-	 * uno shake si sarebbero scritti *sopra* il riferimento invece che *accanto*, e al rilascio non ci
-	 * sarebbe stato niente a cui tornare.
+	 * 🔴 **Separato dalla posizione** (`#1770`), per la stessa ragione di `DefaultPitch` (`#863`): se «dove guarda
+	 * la camera» e «dove sta il pawn» fossero la stessa variabile, un peek, una transizione o uno shake si
+	 * scriverebbero *sopra* il riferimento invece che *accanto*, e al rilascio non ci sarebbe niente a cui tornare.
 	 *
-	 * ⚠️ **Da qui in poi `SetActorLocation` non e' piu' il canale per spostare la camera**: chi la muove
-	 * chiama `SetCameraPivot`, e chi la legge chiama questo. Scrivere la posizione direttamente lascia il
-	 * pivot indietro, e il prossimo `ApplyPivot` riporta la camera dov'era.
+	 * ⚠️ **`SetActorLocation` non e' il canale per spostare la camera**: chi la muove chiama `SetCameraPivot`, e
+	 * chi la legge chiama questo. Scrivere la posizione direttamente lascia il pivot indietro, e il prossimo
+	 * `ApplyPivot` riporta la camera dov'era.
 	 */
 	const FVector& GetCameraPivot() const { return CameraPivot; }
 
@@ -350,7 +343,7 @@ public:
 
 	/** `#3798`, `D-526`: la parte CENTRALE dello schermo, come frazione del semiasse (NDC), che deve toccare l'involucro delle
 	 *  celle: e' la condizione «la griglia resta in vista», e vale a ogni zoom. Il frustum intero non basta: la sua parte larga
-	 *  sta negli angoli alti dello schermo, dove una cella al margine non si vede (rimisura PIE del 2026-10-18). */
+	 *  sta negli angoli alti dello schermo, dove una cella al margine non si vede. */
 	static constexpr float FootprintScreenFraction = 0.5f;
 
 	/**
@@ -407,9 +400,8 @@ public:
 	/**
 	 * Le tre distanze dichiarate: ravvicinata, di gioco, tattica.
 	 *
-	 * 🔑 Esistono perche' **qualcun altro le stava copiando**. Il Playground Panel (#1993) teneva
-	 * `{100, 450, 4000}` scritti a mano, cioe' esattamente questi valori: una citazione, non un
-	 * controllo, che sarebbe rimasta ferma il giorno in cui la camera del gioco cambia. Chi vuole
+	 * 🔑 Esistono perche' **chi le mostra non le copi** (il Playground Panel, #1993): valori scritti a mano sono
+	 * una citazione, non un controllo, e resterebbero fermi il giorno in cui la camera del gioco cambia. Chi vuole
 	 * *mostrare* le distanze di questa camera le chieda a lei.
 	 */
 	float GetMinArmLength() const { return MinArmLength; }
@@ -444,8 +436,7 @@ public:
 	 * mezzo corpo sopra la cella (`VisualZOffset`), quindi chi inquadra un'unita' converte la sua cella
 	 * invece di leggerne la posizione.
 	 *
-	 * 🔴 Questo commento diceva «mantenendo la quota e lo zoom correnti», e descriveva il difetto di
-	 * `#887`: conservare la quota significava tenere quella del PlayerStart, con cui il pawn nasce.
+	 * 🔴 **Non conserva la quota corrente** (`#887`): sarebbe quella del PlayerStart, con cui il pawn nasce.
 	 */
 	void FocusOn(const FVector& WorldLocation);
 
@@ -480,8 +471,8 @@ public:
 	 * l'ispezione ha il proprio `InspectedUnit` —, ma e' disciplina dei chiamanti, e un oracolo attivabile
 	 * con un tasto non si lascia alla disciplina.
 	 *
-	 * ⚠️ **Orientamento e distanza si azzerano in tutti e tre i rami**: e' la scelta dell'autore del
-	 * 2026-10-15 (*«Home resta il tasto di recupero: inquadratura contestuale e orientamento di default»*).
+	 * ⚠️ **Orientamento e distanza si azzerano in tutti e tre i rami**: e' la scelta dell'autore
+	 * (*«Home resta il tasto di recupero: inquadratura contestuale e orientamento di default»*, ripresa in [D-618]).
 	 * Il ramo della squadra quindi **non** usa la distanza d'inizio partita di `FrameOwnTeam`: sono due
 	 * inquadrature diverse, e lo pinna `Camera.HomeWithoutSelectionFramesTheOwnTeam`.
 	 *
@@ -793,7 +784,7 @@ protected:
 	static constexpr float PanUnitDistance = 25.f;
 
 	/**
-	 * `#1838` — l'interruttore dell'edge pan. **Acceso di default**, ed e' la scelta dell'autore del 2026-10-15
+	 * `#1838` — l'interruttore dell'edge pan. **Acceso di default**, ed e' la scelta dell'autore
 	 * (*«Acceso, spegnibile»*). `Config`: si spegne da `Game.ini` sotto `[/Script/RefactorTactics.RTCameraPawn]`
 	 * con `bEdgePanEnabled=False`. Su schermo singolo e' comodo, su piu' monitor puo' essere una trappola.
 	 */
@@ -855,10 +846,9 @@ protected:
 	 * vista a volo d'uccello; valori meno ripidi (-40, -35) danno un'inquadratura piu' laterale, in cui i
 	 * personaggi si leggono meglio. E' la **taratura del designer**.
 	 *
-	 * 🔴 Esiste da `#863` perche' prima non c'era: `CameraPitch` faceva da default *e* da stato corrente, e
-	 * finche' nessun input lo toccava la cosa non si vedeva. Appena il pitch e' diventato regolabile a
-	 * runtime, il valore a cui tornare sarebbe andato perso al primo trascinamento — lo zoom ha
-	 * `DefaultArmLength` accanto a `TargetArmLength`, lo yaw ha lo zero: il pitch non aveva nulla.
+	 * 🔴 **Separato da `CameraPitch`** (`#863`): col pitch regolabile a runtime, un solo campo che faccia da
+	 * default *e* da stato corrente perderebbe il valore a cui tornare al primo trascinamento. Lo zoom ha
+	 * `DefaultArmLength` accanto a `TargetArmLength`, lo yaw ha lo zero, il pitch ha questo.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RefactorTactics|Camera",
 		meta = (ClampMin = "-89.0", ClampMax = "0.0"))
@@ -887,7 +877,8 @@ protected:
 	 *
 	 * ⛔ **Default `0`, cioe' nessuna derivazione**, ed e' deliberato: la curva esiste e si tara in
 	 * `L_CameraFeatureLab` (#1780). Un valore scelto qui prima di essere provato diventerebbe canone per
-	 * inerzia — e finche' resta `0` l'inclinazione in partita e' identica a quella di prima di #1834.
+	 * inerzia — e finche' resta `0` il pitch derivato coincide con `DefaultPitch` a ogni distanza tattica (in
+	 * strategica vale `StrategicPitch`, D-498).
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RefactorTactics|Camera",
 		meta = (ClampMin = "-89.0", ClampMax = "89.0"))
@@ -927,7 +918,7 @@ protected:
 	/**
 	 * Quanto il centro camera puo' andare **oltre il bordo della mappa**, in celle.
 	 *
-	 * Deciso da `#864` (2026-08-15) e istruito sulla scala reale: con `3` celle, su una mappa di raggio 4
+	 * Deciso da `#864` sulla scala reale: con `3` celle, su una mappa di raggio 4
 	 * il centro arriva a 7 celle dall'origine — cioe' il bordo si puo' portare **al centro dello schermo**
 	 * e si vede cosa c'e' appena fuori, senza perdere la mappa.
 	 *
@@ -956,15 +947,10 @@ protected:
 	/**
 	 * Verso del trascinamento verticale nell'orbita.
 	 *
-	 * ✅ **Verificato in PIE il 2026-08-16: il default e' corretto cosi' com'e'.**
+	 * ✅ **Il default e' verificato in PIE** (**`PIE-CAM-ORBIT`**, `docs/technical/test-manuali-pie.md`): il segno
+	 * giusto dipende da come l'engine consegna `Mouse2D.Y`, e non si deduce a tavolino (#863).
 	 *
-	 * Fino a quella prova era una scommessa, e il commento lo diceva. Il segno giusto dipende da come
-	 * l'engine consegna `Mouse2D.Y`, e la prima stesura di #863 lo asseriva in un commento che si
-	 * contraddiceva da solo — diceva «trascinare in basso abbassa lo sguardo» e poi ne derivava l'opposto.
-	 * Invece di scegliere a tavolino il verso e' diventato un campo, il default e' stato dichiarato **non
-	 * verificato**, e **`PIE-CAM-ORBIT`** (`docs/technical/test-manuali-pie.md`) l'ha messo alla prova.
-	 *
-	 * Resta un campo: e' comunque una preferenza, e chi la vuole rovesciata la cambia dal Details senza
+	 * E' un campo perche' e' una preferenza, e chi la vuole rovesciata la cambia dal Details senza
 	 * ricompilare.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RefactorTactics|Camera")
@@ -1033,9 +1019,9 @@ protected:
 	bool CollectOwnTeamCells(int32 TeamId, TArray<FRTCellId>& OutCells) const;
 
 	/**
-	 * Scrive sul braccio la rotazione corrente. Unico punto: la stessa espressione era copiata in quattro
-	 * posti, ed e' il difetto che `#873` ha gia' pagato una volta — quattro copie da tenere allineate a
-	 * mano si disallineano alla prima aggiunta (un roll, un clamp, un `bUsePawnControlRotation`).
+	 * Scrive sul braccio la rotazione corrente. Unico punto, per il difetto di `#873`: copie della stessa
+	 * espressione da tenere allineate a mano si disallineano alla prima aggiunta (un roll, un clamp, un
+	 * `bUsePawnControlRotation`).
 	 */
 	void ApplyArmRotation();
 	/** Scala del pan derivata dalla sorgente unica: quanto terreno copre una unita' di input. */

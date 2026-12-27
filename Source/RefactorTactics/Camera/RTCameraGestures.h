@@ -126,8 +126,8 @@ public:
 	/**
 	 * L'orbita continua: X → yaw, Y → pitch. Senza il tasto centrale tenuto non fa niente.
 	 *
-	 * 🔴 **La guardia sta QUI, non nel chiamante.** Un'estrazione l'aveva lasciata in `OnOrbit`, quindi il percorso
-	 * testabile scavalcava proprio il gate che doveva verificare — e il test l'ha fatto cadere alla prima esecuzione.
+	 * 🔴 **La guardia sta QUI, non nel chiamante.** Lasciata in `OnOrbit`, il percorso testabile scavalcherebbe proprio
+	 * il gate che deve verificare.
 	 * Una decisione estratta per essere verificabile deve portarsi dietro **tutta** la decisione.
 	 */
 	void Orbit(ARTCameraPawn& Cam, const FVector2D& Delta) const;
