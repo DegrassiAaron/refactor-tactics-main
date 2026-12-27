@@ -29,10 +29,9 @@ ARTCameraPawn::ARTCameraPawn()
 
 	SpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArm"));
 	SpringArm->SetupAttachment(SceneRoot);
-	// Clampata anche qui: e' il **quinto** punto che scrive questa distanza, e la prima stesura di #873 lo
-	// aveva mancato — il commento diceva «clampata ovunque si scriva» mentre questa riga non lo faceva.
-	// Oggi e' innocuo perche' i default di classe sono in scala, ma il giorno in cui il costruttore
-	// ricevesse un valore da config o da un archetipo Blueprint tornerebbe a passare nudo.
+	// Clampata anche qui, come in ogni punto che scrive questa distanza (#873). Qui arriva solo il default C++:
+	// i valori da config o da un archetipo Blueprint si copiano dopo il costruttore
+	// (`FObjectInitializer::PostConstructInit`), e li clampa `ApplyViewSettings`.
 	SpringArm->TargetArmLength = FMath::Clamp(DefaultArmLength, MinArmLength, MaxArmLength);
 	// L'inclinazione corrente parte da quella di default: sono due campi da #863, e se nascessero
 	// scollegati la camera aprirebbe a un'inclinazione che nessuno ha tarato.
@@ -143,41 +142,31 @@ void ARTCameraPawn::FocusOn(const FVector& WorldLocation)
 	// Il pivot va **dove sta il bersaglio**, quota compresa. Lo zoom corrente non si tocca: quello resta
 	// del giocatore, ed e' la meta' di contratto che #887 lascia esplicitamente intatta.
 	//
-	// 🔴 **Prima teneva la `Z` del pawn**, con il commento «la quota del pawn resta la sua (il braccio ci
-	// pensa da se')». L'intento era ragionevole ma poggiava su una premessa mai verificata — che quella
-	// quota fosse gia' quella del piano di gioco. Non lo era: `ARTGameMode` spawna il pawn al PlayerStart
-	// del livello, e da li' **nessuno** la correggeva. `AddPlanarMovement` produce un delta con `Z = 0`
-	// per scelta, `AddZoom` tocca solo il braccio, `AddYaw` solo la rotazione: l'unica funzione che
-	// stabiliva una quota vera era `RecenterView`, cioe' il tasto `Home`.
+	// 🔴 **Non la `Z` del pawn**, che non e' la quota del piano di gioco: `ARTGameMode` spawna il pawn al
+	// PlayerStart del livello, e i comandi relativi non la toccano — `AddPlanarMovement` produce un delta con
+	// `Z = 0` per scelta, `AddZoom` tocca solo il braccio, `AddYaw` solo la rotazione. Una quota vera la scrivono
+	// solo le inquadrature (`Home`, `FrameOwnTeam`, `FrameUnit` col tasto `T`, questa). Tenendo quella del pawn,
+	// premendo `F` la camera orbiterebbe attorno a un punto sospeso sopra o sotto l'unita' (playtest M6.8, `#38`).
 	//
-	// Risultato in partita (playtest M6.8, `#38`): premendo `F` la camera orbitava attorno a un punto
-	// sospeso sopra o sotto l'unita' e si vedeva il vuoto — tanto piu' fuori quadro quanto piu' il
-	// PlayerStart era distante dal piano. `Home` «riparava», ed e' il motivo per cui il difetto si notava
-	// su `F` e non su `Home`.
+	// ⚠️ **La quota che arriva deve essere quella del PIANO.** `FrameOwnTeam` passa `CellsCentroidWorld`, che
+	// somma `AxialToWorld` e la calcola; il controller converte la cella, perche' `Unit->GetActorLocation()` sta
+	// **mezzo corpo sopra** il piano (`VisualZOffset`) e farebbe divergere l'inquadratura di `F` da quella di `Home`.
 	//
-	// ⚠️ **La quota che arriva deve essere quella del PIANO, e non tutti i chiamanti la avevano.**
-	// `FrameOwnTeam` passa `CellsCentroidWorld`, che somma `AxialToWorld` e la calcola. Il controller
-	// passava `Unit->GetActorLocation()`, che sta **mezzo corpo sopra** il piano (`VisualZOffset`): ora
-	// converte la cella. La prima stesura di #887 dava per buoni entrambi — sbagliato, e la divergenza
-	// sarebbe stata una costante fra l'inquadratura di `F` e quella di `Home`.
-	//
-	// ⚠️ **Da `#1770` scrive il PIVOT e non la posizione.** Chi inquadra sposta cio' che la camera guarda;
+	// ⚠️ **Scrive il PIVOT e non la posizione** (`#1770`). Chi inquadra sposta cio' che la camera guarda;
 	// un peek in corso resta un peek, e non viene inghiottito dalla nuova inquadratura.
 	SetCameraPivot(WorldLocation);
 }
 
 void ARTCameraPawn::SetCameraPivot(const FVector& NewPivot)
 {
-	// Il clamp e' QUI, in un punto solo. Prima viveva in tre chiamanti — `AddPlanarMovement`,
-	// `ZoomTowards` e nessun altro — e `FocusOn` non ce l'aveva affatto: inquadrare un'unita' oltre il
-	// bordo portava la camera dove il pan si rifiuta di andare. Un invariante che vale in tre punti su
-	// cinque non e' un invariante.
+	// Il clamp e' QUI, in un punto solo: lasciato ai chiamanti, quello che lo dimentica — `FocusOn` su
+	// un'unita' oltre il bordo — porterebbe la camera dove il pan si rifiuta di andare. Un invariante che vale
+	// in alcuni punti e non in altri non e' un invariante.
 	//
-	// 🔴 **#3798 — le metriche del viewport si rinfrescano QUI, a ogni scrittura di pivot.** L'header lo diceva
-	// («a ogni scrittura di pivot quando un viewport esiste») e il codice no: le rinfrescavano solo `BeginPlay`,
-	// `ApplyViewSettings`, `ApplyArmLength`, lo zoom e la rotazione. In una PIE avviata da zero, col solo pan, a
-	// `BeginPlay` il viewport non c'e' ancora, l'aspetto restava 0 e il limite diventava quello per sole celle:
-	// il pivot usciva di 455-490 unita' in piu' (misurato il 2026-10-18, due PIE da zero). Costa poche letture del viewport e del giocatore, senza allocazioni.
+	// 🔴 **#3798 — le metriche del viewport si rinfrescano QUI, a ogni scrittura di pivot.** In una PIE avviata da
+	// zero, col solo pan, a `BeginPlay` il viewport non c'e' ancora: senza questa riga l'aspetto resterebbe 0 e il
+	// limite diventerebbe quello per sole celle, col pivot centinaia di unita' piu' in la'. Costa poche letture del
+	// viewport e del giocatore, senza allocazioni.
 	RefreshViewportMetrics();
 	CameraPivot = ClampToSoftBounds(NewPivot);
 	ApplyPivot();
@@ -223,12 +212,11 @@ void ARTCameraPawn::ApplyViewSettings()
 	// indietro di un comando. E va riletto **prima del pitch**, che da D-498 dipende dallo stato.
 	UpdateStrategicState();
 
-	// 🔴 **Il pitch corrente si riallinea alla taratura QUI, non nel costruttore.** La prima stesura di
-	// #863 lo faceva nel costruttore, che gira sul CDO: un `DefaultPitch` messo nel Details di un'istanza
-	// in livello — o in un archetipo Blueprint — non sarebbe mai arrivato al runtime, e la partita si
-	// sarebbe aperta all'inclinazione serializzata invece che a quella tarata. `ApplyViewSettings` e'
-	// chiamata da `BeginPlay` e da `PostEditChangeProperty`, cioe' esattamente nei due momenti in cui la
-	// taratura deve prendere effetto. Trovato in code review.
+	// 🔴 **Il pitch corrente si riallinea alla taratura QUI, non nel costruttore** (#863). Il costruttore gira
+	// sul CDO: un `DefaultPitch` messo nel Details di un'istanza in livello — o in un archetipo Blueprint — non
+	// arriverebbe mai al runtime, e la partita si aprirebbe all'inclinazione serializzata invece che a quella
+	// tarata. `ApplyViewSettings` e' chiamata da `BeginPlay` e da `PostEditChangeProperty`, cioe' esattamente
+	// nei due momenti in cui la taratura deve prendere effetto.
 	// L'input manuale accumulato si azzera insieme alla taratura: `ApplyViewSettings` e' il ritorno allo
 	// stato tarato, e conservare l'offset qui farebbe ripartire la partita inclinata come l'ultima orbita.
 	ManualPitchOffset = 0.f;
@@ -340,8 +328,9 @@ void ARTCameraPawn::ScheduleTopDownShot()
 		return;
 	}
 
-	// Il ritardo e' parte della misura: l'esposizione automatica impiega qualche decimo ad adattarsi, e uno
-	// scatto immediato fotograferebbe una board a meta' adattamento — cioe' misurerebbe il transitorio.
+	// Il ritardo e' parte della misura: con l'esposizione automatica (`rt.Camera.FixedExposure 0`) l'adattamento
+	// impiega qualche decimo, e uno scatto immediato fotograferebbe una board a meta' adattamento — cioe'
+	// misurerebbe il transitorio.
 	FTimerHandle Handle;
 	GetWorld()->GetTimerManager().SetTimer(Handle, [WeakThis = TWeakObjectPtr<ARTCameraPawn>(this)]()
 	{
@@ -351,9 +340,9 @@ void ARTCameraPawn::ScheduleTopDownShot()
 			return;
 		}
 		// ⚠️ **Sul viewport client, non su `GEngine`.** `HighResShot` e' gestito da
-		// `UGameViewportClient::Exec`, e `GEngine->Exec` non ce lo inoltra: il comando veniva accettato
-		// senza produrre niente, e il log diceva «richiesto» perche' NON verificava il valore di ritorno.
-		// Misurato: nessun file in `Saved/Screenshots/` e nessuna riga del motore.
+		// `UGameViewportClient::Exec`, e `GEngine->Exec` non ce lo inoltra: lo scatto non avverrebbe —
+		// nessun file in `Saved/Screenshots/`, nessuna riga del motore — senza alcun errore. E il log scrive
+		// «accettato» solo se `Exec` restituisce vero, altrimenti «RIFIUTATO».
 		UGameViewportClient* Viewport = Self->GetWorld() ? Self->GetWorld()->GetGameViewport() : nullptr;
 		const bool bAccepted = Viewport != nullptr
 			&& Viewport->Exec(Self->GetWorld(), TEXT("HighResShot 1920x1080"), *GLog);
@@ -587,8 +576,8 @@ float ARTCameraPawn::OrthoWidthForArm(float ArmLength, float HorizontalFovDegree
 	// L'ALTEZZA del quadro prospettico sul piano del pivot, perche' con `MaintainYFOV` e' quella che `OrthoWidth`
 	// descrive (vedi l'header). Il semiangolo verticale e' quello che UE ricava in `CameraStackTypes.cpp`:
 	// `atan(tan(FOV/2) / AspectRatio)`, quindi la mezza altezza a distanza `Arm` vale `Arm * tan(FOV/2) / AspectRatio`.
-	// ⚠️ Fino a #3662 qui mancava la divisione, e l'ortografica inquadrava 1,78× la prospettica: il test di allora
-	// confrontava questa formula con sé stessa. Quello di oggi misura la matrice di proiezione.
+	// ⚠️ Senza la divisione l'ortografica inquadrerebbe 1,78× la prospettica (#3662), e un test che confrontasse
+	// questa formula con sé stessa non lo vedrebbe: il test misura la matrice di proiezione.
 	const float HalfFov = FMath::DegreesToRadians(FMath::Clamp(HorizontalFovDegrees, 1.f, 179.f) * 0.5f);
 	return 2.f * FMath::Max(ArmLength, 0.f) * FMath::Tan(HalfFov) / FMath::Max(ReferenceAspectRatio, 0.01f);
 }
@@ -664,8 +653,8 @@ void ARTCameraPawn::ToggleStrategicView()
 		// 🔴 **#3646 — la distanza di partenza si registra QUI, non si eredita.** `LastTacticalArmLength` la scrive
 		// `UpdateStrategicState`, ma non tutti gli scrittori del braccio passano di li': `FrameOwnTeam` apre la
 		// partita a `MatchStartArmLength` scrivendo `TargetArmLength` direttamente. Senza questa riga il primo `Tab`
-		// della partita tornava alla distanza di `BeginPlay` (800) invece che a quella d'avvio (450) — trovato in
-		// PIE (seduta `U73`), invisibile ai test che partivano da `AddZoom`.
+		// della partita tornerebbe alla distanza di `BeginPlay` invece che a quella d'avvio (seduta `U73`), e un test
+		// che parte da `AddZoom` non lo vedrebbe.
 		LastTacticalArmLength = SpringArm->TargetArmLength;
 		ApplyArmLength(Enter);
 	}
@@ -727,16 +716,15 @@ FBox2D ARTCameraPawn::ComputeEffectivePivotBounds(const FBox2D& AllowedArea, flo
 	// passaggio i limiti sarebbero corretti solo con la vista dritta — cioe' proprio nel caso in cui la
 	// rotazione, che `D-142` esiste per rendere libera, non e' stata usata.
 	//
-	// 🔴 **I due assi erano SCAMBIATI, e il test lo rendeva verde** (code review, 2026-08-30). A yaw 0 la
-	// camera guarda lungo **+X** — non e' una deduzione, e' pinnato da
-	// `Camera.PanIsRelativeToTheView`: *«yaw 0: avanti e' +X»*. Quindi lungo X va la profondita'
-	// (`HalfDepth`, l'estensione nella direzione di sguardo) e lungo Y la larghezza di schermo
-	// (`HalfWidth`); il codice scriveva l'opposto.
+	// 🔴 **Quale asse e' quale.** A yaw 0 la camera guarda lungo **+X** — non e' una deduzione, e' pinnato da
+	// `Camera.PanIsRelativeToTheView`: *«yaw 0: avanti e' +X»*. Quindi lungo X va la profondita' (`HalfDepth`,
+	// l'estensione nella direzione di sguardo) e lungo Y la larghezza di schermo (`HalfWidth`).
 	//
-	// ⚠️ **L'errore non era piccolo e cresceva dove serve di piu'**: `HalfDepth` diverge avvicinandosi a
-	// `MaxPitch = 0`, quindi a vista radente il limite sull'asse di sguardo restava quello — stretto — di
-	// una vista a picco, ed e' esattamente il caso che `D-251` esiste per coprire. Con arm 2000, pitch -45,
-	// FOV 90 e 16:9: `HalfWidth = 2000`, `HalfDepth = 1591`, e i due finivano sull'asse sbagliato.
+	// ⚠️ **Scambiarli non sarebbe un errore piccolo, e crescerebbe dove serve di piu'**: `HalfDepth` diverge
+	// avvicinandosi a `MaxPitch = 0`, quindi a vista radente il limite sull'asse di sguardo resterebbe quello —
+	// stretto — di una vista a picco, ed e' esattamente il caso che `D-251` esiste per coprire. Con arm 2000,
+	// pitch -45, FOV 90 e 16:9: `HalfWidth = 2000`, `HalfDepth = 1591`, e scambiati il limite lungo lo sguardo
+	// userebbe 2000 invece di 1591.
 	const double Yaw = FMath::DegreesToRadians(YawDegrees);
 	const double C = FMath::Abs(FMath::Cos(Yaw));
 	const double S = FMath::Abs(FMath::Sin(Yaw));
@@ -887,7 +875,7 @@ TArray<FVector2D> ARTCameraPawn::ComputeEffectivePivotPolygon(const FBox2D& Effe
 	// 🔴 **Un rettangolo senza area non e' una zona** (code review di #3798). Quando l'inquadratura e' piu' grande
 	// dell'area — mappa piccola, zoom al massimo — `ComputeEffectivePivotBounds` lo collassa al centro, e un
 	// poligono di vertici coincidenti passerebbe ogni controllo «dentro» (il prodotto vettoriale e' zero): il pivot
-	// resterebbe SENZA limite, dove prima era inchiodato. Si ripiega sul rettangolo, che lo inchioda.
+	// resterebbe SENZA limite. Si ripiega sul rettangolo, che lo inchioda.
 	if (EffectiveBox.GetSize().X <= KINDA_SMALL_NUMBER || EffectiveBox.GetSize().Y <= KINDA_SMALL_NUMBER)
 	{
 		return TArray<FVector2D>();
@@ -923,12 +911,12 @@ TArray<FVector2D> ARTCameraPawn::ComputeEffectivePivotPolygon(const FBox2D& Effe
 		Poly = RTCameraClipByHalfPlane(Poly, Normal, FVector2D::DotProduct(Normal, A) + Offset);
 	}
 
-	// 🔴 **Il quadro tocca le celle** (#3798, D-526, seconda rimisura in PIE del 2026-10-18). Un tetto per lato
-	// sul supporto dell'impronta non bastava: la parte larga del trapezio sta lontano in avanti, dove la mappa si
-	// restringe, e ai vertici a X alta del braccio 450 il pivot restava dove era (stesse coordinate a tutte le cifre,
-	// scena vuota). La condizione giusta e' di sovrapposizione: il pivot sta dove l'impronta, ridotta a
-	// la parte centrale dello schermo (`FootprintScreenFraction`) e posta su di lui, interseca l'involucro delle celle. Per due
-	// convessi e' la somma di Minkowski `Hull ⊕ (−Footprint)`: l'involucro dei punti `h − c` per ogni vertice `h` e angolo `c`.
+	// 🔴 **Il quadro tocca le celle** (#3798, D-526). Un tetto per lato sul supporto dell'impronta non basta: la
+	// parte larga del trapezio sta lontano in avanti, dove la mappa si restringe: ai vertici a X alta del braccio
+	// 450 il tetto non tratterrebbe il pivot, che arriverebbe dove arriva senza, a inquadrare il vuoto. La condizione
+	// giusta e' di sovrapposizione: il pivot sta dove l'impronta, ridotta alla parte centrale dello schermo
+	// (`FootprintScreenFraction`) e posta su di lui, interseca l'involucro delle celle. Per due convessi e' la somma
+	// di Minkowski `Hull ⊕ (−Footprint)`: l'involucro dei punti `h − c` per ogni vertice `h` e angolo `c`.
 	// Senza impronta (quadro ignoto) non c'e' condizione, come per il ritiro.
 	if (Footprint.Num() > 0 && Poly.Num() >= 3)
 	{
@@ -1073,11 +1061,11 @@ FVector ARTCameraPawn::ClampToSoftBounds(const FVector& Desired) const
 		FMath::Clamp(Desired.Y, static_cast<double>(Effective.Min.Y), static_cast<double>(Effective.Max.Y)));
 
 	// 🔴 **#3798, D-525 — il rettangolo non basta: i suoi angoli non sono mappa.** Su una mappa esagonale l'angolo del
-	// rettangolo sta a circa sei celle dalla cella piu' vicina (misurato in PIE il 2026-10-18, a braccio 800), e il
-	// quadro guardava il vuoto. Il pivot sta quindi anche dentro l'involucro convesso delle celle, spostato di
-	// `BoundsMarginCells` verso l'esterno e di una frazione del quadro verso l'interno, **per ogni lato**. La zona
-	// nuova e' contenuta nel rettangolo, quindi non allarga nulla: senza involucro (meno di tre celle distinte,
-	// tutte allineate), o se l'intersezione si annulla o non ha area, resta il rettangolo di prima.
+	// rettangolo sta a qualche cella dalla cella piu' vicina, e il quadro guarderebbe il vuoto. Il pivot sta quindi
+	// anche dentro l'involucro convesso delle celle, spostato di `BoundsMarginCells` verso l'esterno e di una
+	// frazione del quadro verso l'interno, **per ogni lato**. La zona nuova e' contenuta nel rettangolo, quindi non
+	// allarga nulla: senza involucro (meno di tre celle distinte, tutte allineate), o se l'intersezione si annulla o
+	// non ha area, resta il rettangolo.
 	const TArray<FVector2D> Hull = ComputeConvexHull(MoveTemp(CellCentres));
 	if (Hull.Num() >= 3)
 	{
@@ -1129,15 +1117,13 @@ void ARTCameraPawn::ZoomTowards(float AxisValue, const FVector& WorldAnchor)
 	const float Ratio = After / Before;
 	const FVector Moved = WorldAnchor + (Pivot - WorldAnchor) * Ratio;
 
-	// 🔴 **Anche lo zoom passa dai limiti.** La prima stesura scriveva il pivot diretto, e allontanandosi
-	// il fattore `Ratio > 1` lo spingeva via **cumulativamente**: da braccio 100 a 4000 sono quaranta
-	// volte l'offset iniziale, cioe' centinaia di celle fuori mappa. Riapriva esattamente il buco che
-	// questa issue chiude — «ci si puo' allontanare fino a perdere la mappa» — dal comando che avrebbe
-	// dovuto risolverlo. Trovato in code review.
+	// 🔴 **Anche lo zoom passa dai limiti.** Scritto diretto, allontanandosi il fattore `Ratio > 1` spingerebbe il
+	// pivot via **cumulativamente**: da braccio 100 a 4000 sono quaranta volte l'offset iniziale, cioe' centinaia di
+	// celle fuori mappa — «ci si puo' allontanare fino a perdere la mappa», dal comando che deve impedirlo (#864).
 	// ⚠️ **Le metriche PRIMA di scrivere il pivot**: `SetCameraPivot` clampa leggendo aspect ratio e FOV, e
-	// aggiornarle dopo faceva usare al primo zoom della sessione — o al primo dopo un ridimensionamento
-	// della finestra — i valori precedenti. Con `ViewportAspectRatio` ancora a zero i limiti di `D-251`
-	// venivano saltati del tutto per quella scrittura. Trovato in code review.
+	// aggiornarle dopo farebbe usare al primo zoom della sessione — o al primo dopo un ridimensionamento della
+	// finestra — i valori precedenti. Con `ViewportAspectRatio` ancora a zero i limiti di `D-251` salterebbero
+	// del tutto per quella scrittura.
 	// Come in `AddZoom`: il pitch derivato entra nei limiti, quindi si aggiorna prima della scrittura.
 	RecomputePitchFromZoom();
 	ApplyArmRotation();
@@ -1195,10 +1181,10 @@ void ARTCameraPawn::AddOrbit(float DeltaYaw, float DeltaPitch)
 	// D-498: in strategica nemmeno l'orbita verticale agisce, come in `AddPitch` (l'orizzontale e' gia' esclusa sopra, D-499).
 	if (!FMath::IsNearlyZero(DeltaPitch) && !bStrategicView)
 	{
-		// 🔴 **#3630 — l'orbita scrive l'OFFSET, come `AddPitch`.** Fino al 2026-10-10 sommava direttamente su
-		// `CameraPitch`, e il primo zoom la cancellava: `RecomputePitchFromZoom` riscrive il pitch come
-		// derivato + offset, e un'orbita che non stava nell'offset non c'era. Il clamp lo fa il ricalcolo, sull'offset
-		// prima della somma, cioe' contro il windup.
+		// 🔴 **#3630 — l'orbita scrive l'OFFSET, come `AddPitch`.** Sommata direttamente su `CameraPitch`,
+		// il primo zoom la cancellerebbe: `RecomputePitchFromZoom` riscrive il pitch come derivato + offset, e
+		// un'orbita che non sta nell'offset non c'e'. Il clamp lo fa il ricalcolo, sull'offset prima della somma,
+		// cioe' contro il windup.
 		const float Signed = bInvertOrbitPitch ? -DeltaPitch : DeltaPitch;
 		ManualPitchOffset += Signed * FMath::Max(PitchSensitivity, 0.f);
 		RecomputePitchFromZoom();
@@ -1221,11 +1207,10 @@ void ARTCameraPawn::AddZoom(float AxisValue)
 	ApplyArmRotation();
 	RefreshViewportMetrics();
 
-	// 🔴 **Il pivot va RI-CLAMPATO, perche' i suoi limiti dipendono dalla distanza** (code review,
-	// 2026-08-30). Da `D-251` l'area legale si stringe quando ci si allontana: allontanandosi stando al
-	// bordo, il pivot restava dov'era — fuori dai limiti nuovi — e nessuno lo riportava dentro fino al pan
-	// successivo. `ZoomTowards` non aveva il difetto perche' scrive il pivot per conto suo; questo ramo
-	// toccava solo il braccio.
+	// 🔴 **Il pivot va RI-CLAMPATO, perche' i suoi limiti dipendono dalla distanza.** Da `D-251` l'area legale
+	// si stringe quando ci si allontana: allontanandosi stando al bordo, il pivot resterebbe dov'era — fuori dai
+	// limiti nuovi — fino al pan successivo. `ZoomTowards` non ne ha bisogno perche' scrive il pivot per conto
+	// suo; questo ramo tocca solo il braccio.
 	SetCameraPivot(CameraPivot);
 }
 
@@ -1293,11 +1278,10 @@ void ARTCameraPawn::RecomputePitchFromZoom()
 
 void ARTCameraPawn::ResetToDefaultView()
 {
-	// 🔑 **Orientamento e distanza si azzerano PRIMA di scrivere il pivot** (code review, 2026-08-30).
-	// `SetCameraPivot` clampa usando yaw, pitch e braccio **correnti**: scrivendo il pivot per primo, il
-	// clamp descriveva la camera che stava per sparire invece di quella che sarebbe esistita un istante
-	// dopo. Premendo `Home` da zoom massimo su una mappa piccola l'inquadratura superava l'area, il pivot
-	// si inchiodava al centro calcolato con i valori vecchi, e nessuno lo ricalcolava dopo il reset.
+	// 🔑 **Orientamento e distanza si azzerano PRIMA di scrivere il pivot.** `SetCameraPivot` clampa usando
+	// yaw, pitch e braccio **correnti**: scrivendo il pivot per primo, il clamp descriverebbe la camera che sta
+	// per sparire invece di quella che esistera' un istante dopo. Premendo `Home` da zoom massimo su una mappa
+	// piccola il pivot si inchioderebbe al centro calcolato coi valori vecchi, e nessuno lo ricalcolerebbe.
 	CameraYaw = 0.f;
 	// D-499: se `Home` arriva dalla strategica, l'uscita riprende l'imbardata tattica salvata: si azzera anche quella,
 	// altrimenti `Home` tornerebbe orientato come prima di `Tab`.
@@ -1472,14 +1456,11 @@ void ARTCameraPawn::RecenterView()
 
 	// ⚠️ **Inclinazione e distanza sono gia' state applicate in testa alla funzione**, e non e' una scelta
 	// di stile: `SetCameraPivot` clampa leggendo yaw, pitch e braccio, quindi devono descrivere la camera
-	// che esistera' dopo il reset e non quella che sta per sparire. Le righe stavano qui, e da qui il clamp
-	// vedeva i valori vecchi.
+	// che esistera' dopo il reset e non quella che sta per sparire.
 	//
-	// Restano le due ragioni per cui esistono, che valgono ancora:
+	// Perche' il reset le tocca:
 	// — l'inclinazione torna alla taratura perche' da #863 il pitch e' regolabile a runtime, e
 	//   «un'inquadratura che conosco» include quanto la vista e' inclinata;
-	// — la distanza la applica `ApplyViewSettings` e non una copia locale: il difetto che #873 chiude era
-	//   `DefaultArmLength` scritto **nudo** mentre gli altri punti lo clampavano, e la prima stesura della
-	//   correzione copiava le due righe invece di chiamarla — ricreando un livello piu' in la' la
-	//   divergenza che #873 esiste per chiudere.
+	// — la distanza la applica `ApplyViewSettings` e non una copia locale: #873 chiude la divergenza fra i
+	//   punti che scrivono la stessa distanza, e una copia qui sarebbe la prossima a divergere.
 }

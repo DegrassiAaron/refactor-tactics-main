@@ -8,13 +8,10 @@ struct FPostProcessSettings;
  * **L'esposizione della camera di gioco e' fissa** ([D-501], #3723).
  *
  * 🔑 **Perche'.** D-501 scurisce i piani sotto quello attivo, di piu' quanto piu' sono lontani. Con l'esposizione
- * automatica del motore quello scurimento restava un RAPPORTO dentro il quadro e spariva come LIVELLO: quando gran
- * parte del quadro e' «sotto», l'adattamento alza il guadagno e riporta su tutto. Misurato il 2026-10-13 su
- * `Visual.Map.LayerVolumes`: una cella del piano terra aveva lo stesso grigio (fra 134 e 136 su 255) attiva, un
- * piano sotto e due piani sotto. Con l'adattamento spento scendeva da 170 a 110 a 61, cioe' quanto il trattamento
- * dichiara. E il grigio di una stessa cella dipendeva dall'inquadratura.
- *
- * L'autore ha scelto l'esposizione fissa il 2026-10-13, fra questa, lasciare l'adattamento e limitarlo.
+ * automatica del motore quello scurimento resterebbe un RAPPORTO dentro il quadro e sparirebbe come LIVELLO: quando
+ * gran parte del quadro e' «sotto», l'adattamento alza il guadagno e riporta su tutto, e il grigio di una stessa
+ * cella dipenderebbe dall'inquadratura. Le misure, e la scelta dell'autore fra questa, lasciare l'adattamento e
+ * limitarlo, stanno in [D-501].
  *
  * 🔑 **Come.** Il metodo e' `AEM_Manual` SENZA la camera fisica: il motore blocca il punto di bianco a EV100 = 0
  * (`CalculateManualAutoExposure`, UE 5.8, `PostProcessEyeAdaptation.cpp`) e applica la sola compensazione,
@@ -36,16 +33,16 @@ namespace RTCameraExposure
 	/**
 	 * La compensazione di default, in stop sopra il punto fisso del motore: +1 raddoppia la luce.
 	 *
-	 * Tarata a schermo il 2026-10-13 perche' le scene si vedano come quando l'esposizione era automatica. Per ogni
-	 * vista si e' misurata la compensazione che le rida' il grigio che aveva con l'adattamento, in vista tattica:
+	 * Tarata a schermo perche' le scene si vedano come con l'esposizione automatica. Per ogni vista, la
+	 * compensazione che le rida' il grigio dell'adattamento, in vista tattica:
 	 * +0,10 su `Visual.Map.BlockVolumes` e su `Visual.Map.GrayKitYard`, +0,16 su `Visual.Combat.WaterElectric`,
 	 * +0,41 su `Visual.Hud.FirstPlayable`, che usa l'arena della partita normale. In strategica: +0,11 e +0,18.
 	 *
-	 * Un valore che le rimetta tutte non c'e': l'adattamento dava a ogni scena un'esposizione sua, ed e' il difetto.
+	 * Un valore che le rimetta tutte non c'e': l'adattamento da' a ogni scena un'esposizione sua, ed e' il difetto.
 	 * 0,25 sta in mezzo: nessuna delle sei viste cambia di piu' di 0,16 stop.
 	 *
-	 * Scelta dalla PR di #3723 e confermata dall'autore il 2026-10-13, sulla tavola del prima e dopo della seduta
-	 * `U85`. La leva e' `rt.Camera.FixedExposure.Bias`.
+	 * Confermata dall'autore sulla tavola del prima e dopo della seduta `U85` ([D-501], #3723). La leva e'
+	 * `rt.Camera.FixedExposure.Bias`.
 	 */
 	inline constexpr float DefaultBiasStops = 0.25f;
 }
@@ -53,7 +50,7 @@ namespace RTCameraExposure
 /**
  * Le leve dell'esposizione, `rt.Camera.FixedExposure*`, da provare in PIE.
  *
- * `rt.Camera.FixedExposure 0` rimette l'adattamento del motore, com'era prima di #3723: e' il confronto prima/dopo.
+ * `rt.Camera.FixedExposure 0` rimette l'adattamento automatico del motore: e' il confronto prima/dopo.
  */
 struct REFACTORTACTICS_API FRTCameraExposureTuning
 {
