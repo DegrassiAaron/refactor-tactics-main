@@ -40,7 +40,7 @@ enum class ERTUIToken : uint8
 	BG_Invalid,
 	BG_ProfileActive,
 
-	// [D-489]: i colori che la barra dei comandi usava e §32 non aveva
+	// [D-489]: i colori della barra dei comandi, in aggiunta a quelli di §32
 	Icon_Cooldown,
 	Violet_Light,
 	Phase_Prep,

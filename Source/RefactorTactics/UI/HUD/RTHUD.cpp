@@ -6,7 +6,7 @@
 #include "UI/HUD/RTHudLayout.h" // #3795: la fascia bassa e la scala, per posare la riga del banco sopra il dock
 #include "UI/HUD/Hover/RTHoverBox.h"       // #3512: lo sguardo e l'etichetta del click, nel riquadro accanto alla cella
 #include "UI/HUD/Hover/RTTargetRefusalBadge.h" // #3512: il colore del rifiuto, del testo in basso e del segno
-#include "UI/Feed/RTUnitOverlayWidget.h" // la sovrapposizione e' un widget, non piu' canvas (#2288)
+#include "UI/Feed/RTUnitOverlayWidget.h" // la sovrapposizione e' un widget, non canvas (#2288)
 #include "RTGameMode.h"
 #include "Unit/RTUnit.h"
 #include "Unit/RTUnitLayerOutline.h" // #3705: lo stencil del contorno, deciso qui dalla vista
@@ -89,12 +89,11 @@ void ARTHUD::SetTargetRefusal(ERTTargetRefusal Refusal, int32 EffectiveRange,
 	// ogni click, anche quando l'esito non e' `Range`, quindi non esiste un istante in cui `LastRefusal`
 	// e `LastRefusalRange` vengano da due decisioni diverse.
 	//
-	// ⌫ **Qui c'era un ternario che azzerava la portata su ogni esito diverso da `Range`, e non c'e' piu'.**
-	// Sembrava difesa in profondita' — «un rifiuto per copertura non ha una portata» — ma era **inerte**:
-	// `RefusalText` legge il numero solo nel ramo `Range`, quindi un valore residuo non raggiungeva mai
-	// lo schermo. Lo ha dimostrato una verifica di mutazione (`#2800`): sostituendo il ternario con questa
-	// assegnazione la suite restava **93/0**, e il test che doveva difenderlo non cadeva. Una guardia che
-	// nessuna mutazione puo' far fallire non protegge niente: protegge la sua stessa presenza.
+	// ⛔ **Nessun ternario azzera la portata sugli esiti diversi da `Range`.** Sembrerebbe difesa in
+	// profondita' — «un rifiuto per copertura non ha una portata» — ma sarebbe **inerte**: `RefusalText` legge
+	// il numero solo nel ramo `Range`, quindi un valore residuo non raggiunge lo schermo, e nessun test
+	// cadrebbe togliendolo (verifica di mutazione di `#2800`). Una guardia che nessuna mutazione puo' far
+	// fallire non protegge niente: protegge la sua stessa presenza.
 	LastRefusalRange = EffectiveRange;
 
 	// `#3085`: la geometria segue l'esito nello stesso istante, per la stessa ragione della portata qui
@@ -126,7 +125,7 @@ FString ARTHUD::RefusalText(ERTTargetRefusal Refusal, int32 EffectiveRange)
 		// schermo, il valore che scende quando entra il fumo insegna la meccanica senza spiegarla.
 		//
 		// ⚠️ **E' la portata APPLICATA, non `RangeCells`**: mostrare la dichiarata rimetterebbe a schermo
-		// lo stesso inganno che `#2766` ha appena tolto dal log — «max 5» su un bersaglio a distanza 3.
+		// lo stesso inganno che `#2766` toglie dal log — «max 5» su un bersaglio a distanza 3.
 		//
 		// ⛔ **Il ripiego senza numero non e' una seconda forma, e' un fail-safe**: si raggiunge solo se un
 		// chiamante passasse un limite non valido, e allora dire MENO e' preferibile a stampare `-1` come
@@ -135,10 +134,9 @@ FString ARTHUD::RefusalText(ERTTargetRefusal Refusal, int32 EffectiveRange)
 			? FString::Printf(TEXT("Troppo lontano (portata %d)"), EffectiveRange)
 			: FString(TEXT("Troppo lontano per questa abilita'"));
 
-	// ➕ **I due rifiuti che chiedono un gesto PROPRIO** (`#3080`). Fino a `5fb8ea07` non avevano un
-	// `case`, e cadevano nel `checkNoEntry()` in fondo: `DrawHUD` chiama questa funzione a ogni frame
-	// tramite `CurrentRefusalText`, quindi mirare un bersaglio su un'altra piattaforma — o troppo
-	// vicino — faceva ASSERIRE il gioco. Misurato: `exit code 3`, zero test completati.
+	// ➕ **I due rifiuti che chiedono un gesto PROPRIO** (`#3080`). Senza il loro `case` cadrebbero nel
+	// `checkNoEntry()` in fondo: `DrawHUD` chiama questa funzione a ogni frame tramite `CurrentRefusalText`,
+	// quindi mirare un bersaglio su un'altra piattaforma — o troppo vicino — farebbe ASSERIRE il gioco.
 	//
 	// 🔑 **Frasi diverse perche' i gesti sono diversi**, che e' la ragione per cui i due valori
 	// esistono. `Range` dice *avvicinati*; `TooClose` deve dire l'opposto, o manda il giocatore a
@@ -155,21 +153,18 @@ FString ARTHUD::RefusalText(ERTTargetRefusal Refusal, int32 EffectiveRange)
 	case ERTTargetRefusal::Nothing: return FString();
 	}
 
-	// ⌫ **QUESTA RIGA PROMETTEVA UNA GARANZIA CHE IL COMPILATORE NON DA'** (`#3080`). Diceva: *« un
-	// esito nuovo deve rompere la build qui »*. Uno `switch` senza `default:` produce un **warning**
-	// (MSVC C4061/C4062), non un errore, e la build non lo alza: `TooClose` e `OtherLayer` sono entrati
-	// a due issue di distanza e nessuno si e' fermato. Il difetto e' durato finche' qualcuno non ha
-	// mirato un bersaglio su un'altra piattaforma — dove `DrawHUD` chiama di qui a ogni frame.
+	// ⛔ **IL COMPILATORE NON GARANTISCE CHE UN ESITO NUOVO ROMPA LA BUILD QUI** (`#3080`). Uno `switch`
+	// senza `default:` produce un **warning** (MSVC C4061/C4062), non un errore, e la build non lo alza: un
+	// esito senza `case` arriverebbe qui a ogni frame, dal `DrawHUD`.
 	//
 	// 🔑 **Cio' che regge davvero e' un banco, non un commento.**
 	// `RefactorTactics.HUD.RefusalTextCoversEveryOutcome` legge i valori dalla **reflection** e confronta
 	// PRIMA di chiamare: un valore aggiunto e non dichiarato lo rende **rosso**, nominandolo, invece di
-	// arrivare qui. Misurato — togliendo una riga alla sua tabella: 63 completati, 1 rosso, 0 fatali.
+	// arrivare qui.
 	//
 	// ⚠️ `checkNoEntry()` resta, e resta l'ULTIMA difesa, non la prima: se ci si arriva comunque,
 	// morire rumorosamente e' preferibile a stampare una stringa vuota dove il giocatore aspetta una
-	// spiegazione. Misurato togliendo un `case`: il runner muore, 24 completati su 63 e due fatali —
-	// rumoroso, e in PIE sarebbe il crash che `#3080` ha chiuso.
+	// spiegazione. In PIE sarebbe il crash di `#3080`.
 	checkNoEntry();
 	return FString();
 }
@@ -294,9 +289,8 @@ void ARTHUD::ComputePlannedHitMarks(const TArray<ARTUnit*>& Units, int32 PlayerT
 	OutAllyHitCells.Reset();
 
 	// 🔑 **[D-492] (#3620): una verita' sola per il fuoco amico.** Le celle vengono da `MakeBlastPreview` sul piano
-	// di ogni attaccante, la stessa funzione dell'anteprima dell'unita' selezionata. Fino a #3620 si ricalcolavano
-	// qui con `HexHitCells` e saltavano ogni attacco mirato a una CELLA, perche' chiedevano `PlannedAttackTarget`:
-	// l'alleato in un'area su un varco vuoto era segnato dall'anteprima e non da questo overlay.
+	// di ogni attaccante, la stessa funzione dell'anteprima dell'unita' selezionata: l'alleato in un'area mirata a
+	// una cella vuota e' segnato qui come nell'anteprima.
 	const TArray<FRTHexCombatUnit> HexUnits = URTHudViewModel::MakeHexCombatUnits(Units);
 	for (int32 i = 0; i < Units.Num(); ++i)
 	{
@@ -416,16 +410,11 @@ FText ARTHUD::DescribeMovementProfile(FName MovementProfileId)
 	// un difetto di catalogo trasformato in testo per il giocatore. La scelta e' la stessa, permissiva, di
 	// `ProfileForPlan`.
 	//
-	// ⏱️ *Fino al 2026-09-16 questa riga diceva «il posto dove deve farsi vedere e' il test del catalogo».*
-	// 🔴 **Era FALSA, e la falsita' era attiva**: nessun test collegava il catalogo a questo `switch`, quindi
-	// un profilo NUOVO sarebbe entrato a catalogo, avrebbe passato il test del catalogo — che verifica
-	// `Sprint` e `Withdraw` **per nome** e non itera — e si sarebbe letto «percorso» liscio senza che niente
-	// fallisse. Un test che manca lascia il lettore a cercare; una frase che dichiara la copertura lo
-	// **ferma**. Trovata da una review esterna, non da una rilettura dell'autore.
-	//
-	// ✅ Il collegamento adesso esiste: `HUD.EveryCatalogProfileHasAReading` itera
-	// `GetCoreMovementProfileCatalog()` e pretende che ogni profilo abbia una resa non vuota **oppure** sia
-	// in un elenco esplicito di «volutamente lisci». Un sesto profilo non passa piu' in silenzio.
+	// 🔴 **Il test del catalogo NON copre questo `switch`**: verifica `Sprint` e `Withdraw` **per nome** e
+	// non itera, quindi da solo lascerebbe un profilo NUOVO leggersi «percorso» liscio senza che niente
+	// fallisca. Il collegamento lo tiene `HUD.EveryCatalogProfileHasAReading`: itera
+	// `GetCoreMovementProfileCatalog()` e pretende che ogni profilo abbia una resa non vuota **oppure** stia
+	// in un elenco esplicito di «volutamente lisci».
 	return FText::GetEmpty();
 }
 
@@ -433,16 +422,14 @@ FRTIntentCertaintyStyle ARTHUD::ComposeIntentCertaintyStyle(const FRTIntentView&
 {
 	FRTIntentCertaintyStyle Style;
 
-	// La grammatica visiva di CP 11.2, fissata il 2026-08-07 e non rinegoziabile qui. I tre livelli arrivano
-	// gia' decisi da `URTIntentPrivacyLibrary::ClassifyPlan`: questo `switch` traduce, non classifica.
+	// La grammatica visiva di CP 11.2, non rinegoziabile qui. I tre livelli arrivano gia' decisi da
+	// `URTIntentPrivacyLibrary::ClassifyPlan`: questo `switch` traduce, non classifica.
 	//
-	// 🔴 **Ogni ramo assegna TUTTI i campi, e non e' verbosita'.** Quando i default della struct sono passati
-	// a quelli del livello incerto — la correzione di un finding di review — i due rami certi smisero di
-	// riportare `bUncertaintyMark` a `false` e ogni intento a schermo si prese il `?`: `Confirmed` e
-	// `Predicted` ereditavano il default che nessuno li obbligava a sovrascrivere. La suite l'ha preso al
-	// primo giro (`IntentCertaintyRendering` e `IntentLabelGrammar`, quattro assert), ma la lezione resta:
-	// un ramo che assegna solo *alcuni* campi dipende in silenzio dal valore di costruzione, e quel valore
-	// e' cambiato una volta e puo' cambiare ancora.
+	// 🔴 **Ogni ramo assegna TUTTI i campi, e non e' verbosita'.** I default della struct sono quelli del
+	// livello incerto: un ramo certo che non riportasse `bUncertaintyMark` a `false` metterebbe il `?` su ogni
+	// intento a schermo, ereditando il default che nessuno lo obbliga a sovrascrivere (lo vedono
+	// `IntentCertaintyRendering` e `IntentLabelGrammar`). Un ramo che assegna solo *alcuni* campi dipende in
+	// silenzio dal valore di costruzione, e quel valore puo' cambiare.
 	switch (View.Certainty)
 	{
 	case ERTIntentCertainty::Confirmed:
@@ -464,16 +451,10 @@ FRTIntentCertaintyStyle ARTHUD::ComposeIntentCertaintyStyle(const FRTIntentView&
 	case ERTIntentCertainty::Predicted:
 		// «Linea tratteggiata · ghost attenuato». Il collegamento al bersaglio vale nello snapshot corrente:
 		// il tratteggio dice «adesso e' valido», non «andra' cosi'».
-		// 🔺 **Linea PIENA, ed e' il cambiamento che questa revisione porta.** Prima era tratteggiata come
-		// `Uncertain`, e i due livelli restavano separati da un pixel di spessore: la verifica PIE li ha
-		// bocciati. Il collegamento al bersaglio e' l'**unico** elemento su cui questi due livelli
-		// coesistono, e ora e' pieno per uno e tratteggiato per l'altro — il canale che un occhio umano ha
-		// confermato di vedere, speso sull'87 % dei casi reali.
-		// «Linea tratteggiata», §16 alla lettera. 🔺 **Torna TRATTEGGIATA il 2026-08-19, e la stesura
-		// precedente la dava PIENA — cioe' invertiva una regola normativa in silenzio**, trovato dalla code
-		// review. L'inversione era nata per separarla da `Uncertain`, che allora era tratteggiata anche lei;
-		// non serve piu', perche' `Uncertain` ha ora lo stile **puntinato** che §16 le assegna e che nessuna
-		// stesura aveva mai reso. Trattini lunghi: periodo `18` px con `0,6` acceso.
+		// «Linea tratteggiata», §16 alla lettera: trattini lunghi, periodo `18` px con `0,6` acceso. 🔺 **Non
+		// PIENA**: invertirebbe una regola normativa. Il collegamento al bersaglio e' l'**unico** elemento su cui
+		// questo livello e `Uncertain` coesistono, e a separarli e' lo stile — trattini qui, i punti di §16 la' —
+		// perche' un pixel di spessore non basta all'occhio (verifica PIE).
 		Style.LineThickness = 2.f;
 		Style.bDashedLine = true;
 		Style.DashDutyCycle = 0.6f;
@@ -493,15 +474,14 @@ FRTIntentCertaintyStyle ARTHUD::ComposeIntentCertaintyStyle(const FRTIntentView&
 		// La ridondanza e' voluta perche' questo ramo dica cosa disegna anche a chi non risale all'header —
 		// e se un giorno divergessero, e' `IntentCertaintyRendering` a cadere, non lo schermo in silenzio.
 		// Tratteggiata: ogni linea di questo livello dipende da una scelta che l'avversario puo' ancora fare.
-		// ⚠️ Vale sia per il collegamento al bersaglio — dove **decide**, contro la linea piena di
+		// ⚠️ Vale sia per il collegamento al bersaglio — dove **decide**, contro i trattini lunghi di
 		// `Predicted` — sia per la rotta, dove non distingue niente perche' le rotte sono tutte incerte. La
 		// seconda non e' una gradazione mascherata: e' un'affermazione vera su una classe intera, e non
 		// toglie leggibilita' a un confronto che non esiste.
-		// «Linea puntinata/fading», §16 — **il terzo stile, reso qui per la prima volta**. Punti fitti:
-		// periodo `7` px con `0,35` acceso, contro i trattini da `18`/`0,6` di `Predicted`. E' la
-		// distinzione che la grammatica prevedeva dall'inizio e che nessuna stesura aveva implementato,
-		// costringendole a cercare un secondo canale — prima l'opacita' (inerte), poi lo spessore
-		// (bocciato in PIE), poi il colore (gia' occupato dall'identita' di squadra).
+		// «Linea puntinata/fading», §16 — **il terzo stile**. Punti fitti: periodo `7` px con `0,35` acceso,
+		// contro i trattini da `18`/`0,6` di `Predicted`. E' la distinzione che la grammatica prevede, e i
+		// canali alternativi non la porterebbero: l'opacita' e' inerte, lo spessore non si distingue in PIE, il
+		// colore e' gia' occupato dall'identita' di squadra.
 		Style.LineThickness = 1.25f;
 		Style.bDashedLine = true;
 		Style.DashDutyCycle = 0.35f;
@@ -526,11 +506,11 @@ TArray<TPair<FVector2D, FVector2D>> ARTHUD::ComposeCountedDashSegments(const FVe
 	// ⛔ Nessun tetto come in `ComposeDashSegments`: li' il conteggio nasce da una lunghezza proiettata e
 	// puo' esplodere, qui lo sceglie il chiamante con una costante.
 	//
-	// ⚠️ **La guardia protegge `Reserve`, NON il ciclo** — e la distinzione e' stata verificata, non
-	// supposta: con `Spans == 0` il ciclo non parte comunque (`0 < 0` e' falso), e lo stesso con un
-	// valore negativo. Cio' che romperebbe e' `Reserve((Spans + 1) / 2)`, che con `Spans = -3` chiede
-	// **-1**. Scritta come «altrimenti il ciclo non terminerebbe» sarebbe una giustificazione falsa per
-	// una riga giusta, ed e' il modo in cui una guardia sopravvive a una revisione senza meritarlo.
+	// ⚠️ **La guardia protegge `Reserve`, NON il ciclo**: con `Spans == 0` il ciclo non parte comunque
+	// (`0 < 0` e' falso), e lo stesso con un valore negativo. Cio' che romperebbe e' `Reserve((Spans + 1) / 2)`,
+	// che con `Spans = -3` chiede **-1**. Scritta come «altrimenti il ciclo non terminerebbe» sarebbe una
+	// giustificazione falsa per una riga giusta, ed e' il modo in cui una guardia sopravvive a una revisione
+	// senza meritarlo.
 	if (Spans <= 0)
 	{
 		return Segmenti;
@@ -549,7 +529,7 @@ TArray<TPair<FVector2D, FVector2D>> ARTHUD::ComposeCountedDashSegments(const FVe
 TArray<TPair<FVector2D, FVector2D>> ARTHUD::ComposeDashSegments(const FVector2D& A, const FVector2D& B,
 	float DutyCycle, float PeriodPx)
 {
-	// Linea piena: un segmento solo, e nessun costo aggiunto rispetto a prima di CP 11.2.
+	// Linea piena: un segmento solo, e nessun costo aggiunto dal tratteggio.
 	if (DutyCycle >= 1.f)
 	{
 		return { TPair<FVector2D, FVector2D>(A, B) };
@@ -599,10 +579,9 @@ FString ARTHUD::ComposeIntentLabel(const FRTIntentView& View, const FRTIntentCer
 	}
 	else if (View.bDashing)
 	{
-		// 🔴 **Questo ramo mancava, e senza di esso lo scatto finiva nel ramo «fermo».** Prima era solo
-		// incompleto; col `?` di CP 11.2 appeso subito dopo diventava **auto-contraddittorio** — «fermo ?» su
-		// un'unita' che sta per attraversare la mappa, con la preview magenta dello scatto disegnata accanto.
-		// Le due meta' della stessa etichetta affermavano cose opposte. Trovato dalla code review.
+		// 🔴 **Senza questo ramo lo scatto finirebbe nel ramo «fermo»**, e col `?` di CP 11.2 appeso subito
+		// dopo l'etichetta sarebbe **auto-contraddittoria** — «fermo ?» su un'unita' che sta per attraversare la
+		// mappa, con la preview dello scatto disegnata accanto: le due meta' affermerebbero cose opposte.
 		Label = FString::Printf(TEXT("scatto -> %s"), *HexCellText(View.DashCell));
 	}
 	else
@@ -631,7 +610,7 @@ FString ARTHUD::ComposeIntentLabel(const FRTIntentView& View, const FRTIntentCer
 namespace
 {
 	// La scala di CP 47.2 (#955). Ordinata crescente: `NextViewerPlaybackSpeed` ne dipende.
-	// ➕ `#2748`: fuori dalla funzione, perche' ora la interrogano in due — il tasto e l'ingresso iniziale.
+	// ➕ `#2748`: fuori dalla funzione, perche' la interrogano sia il tasto sia l'ingresso iniziale.
 	const float GViewerPlaybackScale[] = { 1.f, 2.f, 4.f };
 	const float GViewerPlaybackScaleTol = 1e-3f;
 }
@@ -705,7 +684,7 @@ namespace
 	}
 
 	/**
-	 * I dettagli della skill alla posizione `Index` di `Unit` (`#3748`, 2026-10-31), o un dettaglio VUOTO.
+	 * I dettagli della skill alla posizione `Index` di `Unit` (`#3748`, [D-562]), o un dettaglio VUOTO.
 	 *
 	 * Vuoto per un indice negativo o fuori kit e per una posizione senza azione (`ARTUnit::GetAbility` controlla l'indice e da' `nullptr`), e
 	 * per un'azione senza identita' (`BuildCatalogTooltip` non ha niente da dire: titolo vuoto). L'indice non si legge mai a occhi chiusi.
@@ -787,11 +766,12 @@ FRTInspectSubject ARTHUD::BuildInspectSubject(const ARTUnit* Unit, int32 PlayerT
 	// catalogo (`URTHudViewModel::BuildPublicBar`). Qui di un'azione si legge soltanto il titolo, per la riga dedotta, e i dettagli di UNA
 	// posizione, quella sotto il cursore (`HoveredSkill`, in fondo).
 	//
-	// Le ricariche DEDOTTE (#3751) non leggono questa unita': si chiede al registro di cio' che la squadra ha visto. Solo per
-	// un'unita' di un'altra squadra — della propria si leggono le ricariche vere — e solo per le azioni che hanno una ricarica di
-	// catalogo (`CooldownTurns` e' lo specchio che `ConsumeAbility` legge). Nessuna variante, come per la barra (`NAME_None`): la variante
-	// attiva e' stato di partita (`ARTUnit::ActiveVariantId`, una scelta per unita'), non catalogo, e la decisione d'autore del 2026-10-20
-	// nomina kit ed equipaggiamento, non la variante ([D-562]); nessun piano.
+	// Le ricariche DEDOTTE (#3751) non leggono questa unita': si chiede al registro di cio' che la squadra ha visto.
+	// Solo per un'unita' di un'altra squadra — della propria si leggono le ricariche vere — e solo per le azioni che
+	// hanno una ricarica di catalogo (`CooldownTurns` e' lo specchio che `ConsumeAbility` legge). Nessuna variante,
+	// come per la barra (`NAME_None`): la variante attiva e' stato di partita (`ARTUnit::ActiveVariantId`, una scelta
+	// per unita'), non catalogo, e di un nemico sono pubblici kit ed equipaggiamento, non la variante ([D-533],
+	// [D-562]); nessun piano.
 	if (SeenUses != nullptr && Unit->TeamId != PlayerTeamId)
 	{
 		for (int32 Index = 0; Index < Unit->NumAbilities(); ++Index)
@@ -817,8 +797,9 @@ FRTInspectSubject ARTHUD::BuildInspectSubject(const ARTUnit* Unit, int32 PlayerT
 		}
 	}
 
-	// I dettagli della skill sotto il cursore (decisione d'autore del 2026-10-31): dopo le ricariche dedotte, di cui copiano la riga di UNA azione.
-	// `INDEX_NONE` (nessun cursore) e un indice che non porta un'azione danno un dettaglio vuoto: il controllo e' di `InspectBuildSkillDetail`.
+	// I dettagli della skill sotto il cursore ([D-562]): dopo le ricariche dedotte, di cui copiano la riga di UNA
+	// azione. `INDEX_NONE` (nessun cursore) e un indice che non porta un'azione danno un dettaglio vuoto: il controllo
+	// e' di `InspectBuildSkillDetail`.
 	Subject.HoveredSkill = InspectBuildSkillDetail(*Unit, HoverAbilityIndex, Subject.DeducedCooldowns);
 	return Subject;
 }
@@ -900,12 +881,12 @@ void ARTHUD::Tick(float DeltaSeconds)
 	// ⚠️ Nel fotogramma il `Tick` precede `DrawHUD`: cio' che il disegno legge da `IsKnownToObserver()` e'
 	// deciso in questo stesso giro, non in quello prima.
 	//
-	// ⚠️ **Il caso scoperto in review, dichiarato invece che chiuso**: un'unita' che nascesse DOPO questo
-	// tick e prima del disegno dello stesso fotogramma verrebbe disegnata una volta col suo default
-	// (`bKnownToObserver == true`). Prima di `#2246` non poteva accadere, perche' decisione e disegno
-	// stavano nello stesso ciclo. Non si chiude riportando il driver dentro `DrawHUD` — sarebbe annullare
-	// lo scopo — e in v0.1 non si verifica: il roster e' congelato dal bootstrap (`EnsureMatchRoster`), non
-	// arrivano unita' a meta' partita. Se un giorno ne arrivassero, il posto da guardare e' questo.
+	// ⚠️ **Un caso aperto, dichiarato invece che chiuso**: un'unita' che nascesse DOPO questo tick e prima
+	// del disegno dello stesso fotogramma verrebbe disegnata una volta col suo default
+	// (`bKnownToObserver == true`), perche' decisione e disegno stanno in due giri diversi (`#2246`). Non si
+	// chiude riportando il driver dentro `DrawHUD` — sarebbe annullare lo scopo — e in v0.1 non si verifica: il
+	// roster e' congelato dal bootstrap (`EnsureMatchRoster`), non arrivano unita' a meta' partita. Se un giorno
+	// ne arrivassero, il posto da guardare e' questo.
 	UpdateObserverVeil();
 }
 
@@ -922,21 +903,22 @@ void ARTHUD::UpdateObserverVeil()
 
 	TArray<AActor*> Actors;
 	// ⛔ **Non passa dal confine di [#1500], e non e' un'eccezione tollerata: e' il PRODUTTORE della porta.**
-	// Le unita' grezze servono qui per costruire i `FRTKnowledgeSubject` (`:682-686`) che `ViewForTeam`
-	// (`:691-692`) trasforma nella vista da cui tutto il resto della presentazione legge. Farla passare da
-	// `FRTKnowledgeView` sarebbe circolare: la vista non esiste finche' questa funzione non la fabbrica.
+	// Le unita' grezze servono qui per costruire i `FRTKnowledgeSubject` che `ViewForTeam` trasforma nella
+	// vista da cui tutto il resto della presentazione legge (`URTHudViewModel::BuildObserverKnowledgeView`).
+	// Farla passare da `FRTKnowledgeView` sarebbe circolare: la vista non esiste finche' questa funzione non la
+	// fabbrica.
 	//
 	// 🔑 E c'e' una seconda ragione, indipendente e non aggirabile da nessun DTO: questo lettore **SCRIVE**
-	// sugli Actor — `SetKnownToObserver` (`:794`), `UpdateContactGhost` (`:805`), `HideContactGhost` (`:811`),
-	// `GetOverlayWidgetObject` (`:824`). `FRTKnowledgeEntry` porta `StableUnitId`, `TeamId`, `Visibility`,
-	// `Cell`, `HeroId`, `HeroDisplayName` e `ContactTurn` (`Perception/RTKnowledgeView.h:57-104`), e nessun
-	// puntatore ad Actor: anche volendo girare la vista, servirebbe comunque una mappa
-	// `StableUnitId -> ARTUnit*`, cioe' di nuovo questo roster.
+	// sugli Actor — `SetKnownToObserver`, `UpdateContactGhost`, `HideContactGhost`, il widget di
+	// `GetOverlayWidgetObject`. `FRTKnowledgeEntry` porta `StableUnitId`, `TeamId`, `Visibility`, `Cell`,
+	// `HeroId`, `HeroDisplayName` e `ContactTurn` (`Perception/RTKnowledgeView.h`), e nessun puntatore ad
+	// Actor: anche volendo girare la vista, servirebbe comunque una mappa `StableUnitId -> ARTUnit*`, cioe' di
+	// nuovo questo roster.
 	//
 	// ⚠️ **Il vincolo che resta**: da qui in giu' si lavora sulla VISTA, mai sui campi dell'unita'. Cio' che
-	// questa funzione ha diritto di leggere dagli Actor sono i cinque campi di identita' e la cella che
-	// alimentano il soggetto — non il piano, non la condizione. Un campo in piu' letto qui e' un campo in piu'
-	// che nessun osservatore ha autorizzato.
+	// questa funzione ha diritto di leggere dagli Actor sono i campi che alimentano il soggetto — identita'
+	// (`StableUnitId`, `HeroId`, `HeroDisplayName`), squadra, se e' viva (`bAlive`) e cella — non il piano, non
+	// la condizione. Un campo in piu' letto qui e' un campo in piu' che nessun osservatore ha autorizzato.
 	UGameplayStatics::GetAllActorsOfClass(this, ARTUnit::StaticClass(), Actors);
 
 	TArray<ARTUnit*> Units;
@@ -962,7 +944,7 @@ void ARTHUD::UpdateObserverVeil()
 
 	// Chi verrebbe colpito dai PIANI, non dall'anteprima dell'unita' selezionata: cosi' l'avviso di fuoco
 	// amico resta acceso anche mentre si seleziona qualcun altro per muoverlo, che e' esattamente il momento
-	// in cui prima spariva (`PIE-PREVIEW-PERSIST`).
+	// in cui un segno tratto dalla sola selezione sparirebbe (`PIE-PREVIEW-PERSIST`).
 	//
 	// ⚠️ **Legge solo i piani di `PlayerTeamId`** (invariante #6, privacy dell'intento): i piani avversari
 	// non entrano, nemmeno per dedurne una cella. La regola sta dentro `ComputePlannedHitMarks`, che e'
@@ -1024,8 +1006,8 @@ void ARTHUD::UpdateObserverVeil()
 
 		// La voce di conoscenza si cerca UNA volta per unita' e alimenta ENTRAMBE le decisioni sotto
 		// (`ShouldDrawUnitOverlay` e `ContactGhostTargetForUnit`) — non due `FindEntry` separate per la
-		// stessa domanda (review). Per la propria squadra non si cerca nemmeno: entrambe le funzioni
-		// decidono da `bIsOwnTeam` prima di guardare `Entry`.
+		// stessa domanda. Per la propria squadra non si cerca nemmeno: entrambe le funzioni decidono da
+		// `bIsOwnTeam` prima di guardare `Entry`.
 		//
 		// 🔑 **Ed e' QUESTA riga, non quelle due, a staccare la propria squadra dalla vista** (`#3253`):
 		// con `Entry` forzata a `nullptr` l'argomento regge anche se un domani `ShouldDrawUnitOverlay`
@@ -1037,7 +1019,7 @@ void ARTHUD::UpdateObserverVeil()
 
 		// `ShouldDrawUnitOverlay` e `ContactGhostTargetForUnit` sono statiche e PURE (dichiarate in
 		// `RTHUD.h`, testate senza montare un HUD): ricalcolare una qualunque delle due regole inline qui
-		// sarebbe una seconda definizione, e le due potrebbero divergere (review).
+		// sarebbe una seconda definizione, e le due potrebbero divergere.
 		Unit->SetKnownToObserver(ShouldDrawUnitOverlay(Entry, bIsOwnTeam));
 
 		// #3705: il contorno che dice il piano. Dopo il velo, e con la stessa voce: per un nemico il piano e' quello
@@ -1095,22 +1077,18 @@ void ARTHUD::DrawHUD()
 		return;
 	}
 
-	// Il team del giocatore, UNA sola costante per tutta la funzione: prima erano due letterali
-	// indipendenti (l'argomento di `ComputePlannedHitMarks` e un `PlayerTeam` locale piu' sotto), e la
-	// conoscenza di squadra introdotta con la porta ne avrebbe fatto un terzo.
-	//
-	// 🔴 Da un letterale a una LETTURA: era `= 0`, e con quello alimentava sei consumatori di cui quattro
-	// sono filtri di privacy. Ora la fonte e' la stessa unica porta che [D-242] ha scelto per il velo e per
-	// tutti gli altri lettori di squadra. Vedi `ARTPlayerState::TeamIdOf`, che porta la ragione per esteso.
+	// Il team del giocatore, UNA sola costante per tutta la funzione, e una LETTURA, non un letterale: la
+	// fonte e' la stessa unica porta che [D-242] ha scelto per il velo e per tutti gli altri lettori di
+	// squadra, e un `= 0` qui alimenterebbe i filtri di privacy che seguono. Vedi `ARTPlayerState::TeamIdOf`,
+	// che porta la ragione per esteso.
 	const int32 PlayerTeamId = ARTPlayerState::TeamIdOf(GetOwningPlayerController());
 
 	TArray<AActor*> Actors;
-	// ✅ **Passa gia' dal confine di [#1500], ed e' il caso piu' pulito dei quattro.** Questo array non e' un
-	// roster: e' tubatura. `Actors` compare in tutto `DrawHUD` (`:835`-`:1350`) in tre sole righe — la
-	// dichiarazione (`:853`), questa raccolta, e l'unico consumatore a `:952`, `BuildAuthoritativeIntents`. Da
-	// li' in giu' si lavora su `FRTPlannedIntent` e poi su `FRTIntentView`, dopo `FilterForTeam`. Nessun campo
-	// di `ARTUnit` viene letto da questo array: l'unico che la funzione legge e' `Selezionata->Cell` (`:1033`),
-	// e viene da `PC->GetSelectedUnit()` (`:1031`), cioe' da un'altra porta.
+	// ✅ **Questo array non e' un roster: e' tubatura** ([#1500]). In `DrawHUD` lo consumano
+	// `BuildAuthoritativeIntents` — da li' in giu' si lavora su `FRTPlannedIntent` e poi su `FRTIntentView`,
+	// dopo `FilterForTeam` — e `RTHoverBox::Draw` (`FRTHoverBoxContext::Actors`), che ne ricava le unita' dello
+	// sguardo e la loro vista con `BuildObserverKnowledgeView`. `DrawHUD` di suo legge un solo campo di
+	// `ARTUnit`, `Selezionata->Cell`, e viene da `PC->GetSelectedUnit()`, cioe' da un'altra porta.
 	//
 	// ⚠️ **Se un giorno si vorra' sostituire questa raccolta con un gesto unico** — un
 	// `GatherAuthoritativeIntents(World)` che faccia il giro al posto di qui e di `rt.Debug.DrawIntent`, che e'
@@ -1119,23 +1097,18 @@ void ARTHUD::DrawHUD()
 	// volta per UNITA', e ha bisogno del `TeamId` autorevole di ciascun intento; la stessa funzione spiega
 	// perche' due chiamate sull'insieme intero produrrebbero doppioni. Un confine che consegnasse solo viste
 	// gia' filtrate toglierebbe l'ingresso a quel ramo.
-	//
-	// ⌫ **I numeri di riga che questa nota portava sono stati tolti, non aggiornati.** Indicavano il ramo
-	// dentro `DrawHUD`, e `#2184` lo ha spostato in una funzione: un puntatore a riga invecchia a ogni
-	// modifica del file sopra di se', mentre un nome regge finche' la funzione esiste.
 	UGameplayStatics::GetAllActorsOfClass(this, ARTUnit::StaticClass(), Actors);
 
-	// ⚠️ **`ComputePlannedHitMarks` non si chiama piu' QUI** (`#2288`): il suo unico consumatore era il nome
-	// sopra la testa, che ora e' nel widget. La chiama `UpdateObserverVeil`, che compone la vista.
-	// Lasciarla qui avrebbe calcolato due `TSet` per fotogramma senza che nessuno li leggesse — trovato in
-	// review, dopo che la prima stesura di questa PR aveva rimosso il consumatore e non il calcolo.
+	// ⚠️ **`ComputePlannedHitMarks` non si chiama QUI** (`#2288`): il suo consumatore e' il widget sopra la
+	// testa, e la chiama `UpdateObserverVeil`, che compone la vista. Chiamarla anche qui calcolerebbe due
+	// `TSet` per fotogramma senza che nessuno li legga.
 
 	// Recuperato QUI, PRIMA del ciclo delle unita': serve ai cancelli di fase, alla traccia post-lock e al numero di turno.
 	const ARTTurnManager* TurnManager =
 		Cast<ARTTurnManager>(UGameplayStatics::GetActorOfClass(this, ARTTurnManager::StaticClass()));
 
-	// Quali strati dipendono dalla fase, decisi UNA volta per fotogramma in `ComposeHudPhaseGates` (#2184): prima
-	// erano tre confronti in tre siti. Senza `TurnManager` e' tutto falso, ma i siti tengono `TurnManager &&`: lo leggono.
+	// Quali strati dipendono dalla fase, decisi UNA volta per fotogramma in `ComposeHudPhaseGates` (#2184), non con un
+	// confronto per sito. Senza `TurnManager` e' tutto falso, ma i siti tengono `TurnManager &&`: lo leggono.
 	const FRTHudPhaseGates PhaseGates = TurnManager
 		? ComposeHudPhaseGates(TurnManager->GetPhase(), TurnManager->IsResolving())
 		: FRTHudPhaseGates();
@@ -1143,20 +1116,15 @@ void ARTHUD::DrawHUD()
 	// Geometria della mappa ESAGONALE: unica fonte di scala per ogni conversione cella -> schermo di questa
 	// HUD (traccia, anteprime, waypoint). La stessa che usano risoluzione e playback (ARTHexMapActor).
 	//
-	// ⚠️ **La sagoma dell'ultimo contatto non e' piu' fra i consumatori di questa riga** (`#2246`): la posa
-	// `UpdateObserverVeil`, che recupera la geometria per conto proprio perche' non gira piu' dentro il
-	// disegno. E' la stessa chiamata fatta in due posti, non una seconda fonte — l'owner resta
-	// `ARTHexMapActor`.
+	// ⚠️ **La sagoma dell'ultimo contatto non e' fra i consumatori di questa riga** (`#2246`): la posa
+	// `UpdateObserverVeil`, che recupera la geometria per conto proprio perche' gira fuori dal disegno. E' la
+	// stessa chiamata fatta in due posti, non una seconda fonte — l'owner resta `ARTHexMapActor`.
 	//
-	// ⚠️ **Non e' l'unico punto del file che interroga `ARTHexMapActor`**, e la riga che lo affermava era
-	// falsa gia' quando e' stata scritta. Il secondo e' il pannello della terna piu' sotto in questa stessa
-	// funzione (la riga «TIRO: N celle»), che lo raggiunge con un meccanismo DIVERSO —
-	// `Cast<ARTHexMapActor>(UGameplayStatics::GetActorOfClass(...))` invece di `ARTHexMapActor::FindInWorld`.
-	// Cio' che e' vero e' piu' stretto: e' l'unico punto che ne ricava la GEOMETRIA (origine, dimensione
-	// della cella, altezza del layer), quindi ogni conversione cella -> schermo di questa HUD nasce da qui.
-	// Unificare i due meccanismi non e' compito di questa riga — ma nominarli entrambi si', perche' chi
-	// cercasse «dove si prende la mappa» seguendo la vecchia frase ne troverebbe uno solo.
-	// I tre ripieghi vivono in `ComposeHexGeometry` (#2184); le locali restano per i venti siti sotto.
+	// ⚠️ **Non e' l'unico punto del file che interroga `ARTHexMapActor`**: anche `UpdateObserverVeil` lo
+	// trova con `FindInWorld` e ne legge la geometria, per posare la sagoma nel mondo. Cio' che e' vero e' piu'
+	// stretto: e' l'unico punto che ne ricava la GEOMETRIA per lo SCHERMO (origine, dimensione della cella,
+	// altezza del layer), quindi ogni conversione cella -> schermo di questa HUD nasce da qui.
+	// I tre ripieghi vivono in `ComposeHexGeometry` (#2184); le locali restano per i siti sotto.
 	const ARTHexMapActor* const HexActor = ARTHexMapActor::FindInWorld(GetWorld()); // #4199: lo legge anche l'etichetta del click
 	const FRTHudHexGeometry Geo = ComposeHexGeometry(HexActor);
 	const FVector Origin = Geo.Origin;
@@ -1164,17 +1132,16 @@ void ARTHUD::DrawHUD()
 	const float LayerH = Geo.LayerH;
 	const URTHexMapAsset* Map = Geo.Map;
 
-	// 🔴 **Il ciclo che disegnava la sovrapposizione dell'unita' e' stato RIMOSSO** (`#2288`, `D-320`):
-	// nome, barra HP, scudo e il marker di stato ora vivono in un `UWidgetComponent` per unita'
-	// (`URTUnitOverlayWidget`), aggiornato da `UpdateObserverVeil` con una vista gia' composta.
+	// 🔴 **La sovrapposizione dell'unita' NON si disegna qui** (`#2288`, `D-320`): nome, barra HP, scudo e il
+	// marker di stato vivono in un `UWidgetComponent` per unita' (`URTUnitOverlayWidget`), aggiornato da
+	// `UpdateObserverVeil` con una vista gia' composta.
 	//
-	// ⚠️ **Rimosso NELLO STESSO pass che introduce il widget**, come `D-320` prescrive: lasciarli entrambi
-	// avrebbe dato due produttori dello stesso fatto sopra la stessa testa — il difetto che `#1500` ha gia'
-	// misurato cinque volte, con la suite verde.
+	// ⚠️ **Nessun disegno in canvas accanto al widget**, come `D-320` prescrive: entrambi darebbero due
+	// produttori dello stesso fatto sopra la stessa testa — il difetto di `#1500`, che passa con la suite verde.
 	//
-	// 🔑 Cio' che il canvas dava gratis e il widget ottiene altrove: lo scarto «dietro la camera» viene dallo
-	// screen space del componente; il vincolo al viewport (`ClampOverlayAnchor`, `#729`) resta usato dal
-	// pannello degli intenti piu' sotto, quindi la funzione e i suoi test **non** vanno via con questo blocco.
+	// 🔑 Cio' che il canvas darebbe gratis il widget lo ottiene altrove: lo scarto «dietro la camera» viene
+	// dallo screen space del componente; il vincolo al viewport (`ClampOverlayAnchor`, `#729`) lo usa il
+	// pannello degli intenti piu' sotto, quindi la funzione e i suoi test restano.
 
 	// Traccia post-lock: il percorso realmente eseguito nell'ultima risoluzione (grigio, sotto le preview).
 	// ⛔ `Geo.bFromWorld` e' una CORREZIONE, e non puo' essere `if (Map)`: vedi `FRTHudHexGeometry`.
@@ -1211,22 +1178,20 @@ void ARTHUD::DrawHUD()
 
 	// Visualizzazione degli INTENTI di pianificazione (fase Planning, non durante il playback).
 	//
-	// Invariante #6 (privacy dell'intento), esteso alle reazioni con CP 5.4. La UI NON legge piu' lo stato di
+	// Invariante #6 (privacy dell'intento), esteso alle reazioni con CP 5.4. La UI NON legge lo stato di
 	// pianificazione delle unita': costruisce i piani autorevoli, li fa filtrare per squadra da
 	// `URTIntentPrivacyLibrary::FilterForTeam` e disegna SOLO le viste che tornano indietro.
 	//
-	// La differenza non e' stilistica. Prima il ciclo scorreva tutte le unita', leggeva il piano completo anche
-	// dei nemici e decideva di non disegnarlo: un occultamento GRAFICO, cioe' un dato presente sul client e
-	// nascosto a schermo — leggibile con qualunque strumento, e insostenibile quando arrivera' la rete (M10).
-	// Ora un piano avversario non rivelato non compare proprio fra le viste, e la reazione di un alleato non
-	// viene mai copiata in una vista avversaria.
+	// La differenza non e' stilistica. Un ciclo che leggesse il piano completo anche dei nemici e decidesse di
+	// non disegnarlo sarebbe un occultamento GRAFICO, cioe' un dato presente sul client e nascosto a schermo —
+	// leggibile con qualunque strumento, e insostenibile in rete (M10). Cosi' un piano avversario non rivelato
+	// non compare proprio fra le viste, e la reazione di un alleato non viene mai copiata in una vista avversaria.
 	if (TurnManager && PhaseGates.bShowPlannedIntents)
 	{
 		// 1. RACCOGLI i piani autorevoli (in rete: lato server, mai spediti cosi' come sono).
-		// ⚠️ Il ciclo che li costruiva stava qui fino al 2026-08-24 ed e' ora in `URTHudViewModel`: lo
-		// condivide con `rt.Debug.DrawIntent` (CP 11.4, #80), che deve mostrare **gli stessi** intenti che
-		// questa HUD disegna. Con due costruzioni separate, un campo aggiunto a `FRTPlannedIntent` finirebbe
-		// in una sola delle due.
+		// ⚠️ Il ciclo che li costruisce sta in `URTHudViewModel`, e lo condivide con `rt.Debug.DrawIntent`
+		// (CP 11.4, #80), che deve mostrare **gli stessi** intenti che questa HUD disegna. Con due costruzioni
+		// separate, un campo aggiunto a `FRTPlannedIntent` finirebbe in una sola delle due.
 		const TArray<FRTPlannedIntent> Authoritative = URTHudViewModel::BuildAuthoritativeIntents(Actors);
 
 		// 2. FILTRA per l'osservatore. Da qui in giu' lo stato completo non si tocca piu'.
@@ -1241,22 +1206,15 @@ void ARTHUD::DrawHUD()
 		// sia ammorbidita: `AGENTS.md` §4 vuole che l'autorizzazione sia un DATO, e il dato e'
 		// `IsUnattendedSession()`, che il `RTMatchBootstrapper` scrive da `bAutobattle`.
 		//
-		// ⌫ **Questa riga diceva «chiamata DUE VOLTE», e non e' mai stata vera.** Non descriveva una stesura
-		// precedente, come la prima correzione aveva supposto: `git show b9f53bc1` — `feat(2386)`, che ha
-		// introdotto il ramo non presidiato — aggiunge nello STESSO diff sia quel commento sia il ciclo per
-		// unita', sostituendo un'unica `FilterForTeam(PlayerTeamId, Authoritative)`. Due chiamate non ci sono
-		// mai state, e il commento si contraddiceva col suo stesso ramo. Corretto il 2026-09-24.
-		//
 		// ⛔ **E `ARTPlayerState::TeamIdOf` resta l'UNICA porta** per la domanda «di chi e' la vista?». Un
-		// `bIsSpectator` che `FilterForTeam` onorasse avrebbe aggiunto una seconda risposta a quella domanda,
-		// cioe' il debito che [D-242] punto (5) ha chiuso centralizzandola — prima c'erano copie divergenti,
-		// e una era un letterale `PlayerTeamId = 0` che alimentava quattro filtri di privacy.
+		// `bIsSpectator` che `FilterForTeam` onorasse aggiungerebbe una seconda risposta a quella domanda,
+		// cioe' il debito che [D-242] punto (5) chiude centralizzandola.
 		//
 		// ⚠️ **Vale finche' il client e' locale.** In rete (`M10`) uno spettatore che riceve i piani di
 		// entrambe le squadre e' un client che li POSSIEDE, ed e' la stessa avvertenza gia' scritta per
 		// `rt.Debug.DrawIntent`: la' dovra' essere lato server, o non esistere.
 		//
-		// 🔑 **La prospettiva da cui si chiede e' una decisione, e ora vive dove un test la raggiunge**
+		// 🔑 **La prospettiva da cui si chiede e' una decisione, e vive dove un test la raggiunge**
 		// (#2184): `ComposeVisibleIntentViews` e' pura, e i suoi due rami — con la reticenza dei doppioni —
 		// sono pinnati da `RefactorTactics.HUD.VisibleIntentViews*`. Qui resta il solo consumo.
 		const TArray<FRTIntentView> Views = ComposeVisibleIntentViews(
@@ -1268,12 +1226,11 @@ void ARTHUD::DrawHUD()
 			const FRTIntentCertaintyStyle& S)
 		{
 			// ⚠️ **Il colore arriva INTATTO, ed e' una scelta.** In questa HUD il colore e' gia' l'identita'
-			// di squadra — ciano contro giallo — e una stesura precedente lo sbiadiva secondo la certezza,
-			// togliendo croma a ogni unita' in movimento per un confronto che su quell'elemento non esiste.
-			// Due semantiche sullo stesso canale, e la seconda pagata dalla prima. Qui la certezza parla col
-			// tratteggio, che e' libero.
-			// ⌫ Il ciclo arriva INTATTO dallo stile: il ternario che lo riscriveva era la terza copia di
-			// una regola gia' scritta in `ComposeIntentCertaintyStyle` e in `ComposeDashSegments` (#2184).
+			// di squadra — ciano contro giallo — e sbiadirlo secondo la certezza toglierebbe croma a ogni unita'
+			// in movimento per un confronto che su quell'elemento non esiste: due semantiche sullo stesso canale,
+			// e la seconda pagata dalla prima. Qui la certezza parla col tratteggio, che e' libero.
+			// Anche il ciclo arriva INTATTO dallo stile: un ternario che lo riscrivesse qui sarebbe una terza copia
+			// della regola di `ComposeIntentCertaintyStyle` e di `ComposeDashSegments` (#2184).
 			for (const TPair<FVector2D, FVector2D>& Seg : ComposeDashSegments(A, B, S.DashDutyCycle, S.DashPeriodPx))
 			{
 				DrawLine(Seg.Key.X, Seg.Key.Y, Seg.Value.X, Seg.Value.Y, C, S.LineThickness);
@@ -1302,30 +1259,25 @@ void ARTHUD::DrawHUD()
 			}
 		}
 
-		// 🔑 **[D-528] Il disegno dell'anteprima di uno scatto ha una sede sola**, e lo chiamano due: i piani che l'HUD disegna
-		// (opacita' piena) e l'hover sul nemico che la carica armata punta (piu' tenue, perche' e' un annuncio e non un piano).
-		// Il corpo e' quello che stava nel ciclo, spostato: il suo commento resta li' sotto.
+		// 🔑 **[D-528] Il disegno dell'anteprima di uno scatto ha una sede sola**, e lo chiamano i piani che l'HUD
+		// disegna (opacita' piena) e l'hover sul nemico che la carica armata punta (piu' tenue, perche' e' un annuncio
+		// e non un piano).
 		const auto DisegnaScatto = [&](const FRTIntentView& View, const FRTDashPreview& Scatto, float Opacita)
 		{
 			// **D-234**: la fase `Dash` prende in PRESTITO `#009E73` da D-233. L'overlay tiene un
-			// vocabolario proprio — il colore ci dice l'IDENTITA' di squadra — ma questa riga era gia'
+			// vocabolario proprio — il colore ci dice l'IDENTITA' di squadra — ma questa riga e'
 			// un'eccezione: `DashColor` e' costruito FUORI da ogni ramo su `bOwn`, quindi la linea di
-			// scatto aveva gia' perso la squadra ed era gia' colorata per fase. Per caso, pero'.
+			// scatto non porta la squadra ed e' colorata per fase.
 			//
-			// 🔴 Il magenta che stava qui non apparteneva a NESSUNA palette, e non era neutro: misurato,
-			// distava `dE 20.7` dal ciano di squadra in deuteranopia e `20.9` dal giallo in tritanopia —
-			// due dicromazie a meno di un punto dalla soglia `20`. Dopo il cambio i due peggiori casi
-			// sono `43.9` e `51.7`. Il gate `T9` ora misura questa coppia e la rilegge DA QUI.
+			// 🔴 Il verde e' misurato contro la coppia di squadra ([D-234]): il gate `T9` confronta in dicromazia
+			// questo colore col ciano e col giallo, contro la soglia `20`, e lo rilegge DA QUI.
 			//
 			// ⚠️ **La rilegge per FORMA** (`#3626`): `tools/hud-assets/color_metrics.py` cerca la
-			// dichiarazione qui sotto. Fino al 2026-10-13 la frase qui sopra era falsa — il `T9` del
-			// generatore misurava solo la palette delle icone, e la coppia la guardava un referto che
-			// nessuno lanciava. Ora `T9` la include. Chi riscrive questa riga lancia
-			// `python tools/hud-assets/color_metrics.py`.
+			// dichiarazione qui sotto. Chi riscrive questa riga lancia `python tools/hud-assets/color_metrics.py`.
 			//
 			// ⚠️ `FromSRGBColor` NON e' opzionale: il costruttore prende valori LINEARI, e passargli
-			// `0/158/115` diviso 255 darebbe una tinta slavata — lo stesso errore documentato in
-			// `Map/Actor/RTHexMapActor.cpp:909`, che e' anche il precedente della forma usata qui.
+			// `0/158/115` diviso 255 darebbe una tinta slavata — lo stesso errore documentato sul colore delle
+			// celle in `ARTHexMapActor::RebuildInstances`, che e' anche il precedente della forma usata qui.
 			const FLinearColor DashColor = FLinearColor::FromSRGBColor(FColor(0, 158, 115));
 			const FLinearColor DashColorSfumato(DashColor.R, DashColor.G, DashColor.B, DashColor.A * Opacita);
 			const int32 UltimoTrattoDiCorsa = Scatto.LastRunSegment();
@@ -1356,9 +1308,9 @@ void ARTHUD::DrawHUD()
 				}
 			}
 
-			// Il segno d'arrivo sta dove la corsa SI FERMA, non sul nemico ([D-528]): la carica si ferma accanto a lui ([D-296]).
-			// ⏱️ *Fino a [D-528] stava sulla cella del nemico per una carica in portata*, e solo oltre la portata dove la corsa
-			// si ferma: sullo stesso schermo due cariche usavano il segno in due modi. Senza una lettura (un bot) resta com'era.
+			// Il segno d'arrivo sta dove la corsa SI FERMA, non sul nemico ([D-528]): la carica si ferma accanto a lui
+			// ([D-296]), in portata come oltre. Senza una lettura (un bot) vale [D-516]: sulla cella del nemico per una
+			// carica in portata, dove la corsa si ferma oltre la portata.
 			const FVector DDest = Project(HexCellWorld(Scatto.DestinationMarkerCell(View.DashCell), Origin, HexSize, LayerH));
 			if (DDest.Z > 0.f) { DrawRect(FLinearColor(DashColor.R, DashColor.G, DashColor.B, 0.4f * Opacita), DDest.X - 10.f, DDest.Y - 10.f, 20.f, 20.f); }
 		};
@@ -1369,11 +1321,10 @@ void ARTHUD::DrawHUD()
 			// da qui in giu' per decidere lo stile: quella e' la regola, e vive in `ClassifyPlan`.
 			const FRTIntentCertaintyStyle Style = ComposeIntentCertaintyStyle(View);
 
-			// ⚠️ **Tre decisioni che dipendono dalla SOLA vista**, e che stavano scritte qui in mezzo alla
-			// proiezione: chi ha una riga, con che etichetta completa, di che colore. Sembravano intrecciate
-			// con la geometria e non lo erano — `bOwn` era `View.bIsAlly` e nient'altro. Ora vivono in una
-			// statica pura coi suoi test (#2184), **prefisso compreso**: quello era deciso venti righe piu'
-			// sotto, fuori da `ComposeIntentLabel`, e quindi l'etichetta completa non aveva una sede sola.
+			// ⚠️ **Tre decisioni che dipendono dalla SOLA vista**: chi ha una riga, con che etichetta completa, di
+			// che colore. Sembrano intrecciate con la proiezione e non lo sono — `bOwn` e' `View.bIsAlly` e
+			// nient'altro — e vivono in una statica pura coi suoi test (#2184), **prefisso compreso**, cosi'
+			// l'etichetta completa ha una sede sola.
 			const bool bIsSelected = ComposeIntentIsSelected(bHasSelection, SelectedCell, View.OwnerCell);
 			const FRTIntentPresentation Intento = ComposeIntentPresentation(View, Style, bIsSelected);
 			if (!Intento.bShow)
@@ -1391,7 +1342,7 @@ void ARTHUD::DrawHUD()
 				const FString Label = Intento.Label;
 
 				// Stesso vincolo della sovrapposizione dell'unita' (#729), e per la stessa ragione: l'ancora
-				// nasce dallo stesso offset world space. Dove finisce il testo lo decide adesso
+				// nasce dallo stesso offset world space. Dove finisce il testo lo decide
 				// `ComposeIntentLabelPlacement`, che i suoi test interrogano senza montare un HUD.
 				float LabelW = 0.f, LabelH = 0.f;
 				GetTextSize(Label, LabelW, LabelH, nullptr, IntentLabelScale);
@@ -1428,7 +1379,8 @@ void ARTHUD::DrawHUD()
 				}
 			}
 
-			// Preview dello SCATTO pianificato (fase Dash): percorso e destinazione in MAGENTA.
+			// Preview dello SCATTO pianificato (fase Dash): percorso e destinazione nel verde di fase
+			// (`DashColor`, D-234).
 			//
 			// La traiettoria si disegna come la fase Dash la ESEGUIRA' (#142): una mobilita' lineare va dritta
 			// e non gira gli angoli, una a budget (`Action.Sprint`) segue il grafo. Disegnare l'A* per uno
@@ -1438,8 +1390,8 @@ void ARTHUD::DrawHUD()
 			// ⚠️ **La preview dello scatto NON e' graduata dalla certezza, e non e' una svista.** `bDashing`
 			// implica `Uncertain` per costruzione (`ClassifyPlan` guarda `bMoving || bDashing`), quindi
 			// applicarle lo stile la lascerebbe *sempre* allo stesso livello: un simbolo che non varia non
-			// informa, ed e' il difetto esatto per cui `ReactionCertainty` e' uscito dal DTO. Il colore
-			// di FASE distingue gia' lo scatto dal movimento normale, che e' l'informazione che serve qui.
+			// informa, ed e' il difetto per cui il DTO non porta un `ReactionCertainty`. Il colore di FASE
+			// distingue gia' lo scatto dal movimento normale, che e' l'informazione che serve qui.
 			// 🔑 Cosa mostrare lo decide `ComposeDashPreview` (#2184); `&& Map` resta, ed e' guardia.
 			if (const FRTDashPreview Scatto = ComposeDashPreview(View, Map); Scatto.bShow && Map)
 			{
@@ -1450,15 +1402,11 @@ void ARTHUD::DrawHUD()
 			//
 			// ⚠️ **E' l'UNICO elemento grafico su cui il livello varia davvero, e quindi l'unico che una
 			// distinzione informa.** Un bersaglio senza movimento e' `Predicted`, un bersaglio mentre ci si
-			// sposta e' `Uncertain`: qui la linea passa da **piena** a **tratteggiata**, ed e' il canale che
-			// la seduta PIE del 2026-08-19 ha confermato visibile. La rotta e la destinazione, invece,
-			// esistono solo quando l'unita' si muove — cioe' sempre allo stesso livello.
-			// 🔴 **Questo commento diceva «il tratto passa da 2,0 a 1,25 e il tratteggio da mezzo a un terzo
-			// acceso, e la differenza si vede»**: e' esattamente la tesi che quella seduta ha BOCCIATO, ed e'
-			// rimasta scritta accanto al codice che descriveva mentre l'intestazione della struct, 600 righe
-			// piu' su, gia' diceva il contrario. Trovato dalla code review. Chi cercava se lo spessore possa
-			// portare un confronto trovava per primo la risposta sbagliata.
-			// I due livelli qui coprono l'**87 %** dei casi reali (`Predicted` 51,1 % + `Uncertain` 36,1 %).
+			// sposta e' `Uncertain`: qui la linea passa dai **trattini** di `Predicted` ai **punti** di
+			// `Uncertain`, ed e' lo stile, non lo spessore, il canale che in PIE si vede. La rotta e la
+			// destinazione, invece, esistono solo quando l'unita' si muove — cioe' sempre allo stesso livello.
+			// 🔴 **Lo spessore da solo NON porta il confronto**: fra 2,0 e 1,25 px l'occhio non legge una
+			// differenza, come dice `FRTIntentCertaintyStyle::LineThickness`.
 			if (View.bHasTarget && HeadScreen.Z > 0.f)
 			{
 				const FVector TgtScreen = Project(HexCellWorld(View.TargetCell, Origin, HexSize, LayerH) + FVector(0.f, 0.f, WorldHeadOffset));
@@ -1489,10 +1437,9 @@ void ARTHUD::DrawHUD()
 
 	// Ostacoli che hanno fermato un colpo in questo turno — `#2697`, e chiude la via *(b)* di `#2534`.
 	//
-	// 🔴 **E' la meta' che mancava a `D-340`.** Il log NOMINA gia' il muro dal 2026-09-06, ma la riga
-	// arrivava al `TurnLog` e all'Output Log: in partita nessuno li apre. Verdetto d'autore del 2026-09-09
-	// sul banco `Visual.Map.SightWallIsWalkable` — *«non si capisce perche' non parte, non ci sono
-	// riferimenti video, solo log»*. Questo e' il riferimento video.
+	// 🔴 **E' la meta' a schermo di `D-340`.** Il log NOMINA il muro, ma la riga arriva al `TurnLog` e
+	// all'Output Log, che in partita nessuno apre: sul banco `Visual.Map.SightWallIsWalkable` chi guarda non
+	// capirebbe perche' il colpo non parte. Questo e' il riferimento video.
 	//
 	// ⚠️ **Il bersaglio e' VELATO proprio dal muro**, ed e' la ragione per cui marcare l'ostacolo vale piu'
 	// che evidenziare il bersaglio: chi guarda non vede ne' il nemico ne' cio' che lo copre, e senza un
@@ -1500,7 +1447,7 @@ void ARTHUD::DrawHUD()
 	//
 	// ⛔ **Il feed e' gia' filtrato, e qui non si rifiltra.** `BuildPlayerEventFeed` passa da
 	// `URTPlayerEventProjector`, che autorizza come primo passo: una cella che l'osservatore non conosce
-	// non e' mai arrivata fin qui. Una seconda regola di privacy in questo punto sarebbe il secondo
+	// non arriva fin qui. Una seconda regola di privacy in questo punto sarebbe il secondo
 	// contratto di conoscenza che `#1936` vieta.
 	if (TurnManager)
 	{
@@ -1522,11 +1469,10 @@ void ARTHUD::DrawHUD()
 			// Sei vertici presi dalla SORGENTE della griglia, non ricalcolati qui. Il ciclo chiude l'anello
 			// con `% 6`, cosi' l'ultimo segmento torna al primo vertice senza un caso speciale.
 			//
-			// 🔴 **Qui la trigonometria era riscritta, e sbagliata** (`#3077`): `60 * I` dava il primo
-			// vertice a `0` gradi — un flat-top — mentre la griglia e' pointy-top con primo vertice a
-			// `-30`. Trenta gradi di scarto: il contorno tagliava i lati della cella invece di seguirli,
-			// quindi non la chiudeva. Il contratto di `CellCorners` lo diceva gia' — *«chi disegna il
-			// prisma chiama questa, non riscrive la trigonometria in Blueprint»* — e valeva anche per il C++.
+			// 🔴 **La trigonometria non si riscrive qui** (`#3077`): `60 * I` darebbe il primo vertice a `0`
+			// gradi — un flat-top — mentre la griglia e' pointy-top con primo vertice a `-30`, e il contorno
+			// taglierebbe i lati della cella invece di seguirli. Il contratto di `CellCorners` — *«chi disegna il
+			// prisma chiama questa, non riscrive la trigonometria in Blueprint»* — vale anche per il C++.
 			const TArray<FVector> Corners = CellOutlineWorld(Cell, Origin, HexSize, LayerH);
 			FVector2D V[6];
 			bool bAllVisible = Corners.Num() == 6;
@@ -1547,14 +1493,12 @@ void ARTHUD::DrawHUD()
 		// `#3085` — dove il tiro rifiutato si ferma. Il messaggio di `#2741` dice che la linea e'
 		// interrotta; questi due tratti dicono DA COSA, ed e' il residuo *(c)* che `PIE-HEXPLAY-6` isola.
 		//
-		// ⌫ **Le cinque righe che leggevano la conoscenza stavano qui, e adesso sono
-		// `CurrentRefusedShotLine()`** (`#3064`). Non e' un riordino: il percorso a CELLA deve ottenere lo
-		// STESSO tratto gia' filtrato per accenderlo anche nel mondo, e lasciare la composizione inline
-		// avrebbe voluto dire riscriverla nel controller — cioe' aprire un secondo lettore di un canale non
-		// filtrato ([D-225]). La regola resta UNA, e i due canali ne diventano due RESE invece di due
-		// decisioni che possono divergere — **sul percorso a CELLA**. ⚠️ Sul percorso a unita' restano due
-		// decisioni che possono divergere, perche' quel sito non e' stato migrato e deriva ancora la linea
-		// 3D da `AuthorizedSightLines`: residuo preesistente, fuori scope di `#3064`, issue propria.
+		// 🔑 **La conoscenza la legge `CurrentRefusedShotLine()`, non questo blocco** (`#3064`): il percorso a
+		// CELLA deve ottenere lo STESSO tratto gia' filtrato per accenderlo anche nel mondo, e una composizione
+		// inline andrebbe riscritta nel controller — cioe' un secondo lettore di un canale non filtrato
+		// ([D-225]). La regola e' UNA, e i due canali ne sono due RESE invece di due decisioni che possono
+		// divergere — **sul percorso a CELLA**. ⚠️ Sul percorso a unita' restano due decisioni che possono
+		// divergere, perche' quel sito deriva la linea 3D da `AuthorizedSightLines`.
 		{
 			const FRTRefusedShotLine Rifiutata = CurrentRefusedShotLine();
 
@@ -1576,7 +1520,7 @@ void ARTHUD::DrawHUD()
 					DrawLine(A.X, A.Y, B.X, B.Y, BlockerColor, 2.5f);
 
 					// Quanti tratti e dove cadono lo decide `ComposeCountedDashSegments` (#2184); qui resta
-					// il solo tracciamento, come per il tratteggio a passo di pixel venti righe piu' su.
+					// il solo tracciamento, come per il tratteggio a passo di pixel di `DrawIntentLine`.
 					for (const TPair<FVector2D, FVector2D>& T : ComposeCountedDashSegments(
 							FVector2D(B.X, B.Y), FVector2D(C.X, C.Y), BlockedShotDashSpans))
 					{
@@ -1607,9 +1551,9 @@ void ARTHUD::DrawHUD()
 			DrawText(Banner, FLinearColor(1.f, 0.75f, 0.2f, 1.f), BX, BY, nullptr, 1.1f);
 		}
 
-		// `#3774` — nelle scene del banco, una seconda riga: dove si e' nel kit dell'eroe e quali tasti cambiano azione.
-		// `#3795`: NON sotto la banda — li' le etichette delle unita' (widget, sopra il canvas) la coprivano. In basso al
-		// centro, sopra il dock e sotto le etichette delle unita' (PIE 1600x900 del 2026-10-18); la posa la decide
+		// `#3774` — nelle scene del banco, una seconda riga: dove si e' nel kit dell'eroe e quali tasti cambiano
+		// azione. `#3795`: NON sotto la banda — li' le etichette delle unita' (widget, sopra il canvas) la
+		// coprirebbero. In basso al centro, sopra il dock e sotto le etichette delle unita'; la posa la decide
 		// `ComposeLabStepLinePlacement`.
 		const FString Passo = GM->GetLabStepText();
 		if (!Banner.IsEmpty() && !Passo.IsEmpty())
@@ -1640,8 +1584,8 @@ void ARTHUD::DrawHUD()
 	HoverBox.WrapChars = GlanceWrapChars;
 	RTHoverBox::Draw(*this, HoverBox);
 
-	// Il rifiuto di bersaglio — `#2741`. Prima esisteva solo in `UE_LOG`, e chi giocava vedeva **il
-	// silenzio**: un click che non produce niente e' indistinguibile da un click non registrato.
+	// Il rifiuto di bersaglio — `#2741`. Se esistesse solo in `UE_LOG`, chi gioca vedrebbe **il silenzio**:
+	// un click che non produce niente e' indistinguibile da un click non registrato.
 	//
 	// ⛔ **Il testo puo' essere vuoto, ed e' un esito, non un caso degenere**: `Nothing` copre insieme la
 	// cella vuota e il nemico che l'osservatore non conosce, e le due non devono distinguersi nemmeno per
@@ -1681,14 +1625,13 @@ FString ARTHUD::ComposeControlHint(const FRTMatchHeaderView& Header, float Playb
 	const FRTLiveGestures& Gestures)
 {
 	// In riproduzione: quanto e' scorso e, SE il tasto fa qualcosa, come saltare. Il clamp e' QUI e non nel
-	// chiamante: la garanzia `[0,1]` era strutturale finche' l'unico chiamante passava da
-	// `ARTTurnManager::GetPlaybackProgress01()`, che clampa; questa e' una statica PUBBLICA, e un secondo
-	// chiamante - il viewer di replay, che nomina gia' `FRTMatchHeaderView` come proprio modello - puo' passare
-	// un `Elapsed/Total` grezzo.
+	// chiamante: `ARTTurnManager::GetPlaybackProgress01()` clampa gia', ma questa e' una statica PUBBLICA, e un
+	// altro chiamante - il viewer di replay, che nomina gia' `FRTMatchHeaderView` come proprio modello - puo'
+	// passare un `Elapsed/Total` grezzo.
 	//
 	// 🔴 **Un NaN non e' ne' sotto lo zero ne' sopra l'uno**, quindi `FMath::Clamp` (`X < Min ? Min : X < Max ? X :
 	// Max`) lo rende `Max`: `[100%]` direbbe una riproduzione finita. Si legge come `0`, il verso che non annuncia
-	// un traguardo. Il clamp da solo proteggeva dall'altro difetto, `RoundToInt` su un NaN (`0x80000000`).
+	// un traguardo. Il clamp da solo protegge dall'altro difetto, `RoundToInt` su un NaN (`0x80000000`).
 	if (Header.bResolving)
 	{
 		const float Safe = FMath::IsFinite(PlaybackProgress01) ? FMath::Clamp(PlaybackProgress01, 0.f, 1.f) : 0.f;
@@ -1734,11 +1677,10 @@ FRTHudTextLine ARTHUD::ComposeAbilityLine(const FRTAbilityCooldownView& Ability,
 {
 	FRTHudTextLine Line;
 
-	// 🔴 **Il tasto si LEGGE dalla vista, e questa riga diceva `AbilityIndex + 1`** (`#2987`). L'aritmetica
-	// rispondeva a qualunque indice, anche a quelli che nessun tasto raggiunge: per la posizione `9` — che
-	// `AbilityHotkeys()` chiude con `EKeys::Zero` — scriveva **«10.»** mentre il tasto e' **`0`**. Il
-	// commento che c'era dichiarava l'intenzione giusta, *«e' la scorciatoia che il giocatore preme»*, e la
-	// implementava con l'unica fonte che non e' la tabella dei binding.
+	// 🔴 **Il tasto si LEGGE dalla vista, non da `AbilityIndex + 1`** (`#2987`). L'aritmetica risponderebbe a
+	// qualunque indice, anche a quelli che nessun tasto raggiunge: per la posizione `9` — che `AbilityHotkeys()`
+	// chiude con `EKeys::Zero` — scriverebbe **«10.»** mentre il tasto e' **`0`**. La scorciatoia che il
+	// giocatore preme la dice la tabella dei binding, e nessun'altra fonte.
 	//
 	// ⚠️ **Senza tasto non si scrive un numero.** Una posizione oltre la fila dei numeri — il kit a undici
 	// voci che `GenericHotkeys()` dichiara possibile — resta senza prefisso: annunciare `11.` la darebbe
@@ -1748,16 +1690,15 @@ FRTHudTextLine ARTHUD::ComposeAbilityLine(const FRTAbilityCooldownView& Ability,
 		? Ability.DisplayName.ToString()
 		: FString::Printf(TEXT("%s. %s"), *Etichetta, *Ability.DisplayName.ToString());
 
-	// 🔴 **La ricarica e' l'UNICO motivo mostrabile, e non e' piu' una precedenza.**
+	// 🔴 **La ricarica e' l'UNICO motivo mostrabile, e non c'e' una precedenza da scegliere.**
 	//
-	// Questa riga sceglieva fra due motivi — ricarica ed energia — e la scelta era dichiarata: vince la
-	// ricarica, perche' passa da sola col tempo. [D-324](../../../docs/decisions/RT_PDR_00_Decision_Log.md)
-	// ha tolto `Energy` dal gameplay: `IsAbilityUsable` e' rimasta la sola `CooldownRemaining <= 0`, quindi
-	// `bUsableNow` **coincide** con `TurnsRemaining == 0` e il ramo «energia» era diventato irraggiungibile.
+	// [D-324](../../../docs/decisions/RT_PDR_00_Decision_Log.md) toglie `Energy` dal gameplay: `IsAbilityUsable`
+	// e' la sola `CooldownRemaining <= 0`, quindi `bUsableNow` **coincide** con `TurnsRemaining == 0` e un ramo
+	// «energia» sarebbe irraggiungibile.
 	//
-	// ⛔ Non e' stato lasciato «per sicurezza»: un ramo morto che nomina un sottosistema rimosso e' peggio di
-	// nessun ramo — dice al lettore che esiste un secondo motivo, e non c'e'. Se un giorno comparisse una
-	// SECONDA clausola, il motivo va aggiunto qui **insieme** al test che lo pinna.
+	// ⛔ Nessun ramo «per sicurezza»: un ramo morto che nomina un sottosistema rimosso e' peggio di nessun
+	// ramo — dice al lettore che esiste un secondo motivo, e non c'e'. Se un giorno comparisse una SECONDA
+	// clausola, il motivo va aggiunto qui **insieme** al test che lo pinna.
 	if (Ability.TurnsRemaining > 0)
 	{
 		Line.Text += FString::Printf(TEXT("  (ricarica %d)"), Ability.TurnsRemaining);
@@ -1772,8 +1713,8 @@ FRTHudTextLine ARTHUD::ComposeAbilityLine(const FRTAbilityCooldownView& Ability,
 
 	// ⚠️ **Armata batte inutilizzabile.** «Cosa sto per fare» e «posso farlo» sono due domande, e il
 	// bianco risponde alla prima.
-	// ⏱️ *Qui il caso era «un'ultimate armata e ancora in ricarica», come coppia che l'input forma armando.* Da [D-531]
-	// (`#3830`) l'input non la forma piu': la forma la RISOLUZIONE (vedi `Reactions.AConsumedArmedActionReachesTheDockAsSelectedWhileAWindowIsOpen`). Il testo porta il motivo,
+	// La coppia «armata e in ricarica» non la forma l'input armando: la forma la RISOLUZIONE ([D-531], `#3830`; vedi
+	// `Reactions.AConsumedArmedActionReachesTheDockAsSelectedWhileAWindowIsOpen`). Il testo porta il motivo,
 	// `(ricarica N)`: lo pinna `HUD.AbilityLineMarksTheArmedOneTwice`.
 	Line.Color = bArmed
 		? FLinearColor::White
@@ -1807,7 +1748,7 @@ FRTIntentPresentation ARTHUD::ComposeIntentPresentation(const FRTIntentView& Vie
 
 	// Il prefisso dice DI CHI e' il piano; il corpo lo compone `ComposeIntentLabel`, che ha i suoi test in
 	// `RTIntentPrivacyTests` e resta l'owner della grammatica dell'etichetta. Qui si aggiunge solo il
-	// prefisso, che prima viveva in `DrawHUD` e quindi non era coperto da niente.
+	// prefisso, che dentro `DrawHUD` non sarebbe coperto da niente.
 	// 🔑 **Tre prefissi, due confini.** `[REVEAL]` contro `[PIANO]` dice DI CHI e' il piano; l'asterisco
 	// dice quale dei propri si sta scrivendo adesso (`#3115`). Il secondo confine vive DENTRO il primo: un
 	// avversario rivelato non diventa un'altra cosa perche' io ho selezionato un'unita', ed e' per questo
@@ -1828,11 +1769,11 @@ FRTIntentPresentation ARTHUD::ComposeIntentPresentation(const FRTIntentView& Vie
 	// l'identita' di squadra, e la coppia ciano/giallo e' tenuta dal gate `T9` con le distanze calcolate in
 	// dicromazia ([D-233], [D-234]). Una terza tinta andrebbe rimisurata contro entrambe in tre dicromazie
 	// prima di poter essere disegnata; e una quarta semantica su un canale che ne porta gia' una e' lo
-	// stesso errore per cui la certezza e' stata tolta da qui e data al tratteggio.
+	// stesso errore per cui la certezza parla col tratteggio e non col colore.
 	// ⚠️ **L'assegnazione qui sotto e' LETTA PER FORMA da `tools/hud-assets/color_metrics.py`** (`#3626`):
-	// il campo, il ramo su `bOwn` e i due colori. Il 2026-09-04 `#2184` l'ha riscritta e il referto dei colori
-	// dell'overlay ha smesso di girare senza che nessuno lo vedesse. Chi ne cambia la forma, o assegna il
-	// campo anche altrove, lancia `python tools/hud-assets/color_metrics.py`.
+	// il campo, il ramo su `bOwn` e i due colori. Una forma diversa la toglie alla misura dei colori
+	// dell'overlay, che allora fallisce invece di misurare: chi ne cambia la forma, o assegna il campo anche
+	// altrove, lancia `python tools/hud-assets/color_metrics.py`.
 	Out.Color = bOwn
 		? FLinearColor(0.2f, 0.9f, 1.f, 1.f)   // ciano: le tue unita', selezionata o no
 		: FLinearColor(1.f, 0.9f, 0.2f, 1.f);  // giallo: nemico rivelato
@@ -1982,9 +1923,9 @@ FRTDashPreview ARTHUD::ComposeDashPreview(const FRTIntentView& View, const URTHe
 	}
 
 	// La traiettoria come la fase Dash la eseguira' (#142): lineare va dritta, a budget segue il grafo.
-	// [D-524]: la retta e' `MovementLine`, l'UNICA funzione che la decide per il movimento. ⏱️ *Fino a [D-524] qui
-	// c'era `HexLine` direttamente*: stessa retta, ma una seconda lettura della regola, e senza il vincolo di piano —
-	// verso un altro layer disegnava una retta sul piano di partenza che lo scatto non percorre mai.
+	// [D-524]: la retta e' `MovementLine`, l'UNICA funzione che la decide per il movimento. `HexLine` qui sarebbe
+	// una seconda lettura della regola, e senza il vincolo di piano: verso un altro layer disegnerebbe una retta sul
+	// piano di partenza che lo scatto non percorre mai.
 	if (URTMovementActionLibrary::IsLinear(View.DashStyle))
 	{
 		URTMovementActionLibrary::MovementLine(View.OwnerCell, View.DashCell, Out.PathCells);
@@ -1997,10 +1938,10 @@ FRTDashPreview ARTHUD::ComposeDashPreview(const FRTIntentView& View, const URTHe
 	// 🔑 **[D-528] Dove si ferma DAVVERO la carica**, letto da chi l'ha pianificata con la conoscenza della sua squadra
 	// ([D-371]): meno della retta intera quando la portata finisce prima o un nemico noto la ferma. Qui si legge, non si
 	// ricalcola: l'HUD non ha ne' l'occupazione ne' la conoscenza, e rifare la retta sarebbe la seconda autorita' che
-	// [D-524] ha tolto. Il tratto fino al bersaglio e' rosso soltanto se la carica lo MANCA: l'urto con lui non lo e'.
-	// Eccezione: una carica che NON SI MUOVE e urta proprio il bersaglio (un nemico adiacente) non ha una corsa da disegnare, e lo
-	// stop sarebbe la sua stessa cella: l'anteprima resterebbe un segno sulla partenza e nient'altro (revisione di #3821). Si lascia
-	// la retta intera, com'era, col segno sul nemico.
+	// [D-524] toglie. Il tratto fino al bersaglio e' rosso soltanto se la carica lo MANCA: l'urto con lui non lo e'.
+	// Eccezione: una carica che NON SI MUOVE e urta proprio il bersaglio (un nemico adiacente) non ha una corsa da
+	// disegnare, e lo stop sarebbe la sua stessa cella: l'anteprima resterebbe un segno sulla partenza e nient'altro
+	// (#3821). Si lascia la retta intera, col segno sul nemico.
 	const bool bContattoSenzaCorsa = View.DashRunCells == 0 && !View.bDashMissesTarget;
 	if (URTMovementActionLibrary::IsLinear(View.DashStyle) && View.DashRunCells != INDEX_NONE && !bContattoSenzaCorsa
 		&& View.DashRunCells >= 0 && View.DashRunCells <= Out.PathCells.Num() - 1)
@@ -2028,8 +1969,8 @@ ARTHUD::FRTMatchEndPanelPlacement ARTHUD::ComposeMatchEndPanelPlacement(const FV
 	// due `0.4f` scritti in due righe diverse continuino a coincidere.
 	const float AncoraY = Viewport.Y * MatchEndAnchorY;
 
-	// ⚠️ L'associativita' e' quella di prima — `((ancora + altezza) + scarto)` — perche' in `float`
-	// l'ordine degli arrotondamenti si vede, e «stessa formula» non basta: deve essere la stessa catena.
+	// ⚠️ L'associativita' e' fissa — `((ancora + altezza) + scarto)` — perche' in `float` l'ordine degli
+	// arrotondamenti si vede, e «stessa formula» non basta: deve essere la stessa catena.
 	FRTMatchEndPanelPlacement Posa;
 	Posa.Headline = FVector2f((Viewport.X - HeadlineSize.X) * MatchEndCentre, AncoraY);
 	Posa.Restart = FVector2f((Viewport.X - RestartWidth) * MatchEndCentre,
@@ -2048,16 +1989,16 @@ FVector2f ARTHUD::ComposeLabStepLinePlacement(const FVector2f& Viewport, const F
 FString ARTHUD::ComposeMatchEndHeadline(const FRTMatchResult& Result)
 {
 	// 🔴 **L'esito PRIMA, la via DOPO, e separati** (CP 10.3). La regola non e' che i due pezzi
-	// esistano — `URTTurnRules` li rende da sempre — e' che compaiano entrambi e in quest'ordine: «Vince il
+	// esistano — `URTTurnRules` li rende entrambi — e' che compaiano entrambi e in quest'ordine: «Vince il
 	// team 0» da solo non distingue un'eliminazione da un vantaggio allo scadere dei round, e sono due
 	// partite che si raccontano in modo diverso.
 	//
 	// ⚠️ **Con `InProgress` rende «Partita in corso - nessuna via», ed e' stato di fatto.** Il caso e'
 	// irraggiungibile perche' `DrawHUD` chiama questa funzione solo dietro `PhaseGates.bShowMatchEndPanel` (cioe' `Phase == MatchEnded`) — ma
-	// il gate e la composizione stanno in DUE posti, e questa funzione e' pubblica. ⛔ Non e' stato
-	// corretto rendendo stringa vuota: sarebbe aggiungere una reticenza che oggi non esiste, e #2184 mette
-	// fuori scope «cambiare cio' che si vede». Se arriva un secondo chiamante, quella diventa una decisione
-	// da prendere, e il posto dove accorgersene e' `MatchEndHeadlineNamesOutcomeThenReason`.
+	// il gate e la composizione stanno in DUE posti, e questa funzione e' pubblica. ⛔ Non rende una stringa
+	// vuota: sarebbe una reticenza in piu', e #2184 mette fuori scope «cambiare cio' che si vede». Se arriva un
+	// secondo chiamante, quella diventa una decisione da prendere, e il posto dove accorgersene e'
+	// `MatchEndHeadlineNamesOutcomeThenReason`.
 	return FString::Printf(TEXT("%s - %s"),
 		*URTTurnRules::DescribeOutcome(Result.Outcome),
 		*URTTurnRules::DescribeEndReason(Result.Reason));

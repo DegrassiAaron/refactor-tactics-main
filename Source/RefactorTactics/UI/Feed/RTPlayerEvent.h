@@ -95,9 +95,9 @@ enum class ERTPlayerEventType : uint8
 	 * 🔴 **E' l'unico esito di `Combat` che il feed racconta pur non essendo accaduto niente**, e la ragione
 	 * e' misurata, non stilistica: il bersaglio e' **velato** proprio perche' e' il muro a bloccare la vista.
 	 * Chi guarda vede la propria unita' sparare verso il nulla, senza vedere ne' il nemico ne' l'ostacolo, e
-	 * senza una riga conclude che l'attacco sia rotto — verdetto d'autore del 2026-09-09 sul banco
-	 * `Visual.Map.SightWallIsWalkable`. Ogni altro `NoLineOfSight`-simile — un colpo mancato, una copertura
-	 * — lascia qualcosa da guardare; questo no.
+	 * senza una riga conclude che l'attacco sia rotto — verdetto d'autore sul banco
+	 * `Visual.Map.SightWallIsWalkable` (`#2697`). Ogni altro `NoLineOfSight`-simile — un colpo mancato, una
+	 * copertura — lascia qualcosa da guardare; questo no.
 	 *
 	 * ⚠️ **Non e' `MoveBlocked`**: quello dice che l'unita' non e' arrivata dove voleva, e qui il movimento
 	 * puo' essere andato benissimo. Ne' `Attacked`: non c'e' stato nessun colpo, e `Amount` resta `0`.
@@ -172,10 +172,10 @@ struct FRTPlayerEvent
 	/**
 	 * La cella di terreno che ha fermato il colpo, per il solo `AttackBlocked` — `#2697`.
 	 *
-	 * 🔑 **E' cio' che permette un riferimento nel MONDO invece che una coordinata nel testo.** Il verdetto
-	 * che ha aperto la issue diceva *«non ci sono riferimenti video, solo log»*: con la cella chi disegna
-	 * puo' marcare l'ostacolo dove il giocatore sta guardando; con una stringa gia' composta potrebbe solo
-	 * ristampare `(q=..,r=..,L=..)`, che e' la diagnostica che `#1936` §A toglie dallo schermo.
+	 * 🔑 **E' cio' che permette un riferimento nel MONDO invece che una coordinata nel testo** (`#2697`:
+	 * *«non ci sono riferimenti video, solo log»*): con la cella chi disegna puo' marcare l'ostacolo dove il
+	 * giocatore sta guardando; con una stringa gia' composta potrebbe solo ristampare `(q=..,r=..,L=..)`, che
+	 * e' la diagnostica che `#1936` §A toglie dallo schermo.
 	 *
 	 * ⚠️ **Tre casi collassano nella sentinella, e devono**: linea libera, muro non nominabile per il velo,
 	 * o esito che non e' un tiro rifiutato. Distinguerli direbbe *«c'e' un muro ma non te lo dico»*, che e'
@@ -189,8 +189,8 @@ struct FRTPlayerEvent
 	 * La sentinella di `BlockerCell`.
 	 *
 	 * ⚠️ **La cella non e' una sentinella**: `(0,0,0)`, la cella di default, e' una cella vera
-	 * (`FRTCellId::IsValid()` e' stato tolto in D-530: era `0 == 0`) — una cella «vuota» non esiste, e il feed marcherebbe l'origine
-	 * dell'arena a ogni evento che non ha muro. Il marcatore e' il `Layer` a `INDEX_NONE`, la stessa
+	 * (`FRTCellId` non ha un `IsValid()`, D-530) — una cella «vuota» non esiste, e il feed marcherebbe
+	 * l'origine dell'arena a ogni evento che non ha muro. Il marcatore e' il `Layer` a `INDEX_NONE`, la stessa
 	 * convenzione di `FRTTurnLogEntry::NoSightBlocker()`.
 	 */
 	static FRTCellId NoBlockerCell() { return FRTCellId(0, 0, INDEX_NONE); }

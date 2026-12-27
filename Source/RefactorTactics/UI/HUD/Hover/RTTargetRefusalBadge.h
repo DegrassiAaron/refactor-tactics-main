@@ -9,8 +9,8 @@ struct FRTHoverTargetView;
  * **IL SEGNO DEL BERSAGLIO RIFIUTATO** -- `#3512`, fetta 3 di `#4191`.
  *
  * Accanto al cursore, quando l'azione armata rifiuterebbe il bersaglio sotto di lui, un cerchio barrato e una parola che dice perche'; per
- * il rifiuto di portata, in piu', una linea tratteggiata dall'origine di mira alla cella sotto il cursore. Fino a qui lo dicevano lo slot
- * armato della barra, che diventa `Invalid` ([D-459]), e dopo il click la riga di testo in basso.
+ * il rifiuto di portata, in piu', una linea tratteggiata dall'origine di mira alla cella sotto il cursore. Lo dicono anche lo slot
+ * armato della barra, che diventa `Invalid` ([D-459]), e dopo il click la riga di testo in basso (`ARTHUD::RefusalText`).
  *
  * Le regole stanno qui e sono pure. Chi disegna e' `RTHoverBox::Draw` (la parola e la linea) con `RTHudTextBox::Draw` (il segno), e legge
  * la sola vista che l'arbitro ha posato (`ARTPlayerController::GetHoverTargetView`): nessun giudizio rifatto, nessun raggio, nessuna unita'.

@@ -94,7 +94,7 @@ void URTInspectCardWidget::RefreshLook(bool bRecompose)
 		bRecompose = true;
 	}
 
-	// 🔑 **L'hover vale solo se e' dello STESSO soggetto** (decisione d'autore del 2026-10-31): `SetSkillHover` registra l'unita' dello slot, che e'
+	// 🔑 **L'hover vale solo se e' dello STESSO soggetto** ([D-562] (11)): `SetSkillHover` registra l'unita' dello slot, che e'
 	// quella della barra propria o di quella in sola lettura, e il box del nemico non deve cambiare perche' il cursore e' sulla tua barra. Si
 	// riconosce dall'identita' dell'unita', non dall'indice. Un indice fuori kit passa comunque: lo scarta `BuildInspectSubject`, e la riga di invito resta.
 	const int32 HoverIndex = (PC != nullptr && PC->GetSkillHoverUnit() == Subject) ? PC->GetSkillHoverIndex() : INDEX_NONE;

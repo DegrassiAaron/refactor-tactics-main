@@ -31,8 +31,7 @@ void URTHeroRadarWidget::NativePreConstruct()
 	Super::NativePreConstruct();
 
 	// ⚠️ `PreConstruct` e non `Construct`, perche' vale anche nella preview del designer: e' li' che si
-	// guarda un widget per decidere se e' fatto bene, ed e' esattamente li' che l'area zero si e'
-	// nascosta finche' non l'abbiamo aperto.
+	// guarda un widget per decidere se e' fatto bene, e li' un'area zero resterebbe nascosta.
 	EnsureDrawableArea();
 }
 
@@ -195,10 +194,8 @@ int32 URTHeroRadarWidget::NativePaint(const FPaintArgs& Args, const FGeometry& A
 			// rialloca, quel riferimento punta alla memoria liberata; `TArray` lo verifica e fa fallire
 			// l'assert `Addr < GetData() || Addr >= (GetData() + ArrayMax)`.
 			//
-			// ⚠️ **Era latente e invisibile**: il radar non disegnava mai (area zero, corretto in #2661),
-			// quindi questa riga non veniva mai eseguita. Si e' manifestato al primo frame in cui il
-			// widget e' comparso davvero a schermo — nessun test lo poteva vedere, perche' i test
-			// chiamano `ComputeRingPoints`, non `NativePaint`.
+			// ⚠️ **Nessun test lo vede** (#2661): i test chiamano `ComputeRingPoints`, non `NativePaint`, e
+			// questa riga gira solo quando il widget e' davvero a schermo con un'area non nulla.
 			const FVector2D FirstRingPoint = RingPoints[0];
 			RingPoints.Add(FirstRingPoint);
 			UWidgetBlueprintLibrary::DrawLines(Context, RingPoints, GridColor, true, GridThickness);

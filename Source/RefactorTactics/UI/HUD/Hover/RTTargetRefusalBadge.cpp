@@ -3,7 +3,7 @@
 
 bool RTTargetRefusalBadge::Shows(const ERTTargetRefusal Refusal)
 {
-	// La regola che la dock scriveva in linea per la lettura A di [D-459], com'era: `None` non e' un rifiuto, e `Nothing` e' un esito che
+	// La regola della lettura A di [D-459], la stessa per la dock e per il segno: `None` non e' un rifiuto, e `Nothing` e' un esito che
 	// tace, perche' una cella vuota e un nemico che la squadra non conosce non si devono distinguere ([D-225]). Un valore nuovo si mostra.
 	return Refusal != ERTTargetRefusal::None && Refusal != ERTTargetRefusal::Nothing;
 }

@@ -20,12 +20,11 @@ class URTIconCatalogData;
  * composta da `URTHudViewModel::BuildUnitOverlay` — che unisce due produttori testati headless — e la posa
  * sugli elementi legati con `BindWidget`. Nessun `HasStatus`, nessun ordinamento, nessuna soglia.
  *
- * 🔑 **Perche' `BindWidget` e non un `BlueprintImplementableEvent` che lascia disegnare al grafo.** La
- * prima stesura di questa classe faceva cosi', ed era la stessa scelta che tutto `#2274` esiste per
- * evitare: ogni `if` scritto in un grafo Blueprint e' un `if` che **nessun test vede**. Con `BindWidget`
- * l'asset porta il **layout** — dove stanno gli elementi, che aspetto hanno — e il C++ porta **cosa ci
- * finisce dentro. Il confine e' quello di `AGENTS.md` §3: *«Data Asset/Blueprint configurano varianti e
- * presentazione»*, non le decidono.
+ * 🔑 **Perche' `BindWidget` e non un `BlueprintImplementableEvent` che lascia disegnare al grafo.** Il
+ * secondo sarebbe la scelta che tutto `#2274` esiste per evitare: ogni `if` scritto in un grafo Blueprint
+ * e' un `if` che **nessun test vede**. Con `BindWidget` l'asset porta il **layout** — dove stanno gli
+ * elementi, che aspetto hanno — e il C++ porta **cosa ci finisce dentro**. Il confine e' quello di
+ * `AGENTS.md` §3: *«Data Asset/Blueprint configurano varianti e presentazione»*, non le decidono.
  *
  * ⚠️ **Tutti i binding sono `Optional`, deliberatamente**: un `WBP` a cui manca un elemento **degrada** —
  * mostra il resto — invece di rifiutarsi di compilare. Una sovrapposizione senza barra dello scudo e' un
@@ -231,9 +230,7 @@ protected:
 	/**
 	 * Chiamato dopo che il C++ ha posato la vista, per cio' che il **layout** vuole aggiungere.
 	 *
-	 * 🔑 Esiste ancora, ma non e' piu' il canale del disegno: e' l'estensione. Un `WBP` che non lo
-	 * implementa e' completo — a differenza della prima stesura, dove non implementarlo significava non
-	 * disegnare niente.
+	 * 🔑 Non e' il canale del disegno: e' l'estensione. Un `WBP` che non lo implementa e' completo.
 	 */
 	UFUNCTION(BlueprintImplementableEvent, Category = "RefactorTactics|HUD")
 	void OnOverlayUpdated();
@@ -293,7 +290,7 @@ protected:
 	 * come immagine nel widget»). Visibile solo quando il fumetto e' barrato (`FRTSkillCalloutView::bBlocked`).
 	 *
 	 * ⚠️ **Opzionale**: senza l'immagine nell'asset il fumetto barrato mostra il nome e basta, e la differenza col fumetto
-	 * normale resta solo nel dato. Nell'asset c'e' dal 2026-11-16: una capsula rossa inclinata, dentro l'Overlay `SkillCalloutStack`.
+	 * normale resta solo nel dato. Nell'asset e' una capsula rossa inclinata, dentro l'Overlay `SkillCalloutStack`.
 	 */
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UWidget> SkillCalloutSlash;

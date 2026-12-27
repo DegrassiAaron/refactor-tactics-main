@@ -64,7 +64,7 @@ void RTHoverBox::Draw(ARTHUD& Hud, const FRTHoverBoxContext& Context)
 	{
 		return;
 	}
-	// I nomi che il blocco aveva in `ARTHUD::DrawHUD` (#3512): il codice sotto e' quello, spostato.
+	// I campi del contesto coi nomi che portano in `ARTHUD::DrawHUD`, che li passa (#3512).
 	const ARTHexMapActor* const HexActor = Context.HexActor;
 	const ARTTurnManager* const TurnManager = Context.TurnManager;
 	const int32 PlayerTeamId = Context.PlayerTeamId;
@@ -89,8 +89,8 @@ void RTHoverBox::Draw(ARTHUD& Hud, const FRTHoverBoxContext& Context)
 	const FLinearColor ClickColor = bRefused ? RTTargetRefusalBadge::Color() : FLinearColor(URTOverlayPalette::ColorFor(
 		RTAreaBorderSlots::MeaningForBand(Click.Band, !HexActor || HexActor->GetPreviewMovementFan().bChainedIsRun)));
 	// Senza mappa non c'e' una cella sotto il cursore, e il click non ha righe: lo dice questa condizione, non il fatto che `Click` e il
-	// segno siano gia' vuoti senza mappa due istruzioni sopra. E' il `HexActor &&` che il blocco di `DrawHUD` scriveva nella decisione del
-	// riquadro diviso: senza righe del click `Layout` non ha niente da mettere in testa al riquadro dello sguardo.
+	// segno siano gia' vuoti senza mappa due istruzioni sopra: senza righe del click `Layout` non ha niente da mettere in testa al
+	// riquadro dello sguardo.
 	const TArray<FString> ClickLines = !HexActor ? TArray<FString>()
 		: bRefused ? TArray<FString>{ RTTargetRefusalBadge::Word(Target.Refusal) } : Click.Lines;
 	TArray<FString> GlanceText;                 // vuoto: lo sguardo non dice niente, e `Layout` non gli da' un riquadro

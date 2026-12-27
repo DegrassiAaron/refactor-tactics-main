@@ -1,18 +1,18 @@
 ﻿// `rt.Debug.ScreenHud` — l'albero del §4.1 A REGIME, che il log al montaggio non puo' dare.
 //
-// 🔴 **Perche' il dump di `NativeConstruct` non basta, e la ragione e' misurata.** Quello fotografa
-// l'albero nell'istante in cui la radice si costruisce, e gli `WBP_RT_ActionSlot` non ci sono ancora: li
-// crea il grafo del dock quando arrivano le azioni. Durante la seduta `U49` del 2026-09-10 il dump al
-// montaggio diceva `[MANCA] ActionSlot: 0` mentre il log della STESSA sessione portava 10 431 warning
-// `Icona non risolta` firmate `'ActionSlot'` — che solo un `URTActionSlotWidget` puo' emettere.
+// 🔴 **Perche' il dump di `NativeConstruct` non basta** (seduta `U49`). Quello fotografa l'albero
+// nell'istante in cui la radice si costruisce, e gli `WBP_RT_ActionSlot` non ci sono ancora: li crea il
+// grafo del dock quando arrivano le azioni. Il dump al montaggio puo' quindi dire `[MANCA] ActionSlot: 0`
+// mentre il log della STESSA sessione porta warning `Icona non risolta` firmate `'ActionSlot'` — che solo
+// un `URTActionSlotWidget` puo' emettere.
 //
-// Le due righe non si contraddicono: fotografano due momenti. Una lettura sola avrebbe fatto aprire una
-// issue per un widget presente.
+// Le due righe non si contraddicono: fotografano due momenti. Una lettura sola farebbe aprire una issue
+// per un widget presente.
 //
 // ⚠️ **Collocazione, non capriccio**: i comandi vivono nel file del dominio che ispezionano —
 // `Map/Actor/RTHexOverlayConsole.cpp` per la mappa, `Turn/Pacing/RTPacingConsole.cpp` per il turno. Questo e' l'UI.
 //
-// ⚠️ **Non va aggiunto agli otto di `Debug.NamespaceDeclaresAllCommands`**: quel DoD elenca cio' che DEVE
+// ⚠️ **Non va aggiunto ai comandi di `Debug.NamespaceDeclaresAllCommands`**: quel DoD elenca cio' che DEVE
 // esserci, non tutto cio' che c'e'. Stesso precedente di `rt.Debug.Los` e `rt.Debug.HeroProfile`.
 //
 // **Sola lettura**: non tocca lo stato di gioco ne' l'albero che ispeziona.
@@ -63,8 +63,8 @@ static void RTComponiRapportoScreenHud(UWorld* World, TFunctionRef<void(const FS
 	// ── Perche' il feed e' vuoto, che l'albero da solo non dice.
 	//
 	// 🔑 **Un `EventLog` MONTATO e VUOTO e un `EventLog` assente hanno lo stesso aspetto a schermo**, e il
-	// mount report qui sopra distingue solo il secondo. Nella seduta `U49` il report diceva `[ok] EventLog: 1`
-	// mentre la zona destra restava vuota per cinque turni: due letture vere, nessuna delle due sufficiente.
+	// mount report qui sopra distingue solo il secondo. Il report puo' dire `[ok] EventLog: 1` mentre la zona
+	// destra resta vuota per turni (seduta `U49`): due letture vere, nessuna delle due sufficiente.
 	for (TObjectIterator<URTPlayerEventLogWidget> It; It; ++It)
 	{
 		if (*It == nullptr || It->IsTemplate() || It->GetWorld() != World)
@@ -82,16 +82,15 @@ static void RTComponiRapportoScreenHud(UWorld* World, TFunctionRef<void(const FS
 /**
  * `rt.Debug.ScreenHud [secondi]`
  *
- * 🔴 **Senza l'argomento questo comando non e' eseguibile in una run non presidiata, ed e' il caso per cui
- * era stato scritto.** `#2992` lo ha aggiunto per rendere leggibile la causa di `#2964` *«senza aprire
- * l'Editor»*, ma l'unico canale che una run headless ha per digitarlo — `-ExecCmds` — spara al **frame 1**:
- * misurato il 2026-09-15 su `-game -RTAutobattle`, la risposta era
- * *«nessun TurnManager acquisito»* **perche' il manager non era ancora nato** — `ARTGameMode::BeginPlay`
+ * 🔴 **Senza l'argomento questo comando non e' eseguibile in una run non presidiata, che e' il caso per cui
+ * esiste** (`#2992`: la causa di `#2964` *«senza aprire l'Editor»*). L'unico canale che una run headless ha
+ * per digitarlo — `-ExecCmds` — spara al **frame 1**, e su `-game -RTAutobattle` la risposta sarebbe
+ * *«nessun TurnManager acquisito»* **perche' il manager non e' ancora nato** — `ARTGameMode::BeginPlay`
  * monta il HUD prima di spawnarlo. Una lettura vera nell'istante sbagliato, che somiglia al difetto e non lo e'.
  *
  * Con l'argomento lo stesso rapporto si ripete dopo `secondi` di gioco, cioe' **a partita avviata**: e' la
- * condizione che `DescribeFeedState` gia' nomina — *«se questa riga persiste a partita avviata,
- * l'acquisizione non e' avvenuta»* — e che finora nessuno poteva verificare senza una persona davanti a PIE.
+ * condizione che `DescribeFeedState` nomina — *«se questa riga persiste a partita avviata, l'acquisizione
+ * non e' avvenuta»* — e che senza l'argomento si verificherebbe solo con una persona davanti a PIE.
  *
  * ⚠️ **Timer del MONDO e non `FTSTicker`**: i secondi che contano sono quelli della partita, e un gioco in
  * pausa deve rimandare il rapporto, non produrlo su uno stato fermo.

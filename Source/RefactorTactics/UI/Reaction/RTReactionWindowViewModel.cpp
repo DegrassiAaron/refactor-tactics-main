@@ -12,9 +12,9 @@ void URTReactionWindowViewModel::Hook(ARTTurnManager* InTurnManager)
 
 	TurnManager = InTurnManager;
 
-	// 🔑 **QUESTA RIGA E' LA ISSUE.** Prima di lei `OnReactionWindowOpened.IsBound()` era falso in partita, e
-	// le quattro condizioni che aprono la finestra non passavano mai la prima: `#2679`, `#2692` e `#2717`
-	// erano costruite fino al confine della UI e irraggiungibili.
+	// 🔑 **QUESTA RIGA RENDE RAGGIUNGIBILE LA FINESTRA** (`#2723`). Senza, `OnReactionWindowOpened.IsBound()`
+	// sarebbe falso in partita, le condizioni che aprono la finestra non passerebbero mai la prima, e `#2679`,
+	// `#2692` e `#2717` resterebbero costruite fino al confine della UI e irraggiungibili.
 	//
 	// ⚠️ **`BindUObject` e non `BindLambda`**: `IsBound()` interroga `IsSafeToExecute()`, che per un binding
 	// UObject verifica il weak pointer. Cosi' un view model distrutto spegne il ramo interattivo da solo,

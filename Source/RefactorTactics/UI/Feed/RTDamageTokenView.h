@@ -60,7 +60,8 @@ struct FRTDamageTokenView
 	/**
 	 * Vero quando la barra della vita deve pulsare: la vita e' cambiata, in giu' (danno) o in su (cura).
 	 * 🔑 **Un campo, come `bHasDamage`, e per la stessa ragione**: la regola la decidono i costruttori del token,
-	 * non chi disegna. ⏱️ *Fino a #3600 il widget pulsava su `bHasDamage`, che una cura non puo' avere.*
+	 * non chi disegna. Un widget che pulsasse su `bHasDamage` non pulserebbe mai per una cura, che quel campo
+	 * non lo ha (#3600).
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|HUD")
 	bool bPulsesHealthBar = false;

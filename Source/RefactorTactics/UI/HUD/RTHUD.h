@@ -17,10 +17,10 @@ enum class ERTActionInvalidReason : uint8; // MoveRefusalText (#4155): il tipo v
 /**
  * I due tratti con cui un tiro rifiutato per copertura si mostra a schermo — `#3085`.
  *
- * 🔑 **Esiste perche' il messaggio di `#2741` dice che la linea e' interrotta e non da COSA.** E' il
- * residuo *(c)* che `PIE-HEXPLAY-6` isola dal 2026-08-24: la riga del feed non nomina il muro
- * (`RTTurnLogLibrary.cpp:329`), la forma lunga `(muro in ...)` vive solo nel combat log, e la
- * comprensibilita' resta appesa al solo contorno marcato.
+ * 🔑 **Esiste perche' il messaggio di `#2741` dice che la linea e' interrotta e non da COSA** (il
+ * residuo *(c)* di `PIE-HEXPLAY-6`): la riga del feed non nomina il muro, la forma lunga `(muro in ...)`
+ * vive solo nel combat log, e senza questo tratto la comprensibilita' resterebbe appesa al solo contorno
+ * marcato.
  *
  * ⛔ **Non e' un piano.** Il click rifiutato non scrive `PlannedAttackTarget` e non entra nello stato
  * canonico: questo e' stato di PRESENTAZIONE, nasce da un click e muore col click seguente, esattamente
@@ -86,11 +86,11 @@ struct FRTContactGhostTarget
  * l'invariante #1 di questa issue vieta — *«la classificazione arriva dal resolver: la UI non ricalcola il
  * perche'»*. Qui arriva il **cosa disegnare**, non il perche'.
  *
- * ═══ LA MATRICE, che e' la cosa che mancava alla grammatica del 2026-08-07 ═══
+ * ═══ LA MATRICE: quali elementi esistono a quale livello ([D-177]) ═══
  *
- * Quella tabella assegna uno stile a ogni livello e **presuppone** che ogni livello abbia gli elementi su cui
- * applicarlo. Misurato sul codice il 2026-08-19, non e' vero: quattro elementi su sei esistono per un livello
- * solo, e non possono distinguere niente per costruzione.
+ * La grammatica di `progettazione-hud.md` §16 assegna uno stile a ogni livello e **presuppone** che ogni
+ * livello abbia gli elementi su cui applicarlo. Non e' vero: rotta, destinazione, waypoint e preview dello
+ * scatto esistono per un livello solo, e non possono distinguere niente per costruzione.
  *
  *   elemento              condizione di disegno    livelli su cui puo' comparire
  *   ────────────────────  ───────────────────────  ─────────────────────────────
@@ -102,31 +102,27 @@ struct FRTContactGhostTarget
  *   preview scatto        `if (bDashing)`          solo Uncertain
  *
  * 🔴 **`Confirmed` non disegna NESSUNA linea**: e' fermo, senza bersaglio e senza scatto, quindi non entra in
- * nessuno dei tre `if`. Gli resta l'etichetta. Ogni stile di linea assegnato a quel livello e' inosservabile —
- * e per due riscritture di questa struct e' rimasto scritto lo stesso, perche' la matrice non c'era.
+ * nessuna delle condizioni che disegnano geometria. Gli resta l'etichetta. Ogni stile di linea assegnato a
+ * quel livello e' inosservabile.
  *
- * ⌫ **La colonna «condizione» diceva `if (bMoving)` per rotta e destinazione**, ed e' rimasta indietro
- * quando `#2184` ha portato quella decisione in `ComposePlannedRoute`. La condizione **non e' cambiata** —
- * `Rotta.bShow` **e'** `View.bMoving` — ma il nome del sito si': una matrice normativa che punta a un `if`
- * che non esiste piu' insegna a cercarlo dove non c'e'. La stessa riga vive in
- * `docs/technical/systems/progettazione-hud.md` §16, aggiornata insieme a questa.
+ * ⚠️ **La colonna «condizione» nomina il sito che decide**: per rotta e destinazione e' `Rotta.bShow`, cioe'
+ * `ComposePlannedRoute` (`#2184`), e `Rotta.bShow` **e'** `View.bMoving`. Una matrice normativa che puntasse
+ * a un `if` che non esiste insegnerebbe a cercarlo dove non c'e'. La stessa riga vive in
+ * `docs/technical/systems/progettazione-hud.md` §16, e cambia insieme a questa.
  *
- * ─── Cosa ne segue, e perche' questa struct e' piu' piccola di quella che sostituisce ───
+ * ─── Cosa ne segue per i campi di questa struct ───
  *
  * · **`Confirmed` e `Predicted` si distinguono gia' dal CONTENUTO dell'etichetta** — uno nomina un bersaglio,
- *   l'altro no (`ComposeIntentLabel`). Non serve un canale grafico per loro, e cercarlo e' stato l'errore.
+ *   l'altro no (`ComposeIntentLabel`). Non serve un canale grafico per loro.
  * · **Il tratteggio e' quindi LIBERO** per l'unico confronto grafico che esiste davvero, `Predicted` contro
- *   `Uncertain` sulla linea al bersaglio. E' il confronto che il giocatore incontra nell'**87%** dei casi
- *   (`Predicted` 51,1 % + `Uncertain` 36,1 % sulla distribuzione misurata), ed e' quello su cui la verifica
- *   PIE del 2026-08-19 ha bocciato la resa precedente.
+ *   `Uncertain` sulla linea al bersaglio: e' il confronto che il giocatore incontra piu' spesso (la
+ *   distribuzione misurata sta in [D-177]).
  * · **Il colore NON e' un canale disponibile**: in questa HUD e' gia' l'identita' di squadra — ciano contro
- *   giallo (`RTHUD.cpp`, il ramo `bOwn`). Una stesura precedente lo spendeva per la certezza, sbiadendo del
- *   65 % la croma di **ogni** unita' in movimento; due semantiche sullo stesso canale, e la seconda pagata
- *   dalla prima. Rimosso.
+ *   giallo (`RTHUD.cpp`, il ramo `bOwn`). Spenderlo per la certezza metterebbe due semantiche sullo stesso
+ *   canale, e la seconda la pagherebbe la prima: sbiadire la croma di **ogni** unita' in movimento.
  * · **Gli elementi mono-livello non si graduano.** Vale per rotta, destinazione, waypoint e preview dello
  *   scatto: sono sempre `Uncertain`, quindi qualunque gradazione li' e' un simbolo che non varia — costa
- *   leggibilita' e non informa. Scritto **una volta qui** invece di essere riscoperto elemento per elemento,
- *   che e' come e' andata finora: tre volte, sullo stesso errore.
+ *   leggibilita' e non informa. Scritto **una volta qui**, perche' non vada riscoperto elemento per elemento.
  *
  * ⚠️ **Manca l'«icona di squadra» che la grammatica assegna a «previsto»**, e non e' una rinegoziazione
  * silenziosa: `ARTHUD` e' un Canvas che disegna testo, linee e rettangoli, e non ha un percorso per le icone
@@ -161,8 +157,7 @@ struct FRTIntentPresentation
  * **sulla cella dell'unita' stessa**, cioe' un marcatore di arrivo su ogni unita' ferma in campo.
  *
  * ⚠️ La rotta, invece, non si vedrebbe comunque: un percorso da una cella a se stessa e' lungo una cella
- * e non produce nessun segmento. E' il rettangolo che la decisione protegge, non la linea — misurato
- * leggendo i due rami, non dedotto dalla forma del codice.
+ * e non produce nessun segmento. E' il rettangolo che la decisione protegge, non la linea.
  */
 struct FRTPlannedRoutePresentation
 {
@@ -184,15 +179,14 @@ struct FRTPlannedRoutePresentation
  * L'anteprima dello SCATTO: se mostrarla, e con quale traiettoria (#2184).
  *
  * 🔴 **`bShow` non e' un flag di presenza, e il campo del modello mente sul punto.**
- * `ARTUnit::PlannedDashCell` si dichiara «valida solo se `PlannedDashAbility` e' impostata», ma nessuno
- * la azzera: `ARTTurnManager` consuma l'**abilita'** a fine turno (`PlannedDashAbility = INDEX_NONE`) e
+ * `FRTUnitPlan::PlannedDashCell()` si dichiara «valida solo se `PlannedDashAbility` e' impostata», ma
+ * nessuno la azzera: `ARTTurnManager` consuma l'**abilita'** nella fase Dash (`ARTUnit::ClearPlannedDash`) e
  * lascia la cella dov'e', e il modello la copia **incondizionatamente**. Con `bDashing` falso il payload
  * resta quindi valorizzato — alla destinazione dello scatto appena eseguito, o a `(0,0,0)` — e senza la
  * decisione si disegnerebbe un rettangolo verde su quella cella, piu' la linea che ci porta.
  *
- * ⌫ La verifica di chiusura del 2026-09-24 aveva classificato `bDashing` **guardia**, sulla fede del
- * commento del campo. E' la stessa forma di `bMoving`, gia' giudicata decisione: un payload opzionale non
- * e' leggibile a flag spento, questo lo e' ed e' attivamente sbagliato.
+ * ⚠️ **`bDashing` e' una decisione, non una guardia**, come `bMoving`: un payload opzionale non e'
+ * leggibile a flag spento, questo lo e' ed e' attivamente sbagliato.
  */
 /**
  * La geometria da cui nasce ogni conversione cella → schermo di questa HUD (#2184).
@@ -213,8 +207,8 @@ struct FRTPlannedRoutePresentation
  *
  * 🔑 **`HalfSize` e non `Size`, perche' e' la mezza-dimensione a essere usata DUE volte** — una per
  * l'angolo alto-sinistro e una per il lato — e il rettangolo e' centrato solo finche' le due coincidono.
- * Erano quattro letterali per marcatore (`12`, `12`, `24`, `24`) e ora sono un numero solo: il lato si
- * ricava, non si riscrive.
+ * Con quattro letterali per marcatore (`12`, `12`, `24`, `24`) potrebbero divergere; con un numero solo il
+ * lato si ricava, non si riscrive.
  */
 struct FRTIntentMarker
 {
@@ -255,9 +249,10 @@ struct FRTDashPreview
 	 * Disegnare l'A* per uno scatto lineare mostrerebbe un percorso curvo attorno a un ostacolo che in
 	 * realta' lo ferma — e la leggibilita' tattica e' un pilastro, non un dettaglio estetico.
 	 *
-	 * ⚠️ E' l'unico sito di `URTMovementActionLibrary::IsLinear` che decide un **disegno**: gli altri
-	 * stanno nel controller, nei bot e nella query tattica, cioe' dal lato che la regola la esegue. Se le
-	 * due letture divergessero, l'anteprima prometterebbe una traiettoria che la risoluzione non fa.
+	 * ⚠️ **La domanda `URTMovementActionLibrary::IsLinear` e' la stessa di chi la regola la esegue**: la
+	 * pongono, fra gli altri, `ARTTurnManager`, il controller, i bot, la query tattica e la timeline del
+	 * piano (`URTPlanPreviewLibrary::MakePlanPreview`). Se le letture divergessero, l'anteprima prometterebbe
+	 * una traiettoria che la risoluzione non fa.
 	 */
 	TArray<FRTCellId> PathCells;
 
@@ -267,15 +262,15 @@ struct FRTDashPreview
 	 * portata — e' la retta che la carica non fara', fino al nemico.
 	 *
 	 * ⚠️ **`INDEX_NONE` vuol dire «tutta la traiettoria»**, ed e' il default: chi costruisce la struttura senza
-	 * `ComposeDashPreview` e non scrive questo campo ottiene una corsa intera, non una tutta rossa (review della PR
-	 * #3767, quando il default era `0`).
+	 * `ComposeDashPreview` e non scrive questo campo ottiene una corsa intera, non una tutta rossa (#3767).
 	 */
 	int32 ReachSegments = INDEX_NONE;
 
 	/**
-	 * [D-528] Vero se il tratto che resta dopo `ReachSegments` e' cio' che la carica NON fara' (si disegna tratteggiato, in rosso).
-	 * Falso quando la corsa finisce a contatto col bersaglio scelto: il tratto fino a lui e' l'urto, non un mancato arrivo.
-	 * Default vero: e' il significato che `ReachSegments` aveva ([D-516]), e chi non scrive il campo lo conserva.
+	 * [D-528] Vero se il tratto che resta dopo `ReachSegments` e' cio' che la carica NON fara' (si disegna
+	 * tratteggiato, in rosso). Falso quando la corsa finisce a contatto col bersaglio scelto: il tratto fino a
+	 * lui e' l'urto, non un mancato arrivo. Default vero: e' il significato di `ReachSegments` in [D-516] — oltre
+	 * la portata, il mancato arrivo — e chi non scrive il campo lo conserva.
 	 */
 	bool bShowsMiss = true;
 
@@ -305,14 +300,14 @@ struct FRTDashPreview
 /**
  * [#2184 fetta 13] Quali strati di `DrawHUD` dipendono dalla fase, decisi qui e non in tre siti.
  *
- * Erano tre confronti scritti a mano su `TurnManager->GetPhase()`, in tre siti diversi, e **non sono lo
- * stesso confronto**: la traccia dell'ultima risoluzione resta visibile durante il playback, gli intenti
- * pianificati no.
+ * Sono tre confronti su `TurnManager->GetPhase()`, e **non sono lo stesso confronto**: la traccia
+ * dell'ultima risoluzione resta visibile durante il playback, gli intenti pianificati no. Scritti a mano in
+ * tre siti, nessuno li vedrebbe divergere.
  *
  * ⚠️ **E' lo stato di fatto, non una regola dichiarata desiderabile.** [D-356] elenca la traccia sopra un
  * turno in corso fra i difetti, e la chiude per la sola sospensione (con `Phase` a `Blast`/`Move` il
- * `== Planning` e' falso). Se il playback ordinario debba nasconderla non lo decide questa estrazione, che
- * la registra com'e': pinnarla rende visibile la scelta a chi un giorno la cambia.
+ * `== Planning` e' falso). Se il playback ordinario debba nasconderla non lo decide questa struct, che la
+ * registra com'e': pinnarla rende visibile la scelta a chi un giorno la cambia.
  *
  * Il default e' tutto falso: e' quello che torna senza un `ARTTurnManager`. Oggi e' inerte, perche' i siti di
  * `DrawHUD` tengono `TurnManager &&` (lo leggono nel corpo), ed e' pinnato lo stesso.
@@ -335,16 +330,15 @@ struct FRTIntentCertaintyStyle
 	 * Peso del tratto, in pixel. Accompagna il tratteggio sull'unico confronto grafico che esiste
 	 * (`Predicted` contro `Uncertain`), e non lo porta da solo.
 	 *
-	 * 🔴 **Da solo NON distingue due livelli: misurato in PIE il 2026-08-19.** Una stesura precedente
-	 * affidava proprio a questo campo — `2,0` contro `1,25` px — piu' la densita' del tratteggio l'intero
-	 * confronto, e il verdetto di chi guardava e' stato *«si somigliano troppo»*. Resta come **rinforzo**:
-	 * spinge nella stessa direzione del canale che decide, e se un giorno restasse solo lui il test cade.
+	 * 🔴 **Da solo NON distingue due livelli** ([D-177], `PIE-V01-INTENT`): `2,0` contro `1,25` px, con la
+	 * sola densita' del tratteggio accanto, all'occhio *«si somigliano troppo»*. Resta come **rinforzo**:
+	 * spinge nella stessa direzione del canale che decide, e se restasse solo lui il test cadrebbe.
 	 *
-	 * ⚠️ Non e' un'opacita', e una stesura ancora precedente lo era: `GhostOpacity`, moltiplicato nell'alpha.
-	 * Su una linea di Canvas non ha **alcun** effetto — `AHUD::DrawLine` costruisce un `FCanvasLineItem`
-	 * (*«blend mode will be disregarded … only `SE_BLEND_Opaque`»*) che finisce in
-	 * `FBatchedElements::AddLine`, il quale forza `OpaqueColor.A = 1`. Lo spessore invece l'engine lo
-	 * rispetta. Chi tocca questa resa lo sappia prima di provarci.
+	 * ⚠️ **Non e' un'opacita', e non potrebbe esserlo**: un'opacita' moltiplicata nell'alpha, su una linea di
+	 * Canvas, non ha **alcun** effetto — `AHUD::DrawLine` costruisce un `FCanvasLineItem` (*«blend mode will
+	 * be disregarded … only `SE_BLEND_Opaque`»*) che finisce in `FBatchedElements::AddLine`, il quale forza
+	 * `OpaqueColor.A = 1`. Lo spessore invece l'engine lo rispetta. Chi tocca questa resa lo sappia prima di
+	 * provarci.
 	 *
 	 * ⚠️ **I default sono quelli del livello INCERTO**, per lo stesso principio per cui
 	 * `ERTIntentCertainty::Unknown` vale zero: una struct che nessuno ha popolato non deve affermare la
@@ -356,7 +350,7 @@ struct FRTIntentCertaintyStyle
 	 * Frazione ACCESA di ogni tratto, fra 0 e 1: `1` linea continua, valori bassi un segno piu' rado.
 	 *
 	 * ⚠️ **Da solo non distingue due livelli**: fra `0,5` e `0,3` di acceso, su tratti di un paio di pixel,
-	 * l'occhio non legge una differenza — misurato in PIE il 2026-08-19. Lavora insieme a `DashPeriodPx`.
+	 * l'occhio non legge una differenza ([D-177]). Lavora insieme a `DashPeriodPx`.
 	 */
 	float DashDutyCycle = 0.35f;
 
@@ -364,10 +358,9 @@ struct FRTIntentCertaintyStyle
 	 * Lunghezza in pixel di UN periodo del segno (tratto acceso + spazio), misurata **sullo schermo**.
 	 *
 	 * ✅ **E' questo campo, insieme al duty, a separare «tratteggiata» da «puntinata/fading»** — i due stili
-	 * distinti che `progettazione-hud.md` §16 assegna a `Predicted` e `Uncertain`, e che due stesure
-	 * precedenti avevano reso **entrambi** come lo stesso tratteggio, dovendo poi cercare un secondo canale
-	 * per distinguerli. Un periodo lungo con duty alto da' **trattini**; un periodo corto con duty basso da'
-	 * **punti**. La differenza si legge da lontano e non spende ne' il colore ne' l'opacita'.
+	 * distinti che `progettazione-hud.md` §16 assegna a `Predicted` e `Uncertain` ([D-177]). Un periodo
+	 * lungo con duty alto da' **trattini**; un periodo corto con duty basso da' **punti**. La differenza si
+	 * legge da lontano e non spende ne' il colore ne' l'opacita'.
 	 *
 	 * ⚠️ **In pixel di schermo, non nel mondo**: un segno calcolato in world space si infittisce con la
 	 * distanza fino a tornare pieno, cioe' i due stili convergerebbero sulle unita' lontane — che e'
@@ -378,21 +371,18 @@ struct FRTIntentCertaintyStyle
 	/**
 	 * La linea che accompagna l'intento va tratteggiata invece che piena.
 	 *
-	 * ✅ **E' IL canale che decide, ed e' l'unico verificato da un occhio umano**: la seduta PIE del
-	 * 2026-08-19 ha riportato *«le linee tratteggiate si vedevano»*. Separa `Predicted` — collegamento al
-	 * bersaglio **pieno**, il piano vale nello snapshot corrente — da `Uncertain`, dove ogni linea e'
-	 * tratteggiata perche' quel piano dipende da una scelta che l'avversario puo' ancora fare.
-	 *
-	 * 🔴 **La stesura precedente lo dava a ENTRAMBI, ed e' per questo che i due livelli si somigliavano.**
-	 * Un canale che vale per tutti e due i termini di un confronto non lo decide, e restava solo un pixel di
-	 * spessore a separarli. Il tratteggio e' libero proprio perche' `Confirmed` non disegna nessuna linea —
-	 * vedi la matrice sull'intestazione della struct: quel livello non entra in nessuno dei tre `if` che
-	 * disegnano geometria, quindi non c'e' nessuno da cui doverlo distinguere qui.
+	 * 🔑 **Vale per `Predicted` E per `Uncertain`, e fra i due non decide niente** ([D-177]): nessuno dei due e'
+	 * una certezza — «previsto» vale nello snapshot corrente, «incerto» dipende da una scelta che l'avversario
+	 * puo' ancora fare. A separarli sono `DashPeriodPx` e `DashDutyCycle` — trattini contro punti —, perche'
+	 * un canale che vale per tutti e due i termini di un confronto non lo decide. Spento c'e' solo
+	 * `Confirmed`, che non disegna nessuna linea (vedi la matrice sull'intestazione della struct): ogni linea
+	 * che legge questo stile — la rotta, il collegamento al bersaglio — e' quindi tratteggiata, e il campo dice
+	 * che nessuna e' una certezza, non quale livello sia.
 	 *
 	 * ⚠️ **Su `Uncertain` vale anche per la rotta, e li' NON distingue niente**: le rotte sono incerte per
 	 * costruzione. Non e' una gradazione mascherata, e' un'affermazione vera su una classe intera — «un
 	 * percorso e' sempre contendibile» — che costa nulla perche' non toglie leggibilita' a un confronto che
-	 * non esiste. Diverso dal graduarne il colore, che toglieva croma senza dire niente.
+	 * non esiste. Diverso dal graduarne il colore, che toglierebbe croma senza dire niente.
 	 */
 	bool bDashedLine = true;
 
@@ -408,11 +398,12 @@ struct FRTIntentCertaintyStyle
 	/**
 	 * Una reazione e' armata, e va resa con la grammatica «incerto» qualunque sia il livello del PIANO.
 	 *
-	 * 🔴 **Si abilita su `ReactionName`, mai su un livello della reazione**, e la ragione e' scritta sul DTO:
-	 * `ReactionCertainty` e' uscito da `FRTIntentView` il 2026-08-16 perche' non ha mai potuto assumere un
-	 * secondo valore, e finche' esisteva il suo default `Confirmed` significava insieme «nessuna reazione» e
-	 * «reazione certa» — una UI che lo leggesse senza controllare prima il nome disegnerebbe una reazione
-	 * confermata dove non ce n'e' nessuna. Il nome vuoto e' l'unico segnale che distingue i due casi.
+	 * 🔴 **Si abilita su `ReactionName`, mai su un livello della reazione**, e la ragione e' scritta sul DTO
+	 * (`FRTIntentView`, accanto a `Certainty`): la reazione non ha un livello proprio, perche' una reazione
+	 * armata attende per definizione un trigger che decide l'avversario. Un livello col default `Confirmed`
+	 * significherebbe insieme «nessuna reazione» e «reazione certa», e una UI che lo leggesse senza controllare
+	 * prima il nome disegnerebbe una reazione confermata dove non ce n'e' nessuna. Il nome vuoto e' il segnale
+	 * che distingue i due casi.
 	 */
 	bool bReactionArmed = false;
 };
@@ -434,10 +425,10 @@ public:
 	/**
 	 * Esegue il driver del velo (`UpdateObserverVeil`) una volta per fotogramma.
 	 *
-	 * 🔴 **Esiste perche' l'applicazione del velo NON e' disegno.** Fino a `#2246` viveva dentro il ciclo di
-	 * `DrawHUD`, che comincia con `if (!Canvas) { return; }`: senza un canvas nessuno spegneva i nemici non
+	 * 🔴 **Esiste perche' l'applicazione del velo NON e' disegno** (`#2246`). `DrawHUD` comincia con
+	 * `if (!Canvas) { return; }`: dentro il suo ciclo, senza un canvas nessuno spegnerebbe i nemici non
 	 * osservati, e `bKnownToObserver` nasce `true`. Cioe' *«il driver non ha girato»* e *«tutto e' noto»*
-	 * producevano lo stesso schermo, e nessun test li distingueva.
+	 * produrrebbero lo stesso schermo, e nessun test li distinguerebbe.
 	 */
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -445,10 +436,10 @@ public:
 	 * Applica al mondo cio' che l'osservatore locale sa: accende e spegne i modelli
 	 * (`ARTUnit::SetKnownToObserver`) e pilota la sagoma dell'ultimo contatto (CP 13.5).
 	 *
-	 * 🔴 **Non disegna niente, ed e' il punto.** Nel ciclo di `DrawHUD` questi due gesti stavano accanto al
-	 * disegno delle barre e ne condividevano il destino: chi avesse spostato la sovrapposizione altrove — la
-	 * migrazione a `WidgetComponent` che `#613` prepara — se li sarebbe portati via in silenzio, e i nemici
-	 * non osservati sarebbero rimasti **visibili**. Un difetto di privacy (`AGENTS.md` §4), non estetico.
+	 * 🔴 **Non disegna niente, ed e' il punto.** Nel ciclo di `DrawHUD`, accanto al disegno delle barre, questi
+	 * due gesti ne condividerebbero il destino: chi spostasse la sovrapposizione altrove — la migrazione a
+	 * `WidgetComponent` di `#613` — se li porterebbe via in silenzio, e i nemici non osservati resterebbero
+	 * **visibili**. Un difetto di privacy (`AGENTS.md` §4), non estetico.
 	 *
 	 * 🔑 **Perche' sull'HUD e non su un attore condiviso.** Il velo e' relativo a UN osservatore: il team
 	 * si legge da `ARTPlayerState::TeamIdOf(GetOwningPlayerController())`, che senza controller ripiega su
@@ -469,10 +460,9 @@ public:
 	 * quelle occupate da un ALLEATO — il fuoco amico.
 	 *
 	 * Si calcola dai PIANI e non dall'anteprima. La differenza non e' interna: l'anteprima appartiene
-	 * all'unita' **selezionata**, quindi l'avviso di fuoco amico spariva appena si selezionava qualcun altro
-	 * — per esempio per muoverlo, cioe' mentre si finisce il turno. E' l'opposto di cio' che l'avviso serve a
-	 * fare: «un alleato dentro l'area va visto PRIMA del lock-in». Segnalato in PIE il 2026-08-09
-	 * (`PIE-PREVIEW-PERSIST`).
+	 * all'unita' **selezionata**, quindi da li' l'avviso di fuoco amico sparirebbe appena si seleziona
+	 * qualcun altro — per esempio per muoverlo, cioe' mentre si finisce il turno. E' l'opposto di cio' che
+	 * l'avviso serve a fare: «un alleato dentro l'area va visto PRIMA del lock-in» (`PIE-PREVIEW-PERSIST`).
 	 *
 	 * Statica e senza accesso alla selezione **di proposito**: l'indipendenza dalla selezione diventa cosi'
 	 * una proprieta' della firma, non una disciplina da ricordare.
@@ -491,10 +481,10 @@ public:
 	 * `AxialToWorld` piu' `HexCorners` restano **gli unici due posti** in cui la convenzione pointy-top e'
 	 * scritta.
 	 *
-	 * 🔴 **Esiste perche' qui la trigonometria ERA riscritta, e sbagliata**: `60 * I` invece di `60 * I - 30`
-	 * disegnava un flat-top su una griglia pointy-top, trenta gradi fuori. Il contorno tagliava i lati della
-	 * cella invece di seguirli, e quattro sedute PIE non l'hanno preso perche' nessun test guardava DOVE
-	 * cadono i vertici — solo che fossero sei.
+	 * 🔴 **Una trigonometria riscritta qui sbaglierebbe in silenzio** (`#3077`): `60 * I` invece di
+	 * `60 * I - 30` disegna un flat-top su una griglia pointy-top, trenta gradi fuori, e il contorno taglia i
+	 * lati della cella invece di seguirli. Un test che contasse i vertici non lo vedrebbe: va guardato DOVE
+	 * cadono.
 	 */
 	static TArray<FVector> CellOutlineWorld(const FRTCellId& Cell, const FVector& Origin,
 		float HexSize, float LayerHeight);
@@ -586,23 +576,23 @@ public:
 	 * disegno usa davvero — `DrawHUD` chiama questa e non ricompone l'insieme per conto suo — perche' un
 	 * accessor parallelo passerebbe anche se il disegno leggesse altro.
 	 *
-	 * 🔴 **Nasce perche' la conoscenza abbia UN lettore, e non due.** `#3064` deve accendere la stessa linea
-	 * troncata anche nel mondo (`ARTHexMapActor::SetPreviewSightBlock`), e chi la accende e'
-	 * `ARTPlayerController`, che non legge la conoscenza di squadra da nessuna parte. Fargliela leggere per
-	 * comporre un `TSet` avrebbe aperto un secondo lettore di un canale non filtrato: il controller chiede
-	 * invece il risultato **gia' deciso**, e non maneggia conoscenza affatto.
+	 * 🔴 **Esiste perche' la conoscenza abbia UN lettore, e non due.** La stessa linea troncata si accende
+	 * anche nel mondo (`ARTHexMapActor::SetPreviewSightBlock`, `#3064`), e chi la accende e'
+	 * `ARTPlayerController`, che la conoscenza di squadra non la compone. Fargliela comporre per un `TSet`
+	 * aprirebbe un secondo lettore di un canale non filtrato: il controller chiede invece il risultato **gia'
+	 * deciso**.
 	 *
-	 * ⛔ **E cosi' il tratto 2D del Canvas e la linea 3D nel mondo diventano due RESE di una sola decisione —
-	 * sul percorso a CELLA.** I due canali filtravano per criteri diversi: `ComputeRefusedShotLine` nega la
-	 * rottura su un ostacolo che l'osservatore non ha **mai visto**, mentre il canale del mondo filtrava solo
-	 * la conoscenza del BERSAGLIO (`URTSightLineLibrary::AuthorizedSightLines`) e l'ostacolo non lo guardava.
-	 * Sul percorso a unita' la differenza si vedeva poco — `Cover` arriva solo per un bersaglio gia' noto;
-	 * sul percorso a CELLA sarebbe diventata la regola, perche' li' `Cover` e' qualunque cella dietro un muro.
+	 * ⛔ **Sul percorso a CELLA il tratto 2D del Canvas e la linea 3D nel mondo sono due RESE di una sola
+	 * decisione.** I due filtri sono diversi: `ComputeRefusedShotLine` nega la rottura su un ostacolo che
+	 * l'osservatore non ha **mai visto**, mentre `URTSightLineLibrary::AuthorizedSightLines` filtra solo la
+	 * conoscenza del BERSAGLIO e l'ostacolo non lo guarda. Sul percorso a CELLA la differenza sarebbe la
+	 * regola, perche' li' `Cover` e' qualunque cella dietro un muro; su quello a unita' si vede poco, perche'
+	 * `Cover` arriva solo per un bersaglio gia' noto.
 	 *
-	 * ⚠️ **Il sito a UNITA' non e' stato migrato, e la divergenza li' resta aperta**: continua a derivare la
-	 * linea 3D da `AuthorizedSightLines`, che filtra il bersaglio e non l'ostacolo. E' un residuo
-	 * PREESISTENTE, dichiarato fuori scope in `#3064` perche' cambierebbe un comportamento oggi visibile e
-	 * vuole una verifica PIE: ha issue propria. Chi legge questo docstring non concluda che sia chiusa.
+	 * ⚠️ **Sul sito a UNITA' la divergenza resta aperta**: `ARTPlayerController` deriva la linea 3D da
+	 * `AuthorizedSightLines`, che filtra il bersaglio e non l'ostacolo. E' un residuo dichiarato fuori scope in
+	 * `#3064`, fra i suoi follow-up, perche' cambierebbe un comportamento visibile e vuole una verifica PIE.
+	 * Chi legge questo docstring non concluda che sia chiuso.
 	 *
 	 * ⚠️ **Fail-closed senza `ARTTurnManager`**: la conoscenza e' sua, e la sua assenza vale «non disegnare»,
 	 * non «disegna tutto». Stessa scelta di `AuthorizedSightLines` senza mappa.
@@ -622,7 +612,8 @@ public:
 	 *
 	 * Statica e pura per la stessa ragione di `ComputePlannedHitMarks`: `DrawHUD` non ha copertura
 	 * headless, quindi cio' che si puo' sbagliare deve stare dove i test arrivano — e cio' che si sbaglia
-	 * qui e' la **sentinella**, che nessuna proprieta' della cella riconosce (`FRTCellId::IsValid()` e' stato tolto in D-530).
+	 * qui e' la **sentinella**, che nessuna proprieta' della cella riconosce (`FRTCellId` non ha un
+	 * `IsValid()`, [D-530]).
 	 */
 
 	static void ComputeBlockerMarks(const TArray<struct FRTPlayerEventLineView>& Feed,
@@ -668,8 +659,8 @@ public:
 	 * valore se non c'e' nulla da mostrare — spegnere e' la risposta di default.
 	 *
 	 * Statica e PURA, sullo stesso modello di `ShouldDrawUnitOverlay`: `DrawHUD` non ha test, quindi la
-	 * decisione vive qui dove si puo' interrogare senza montare un HUD — ed e' la porta il cui difetto
-	 * originale era proprio «nessun chiamante» (ebfee2a9): sagoma testata ma mai cablata.
+	 * decisione vive qui dove si puo' interrogare senza montare un HUD. Una porta testata non basta: senza
+	 * chiamante la sagoma non si vede, e il chiamante e' `UpdateObserverVeil` (`#2246`).
 	 *
 	 * Un valore esce SOLO se `!bIsOwnTeam && Entry && Entry->Visibility == Remembered`, e porta
 	 * `Entry->Cell`/`Entry->ContactTurn` — MAI una posizione attuale, perche' questa funzione non la riceve
@@ -686,14 +677,14 @@ public:
 	 * Serve perche' l'ancora nasce da un punto in WORLD space (`ActorLocation + WorldHeadOffset`) che viene
 	 * proiettato: un offset fisso nel mondo produce uno spostamento **variabile** sullo schermo, tanto piu'
 	 * grande quanto l'unita' e' vicina alla camera. Senza vincolo la sovrapposizione di un'unita' vicina
-	 * finisce sopra il bordo e sparisce — nome **e** barre insieme, perche' condividono questa ancora.
-	 * Osservato in PIE il 2026-08-13 (`PIE-NAME`), diagnosticato in #729.
+	 * finisce sopra il bordo e sparisce — nome **e** barre insieme, perche' condividono questa ancora
+	 * (`PIE-NAME`, #729).
 	 *
 	 * ⚠️ **Sceglie di ancorare al margine, non di nascondere.** Il motivo per cui l'etichetta esiste e' che
-	 * quattro cilindri identici rendono impossibile dire chi sta facendo cosa: un'etichetta appiccicata al
+	 * unita' che si somigliano rendono impossibile dire chi sta facendo cosa: un'etichetta appiccicata al
 	 * bordo si legge ancora e conserva il colore di squadra, una assente no. La via alternativa — offset
-	 * costante in *screen* space invece che nel mondo — e' stata scartata perche' smetterebbe di seguire
-	 * l'altezza dell'unita' e finirebbe **sopra la mesh** da vicino.
+	 * costante in *screen* space invece che nel mondo — non va: smetterebbe di seguire l'altezza dell'unita'
+	 * e finirebbe **sopra la mesh** da vicino.
 	 *
 	 * @param Anchor      punto desiderato: X centro del blocco, Y riga della barra HP.
 	 * @param HalfWidth   meta' larghezza del blocco piu' largo (barra o nome).
@@ -728,10 +719,11 @@ public:
 	 * Con un'unita' di un'ALTRA squadra riempie `DeducedCooldowns`; senza (`nullptr`) o per un'unita' della propria
 	 * squadra il campo resta vuoto. Le ricariche vere dell'avversario (`AbilityCooldowns`) non vengono lette.
 	 *
-	 * `HoverAbilityIndex` (#3748, decisione d'autore del 2026-10-31): la posizione di kit sotto il cursore, o `INDEX_NONE`. Riempie
-	 * `HoveredSkill` dalla riga di catalogo di quella posizione (`BuildCatalogActionRow` con `NAME_None`, `BuildCatalogTooltip`), con i
-	 * pezzi che la riguardano e la stima se la squadra l'ha vista usare. ⛔ Un indice negativo, fuori kit o su una posizione senza azione
-	 * da' un `HoveredSkill` VUOTO: l'indice non si legge mai senza essere controllato (`ARTUnit::GetAbility`).
+	 * `HoverAbilityIndex` (#3748, [D-562] (11)): la posizione di kit sotto il cursore, o `INDEX_NONE`.
+	 * Riempie `HoveredSkill` dalla riga di catalogo di quella posizione (`BuildCatalogActionRow` con `NAME_None`,
+	 * `BuildCatalogTooltip`), con i pezzi che la riguardano e la stima se la squadra l'ha vista usare. ⛔ Un
+	 * indice negativo, fuori kit o su una posizione senza azione da' un `HoveredSkill` VUOTO: l'indice non si
+	 * legge mai senza essere controllato (`ARTUnit::GetAbility`).
 	 */
 	static FRTInspectSubject BuildInspectSubject(const class ARTUnit* Unit, int32 PlayerTeamId, bool bShowFacing,
 		const FRTSeenUseLedger* SeenUses = nullptr, int32 HoverAbilityIndex = INDEX_NONE);
@@ -755,19 +747,18 @@ public:
 	/**
 	 * 🔑 **Le due metriche dell'etichetta d'intento, e il motivo per cui hanno un NOME.**
 	 *
-	 * Erano quattro letterali dentro `DrawHUD`, a coppie che **dovevano coincidere per costruzione** e
-	 * che nulla legava (#2184):
+	 * Sono due coppie di valori che **devono coincidere per costruzione** (#2184):
 	 *
 	 *     36.f    la banda riservata sopra l'ancora  E  lo scarto con cui il testo viene scritto
 	 *     0.85f   la scala con cui il testo e' MISURATO  E  quella con cui e' DISEGNATO
 	 *
-	 * ⛔ **Se una coppia divergesse il difetto sarebbe muto, e gia' pagato**: con una banda diversa dallo
-	 * scarto l'etichetta esce dal viewport — cioe' torna il difetto di `#729`, che `ClampOverlayAnchor`
-	 * e' stato scritto per chiudere; con due scale diverse `LabelW` misura un testo e ne viene disegnato
-	 * un altro, e il centraggio sbaglia di quanto le due differiscono.
+	 * ⛔ **Se una coppia divergesse il difetto sarebbe muto, e gia' noto**: con una banda diversa dallo
+	 * scarto l'etichetta esce dal viewport — il difetto di `#729`, che `ClampOverlayAnchor` chiude; con due
+	 * scale diverse `LabelW` misura un testo e ne viene disegnato un altro, e il centraggio sbaglia di quanto
+	 * le due differiscono.
 	 *
 	 * 🔑 **Un nome solo per ogni coppia toglie il modo in cui la divergenza succede davvero**, cioe' per
-	 * distrazione: non c'e' piu' un secondo numero da ricordarsi di aggiornare. ⛔ Non la rende
+	 * distrazione: non c'e' un secondo numero da ricordarsi di aggiornare. ⛔ Non la rende
 	 * *impossibile* — riscrivere un letterale dove c'e' un nome compila ancora, ed e' la mutazione 1 di
 	 * `RTHudIntentLabelPlacementTests.cpp`, che infatti cade. Le due difese sono diverse e servono
 	 * entrambe: il nome copre la svista, il test al bordo copre il gesto deliberato.
@@ -780,9 +771,9 @@ public:
 	 *
 	 * 🔑 **Esiste perche' `IntentLabelAbove` sia nominato UNA volta sola.** Le due occorrenze — la banda
 	 * riservata che si chiede a `ClampOverlayAnchor` e lo scarto con cui il testo risale dall'ancora —
-	 * devono coincidere per costruzione, e finche' stavano in due punti di `DrawHUD` nulla lo imponeva.
-	 * Qui sono tre righe adiacenti che leggono lo stesso nome: la divergenza smette di essere qualcosa
-	 * che si fa per distrazione e diventa qualcosa che si deve scrivere apposta.
+	 * devono coincidere per costruzione, e in due punti di `DrawHUD` nulla lo imporrebbe. Qui stanno nello
+	 * stesso corpo e leggono lo stesso nome: la divergenza smette di essere qualcosa che si fa per
+	 * distrazione e diventa qualcosa che si deve scrivere apposta.
 	 *
 	 * ⚠️ **Centra sulla larghezza del TESTO, ma riserva quella del blocco piu' largo.** Sono due mezze
 	 * larghezze diverse e non e' una svista: il vincolo al bordo deve tenere dentro anche la barra
@@ -842,11 +833,10 @@ public:
 	/**
 	 * Che cosa riempie lo slot MOVIMENTO, andatura compresa (`#1410` `AC-1`, [D-425]).
 	 *
-	 * 🔑 **E' la sede UNICA, e la sua ragione e' un difetto misurato.** Il chip MOVIMENTO del pannello UMG
-	 * (`URTSelectedUnitPanelWidget::RefreshLook`, dalla seduta `U76`) la usa: prima il pannello
-	 * legava `GetSlots()` e mostrava il `DisplayName` grezzo mentre il Canvas componeva la riga, cioe' due
-	 * rese dello stesso fatto che divergevano gia' — e l'andatura avrebbe aggiunto la terza. Il Canvas e'
-	 * uscito con #1936 e `ComposeSlotLines` con lui (D-538): oggi la resa e' una sola.
+	 * 🔑 **E' la sede UNICA della resa.** Il chip MOVIMENTO del pannello UMG
+	 * (`URTSelectedUnitPanelWidget::RefreshLook`, seduta `U76`) la usa: un pannello che mostrasse il
+	 * `DisplayName` grezzo accanto a una riga composta altrove darebbe due rese dello stesso fatto, e
+	 * l'andatura ne aggiungerebbe una terza (#1936, D-538).
 	 *
 	 * ⚠️ **L'andatura RAFFINA il ripiego, non lo scavalca**: un'azione che occupa lo slot resta chiamata
 	 * col proprio nome. L'andatura parla del movimento senza nome, che e' il caso di cui [D-425] si occupa.
@@ -857,7 +847,7 @@ public:
 	 * La headline di fine partita: l'esito e la VIA che l'ha determinato, in quest'ordine (CP 10.3).
 	 *
 	 * 🔴 La regola non e' che i due pezzi esistano — `URTTurnRules::DescribeOutcome` e
-	 * `DescribeEndReason` esistono da sempre — e' che compaiano **entrambi, in quest'ordine e separati**:
+	 * `DescribeEndReason` ci sono entrambi — e' che compaiano **entrambi, in quest'ordine e separati**:
 	 * «Vince il team 0» da solo non distingue un'eliminazione da un vantaggio allo scadere dei round.
 	 *
 	 * ⚠️ **Con un esito `InProgress` rende una frase senza senso** («Partita in corso - nessuna via»), ed
@@ -867,9 +857,9 @@ public:
 	static FString ComposeMatchEndHeadline(const struct FRTMatchResult& Result);
 
 	/**
-	 * 🔑 **Le metriche del pannello di fine partita, e le TRE coppie che dovevano coincidere.**
+	 * 🔑 **Le metriche del pannello di fine partita, e le coppie che devono coincidere.**
 	 *
-	 * Erano letterali dentro `DrawHUD` (#2184), e tre di loro comparivano due volte ciascuna:
+	 * Ogni valore dell'elenco ha due occorrenze, che devono coincidere (#2184):
 	 *
 	 *     0.4f    l'ancora verticale dell'intestazione  E  quella da cui l'istruzione scende
 	 *     0.5f    la mezzeria su cui si centra l'intestazione  E  quella dell'istruzione
@@ -878,8 +868,8 @@ public:
 	 *
 	 * ⛔ **Una divergenza sarebbe muta e visibile solo a partita finita**: con due ancore diverse le due
 	 * righe si separano di mezzo schermo, con due mezzerie diverse smettono di condividere l'asse e il
-	 * pannello si legge storto. Nessun test le raggiungeva — `RTHudEndAndSlotTests` copre la funzione
-	 * pura che compone il TESTO, mai la posa.
+	 * pannello si legge storto. `RTHudEndAndSlotTests` copre la funzione pura che compone il TESTO e non la
+	 * vedrebbe; la posa la interroga `RTHudMatchEndPanelTests`, su `ComposeMatchEndPanelPlacement`.
 	 *
 	 * ⚠️ **`MatchEndAnchorY` e `MatchEndCentre` sono protette anche da `ComposeMatchEndPanelPlacement`**,
 	 * che le legge una volta sola; le due scale no — le loro occorrenze sono `GetTextSize` e `DrawText`,
@@ -902,18 +892,18 @@ public:
 
 	/**
 	 * `#3795`: il vuoto fra il bordo alto del dock e il fondo della riga del passo del banco, in UNITA' SLATE.
-	 * Il dock e' una fascia in unita' Slate (`RTHudLayout::Bands().Bottom`) e cresce con la scala dell'interfaccia: un
-	 * inset in pixel fissi finiva dentro il dock a 1440p e a 4K (review di #3822).
+	 * Il dock e' una fascia in unita' Slate (`RTHudLayout::Bands().Bottom`) e cresce con la scala
+	 * dell'interfaccia: un inset in pixel fissi finirebbe dentro il dock a 1440p e a 4K (#3822).
 	 */
 	static constexpr float LabStepAboveDockSlate = 16.f;
 
 	/**
 	 * `#3795` — dove va la seconda riga del banco Ability Lab («BANCO i/n · ...»), angolo alto-sinistro in pixel.
 	 *
-	 * In basso al centro, SOPRA il dock, e non sotto la banda: li' le etichette delle unita' (widget sopra il canvas, a
-	 * ridosso del centro dell'inquadratura del banco) la coprivano (PIE del 2026-10-15). Il dock viene dalla fascia
-	 * bassa e dalla scala dell'interfaccia, le stesse che usa la scena. Una funzione pura perche' la regola da pinnare
-	 * e' «non nella fascia alta e non dentro il dock»: un test headless la interroga a piu' risoluzioni.
+	 * In basso al centro, SOPRA il dock, e non sotto la banda: li' le etichette delle unita' (widget sopra il canvas,
+	 * a ridosso del centro dell'inquadratura del banco) la coprirebbero (PIE di #3795). Il dock viene dalla fascia
+	 * bassa e dalla scala dell'interfaccia, le stesse che usa la scena. Una funzione pura perche' la regola da
+	 * pinnare e' «non nella fascia alta e non dentro il dock»: un test headless la interroga a piu' risoluzioni.
 	 */
 	static FVector2f ComposeLabStepLinePlacement(const FVector2f& Viewport, const FVector2f& TextSize);
 
@@ -937,13 +927,13 @@ public:
 	 * costruzione — non perche' due letterali scritti in due righe diverse continuino a coincidere.
 	 *
 	 * ⚠️ **In `float`, non in `FVector2D`, e non e' un dettaglio.** `FVector2D` e' a doppia precisione;
-	 * la catena di oggi passa da `Canvas->SizeX` (`int32`), da `GetTextSize` (`float&`) e finisce in
+	 * la catena passa da `Canvas->SizeX` (`int32`), da `GetTextSize` (`float&`) e finisce in
 	 * `DrawText` (`float`), arrotondando a ogni passo. Calcolare in `double` e riconsegnare potrebbe
 	 * differire di un ULP: sarebbe invarianza sperata invece che dimostrata.
 	 *
 	 * ⛔ **Non vincola al viewport, e NON va aggiunto qui.** Con un'intestazione piu' larga del canvas la
-	 * X diventa negativa e il testo esce dal bordo — come oggi. Aggiungere `ClampOverlayAnchor` mentre si
-	 * estrae sarebbe cambiare cio' che si vede, che lo Scope di #2184 vieta. Il caso e' pinnato com'e'.
+	 * X diventa negativa e il testo esce dal bordo. Vincolarla con `ClampOverlayAnchor` cambierebbe cio' che
+	 * si vede, che lo Scope di #2184 vieta: il caso e' pinnato com'e'.
 	 *
 	 * @param Viewport      dimensioni del canvas, in pixel.
 	 * @param HeadlineSize  larghezza E altezza dell'intestazione, misurate a `MatchEndHeadlineScale`.
@@ -959,13 +949,13 @@ public:
 	 * quindi cio' che si puo' sbagliare deve stare dove i test arrivano (#2184).
 	 *
 	 * 🔑 **Prende la VISTA, non l'unita'.** `FRTAbilityCooldownView` porta gia' `TurnsRemaining` e
-	 * `bUsableNow`, che il Canvas rileggeva da `ARTUnit::GetAbilityCooldown` e `CanUseAbility` — e
-	 * `WBP_RT_ActionSlot` consuma gli stessi due campi: con entrambi i layer accesi erano due sorgenti per
-	 * un dato solo, rese nello stesso fotogramma.
+	 * `bUsableNow`, e `WBP_RT_ActionSlot` consuma gli stessi due campi: rileggerli da
+	 * `ARTUnit::GetAbilityCooldown` e `CanUseAbility` darebbe due sorgenti per un dato solo, rese nello stesso
+	 * fotogramma.
 	 *
-	 * ⚠️ **Quel Canvas e' uscito** (#1936). Questa resta pura e testata perche' e' da qui che lo Screen HUD
-	 * in UMG (#613) prendera' testo e colore; finche' #613 non la consuma, il suo unico chiamante sono i
-	 * test.
+	 * ⚠️ **Nessun Canvas la disegna** (#1936): il dock UMG ne inoltra il TESTO
+	 * (`URTActionSlotWidget::GetActionLine`), e il colore non lo legge nessuno fuori dai test: e' per lo
+	 * Screen HUD in UMG di #613.
 	 *
 	 * @param bArmed  l'abilita' scelta adesso (`ARTUnit::SelectedAbilityIndex`). E' SELEZIONE, non stato
 	 *                dell'abilita', e per questo non sta nella vista.
@@ -995,17 +985,16 @@ public:
 	/**
 	 * I segmenti ACCESI di una linea tratteggiata, in coordinate schermo, gia' pronti da disegnare.
 	 *
-	 * ⚠️ **Statica e non una lambda dentro `DrawHUD`, dopo che la code review ha notato che l'unica geometria
-	 * nuova era l'unica parte senza test.** Il conteggio dei tratti, il rapporto acceso/spento e il tetto qui
-	 * sotto sono decisioni verificabili, e questa classe tiene le decisioni verificabili nelle statiche —
-	 * `ClampOverlayAnchor`, `ComputePlannedHitMarks`.
+	 * ⚠️ **Statica e non una lambda dentro `DrawHUD`**: il conteggio dei tratti, il rapporto acceso/spento e
+	 * il tetto qui sotto sono decisioni verificabili, e questa classe tiene le decisioni verificabili nelle
+	 * statiche — `ClampOverlayAnchor`, `ComputePlannedHitMarks` — dove i test arrivano.
 	 *
-	 * 🔴 **Il tetto sul numero di tratti non e' prudenza: senza, un solo segmento poteva costare centinaia di
+	 * 🔴 **Il tetto sul numero di tratti non e' prudenza: senza, un solo segmento potrebbe costare centinaia di
 	 * migliaia di `DrawLine` in un frame.** `UCanvas::Project` divide per una `W` che viene solo *clampata* a
 	 * `UE_KINDA_SMALL_NUMBER`, quindi una cella pochi centimetri davanti al piano della camera supera il test
-	 * `Z > 0` e proietta a coordinate dell'ordine di `1e6`: `Len / PeriodPx` dava decine di migliaia di
-	 * iterazioni per segmento, per ogni segmento, per ogni frame. Prima di questo lavoro la stessa geometria
-	 * costava esattamente **una** `DrawLine`, quindi sarebbe stata una regressione introdotta da qui.
+	 * `Z > 0` e proietta a coordinate dell'ordine di `1e6`: `Len / PeriodPx` darebbe decine di migliaia di
+	 * iterazioni per segmento, per ogni segmento, per ogni frame. Una linea piena costa **una** `DrawLine`:
+	 * senza tetto, il tratteggio sarebbe una regressione introdotta da qui.
 	 *
 	 * @param DutyCycle frazione accesa di ogni periodo (`FRTIntentCertaintyStyle::DashDutyCycle`); `>= 1`
 	 *                  restituisce il segmento intero, cioe' la linea piena.
@@ -1016,17 +1005,13 @@ public:
 	/**
 	 * ⛔ **`DutyCycle` arriva INTATTO da `ComposeIntentCertaintyStyle`, e chi chiama non lo riscrive.**
 	 *
-	 * Fino al 2026-09-24 `DrawHUD` passava `S.bDashedLine ? S.DashDutyCycle : 1.f`: era la **terza** copia
-	 * della regola «linea non tratteggiata ⇒ ciclo pieno», e l'unica delle tre senza test, perche'
-	 * `DrawHUD` non ha copertura headless. Le altre due sono qui — `DutyCycle >= 1.f` rende il segmento
-	 * unico — e nel composer, che nel ramo `Confirmed` scrive `bDashedLine = false` **insieme a**
-	 * `DashDutyCycle = 1.f`.
-	 *
-	 * Verificato sui tre rami del composer e sui default della struct: non esiste uno stato in cui
-	 * `bDashedLine` sia falso e il ciclo valga altro che `1.f`, quindi quel ternario rendeva **sempre**
-	 * `S.DashDutyCycle`. Era inerte, non innocuo: al primo livello con `bDashedLine = false` e ciclo
-	 * minore di uno — cio' che il `default:` del composer e' scritto per accogliere — avrebbe
-	 * sovrascritto in silenzio la statica testata, e nessun test sarebbe caduto (#2184).
+	 * La regola «linea non tratteggiata ⇒ ciclo pieno» ha due sedi: qui — `DutyCycle >= 1.f` rende il
+	 * segmento unico — e nel composer, che nel ramo `Confirmed` scrive `bDashedLine = false` **insieme a**
+	 * `DashDutyCycle = 1.f`. Una terza copia in `DrawHUD` (`S.bDashedLine ? S.DashDutyCycle : 1.f`) non
+	 * avrebbe test, perche' `DrawHUD` non ha copertura headless. Sui rami del composer e sui default della
+	 * struct sarebbe inerte — nessuno stato ha `bDashedLine` falso e un ciclo diverso da `1.f` — ma non
+	 * innocua: al primo livello con `bDashedLine = false` e ciclo minore di uno, cio' che il `default:` del
+	 * composer e' scritto per accogliere, sovrascriverebbe in silenzio la statica testata (#2184).
 	 */
 	/**
 	 * Il tratteggio a CONTEGGIO FISSO: divide il segmento in `Spans` parti uguali e accende le pari.
@@ -1051,8 +1036,8 @@ public:
 	/**
 	 * 🔑 **Quanti tratti ha il tiro rifiutato, e perche' e' DISPARI.**
 	 *
-	 * Era un `constexpr` dentro `DrawHUD` (#2184): una politica di disegno che nessun test raggiungeva,
-	 * perche' non sta in un ramo e le enumerazioni di questa issue contano i rami.
+	 * Una politica di disegno che non sta in un ramo (#2184): come `constexpr` dentro `DrawHUD` nessun test
+	 * la raggiungerebbe, e le enumerazioni di quella issue contano i rami.
 	 */
 	static constexpr int32 BlockedShotDashSpans = 7;
 
@@ -1063,11 +1048,9 @@ public:
 	 * L'etichetta dell'intento, composta per intero: azione, bersaglio, `?` del livello e reazione armata.
 	 *
 	 * ⚠️ **Esiste perche' il `?` NON puo' vivere in una format string dentro `DrawHUD`.** La voce di DoD
-	 * *«la presenza di una reazione armata e' resa con la grammatica incerto»* stava in un
-	 * `Printf(TEXT("  (reazione: %s ?)"))` che nessun test headless raggiungeva: togliendo quel `?` la suite
-	 * restava verde e la voce smetteva di essere soddisfatta. Trovato dalla code review — ed era anche un
-	 * pezzo di grammatica visiva tornato dentro il widget, cioe' l'invariante #1 violata dalla porta di
-	 * servizio.
+	 * *«la presenza di una reazione armata e' resa con la grammatica incerto»*, affidata a un `Printf` che
+	 * nessun test headless raggiunge, si perderebbe togliendo quel `?` con la suite verde — ed e' grammatica
+	 * visiva dentro il widget, cioe' l'invariante #1 violata dalla porta di servizio.
 	 */
 	static FString ComposeIntentLabel(const struct FRTIntentView& View, const FRTIntentCertaintyStyle& Style);
 
@@ -1078,14 +1061,14 @@ public:
 	 * quindi cio' che si puo' sbagliare deve stare dove i test arrivano (#2184).
 	 *
 	 * 🔑 **Non tocca la geometria, e non e' un caso.** Le tre decisioni dipendono dalla sola vista:
-	 * `bOwn` e' `View.bIsAlly`, e «ha un piano» e' un `||` di cinque suoi campi. Nel `DrawHUD` erano scritte
-	 * in mezzo alla proiezione, il che le faceva sembrare intrecciate con lei — non lo erano.
+	 * `bOwn` e' `View.bIsAlly`, e «ha un piano» e' un `||` di suoi campi. Scritte in mezzo alla proiezione
+	 * sembrerebbero intrecciate con lei, e non lo sono.
 	 *
 	 * 🔴 **L'asimmetria e' la regola, non una svista**: si salta l'unita' PROPRIA senza ordini, mai un
 	 * nemico rivelato. Per lui l'informazione non e' «cosa fara'», e' «lo sto vedendo».
 	 *
 	 * ⛔ Il CORPO dell'etichetta resta di `ComposeIntentLabel`, che questa chiama: qui si aggiunge solo il
-	 * prefisso, che prima era deciso in `DrawHUD` e quindi scoperto. L'etichetta completa ha ora una sede sola.
+	 * prefisso, che deciso in `DrawHUD` resterebbe senza test. L'etichetta completa ha una sede sola.
 	 *
 	 * @param bIsSelected  l'unita' che il giocatore sta pianificando ADESSO (`#3115`).
 	 *
@@ -1095,9 +1078,9 @@ public:
 	 * `ARTPlayerState::TeamIdOf` possiede — il debito che [`D-242`] punto (5) ha chiuso — e spedirebbe in
 	 * rete un dato che non attraversa la rete.
 	 *
-	 * ⚠️ **Default `false`, e serve a una cosa sola**: i due test che pinnano la resa a due classi
-	 * continuano a compilare senza che il loro corpo cambi. Un terzo stato non deve poter entrare di
-	 * soppiatto in una sede che ne dichiarava due.
+	 * ⚠️ **Default `false`, e serve a una cosa sola**: i test che pinnano la resa a due classi compilano senza
+	 * nominare la selezione. Un terzo stato non deve poter entrare di soppiatto in una sede che ne dichiara
+	 * due.
 	 */
 	static FRTIntentPresentation ComposeIntentPresentation(const struct FRTIntentView& View,
 		const FRTIntentCertaintyStyle& Style, bool bIsSelected = false);
@@ -1123,9 +1106,8 @@ public:
 	 *
 	 * ⚠️ **`FilterForTeam` non si tocca.** Questa funzione decide *chi chiede*, non *cosa l'osservatore ha
 	 * diritto di sapere*: quella risposta resta in `URTIntentPrivacyLibrary`, e `ARTPlayerState::TeamIdOf`
-	 * resta l'unica porta per «di chi e' la vista» ([`D-285`], che le da' quel nome assorbendo
-	 * `ARTHUD::ViewerTeamIdOf`; il debito che ha chiuso — il letterale `PlayerTeamId = 0` che alimentava
-	 * quattro filtri di privacy — e' [`D-242`] punto 5).
+	 * resta l'unica porta per «di chi e' la vista» ([`D-285`], e [`D-242`] punto 5 per il letterale di
+	 * squadra che sostituisce).
 	 *
 	 * ⚠️ **Vale finche' il client e' locale.** In rete (`M10`) uno spettatore che riceve i piani di entrambe
 	 * le squadre e' un client che li POSSIEDE: la' questa raccolta dovra' essere lato server, o non esistere.
@@ -1147,31 +1129,26 @@ public:
 	 * ⚠️ **`Map` e' un parametro, e questo NON toglie purezza.** `URTHexPathLibrary::FindPath` e' a sua
 	 * volta una statica che prende la mappa come argomento: passarla qui tiene la funzione interrogabile
 	 * senza montare un HUD — un `URTHexMapAsset` si costruisce con
-	 * `URTMatchSetupLibrary::MakeFlatArena(GetTransientPackage(), N)`, che non vuole nessun mondo.
-	 *
-	 * ⌫ Una prima stesura lasciava il ricalcolo fuori, sostenendo che «una funzione che legge la mappa non
-	 * e' pura», e restituiva due booleani. Era falso — e costava un ternario che restava in `DrawHUD`.
-	 * Corretto in code review.
+	 * `URTMatchSetupLibrary::MakeFlatArena(GetTransientPackage(), N)`, che non vuole nessun mondo. Lasciare
+	 * fuori il ricalcolo lascerebbe un ternario in `DrawHUD`, senza test.
 	 *
 	 * @param Map  puo' essere nullo: `FindPath` lo gestisce, e il risultato e' una rotta vuota.
 	 */
 	/**
 	 * 🔑 **Quali celle di un intento prendono un rettangolo, e con quale forma.**
 	 *
-	 * Tre regole che stavano dentro `DrawHUD` in mezzo al tracciamento (#2184):
+	 * Le regole, fuori dal tracciamento di `DrawHUD` (#2184):
 	 *
 	 *   - la **destinazione** ha un rettangolo solo se la rotta si mostra — non perche' esista una cella,
 	 *     che e' l'errore documentato da `ComposePlannedRoute`: `PlannedCell` resta valorizzata anche a
 	 *     piano concluso;
 	 *   - i **waypoint** ce l'hanno sempre, perche' la vista li porta solo per le unita' proprie;
-	 *   - ⛔ **nessuno dei due e' graduato dalla certezza**, e la prima stesura graduava la destinazione
-	 *     sbagliando due volte: quel blocco vive dentro `bMoving`, e `ClassifyPlan` rende `Uncertain`
-	 *     ogni volta che `bMoving` — il livello sarebbe **sempre** lo stesso, quindi attenuare non
-	 *     distingue niente e toglie leggibilita'. Il rettangolo passava da alpha `0.35` a `0.105`, in
-	 *     permanenza, per ogni unita' in movimento.
+	 *   - ⛔ **nessuno dei due e' graduato dalla certezza**: la destinazione vive dentro `bMoving`, e
+	 *     `ClassifyPlan` rende `Uncertain` ogni volta che `bMoving` — il livello e' **sempre** lo stesso,
+	 *     quindi attenuare non distinguerebbe niente e toglierebbe leggibilita' a ogni unita' in movimento.
 	 *
 	 * ⚠️ **L'ORDINE dell'elenco e' parte del contratto**: destinazione prima, waypoint dopo, perche' e'
-	 * l'ordine in cui venivano disegnati e un rettangolo che passa sopra un altro si vede.
+	 * l'ordine in cui si disegnano e un rettangolo che passa sopra un altro si vede.
 	 *
 	 * @param View          l'intento da cui leggere destinazione e waypoint.
 	 * @param bRouteShown   il verdetto di `ComposePlannedRoute`: senza, la destinazione non compare.
@@ -1196,9 +1173,8 @@ public:
 	 * L'anteprima dello scatto: se mostrarla, e con quali celle (#2184).
 	 *
 	 * 🔑 **Stessa forma di `ComposePlannedRoute`, e non e' un caso**: `Map` e' un parametro, e
-	 * `URTHexPathLibrary::FindPath` lo prende a sua volta. La verifica di chiusura aveva escluso questo
-	 * ternario come «scelta geometrica non estraibile» — ma la mossa era gia' stata fatta cinquanta righe
-	 * sopra, e l'esclusione non reggeva.
+	 * `URTHexPathLibrary::FindPath` lo prende a sua volta. La scelta fra retta e A* e' quindi estraibile come
+	 * quella della rotta.
 	 *
 	 * @param Map  puo' essere nullo: il ramo a budget rende una traiettoria vuota, quello lineare no —
 	 *             `HexLine` non consulta la mappa. Chi disegna tiene comunque la propria guardia.
@@ -1209,18 +1185,17 @@ public:
 	/**
 	 * La geometria della mappa, coi suoi ripieghi e con lo stato che li distingue (#2184).
 	 *
-	 * ⚠️ **I tre ripieghi erano tre letterali dentro `DrawHUD`** — `ZeroVector`, `150.f`, `250.f` — e
-	 * nessuno li misurava, perche' non erano protetti da nessun condizionale e ogni verifica di chiusura
-	 * aveva guardato i **rami**. Sono ora i default della struct, e un test li interroga.
+	 * ⚠️ **I ripieghi — `ZeroVector`, `150.f`, `250.f` — sono i default della struct, e un test li
+	 * interroga**: come letterali dentro `DrawHUD`, fuori da ogni condizionale, nessuna enumerazione dei
+	 * **rami** li vedrebbe.
 	 *
-	 * 🔴 **`bFromWorld` ha permesso di chiudere un difetto MUTO, e chi legge il diff deve saperlo: in un
-	 * caso cambia cio' che si vede.** La traccia post-lock leggeva i tre valori **senza controllare
-	 * niente**: senza attore mappa non spariva, si disegnava ai ripieghi — scala inventata, attorno
-	 * all'origine del mondo. Nessun test poteva vederlo, perche' `DrawHUD` non ha copertura headless.
+	 * 🔴 **`bFromWorld` chiude un difetto MUTO.** Una traccia post-lock che leggesse i tre valori **senza
+	 * controllare niente**, senza attore mappa non sparirebbe: si disegnerebbe ai ripieghi — scala inventata,
+	 * attorno all'origine del mondo — e nessun test lo vedrebbe, perche' `DrawHUD` non ha copertura headless.
 	 *
-	 * ⛔ **E la guardia non poteva essere `if (Map)`**: in graybox l'asset e' nullo ma la geometria e'
-	 * quella vera dell'attore, e spegnere li' avrebbe tolto la traccia dove funziona. Gli stati sono
-	 * tre; questo flag separa il solo caso rotto.
+	 * ⛔ **E la guardia non puo' essere `if (Map)`**: in graybox l'asset e' nullo ma la geometria e' quella
+	 * vera dell'attore, e spegnere li' toglierebbe la traccia dove funziona. Gli stati sono tre; questo flag
+	 * separa il solo caso rotto.
 	 *
 	 * @param HexMap  puo' essere nullo: la geometria torna ai ripieghi e `bFromWorld` resta falso.
 	 */
@@ -1242,24 +1217,20 @@ public:
 	 */
 	static bool ComposeIntentIsSelected(bool bHasSelection, const FRTCellId& SelectedCell, const FRTCellId& OwnerCell);
 
-	// 🔴 **Qui c'era `ApplyCertaintyTint`, RIMOSSA il 2026-08-19 con la funzione che la chiamava.**
-	// Sbiadiva il colore di squadra secondo la certezza, e la code review ha mostrato tre cose insieme:
-	// il colore in questa HUD e' **gia'** l'identita' di squadra (ciano contro giallo), quindi la certezza
-	// glielo toglieva; veniva applicata anche alle **rotte**, che sono `Uncertain` per costruzione, cioe'
-	// spendeva il 65 % della croma di ogni unita' in movimento senza distinguere niente; e l'engine ha gia'
-	// `FLinearColor::Desaturate`, che non si poteva riusare perche' lerpa **anche l'alpha** verso zero —
-	// resuscitando l'illusione che tutto questo lavoro esiste per evitare.
-	// Il confronto che serviva lo porta ora il tratteggio, che e' libero e che in PIE si vede.
+	// 🔴 **La certezza non tinge il colore di squadra** ([D-177]). Il colore in questa HUD e' **gia'**
+	// l'identita' di squadra (ciano contro giallo), e le **rotte** sono `Uncertain` per costruzione: una tinta
+	// per certezza toglierebbe croma a ogni unita' in movimento senza distinguere niente. Nemmeno
+	// `FLinearColor::Desaturate` servirebbe: lerpa **anche l'alpha** verso zero, e su una linea di Canvas
+	// l'opacita' e' inerte. Il confronto lo porta il tratteggio, che e' libero e che in PIE si vede.
 
 	/**
 	 * La velocita' successiva sulla scala `x1 · x2 · x4` (CP 47.7, #1015).
 	 *
 	 * ⚠️ **Totale, e non per prudenza: il valore di partenza non e' sotto il controllo dell'HUD.**
 	 * `ViewerPlaybackSpeed` e' `EditAnywhere` e `BlueprintReadWrite` — nei dettagli dell'attore, o in un
-	 * Blueprint scritto prima di questo checkpoint, ci puo' essere `3` o `0`. La regola e' una sola e
-	 * copre insieme il ciclo e le guardie: **la piu' piccola velocita' legale strettamente maggiore di
-	 * quella corrente, e se non esiste si torna a `x1`**. Un «raddoppia e a 8 riparti» darebbe `6` da un
-	 * `3`, cioe' una velocita' che #955 non ha deciso.
+	 * Blueprint, ci puo' essere `3` o `0`. La regola e' una sola e copre insieme il ciclo e le guardie: **la
+	 * piu' piccola velocita' legale strettamente maggiore di quella corrente, e se non esiste si torna a
+	 * `x1`**. Un «raddoppia e a 8 riparti» darebbe `6` da un `3`, cioe' una velocita' che #955 non ha deciso.
 	 *
 	 * La scala vive QUI e non nel modello perche' e' vocabolario di presentazione: il simulatore accetta
 	 * qualunque float positivo, ed e' il controllo a scegliere quali tre offrire.
@@ -1269,7 +1240,7 @@ public:
 	/**
 	 * Se `Speed` e' uno dei valori della scala `x1 · x2 · x4` (`#2748`).
 	 *
-	 * Esiste perche' la scala ha ora un secondo ingresso — `rt.Debug.PlaybackSpeed`, la velocita' INIZIALE — e
+	 * Esiste perche' la scala ha un secondo ingresso — `rt.Debug.PlaybackSpeed`, la velocita' INIZIALE — e
 	 * chi lo applica deve porre la stessa domanda del tasto invece di tenere una seconda lista: la tabella
 	 * resta una, in `RTHUD.cpp`.
 	 */
@@ -1278,11 +1249,10 @@ public:
 	/**
 	 * L'etichetta del controllo: la velocita' con cui la riproduzione scorre.
 	 *
-	 * ⚠️ **Un numero solo, e dal 2026-09-02 e' vero** (`#1878`). Ne mostrava due — `x2 -> x3 (tetto)` —
-	 * perche' il tetto di durata poteva accelerare lo schermo per conto suo, e la sola scelta avrebbe
-	 * contraddetto il ritmo: era il criterio 2 di CP 47.7 (`#1015`). Quel secondo numero non esiste piu'
-	 * perche' non esiste piu' la sua causa: il budget comprime le attese e non tocca la velocita'. Se un
-	 * giorno un secondo fattore tornasse, torna anche il ramo a due numeri — non prima.
+	 * ⚠️ **Un numero solo** (`#1878`): il budget comprime le attese e non tocca la velocita', quindi la scelta
+	 * di chi guarda e' la velocita' dello schermo. Un secondo numero — `x2 -> x3 (tetto)`, il criterio 2 di
+	 * CP 47.7 (`#1015`) — servirebbe solo se un secondo fattore accelerasse lo schermo per conto suo: il
+	 * giorno in cui ci fosse, torna anche il ramo a due numeri — non prima.
 	 *
 	 * Quanto il budget stia comprimendo resta osservabile da `ARTTurnManager::GetPlaybackSlackScale()`,
 	 * ma e' telemetria di pacing, non una velocita' da mostrare accanto alla manopola.
@@ -1306,9 +1276,9 @@ public:
 	 * altrimenti             ->  vuoto
 	 * ```
 	 *
-	 * 🔑 **E' la sede UNICA di queste quattro stringhe.** L'header UMG (`URTTurnHeaderWidget`) le mostra da
-	 * solo, e due copie del testo sarebbero due occasioni di divergere: la divergenza non fallisce nessun test, mostra
-	 * solo un tasto sbagliato. Perche' esiste e cosa c'era prima (la riga di stato, ritirata) sta in D-538 e D-539.
+	 * 🔑 **E' la sede UNICA di queste stringhe.** L'header UMG (`URTTurnHeaderWidget`) le mostra da solo, e due
+	 * copie del testo sarebbero due occasioni di divergere: la divergenza non fallisce nessun test, mostra solo
+	 * un tasto sbagliato. Perche' esiste sta in D-538 e D-539.
 	 *
 	 * 🔴 **Un suggerimento che nomina un tasto inerte e' peggio di nessun suggerimento** (revisione di #3847):
 	 * `Spazio` non salta in autobattle (`OnLockIn` esce prima, per non tagliare la registrazione) e `RMB` non
@@ -1335,10 +1305,10 @@ public:
 	 * Il suggerimento e il controllo di velocita' in una riga sola:
 	 * `[46%]  (Spazio: salta)  -  Velocità: x2 (V)`  /  `Velocità: x1`.
 	 *
-	 * 🔑 **La velocita' si nomina SEMPRE, anche fuori dalla risoluzione, ed e' una decisione d'autore antica**
-	 * (CP 47.7, #1015): chi guarda una partita non presidiata sceglie il ritmo PRIMA che il round parta, e una
-	 * manopola che compare solo mentre scorre costringe a inseguirla. Il Canvas che la disegnava e' uscito con
-	 * #1936 lasciando `V` e `Spazio` senza etichetta; l'header UMG la riprende da qui.
+	 * 🔑 **La velocita' si nomina SEMPRE, anche fuori dalla risoluzione, ed e' una decisione d'autore** (CP 47.7,
+	 * #1015): chi guarda una partita non presidiata sceglie il ritmo PRIMA che il round parta, e una manopola
+	 * che compare solo mentre scorre costringe a inseguirla. L'header UMG (`URTTurnHeaderWidget`) la prende da
+	 * qui (#1936).
 	 *
 	 * 🔴 **Il tasto `(V)` si nomina solo se `Gestures.bSpeed`**: da una partita presidiata la manopola e' spenta
 	 * ([D-350], la velocita' e' di chi osserva) e il valore va comunque letto - e' quello che la finestra di
@@ -1379,18 +1349,12 @@ private:
 	 *
 	 * 🔑 Non e' `RangeCells`: e' il numero che il classificatore ha davvero usato, cappato dal terreno
 	 * (`EffectiveTargetingRange`). Mostrare la dichiarata rimetterebbe a schermo l'inganno che `#2766`
-	 * ha appena tolto dal log.
+	 * toglie dal log.
 	 *
 	 * ⚠️ `INDEX_NONE` quando l'ultimo esito non e' `Range`: non c'e' un limite da mostrare, e un valore
 	 * residuo del click precedente sarebbe un numero vero riferito a un'altra domanda.
 	 */
 	int32 LastRefusalRange = INDEX_NONE;
-
-	// ⌫ **Qui stava anche `LastRefusalCell`, e non c'e' piu'.** Registrava la cella del bersaglio cliccato
-	// — inclusa quella di un nemico che l'osservatore non conosce — per «ancorarvi il messaggio», ma nessuno
-	// la leggeva: stato morto che portava un dato sensibile in attesa di un consumatore. Quando il messaggio
-	// dovra' indicare la cella che interrompe la linea, quella cella e' gia' prodotta e gia' autorizzata da
-	// `ComputeBlockerMarks` (`#2697`), e si consuma da li' invece di ricopiarla qui.
 
 protected:
 	UPROPERTY(EditAnywhere, Category = "RefactorTactics|HUD")

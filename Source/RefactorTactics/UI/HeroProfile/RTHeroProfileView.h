@@ -141,8 +141,8 @@ struct FRTHeroProfileView
 
 	/**
 	 * Ruolo primario come ID + etichetta. ⚠️ **Non e' un enum, e non lo diventa in questa issue.**
-	 * Il tooling ha oggi quattro ruoli hard-coded (`Controller`/`Support`/`Guardian`/`Striker` in
-	 * `tools/radar/generate.ts`) e il design ne propone sei diversi per la v0.2: migrarne uno dei due in
+	 * Il tooling ha i suoi ruoli hard-coded (`Controller`/`Support`/`Guardian`/`Striker` in
+	 * `tools/radar/generate.ts`) e il design ne propone altri per la v0.2: migrarne uno dei due in
 	 * C++ adesso sceglierebbe la tassonomia canonica per omissione, senza un owner che l'abbia decisa.
 	 * ∴ la UI tollera un profilo **senza** ruolo finche' il dato non esiste.
 	 */

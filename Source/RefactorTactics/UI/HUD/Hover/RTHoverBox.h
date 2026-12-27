@@ -60,9 +60,10 @@ namespace RTHoverBox
 		bool bHoveredAnchorVisible, const FRTCellId& HoveredCell, int32 WrapChars);
 
 	/**
-	 * Calcola righe e ancore come faceva il blocco di `DrawHUD`, e disegna con `RTHudTextBox::Draw`. Le righe del click sono l'etichetta del
-	 * movimento oppure, se `RTTargetRefusalBadge::ShowsFor` e' vero per la vista dell'arbitro, la parola del rifiuto col segno (`#3512`);
-	 * per il rifiuto di portata, prima dei riquadri, la linea tratteggiata dall'origine di mira alla cella sotto il cursore.
+	 * Calcola righe e ancore dal contesto che passa `ARTHUD::DrawHUD`, e disegna con `RTHudTextBox::Draw`. Le righe del click
+	 * sono l'etichetta del movimento oppure, se `RTTargetRefusalBadge::ShowsFor` e' vero per la vista dell'arbitro, la parola
+	 * del rifiuto col segno (`#3512`); per il rifiuto di portata, prima dei riquadri, la linea tratteggiata dall'origine di mira
+	 * alla cella sotto il cursore.
 	 */
 	REFACTORTACTICS_API void Draw(ARTHUD& Hud, const FRTHoverBoxContext& Context);
 }

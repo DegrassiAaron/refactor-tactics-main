@@ -14,16 +14,16 @@
  *
  * 🔑 **Il compositore non vede mai l'attore.** Riceve un soggetto di VALORI, ricavato da una sola funzione che legge
  * l'attore (`ARTHUD::BuildInspectSubject`), e restituisce righe di testo. Del nemico entrano nome, carta, stati, verso
- * ed equipaggiamento (pubblici per decisione d'autore del 2026-10-20); NON entrano il piano, gli slot del turno,
- * l'azione armata, le ricariche vere: il soggetto non ha un campo in cui metterli.
+ * ed equipaggiamento (pubblici, [D-533]); NON entrano il piano, gli slot del turno, l'azione armata, le ricariche vere:
+ * il soggetto non ha un campo in cui metterli.
  *
  * ⛔ **Il kit non e' sulla scheda.** Lo mostra la barra delle skill dell'unita' cliccata, in sola lettura
- * (`URTHudViewModel::BuildPublicBar`, decisione d'autore del 2026-10-30): il soggetto non ha un campo per il kit. La scheda mostra i
- * dettagli di UNA skill, quella sotto il cursore (qui sotto), e mai l'elenco del kit.
+ * (`URTHudViewModel::BuildPublicBar`, [D-562]): il soggetto non ha un campo per il kit. La scheda mostra i dettagli di UNA skill,
+ * quella sotto il cursore (qui sotto), e mai l'elenco del kit.
  *
- * 🔑 **La scheda e' una TESTATA e, col cursore su uno slot della barra, i DETTAGLI di quella skill** (decisione d'autore del
- * 2026-10-31): `FRTInspectSubject::HoveredSkill` porta cio' che il tooltip dello stesso slot dice, piu' i pezzi di equipaggiamento che
- * la riguardano e la stima della ricarica se la squadra l'ha vista usare. Senza cursore, la testata chiude con una riga di invito.
+ * 🔑 **La scheda e' una TESTATA e, col cursore su uno slot della barra, i DETTAGLI di quella skill** ([D-562] (11)):
+ * `FRTInspectSubject::HoveredSkill` porta cio' che il tooltip dello stesso slot dice, piu' i pezzi di equipaggiamento che la
+ * riguardano e la stima della ricarica se la squadra l'ha vista usare. Senza cursore, la testata chiude con una riga di invito.
  */
 
 /** Un pezzo di equipaggiamento: nome, slot, vantaggio e svantaggio d'autore. */
@@ -74,8 +74,8 @@ struct REFACTORTACTICS_API FRTInspectDeducedCooldown
 };
 
 /**
- * I DETTAGLI DELLA SKILL SOTTO IL CURSORE (`#3748`, decisione d'autore del 2026-10-31): cio' che il box di destra mostra di
- * UNA posizione di kit, quando il cursore e' sul suo slot della barra in sola lettura.
+ * I DETTAGLI DELLA SKILL SOTTO IL CURSORE (`#3748`, [D-562] (11)): cio' che il box di destra mostra di UNA posizione di kit,
+ * quando il cursore e' sul suo slot della barra in sola lettura.
  *
  * 🔑 **Stessa riga di catalogo del tooltip dello slot, nessuna seconda fonte**: titolo e righe vengono da
  * `URTHudViewModel::BuildCatalogActionRow(Action, Index, NAME_None)` e `BuildCatalogTooltip`, via `ComposeTooltipText`. Descrizione,
@@ -153,14 +153,14 @@ struct REFACTORTACTICS_API FRTInspectSubject
 	 * Le ricariche DEDOTTE di un nemico, nell'ordine del kit (`#3751`). Solo per le azioni che la squadra ha visto
 	 * usare e che hanno una ricarica; vuoto per un'unita' propria o alleata, di cui si leggono le ricariche vere.
 	 *
-	 * ⛔ **Non si disegna da sola**: la sezione «Ricariche» e' sparita dal box (decisione d'autore del 2026-10-31). La riga di UNA
-	 * azione compare fra i dettagli della skill sotto il cursore (`HoveredSkill.Deduced`, copiata da qui), e solo li'.
+	 * ⛔ **Non si disegna da sola**: il box non ha una sezione «Ricariche» ([D-562] (11)). La riga di UNA azione compare fra i
+	 * dettagli della skill sotto il cursore (`HoveredSkill.Deduced`, copiata da qui), e solo li'.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|Inspect")
 	TArray<FRTInspectDeducedCooldown> DeducedCooldowns;
 
 	/**
-	 * I dettagli della skill sotto il cursore (`#3748`, 2026-10-31). Vuoto (`ActionId` a `None`) senza cursore su uno slot di questa
+	 * I dettagli della skill sotto il cursore (`#3748`, [D-562] (11)). Vuoto (`ActionId` a `None`) senza cursore su uno slot di questa
 	 * unita', con un indice fuori kit o con una posizione senza azione: e' allora che `Compose` chiude con la riga di invito.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|Inspect")
@@ -184,7 +184,7 @@ class REFACTORTACTICS_API URTInspectLibrary : public UObject
 
 public:
 	/**
-	 * LA TESTATA e, con `HoveredSkill`, i dettagli di quella skill (decisione d'autore del 2026-10-31).
+	 * LA TESTATA e, con `HoveredSkill`, i dettagli di quella skill ([D-562] (11)).
 	 *
 	 * La testata: nome, PV e scudo, verso (se acceso), stati col nome e l'effetto del glossario, e UNA riga «Equipaggiamento: A · B · C»
 	 * coi soli nomi (assente senza pezzi). ⛔ Non il kit (lo mostra la barra delle skill), non le righe `+`/`-` dei pezzi, non la sezione
@@ -224,9 +224,11 @@ public:
 	 * bisogno della CELLA con cui la squadra la vede (il fuoco, l'hover di uno slot della barra in sola lettura) non rifa' il confronto da se'. Una voce
 	 * `Remembered` NON e' una voce `Live`: la sua cella e' quella del ricordo, e puo' essere una cella che oggi si vede.
 	 *
-	 * 🔑 **E' il solo punto in cui si decide**: le tre copie che c'erano (`GatherFocusInputs`, il ramo nemico di
-	 * `GatherSkillHoverInputs`, `IsInspectable`) possono divergere, e una sola di esse coperta da un test lascia le altre a un
-	 * rifacimento. `Entry->Cell` di una voce non `Live` non si legge mai.
+	 * 🔑 **La scheda, il fuoco, l'hover e la barra in sola lettura lo chiedono qui** (`IsInspectable`,
+	 * `FRTPlanningOverlayArbiter::GatherFocus`, il ramo nemico di `FRTPlanningOverlayArbiter::GatherSkillHover`,
+	 * `URTScreenHudWidgetBase::FindLiveReadOnlyDockSubject`): copie separate potrebbero divergere, e una sola di
+	 * esse coperta da un test lascerebbe le altre a un rifacimento. `Entry->Cell` di una voce non `Live` non si
+	 * legge mai.
 	 */
 	static const FRTKnowledgeEntry* LiveEntry(const FRTKnowledgeView& View, int32 StableUnitId);
 

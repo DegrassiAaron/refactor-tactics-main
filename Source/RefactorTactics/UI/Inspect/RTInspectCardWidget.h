@@ -48,8 +48,7 @@ private:
 /**
  * `WBP_RT_InspectCard` - la SCHEDA dell'ispezione (`#3748`, fetta F3 di `#705`): il pannello della zona `MiddleRight` che mostra
  * una TESTATA compatta (nome, PV e scudo, verso, stati, i nomi dell'equipaggiamento) di un'unita' ispezionata e, col cursore su uno
- * slot della sua barra, i DETTAGLI di quella skill (decisione d'autore del 2026-10-31). ⛔ Non il kit: lo mostra la barra delle skill,
- * in sola lettura.
+ * slot della sua barra, i DETTAGLI di quella skill ([D-562] (11)). ⛔ Non il kit: lo mostra la barra delle skill, in sola lettura.
  *
  * 🔑 **Disegna e non decide.** La scheda arriva composta da `ARTHUD::BuildInspectCard` (cancello di conoscenza, soggetto pubblico,
  * compositore); `URTInspectLibrary::ShouldShowCard` dice se si vede; `URTInspectLibrary::VisibleWindow` dice quali righe entrano. Qui

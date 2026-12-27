@@ -149,8 +149,7 @@ public:
 	 * Disegna l'etichetta di ogni asse accanto al suo raggio.
 	 *
 	 * 🔴 **Senza, il radar e' una figura senza legenda**: la sagoma si vede, ma non si sa quale punta sia
-	 * l'Offesa e quale la Mobilita' — e la verifica «etichette leggibili» non ha nulla da leggere. Era la
-	 * meta' mancante misurata in Editor il 2026-09-07.
+	 * l'Offesa e quale la Mobilita' — e la verifica «etichette leggibili» non ha nulla da leggere.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RefactorTactics|HeroProfile|Radar")
 	bool bShowAxisLabels = true;
@@ -180,7 +179,7 @@ public:
 	 * 🔴 **Esiste perche' senza di esso il radar non disegna MAI, e nessun test se ne accorge.** Il
 	 * `SizeBox` che fa da root al `WBP_RT_HeroRadar` non ha figli: la sua desired size e' `0`, lo slot che
 	 * lo ospita gli assegna zero pixel, `ComputeRadiusForSize` restituisce `0` e `NativePaint` esce prima
-	 * di disegnare. Misurato in Editor il 2026-09-07 — la scheda appariva vuota con tutti i test verdi.
+	 * di disegnare: la scheda resterebbe vuota con tutti i test verdi (#2661).
 	 *
 	 * ⚠️ E' un **minimo**, non una dimensione fissa: un `SizeBox` che dichiara gia' le proprie misure non
 	 * viene toccato, perche' quella e' una scelta di layout di chi ha authorato l'asset.

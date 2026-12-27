@@ -52,7 +52,7 @@ FRTInspectView URTInspectLibrary::Compose(const FRTInspectSubject& Subject)
 	// ⛔ Nessuna sezione «Kit»: il kit di chi e' a fuoco lo mostra la barra delle skill, in sola lettura (`#3748`).
 
 	// L'equipaggiamento in TESTATA e' una riga sola, coi soli nomi: le righe `+`/`-` di un pezzo stanno fra i dettagli della skill che lo
-	// riguarda (decisione d'autore del 2026-10-31). Un pezzo senza nome non ha niente da dire e non entra.
+	// riguarda ([D-562] (11)). Un pezzo senza nome non ha niente da dire e non entra.
 	{
 		TArray<FString> PieceNames;
 		for (const FRTInspectEquipmentLine& Piece : Subject.Equipment)
@@ -66,8 +66,8 @@ FRTInspectView URTInspectLibrary::Compose(const FRTInspectSubject& Subject)
 		}
 	}
 
-	// ⛔ Nessuna sezione «Ricariche»: la stima di UNA azione e' la riga dei dettagli della sua skill, e solo li' (decisione d'autore del
-	// 2026-10-31). `Subject.DeducedCooldowns` non si disegna da sola.
+	// ⛔ Nessuna sezione «Ricariche»: la stima di UNA azione e' la riga dei dettagli della sua skill, e solo li' ([D-562] (11)).
+	// `Subject.DeducedCooldowns` non si disegna da sola.
 	const FRTInspectSkillDetail& Skill = Subject.HoveredSkill;
 	if (!Skill.IsSet())
 	{
@@ -77,8 +77,8 @@ FRTInspectView URTInspectLibrary::Compose(const FRTInspectSubject& Subject)
 
 	// 🔑 L'ORDINE DEI DETTAGLI E' L'ORDINE DEL TAGLIO: titolo, righe del tooltip, STIMA (se vista), righe `+`/`-` dei pezzi. La finestra della
 	// scheda (`MaxRighe`) taglia la CODA, e uscendo dallo slot l'hover cade: cio' che sta oltre la finestra non si raggiunge con la rotella. La stima
-	// viene dall'osservazione, e i pezzi sono catalogo: se una riga deve cadere, cadono i pezzi. ⌫ *La prima stesura metteva la stima per ultima*: la
-	// scheda piu' lunga (Muiren, l'attacco base con la variante d'arma) con due stati e la stima eccedeva la finestra, e la riga tagliata era la stima
+	// viene dall'osservazione, e i pezzi sono catalogo: se una riga deve cadere, cadono i pezzi. Con la stima per ultima, la scheda piu' lunga
+	// (Muiren, l'attacco base con la variante d'arma) con due stati e la stima eccederebbe la finestra, e la riga tagliata sarebbe la stima
 	// (`UI.InspectCardKeepsTheEstimateInTheVisibleWindow`).
 	AddLine(Skill.Title.ToString());
 	for (const FText& Line : Skill.Lines)

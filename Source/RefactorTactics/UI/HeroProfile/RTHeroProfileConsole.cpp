@@ -1,10 +1,10 @@
 // `rt.Debug.HeroProfile` — mette il Profilo Tattico a schermo in PIE, con fixture di prova.
 //
-// 🔴 **Esiste perche' la verifica visiva non era eseguibile, non per comodita'.** I sette criteri
-// osservabili di `#2652` — radar leggibile, due sagome a confronto, `0` al centro, 3/5/8 assi, sezioni
-// assenti, UI scale, leggibilita' senza colore — richiedono che il widget sia **a schermo**. Senza un
-// modo per mostrarlo, l'unica strada era costruire una scena a mano ogni volta, cioe' una verifica che
-// nessuno rifa' e cha nessuno puo' confrontare con la precedente.
+// 🔴 **Esiste perche' la verifica visiva sia eseguibile, non per comodita'.** I criteri osservabili di
+// `#2652` — radar leggibile, due sagome a confronto, `0` al centro, 3/5/8 assi, sezioni assenti, UI scale,
+// leggibilita' senza colore — richiedono che il widget sia **a schermo**. Senza un modo per mostrarlo,
+// l'unica strada sarebbe costruire una scena a mano ogni volta, cioe' una verifica che nessuno rifa' e che
+// nessuno puo' confrontare con la precedente.
 //
 // ⚠️ **I valori sono INVENTATI, e devono restare tali.** Non sono il profilo di nessun eroe del catalogo:
 // servono solo a produrre sagome distinguibili. Un giorno in cui questi numeri diventassero «i valori di
@@ -17,7 +17,7 @@
 //
 // Il comando vive qui e non in `Debug/` per il precedente del repository: `rt.Debug.Los` sta in
 // `Map/Vision/RTHexLosConsole.cpp`, dov'e' il dominio che ispeziona. E per la stessa ragione **non** entra fra
-// gli otto di `Debug.NamespaceDeclaresAllCommands`: quel DoD elenca cio' che deve esserci, non tutto cio'
+// i comandi di `Debug.NamespaceDeclaresAllCommands`: quel DoD elenca cio' che deve esserci, non tutto cio'
 // che c'e'.
 
 #include "CoreMinimal.h"

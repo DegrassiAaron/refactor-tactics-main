@@ -25,10 +25,10 @@ struct FRTHudBoxMeasure
 /**
  * **LA SCATOLA DI TESTO ACCANTO ALLA CELLA** -- `#4199`, fetta 2 di `#4191`.
  *
- * E' il riquadro dello sguardo (`#3747`, F2), che `ARTHUD::DrawHUD` misurava e disegnava in linea: estratto qui perche' ora lo usa anche
- * l'etichetta del click (`RTMoveClickLabel`). Il fondo nero al 72%, i margini e la collocazione dentro la scena (`RTHudLayout::GlancePlacement`)
- * sono quelli che lo sguardo aveva: senza etichetta lo sguardo si disegna come prima. Da `#3512` a raccogliere lo sguardo e l'etichetta e a
- * chiamare `Draw` non e' piu' `DrawHUD` ma `RTHoverBox::Draw`, e quante scatole e dove lo decide `RTHoverBox::Layout`.
+ * E' il riquadro dello sguardo (`#3747`, F2), in un posto suo perche' lo usa anche l'etichetta del click (`RTMoveClickLabel`). Il fondo
+ * nero al 72%, i margini e la collocazione dentro la scena (`RTHudLayout::GlancePlacement`) sono quelli dello sguardo: senza etichetta lo
+ * sguardo si disegna da solo, nel suo riquadro. A raccogliere lo sguardo e l'etichetta e a chiamare `Draw` e' `RTHoverBox::Draw` (`#3512`),
+ * e quante scatole e dove lo decide `RTHoverBox::Layout`.
  *
  * Le righe dell'etichetta compaiono subito, senza il ritardo dello sguardo. Se lo sguardo c'e' e riguarda la cella sotto il cursore (la cella
  * o l'unita' che ci sta sopra) la scatola e' una sola, all'ancora dello sguardo, con l'etichetta in testa: due scatole che dicono della stessa

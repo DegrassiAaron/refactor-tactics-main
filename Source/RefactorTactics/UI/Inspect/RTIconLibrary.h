@@ -48,7 +48,7 @@ public:
 	 * Il primo segmento di `SemanticPath` e' una delle categorie dichiarate da `D-031`?
 	 *
 	 * ⚠️ **La domanda non e' «esiste un'icona»** — e' «questa chiave puo' esistere». `D-031` dichiara dodici
-	 * categorie e la v0.1 ne popola cinque: una chiave in `Reaction.*` e' **legittima e non ancora disegnata**,
+	 * categorie e la v0.1 ne popola una parte: una chiave in `Reaction.*` e' **legittima e non ancora disegnata**,
 	 * una in `Hero.*` e' **malformata**, e le due cose vogliono risposte diverse.
 	 */
 	static bool IsDeclaredIconCategory(const FName& SemanticPath);
@@ -64,9 +64,8 @@ public:
 	 * La traduzione **tiene il NOME e sostituisce il prefisso con la categoria**: `Hero.Gadget.Overload` ->
 	 * `UI.Icon.Action.Overload`, `Gadget.Sprinkler` -> `UI.Icon.Action.Sprinkler`.
 	 *
-	 * 🔑 **E' la stessa regola che `RequiredIconIds` gia' applica agli `HeroId`** (`Hero.Gadget` ->
-	 * `Identity.Gadget`), dove il commento dichiarava di essere *«l'unico punto in cui la regola ha bisogno di
-	 * una traduzione»*. Non era l'unico: era il primo.
+	 * 🔑 **E' la stessa regola che `RequiredIconIds` applica agli `HeroId`** (`Hero.Gadget` ->
+	 * `Identity.Gadget`), qui applicata agli `ActionId`.
 	 *
 	 * ⚠️ **Il nome sopravvive perche' il dock risponde a «quale abilita' e' questa»**, non a «che cosa fa».
 	 * Due voci dello stesso kit devono avere chiavi diverse: tradurre verso l'azione core le farebbe
@@ -186,9 +185,9 @@ public:
 	 * Come `ResolveIcon`, ma **NON logga**: stessa ricerca, stesso esito, nessuna warning (`#3861`).
 	 *
 	 * Esiste per chi ha un proprio criterio per dire "e' la prima volta che vedo questa chiave mancante". Lo slot
-	 * d'azione e' chiamato dal dock a OGNI frame: `ResolveIcon`, che logga a ogni chiamata, scriveva otto avvisi per
-	 * frame (misurato il 2026-10-26). Lo slot ricalcola la risoluzione a ogni chiamata con questa — e vede subito un catalogo modificato mentre
-	 * si gioca — e logga con `LogUnresolvedIcon` una volta sola per chiave mancante.
+	 * d'azione e' chiamato dal dock a OGNI frame: `ResolveIcon`, che logga a ogni chiamata, scriverebbe un avviso per
+	 * slot mancante a ogni frame. Lo slot ricalcola la risoluzione a ogni chiamata con questa — e vede subito un catalogo
+	 * modificato mentre si gioca — e logga con `LogUnresolvedIcon` una volta sola per chiave mancante.
 	 *
 	 * `NAME_None` non e' una chiave: non sta in nessun catalogo, e il risultato e' il missing-icon, non risolto.
 	 */

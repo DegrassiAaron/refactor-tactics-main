@@ -191,10 +191,10 @@ FRTLiveGestures URTHudViewModel::ReadLiveGestures(const ARTTurnManager* TurnMana
 
 float URTHudViewModel::ComputeSecondsUntilCommit(const FRTMatchHeaderView& Header)
 {
-	// Nessun commit in arrivo fuori dal Planning, ne' mentre la risoluzione scorre (revisione di #3849). La riga di
-	// stato ritirata (D-539) lo garantiva con un `Phase == Planning` suo; ora lo garantisce la sede del numero, cosi' un
-	// secondo chiamante che costruisca la vista a mano - il viewer di replay - non mostra un conto alla rovescia su una
-	// partita finita. Durante la riproduzione `Phase` resta `Planning`: la sola `bResolving` lo distingue.
+	// Nessun commit in arrivo fuori dal Planning, ne' mentre la risoluzione scorre (revisione di #3849). Lo garantisce
+	// la sede del numero (D-539), cosi' un secondo chiamante che costruisca la vista a mano - il viewer di replay - non
+	// mostra un conto alla rovescia su una partita finita. Durante la riproduzione `Phase` resta `Planning`: la sola
+	// `bResolving` lo distingue.
 	if (Header.Phase != ERTMatchPhase::Planning || Header.bResolving)
 	{
 		return -1.f;
@@ -309,8 +309,8 @@ FRTUnitSlotsView URTHudViewModel::BuildUnitSlots(const ARTUnit* Unit)
 
 		// ⚠️ Un'azione che dichiara `MovementAndMain` e' un'azione sola e DUE slot. Senza questa riga il
 		// pannello mostrerebbe il movimento libero a chi ha speso tutto il turno in una mobilita' che costa
-		// entrambi. Oggi nessuna azione lo dichiara - `Action.Sprint` lo faceva fino a [D-028] - quindi la
-		// riga e' inerte, non superflua: torna a contare il giorno che un kit usa quella forma.
+		// entrambi. Nessuna azione dei cataloghi lo dichiara ([D-028]), quindi la riga e' inerte, non superflua:
+		// torna a contare il giorno che un kit usa quella forma.
 		// Chi risponde e' il catalogo, non un `==` scritto qui: e' lo stesso predicato del validatore.
 		if (const URTActionData* Main = Unit->GetAbility(Unit->GetPlan().PlannedAbilityIndex()))
 		{
@@ -408,16 +408,16 @@ TArray<FRTPlanWarningView> URTHudViewModel::BuildPlanWarnings(const ARTUnit* Uni
 			Critico.What = FText::Format(NSLOCTEXT("RTPlanWarning", "Occurrence", "{0} ({1}ª copia)"), Critico.What,
 				FText::AsNumber(Occorrenza));
 		}
-		// Le due azioni di un motivo con un detentore, come il log di lock-in (`RTTurnManager.cpp`): nominarne una sola manderebbe a
-		// correggere quella sbagliata. Da E38 CP 38.16 l'unico e' il secondo scatto ([D-625] (4)). ⏱️ *Fino a HUD-AP.5a il testo diceva
-		// «occupano lo stesso slot»*: era il conflitto di slot, che da CP 38.16 non ha produttori.
+		// Le due azioni di un motivo con un detentore, come il log di lock-in (`RTTurnManager.cpp`): nominarne una
+		// sola manderebbe a correggere quella sbagliata. L'unico motivo con un detentore e' il secondo scatto
+		// ([D-625] (4)): il conflitto di slot non ha produttori (E38 CP 38.16).
 		Critico.Why = Verdetto.HolderActionId.IsNone()
 			? FText::FromString(URTTurnLogLibrary::DescribeInvalidReason(Verdetto.Reason))
 			: FText::Format(NSLOCTEXT("RTPlanWarning", "WithHolder", "{0} e {1}: {2}"),
 				NomeDi(Verdetto.OffendingActionId), NomeDi(Verdetto.HolderActionId),
 				FText::FromString(URTTurnLogLibrary::DescribeInvalidReason(Verdetto.Reason)));
-		// ⚠️ Il costo e' cio' che si sa, non una previsione: ogni motivo del validatore svuota il piano al lock-in, e il Ready si
-		// rifiuta ([D-615] (1), E38 CP 38.10; da CP 38.16 anche il secondo scatto).
+		// ⚠️ Il costo e' cio' che si sa, non una previsione: ogni motivo del validatore svuota il piano al lock-in, e il
+		// Ready si rifiuta ([D-615] (1), E38 CP 38.10; per il secondo scatto [D-625] (4)).
 		Critico.Cost = NSLOCTEXT("RTPlanWarning", "IllegalCost", "Il validatore lo giudica illegale: correggilo prima di confermare");
 		Avvisi.Add(Critico);
 	}
@@ -542,10 +542,10 @@ TArray<FRTPlanWarningView> URTHudViewModel::BuildPlanWarnings(const ARTUnit* Uni
 			Corta.What = NomeDi(CaricaId);
 			Corta.Why = FText::Format(NSLOCTEXT("RTPlanWarning", "ChargeBeyondRangeWhy",
 				"Il bersaglio è oltre la portata ({0} celle, portata {1})"), FText::AsNumber(Distanza), FText::AsNumber(Corsa));
-			// ⚠️ **«Non lo raggiunge», non «senza colpire»** (review di #3736): la corsa colpisce ancora chi sta sulla
-			// linea entro la portata all'inizio del Dash, compreso un nemico che chi pianifica non vede. Promettere che
-			// non colpira' nessuno sarebbe dire al giocatore una cosa che il resolver non mantiene. E «al piu'», perche' quel
-			// nemico la ferma prima della portata (seconda revisione della PR #3767).
+			// ⚠️ **«Non lo raggiunge», non «senza colpire»** (#3736): la corsa colpisce comunque chi sta sulla linea
+			// entro la portata all'inizio del Dash, compreso un nemico che chi pianifica non vede. Promettere che non
+			// colpira' nessuno sarebbe dire al giocatore una cosa che il resolver non mantiene. E «al piu'», perche'
+			// quel nemico la ferma prima della portata (PR #3767).
 			Corta.Cost = FText::Format(NSLOCTEXT("RTPlanWarning", "ChargeBeyondRangeCost",
 				"Non lo raggiunge: corre al più per {0} celle"), FText::AsNumber(Corsa));
 			Avvisi.Add(Corta);
@@ -627,8 +627,8 @@ TArray<FRTHexCombatUnit> URTHudViewModel::MakeHexCombatUnits(const TArray<ARTUni
 		HU.Cell = Units[i] ? Units[i]->Cell : FRTCellId();
 		HU.bAlive = Units[i] && Units[i]->IsAlive();
 		// [D-589] (CP 53.2c): la preview legge la stessa DEF e lo stesso bonus del Blast, cosi' un numero mostrato
-		// in planning e' quello che il resolver calcolera'. ⚠️ `Facing` qui NON e' copiato (scelta preesistente di
-		// questa funzione): finche' resta cosi', la preview non puo' sapere se un colpo arriva alle spalle.
+		// in planning e' quello che il resolver calcolera'. ⚠️ `Facing` qui NON e' copiato, e senza il verso la
+		// preview non puo' sapere se un colpo arriva alle spalle.
 		HU.Defense = Units[i] ? Units[i]->Defense : 0;
 		HU.RearBonus = Units[i] ? Units[i]->RearBonus : 0;
 		// #4189: e la stessa RES, perche' un colpo elementale si mitiga con lei e non con la DEF ([D-634] (4)).
@@ -657,15 +657,14 @@ FRTUnitOverlayView URTHudViewModel::BuildUnitOverlay(const ARTUnit* Unit, int32 
 	// ripiego sull'ID resta dentro `DisplayLabel`, per le unita' che nessun eroe ha configurato.
 	View.DisplayName = ARTUnit::DisplayLabel(Unit->HeroDisplayName, Unit->HeroId, Unit->GetName());
 
-	// Gli stessi due colori che il canvas usava, e presi dalla stessa porta: chi guarda vede i propri in
-	// azzurro e gli altri in rosso, **non** «team 0 azzurro» — la distinzione conta per lo spettatore.
+	// I due colori passano dalla porta `ARTUnit::TeamColorFor`: chi guarda vede i propri in azzurro e gli
+	// altri in rosso, **non** «team 0 azzurro» — la distinzione conta per lo spettatore.
 	View.TeamColor = ARTUnit::TeamColorFor(View.Card.bIsAlly ? 0 : 1,
 		FLinearColor(0.55f, 0.75f, 1.f, 1.f), FLinearColor(1.f, 0.62f, 0.55f, 1.f));
 
 	// 🔴 **Chi viene colpito, marcato sull'UNITA' e non solo sulla cella.** L'anteprima a terra dice quali
 	// CELLE entrano nella zona; la domanda che ci si fa guardando lo schermo e' un'altra — «questo cilindro
-	// lo prendo o no?». Finche' c'era solo la prima, l'anteprima si vedeva e non si capiva (osservato in PIE
-	// il 2026-08-08).
+	// lo prendo o no?». Con la sola anteprima a terra, la zona si vedrebbe e non si capirebbe.
 	//
 	// ⚠️ **Il fuoco amico VINCE sul bersaglio**: e' l'unico caso in cui chi guarda potrebbe voler cambiare
 	// idea, e due avvisi sullo stesso nome si annullerebbero a vicenda.
@@ -690,14 +689,11 @@ TArray<FRTStatusBadgeView> URTHudViewModel::BuildStatusBadges(const ARTUnit* Uni
 
 	// L'ordine di presentazione si decide QUI, sui tag, prima di costruire le viste.
 	//
-	// 🔑 **La gravita' si CHIEDE, non si ricopia.** `ARTHUD::DrawHUD` mostrava `ROOT` e poi `SLOW` in un
-	// `if`/`else if`: lo stesso ordine di `ControlStatusesBySeverity`, scritto una seconda volta. Se quella
-	// lista cambiasse — o nascesse un terzo controllo — l'HUD sarebbe rimasto fermo, e il guardiano
-	// `Reaction.ControlStatusesAreThree` non se ne sarebbe accorto: sorveglia la lista, non chi la copia.
-	//
-	// ✅ **Ed e' successo davvero**: [D-416] ha fatto nascere il terzo controllo (`Status.Stunned`) e questa
-	// funzione non e' stata toccata — chiede il rango invece di conoscerlo. E' la prova che la duplicazione
-	// era chiusa, non solo dichiarata tale.
+	// 🔑 **La gravita' si CHIEDE, non si ricopia.** Un `if`/`else if` che mostrasse `ROOT` e poi `SLOW`
+	// sarebbe lo stesso ordine di `ControlStatusesBySeverity`, scritto una seconda volta: se quella lista
+	// cambiasse, la copia resterebbe ferma, e il guardiano `Reaction.ControlStatusesAreThree` non se ne
+	// accorgerebbe, perche' sorveglia la lista, non chi la copia. Un controllo nuovo — come `Status.Stunned`,
+	// [D-416] — entra cosi' senza toccare questa funzione: chiede il rango invece di conoscerlo.
 	//
 	// 🔴 **Si ordina sui TAG e non sulle viste** perche' il rango si chiede a un `FGameplayTag`: ordinare
 	// dopo costringerebbe a risolvere ogni `FName` indietro con `RequestGameplayTag` — dentro un
@@ -769,12 +765,12 @@ ERTActionSlotState URTHudViewModel::ResolveSlotState(const FRTAbilityCooldownVie
 	// 🔑 **Armata batte tutto il resto, ed e' la regola di `ARTHUD::ComposeAbilityLine`**, non una nuova:
 	// *«"Cosa sto per fare" e "posso farlo" sono due domande, e il bianco risponde alla prima»*.
 	//
-	// ⏱️ *Qui c'era «un'ultimate armata e ancora in ricarica resta riconoscibile come quella scelta», come se fosse la coppia
-	// che l'input forma armando.* Da [D-531] (`#3830`) l'input non la forma piu': un'azione in ricarica non si arma. La forma
-	// la RISOLUZIONE: per un'unita' viva, un'azione consumata resta armata, e in ricarica, fino al Cleanup, e la vista che il
-	// dock costruisce la risolve cosi' mentre una finestra di reazione e' aperta nel Move (misurato: `Selected` con la ricarica
-	// a vista, `Reactions.AConsumedArmedActionReachesTheDockAsSelectedWhileAWindowIsOpen`; che il widget la mostri e' lettura del codice). La precedenza risponde `Selected`, ma fu pensata per la coppia da input: che cosa
-	// mostrare per un'azione appena spesa non l'ha deciso nessuno, e qui resta com'e'.
+	// L'input non forma la coppia «armata e in ricarica»: un'azione in ricarica non si arma ([D-531], `#3830`). La
+	// forma la RISOLUZIONE: per un'unita' viva, un'azione consumata resta armata, e in ricarica, fino al Cleanup, e
+	// la vista che il dock costruisce la risolve `Selected`, con la ricarica a vista, mentre una finestra di reazione
+	// e' aperta nel Move (`Reactions.AConsumedArmedActionReachesTheDockAsSelectedWhileAWindowIsOpen` misura la vista;
+	// che il widget la mostri e' lettura del codice). ⚠️ Per un'azione appena spesa `Selected` non e' una scelta:
+	// che cosa mostrare in quel caso non l'ha deciso nessuno.
 	if (bArmed)
 	{
 		return ERTActionSlotState::Selected;
@@ -807,8 +803,8 @@ ERTActionSlotState URTHudViewModel::ResolveSlotState(const FRTAbilityCooldownVie
 		return ERTActionSlotState::Unavailable;
 	}
 
-	// ⚠️ Da [D-324] `bUsableNow` coincide con `TurnsRemaining == 0`, quindi questo ramo oggi non si
-	// raggiunge da una vista costruita dal simulatore. Resta perche' la vista e' una struct e un chiamante
+	// ⚠️ Con [D-324] `bUsableNow` coincide con `TurnsRemaining == 0`, quindi questo ramo non si raggiunge
+	// da una vista costruita dal simulatore. Resta perche' la vista e' una struct e un chiamante
 	// puo' comporla cosi' — ed e' la stessa ragione per cui `AbilityLineShowsCooldownOnly` prova quel caso.
 	if (!Action.bUsableNow)
 	{
@@ -864,8 +860,8 @@ FRTActionTooltipView URTHudViewModel::BuildCatalogTooltip(const FRTAbilityCooldo
 	case ERTActionSlot::None:
 		break; // un'azione che non occupa slot non ne dichiara uno
 	}
-	// ⛔ **Una riga senza valore non c'e'** (#3419, decisione d'autore del 2026-10-06): un'azione su di se' non ha
-	// una portata da dire, e una ricarica a zero non ha turni. ⏱️ *Fino ad allora dicevano «Su di te» e «Nessuna».*
+	// ⛔ **Una riga senza valore non c'e'** (decisione d'autore in #3419): un'azione su di se' non ha una portata
+	// da dire, e una ricarica a zero non ha turni.
 	if (!Action.bSelfTarget && Action.RangeCells > 0)
 	{
 		Out.Lines.Add(TooltipLine(NSLOCTEXT("RTHud", "TooltipRange", "Portata"), TooltipCount(Action.RangeCells,
@@ -1064,14 +1060,13 @@ TArray<FRTAbilityCooldownView> URTHudViewModel::BuildAbilityCooldowns(const ARTU
 	{
 		const URTActionData* Action = Unit->GetAbility(Index);
 
-		// 🔴 **Una posizione vuota produce una RIGA, non un salto** (`#2987`). Il `continue` che stava qui
-		// accorciava l'array, e la posizione visiva si scollava da quella di kit — mentre il tasto continua
-		// a significare *«la posizione N»*: `OnAbility6` chiama `SelectAbilityForCurrent(5)` comunque.
-		// Saltare rendeva il sesto riquadro e il tasto `6` due cose diverse, senza che niente lo dicesse.
+		// 🔴 **Una posizione vuota produce una RIGA, non un salto** (`#2987`). Un `continue` qui accorcerebbe
+		// l'array, e la posizione visiva si scollerebbe da quella di kit — mentre il tasto significa *«la
+		// posizione N»*: `OnAbility6` chiama `OnKitHotkey(5)` comunque. Saltare renderebbe il sesto riquadro e
+		// il tasto `6` due cose diverse, senza che niente lo dica.
 		//
-		// ⚠️ **E rendeva VACUA l'asserzione che la difende**: `CooldownsMirrorTheSimulator` chiede
-		// `Num() == NumAbilities()` e `[i].AbilityIndex == i`, e gira su un kit senza buchi — cioe' pinnava
-		// il contratto esattamente nel caso in cui era gia' vero.
+		// ⚠️ `CooldownsMirrorTheSimulator` (`Num() == NumAbilities()`, `[i].AbilityIndex == i`) gira su un kit
+		// senza buchi, e un salto non lo vedrebbe: lo vede `HudViewModel.KitHoleDoesNotRenumberTheSlots`.
 		//
 		// 🔑 Il segnaposto porta **l'indice e il tasto**: sono le due cose vere anche di una posizione
 		// vuota — il tasto la preme lo stesso, e `SelectAbilityForCurrent` la rifiuta da li'. `ActionId`
@@ -1095,8 +1090,8 @@ TArray<FRTAbilityCooldownView> URTHudViewModel::BuildAbilityCooldowns(const ARTU
 		FRTAbilityCooldownView View = BuildCatalogActionRow(Action, Index, Unit->ActiveVariantId);
 		// Il tasto si LEGGE dalla tabella che la bindatura percorre, e non si calcola da `Index` (`#2987`).
 		View.HotkeyLabel = RTInputKeys::HotkeyLabelFor(Action->Def.ActionId, Index);
-		// 🔑 **Ogni voce del piano, in ogni classe** (HUD-AP.5a, #4159): il piano e' una lista da E38, e lo stato `Planned` ne conta le
-		// copie. ⏱️ *Fino a HUD-AP.5a guardava i tre campi della prima voce* (`#2988`: la principale, la reazione e lo scatto).
+		// 🔑 **Ogni voce del piano, in ogni classe** (HUD-AP.5a, #4159): il piano e' una lista (E38), e lo stato
+		// `Planned` ne conta le copie, non i tre campi della prima voce (la principale, la reazione e lo scatto).
 		for (const FRTPlanEntry& Voce : Unit->GetPlan().GetEntries())
 		{
 			View.PlannedCount += Voce.AbilityIndex == Index ? 1 : 0;
@@ -1112,7 +1107,7 @@ TArray<FRTAbilityCooldownView> URTHudViewModel::BuildAbilityCooldowns(const ARTU
 			? FMath::Clamp(1.f - static_cast<float>(View.TurnsRemaining) / static_cast<float>(View.TotalTurns), 0.f, 1.f)
 			: 1.f;
 
-		// Usabile ADESSO: da `D-324` guarda la sola ricarica.
+		// Usabile ADESSO: guarda la sola ricarica (`D-324`).
 		View.bUsableNow = Unit->CanUseAbility(Index);
 
 		// Il piano non la paga ([D-625] (3)): si spegne come in ricarica. Un costo 0 (`Wait`) non sfora mai: a piano legale sta nel
@@ -1153,10 +1148,9 @@ TArray<FRTAbilityCooldownView> URTHudViewModel::BuildAbilityCooldowns(const ARTU
 	//    il Warning su un'ombra direbbe «non lo vedi piu'» in un modo nuovo.
 	//
 	//    🔴 **Da DOVE si colpira', non da dove si sta.** La fase Blast parte dalla cella dello scatto, se lo
-	//    scatto si applica (ordine `Prep -> Dash -> Blast -> Move`). ⏱️ *Fino a #3509 il click giudicava dalla
-	//    cella corrente*, e il Warning nasceva da quella divergenza. Con [D-464] click e Warning chiedono la
-	//    stessa origine per fase (`ARTUnit::AimOriginFor`): il Warning resta per il solo caso che [D-464] (4)
-	//    gli lascia — lo scatto CAMBIATO dopo che il bersaglio era stato dichiarato. In planning nessuno si
+	//    scatto si applica (ordine `Prep -> Dash -> Blast -> Move`). Click e Warning chiedono la stessa origine
+	//    per fase (`ARTUnit::AimOriginFor`, [D-464], #3509): il Warning resta per il solo caso che [D-464] (4)
+	//    gli lascia — lo scatto CAMBIATO dopo che il bersaglio e' stato dichiarato. In planning nessuno si
 	//    muove, ed e' lo scatto a separare «accettato» da «degradato».
 	if (Cooldowns.IsValidIndex(Unit->GetPlan().PlannedAbilityIndex()) && !Unit->GetPlan().bAttackTargetsCell())
 	{
@@ -1195,9 +1189,9 @@ TArray<FRTAbilityCooldownView> URTHudViewModel::BuildAbilityCooldowns(const ARTU
 
 ERTActionPhaseMark URTHudViewModel::PhaseMarkFor(const FRTActionDef& Def)
 {
-	// 🔑 **Lo slot PRIMA della fase**, ed e' l'ordine che i due casi decisi il 2026-10-04 richiedono: una
-	// reazione ha una `ResolutionPhase` — quella della sua core — e leggerla per prima direbbe `BLAST` di
-	// qualcosa che non si gioca nel Blast. Lo stesso vale per `Wait`, che risolve in `NormalMovement`.
+	// 🔑 **Lo slot PRIMA della fase**, ed e' l'ordine che i due casi qui sotto richiedono: una reazione ha una
+	// `ResolutionPhase` — quella della sua core — e leggerla per prima direbbe `BLAST` di qualcosa che non si
+	// gioca nel Blast. Lo stesso vale per `Wait`, che risolve in `NormalMovement`.
 	if (Def.Slot == ERTActionSlot::Reaction)
 	{
 		return ERTActionPhaseMark::Reaction;
@@ -1495,10 +1489,12 @@ TArray<FRTAbilityCooldownView> URTHudViewModel::BuildPublicBar(const ARTUnit* Su
 		// `GetAbilityCooldown`, `CanUseAbility` ne' `HotkeyLabelFor`: sono la partita, e di un'unita' osservata sono
 		// private. Chi aggiunge un campo a questa riga lo fa dal catalogo, o non lo fa.
 		//
-		// 🔴 **Nessuna variante: `NAME_None`, non `Subject->ActiveVariantId`.** La variante attiva e' STATO DI PARTITA (`ARTUnit::ActiveVariantId`, una
-		// scelta per unita'), non catalogo: la decisione d'autore del 2026-10-20 rende pubblici kit ed equipaggiamento, e non nomina la variante
-		// ([D-562]). Passarla mostrerebbe, sulla barra di un nemico osservato, il nome e il compromesso della variante che ha scelto in partita, cioe'
-		// renderebbe pubblico uno stato privato senza che nessuno l'abbia deciso. `BuildAbilityCooldowns` la passa, perche' li' l'unita' e' di chi guarda.
+		// 🔴 **Nessuna variante: `NAME_None`, non `Subject->ActiveVariantId`.** La variante attiva e' STATO DI PARTITA
+		// (`ARTUnit::ActiveVariantId`, una scelta per unita'), non catalogo: [D-533] rende pubblici kit ed
+		// equipaggiamento di un nemico osservato, e non nomina la variante ([D-562] (10)). Passarla mostrerebbe, sulla
+		// barra di un nemico osservato, il nome e il compromesso della variante che ha scelto in partita, cioe'
+		// renderebbe pubblico uno stato privato senza che nessuno l'abbia deciso. `BuildAbilityCooldowns` la passa,
+		// perche' li' l'unita' e' di chi guarda.
 		FRTAbilityCooldownView View = BuildCatalogActionRow(Action, Index, NAME_None);
 		View.HotkeyLabel = FText::GetEmpty(); // nessun tasto: e' di chi comanda
 		// 🔴 `TotalTurns` e' il DENOMINATORE dell'anello di carica, e `BuildCatalogActionRow` lo scrive dal catalogo. Qui `ChargeFraction` resta 1 e
@@ -1591,8 +1587,7 @@ namespace
 
 bool URTHudViewModel::ActionShouts(const FName& ActionId)
 {
-	// [D-604] (1), (4), (5): muti soltanto il movimento e l'interazione, per ID. ⏱️ *Fino a #4059 gridava solo una skill di
-	// firma del kit: base vuota, e ne' generica del catalogo core ne' equipaggiamento (A7 della spec del fumetto).*
+	// [D-604] (1), (4), (5): muti soltanto il movimento e l'interazione, per ID (#4059).
 	static const FName Muti[] = {
 		FName(TEXT("Action.Move")), FName(TEXT("Action.Sprint")), FName(TEXT("Action.Withdraw")), FName(TEXT("Action.Interact")) };
 	for (const FName& Muto : Muti)
@@ -1623,8 +1618,8 @@ FRTSkillCalloutView URTHudViewModel::BuildSkillCallout(const FText& KitDisplayNa
 	else
 	{
 		// R3: il kit non ha dato un nome. L'ultimo segmento dell'id e' un nome tecnico ma e' un nome; se l'id non
-		// ha punti il segmento e' l'id intero. Niente secondo tentativo da `BaseActionId`: una skill che grida
-		// non ha base, quindi sarebbe sempre vuoto.
+		// ha punti il segmento e' l'id intero. Niente secondo tentativo da `BaseActionId`: il nome e' quello che il
+		// kit da' all'AZIONE, come nella riga del Registro (R2 della spec di #4059).
 		const FString Id = ActionId.ToString();
 		int32 LastDot = INDEX_NONE;
 		View.Label = Id.FindLastChar(TEXT('.'), LastDot) ? Id.Mid(LastDot + 1) : Id;
@@ -1698,10 +1693,10 @@ TArray<FRTPlannedIntent> URTHudViewModel::BuildAuthoritativeIntents(const TArray
 		Intent.ActionName = Planned ? Planned->DisplayName : FText::GetEmpty();
 		Intent.bHasTarget = (Unit->GetPlan().PlannedAttackTarget() != nullptr && Unit->GetPlan().PlannedAttackTarget()->IsAlive());
 		Intent.TargetCell = Intent.bHasTarget ? Unit->GetPlan().PlannedAttackTarget()->Cell : Unit->Cell;
-		// ⚖️ **Lo slot `Reaction`, non `URTCatalogLibrary::ArmsReaction`** (`#3628`, decisione d'autore del
-		// 2026-10-11). `ReactionName` finisce nell'etichetta dell'intento come «(reazione: … ?)», e l'Overwatch come
-		// principale e' gia' `ActionName`: contarlo qui stamperebbe lo stesso nome due volte. Il roster, che un nome
-		// d'azione non lo mostra, lo conta ([D-478]).
+		// ⚖️ **Lo slot `Reaction`, non `URTCatalogLibrary::ArmsReaction`** (decisione d'autore in `#3628`).
+		// `ReactionName` finisce nell'etichetta dell'intento come «(reazione: … ?)», e l'Overwatch come principale e'
+		// gia' `ActionName`: contarlo qui stamperebbe lo stesso nome due volte. Il roster, che un nome d'azione non lo
+		// mostra, lo conta ([D-478]).
 		Intent.ReactionName = Reaction ? Reaction->DisplayName : FText::GetEmpty();
 		// E38 CP 38.13: la principale e le azioni di Prep in piu', nell'ordine di dichiarazione (per gli alleati), e la prima
 		// in ordine canonico (per un avversario rivelato): macro-fase, priorita', `ActionId`, poi cella del bersaglio.
@@ -1739,8 +1734,8 @@ TArray<FRTPlannedIntent> URTHudViewModel::BuildAuthoritativeIntents(const TArray
 		Intent.PlannedWaypoints = Unit->GetPlan().PlannedWaypoints();
 		Intent.bDashing = (Unit->GetPlan().PlannedDashAbility() != INDEX_NONE);
 		Intent.DashCell = Unit->GetPlan().PlannedDashCell();
-		// Rotazione dichiarata (D-020, #291): finora `bDeclaresRotation` e `DeclaredFacing` restavano ai
-		// default perche' nessuno li valorizzava, e `FilterForTeam` filtrava un campo sempre vuoto.
+		// Rotazione dichiarata (D-020, #291): senza queste due righe `bDeclaresRotation` e `DeclaredFacing`
+		// resterebbero ai default, e `FilterForTeam` filtrerebbe un campo sempre vuoto.
 		Intent.bDeclaresRotation = Unit->GetPlan().bDeclaresPlannedFacing;
 		Intent.DeclaredFacing = Unit->GetPlan().PlannedFacing;
 		if (const URTActionData* DashAb = Unit->GetAbility(Unit->GetPlan().PlannedDashAbility()))
@@ -1783,9 +1778,9 @@ FText URTHudViewModel::ComposePlayerEventText(const FRTPlayerEvent& Event)
 	{
 	case ERTPlayerEventType::AttackBlocked:
 		// 🔴 **La frase non nomina la cella, e il DOVE non e' perduto**: viaggia in `BlockerCell`, che chi
-		// disegna marca nel mondo. E' la meta' che mancava al verdetto d'autore — *«non ci sono riferimenti
-		// video, solo log»* — e stampare `(q=0,r=0,L=0)` l'avrebbe lasciata scoperta comunque, perche' un
-		// giocatore non converte coordinate assiali guardando lo schermo.
+		// disegna marca nel mondo: il verdetto d'autore di `#2697` — *«non ci sono riferimenti video, solo
+		// log»* — chiede anche il DOVE, e stampare `(q=0,r=0,L=0)` non lo darebbe, perche' un giocatore non
+		// converte coordinate assiali guardando lo schermo.
 		return LOCTEXT("AttackBlocked", "Nessuna linea di tiro");
 
 	case ERTPlayerEventType::MoveBlocked:   return LOCTEXT("MoveBlocked", "Movimento bloccato");
@@ -1799,10 +1794,10 @@ FText URTHudViewModel::ComposePlayerEventText(const FRTPlayerEvent& Event)
 
 	case ERTPlayerEventType::Attacked:
 	{
-		// 🔑 **Un danno da CADUTA dice la propria causa** (`#3081`, decisione d'autore del 2026-10-13). Chi
-		// cade ha nello stesso turno la voce di movimento E quella di danno, e la dominanza tiene una riga
-		// per unita': vince il danno. Senza questo ramo quella riga direbbe «Colpita», e nel feed una caduta
-		// non si distinguerebbe da un colpo — che e' cio' che la issue ha misurato.
+		// 🔑 **Un danno da CADUTA dice la propria causa** (decisione d'autore in `#3081`). Chi cade ha nello
+		// stesso turno la voce di movimento E quella di danno, e la dominanza tiene una riga per unita': vince il
+		// danno. Senza questo ramo quella riga direbbe «Colpita», e nel feed una caduta non si distinguerebbe da
+		// un colpo.
 		//
 		// La causa viaggia gia' in `ActionId`, su una voce che `IsAuthorized` ha gia' esaminato: qui non si
 		// ricalcola niente e non entra nessun campo nuovo. I due id sono di `URTTurnLogLibrary`, che li
@@ -1812,7 +1807,7 @@ FText URTHudViewModel::ComposePlayerEventText(const FRTPlayerEvent& Event)
 		// (`ARTHUD::DrawHUD`), e un `ToString()` per riga allocherebbe una stringa per arrivare a «Colpita» sul
 		// colpo ordinario. E una causa `Fall.*` che il produttore scrivesse domani non e' detto che parli di
 		// chi cade: letta per prefisso diventerebbe «Caduta» su un'unita' rimasta ferma — lo stesso errore di
-		// soggetto che ha reso necessario il ramo dell'urto. Un id nuovo si aggiunge QUI, accanto ai due.
+		// soggetto da cui il ramo dell'urto protegge. Un id nuovo si aggiunge QUI, accanto ai due.
 		if (Event.ActionId == URTTurnLogLibrary::FallCauseOfImpact())
 		{
 			// Non e' caduta lei: e' l'occupante su cui qualcuno e' atterrato (`spec-caduta-e-bordi.md` §5.1).
@@ -2104,7 +2099,7 @@ TArray<FRTPlayerEventLineView> URTHudViewModel::MergeActivationLines(const TArra
 	// nessuna. ⚠️ «L'ultima riga di una fase non successiva» e non «prima della prima riga di una fase dopo»: le righe d'esito
 	// non sono sempre in ordine di fase (una riga tiene il posto del primo evento della sua unita' e porta la fase della voce
 	// che la domina), e le due regole li' si separano. E' la lettura (4)(b) di D-603, ribaltabile. Nello stesso posto restano
-	// nell'ordine in cui sono nate. Prima di D-603 andavano in fondo all'elenco, e una PREP finiva sotto una BLAST.
+	// nell'ordine in cui sono nate. In fondo all'elenco una PREP finirebbe sotto una BLAST.
 	TSet<int32> UnitaConEsito;
 	for (const FRTPlayerEventLineView& Esito : ResultLines)
 	{
@@ -2190,13 +2185,14 @@ TArray<FString> URTHudViewModel::DescribeFeedState(const ARTTurnManager* TurnMan
 	}
 
 	const TArray<FRTTurnLogEntry>& Log = TurnManager->GetTurnLog();
-	// La stessa PORTA del feed a schermo — la regola di `#3734` e, da #4033, le righe d'attivazione: senza, la diagnostica
-	// conterebbe righe diverse da quelle che il widget mostra, e indicherebbe lo strato sbagliato.
+	// La stessa PORTA del feed a schermo — la regola di `#3734` e le righe d'attivazione (#4033): senza, la
+	// diagnostica conterebbe righe diverse da quelle che il widget mostra, e indicherebbe lo strato sbagliato.
 	const TArray<FRTPlayerEventLineView> Filtrato = BuildPlayerEventFeed(TurnManager, ObserverTeamIds);
-	// Le sole righe d'esito, come la stessa porta le calcola prima della fusione. La fusione non ne toglie nessuna (R6), quindi
-	// il resto del feed sono righe d'attivazione. ⛔ Il ramo 🔴 qui sotto parla del TurnLog e si decide su queste: deciso sul
-	// feed intero non scattava quando a schermo c'erano solo righe d'attivazione, e un TurnLog le cui voci non passano il
-	// filtro restava senza nome.
+	// Le sole righe d'esito, come la stessa porta le calcola prima della fusione. La fusione non ne taglia per fare
+	// posto (R6), ma una riga barrata ne sostituisce una (`#4043`): la differenza e' quindi le righe d'attivazione
+	// meno le sostituite. ⛔ Il ramo 🔴 qui sotto parla del TurnLog e si decide su queste: deciso sul feed intero non
+	// scatterebbe quando a schermo ci sono solo righe d'attivazione, e un TurnLog le cui voci non passano il filtro
+	// resterebbe senza nome.
 	const int32 NumEsiti = BuildPlayerEventFeed(Log, ObserverTeamIds, OwnTeamForFeed(TurnManager, ObserverTeamIds)).Num();
 	const int32 NumAttivazioni = Filtrato.Num() - NumEsiti;
 
@@ -2234,7 +2230,7 @@ TArray<FString> URTHudViewModel::DescribeFeedState(const ARTTurnManager* TurnMan
 	}
 
 	// ⛔ Se si arriva qui il ViewModel PRODUCE le righe: un vuoto a schermo e' a valle, nel widget che le
-	// disegna. E' la distinzione che `#2964` ha dovuto ricostruire a mano.
+	// disegna. E' la distinzione che, senza questa riga, si ricostruisce a mano (`#2964`).
 	Righe.Add(FString::Printf(
 		TEXT("[RT]   Il ViewModel produce %d righe: se a schermo non compaiono, il difetto e' nel widget."),
 		Filtrato.Num()));
@@ -2261,8 +2257,9 @@ TArray<FRTPlayerEventLineView> URTHudViewModel::BuildPlayerEventFeed(const ARTTu
 	{
 		return TArray<FRTPlayerEventLineView>{};
 	}
-	// Le righe d'esito come sempre, poi le righe d'attivazione che il playback ha mostrato (#4033, R6): la fusione non
-	// tocca le prime e filtra le seconde soltanto per la chiave del pubblico (R7b).
+	// Le righe d'esito, poi le righe d'attivazione che il playback ha mostrato (#4033, R6): la fusione non taglia le
+	// prime — una riga barrata ne sostituisce una (`#4043`) — e filtra le seconde soltanto per la chiave del pubblico
+	// (R7b).
 	return MergeActivationLines(
 		BuildPlayerEventFeed(TurnManager->GetTurnLog(), ObserverTeamIds, OwnTeamForFeed(TurnManager, ObserverTeamIds)),
 		TurnManager->GetActivationLines(), ObserverTeamIds, MaxFeedLines);
@@ -2278,14 +2275,13 @@ TArray<FRTPlayerEventLineView> URTHudViewModel::BuildPlayerEventFeed(const ARTTu
  * ⚠️ `bAlive` entra fra i soggetti e non filtra **qui**: e' `ViewForTeam` a decidere cosa farne, e la
  * sua guardia `if (!S.bAlive)` **precede** la biforcazione di squadra, quindi vale per entrambe.
  *
- * ⌫ **Fino al 2026-09-21 questa riga chiudeva con «togliere qui i caduti significherebbe prendere quella
- * decisione due volte». La lettera reggeva, il CONTO no** (`#3253`): la decisione e' gia' presa due
- * volte, e filtrare anche qui sarebbe la **terza**. Il motivo per non farlo resta, ed e' quello.
+ * ⚠️ **Togliere qui i caduti sarebbe la TERZA copia della stessa decisione** (`#3253`): la prendono gia'
+ * la guardia di `ViewForTeam` e il ciclo che consuma la vista in `ARTHUD::UpdateObserverVeil`.
  *
  * 🔴 **E la sede vera non e' nessuna delle due.** Un cadavere lascia lo schermo per
  * `ARTUnit::HideForDefeat()`, non per una guardia di conoscenza. Le tre guardie dichiarative, cosa
  * governa ciascuna e cosa succede a toglierle stanno in **[D-431]**, che e' la decisione — qui non si
- * ripetono, o il commento tornerebbe a essere la sede che [D-431] gli ha appena tolto.
+ * ripetono, o il commento diventerebbe una seconda sede della decisione.
  */
 FRTKnowledgeView URTHudViewModel::BuildObserverKnowledgeView(const ARTTurnManager* TurnManager,
 	const TArray<ARTUnit*>& Units, int32 PlayerTeamId)
@@ -2317,21 +2313,19 @@ FRTKnowledgeView URTHudViewModel::BuildObserverKnowledgeView(const ARTTurnManage
 		Subjects.Add(S);
 	}
 
-	// 🔑 **`PlaybackKnowledgeForTeam` e non `KnowledgeForTeamPublic`** (`#3458`), ed e' lo stesso
-	// cambio che `#2876` aveva fatto per il velo delle CELLE senza estenderlo alle UNITA'. La canonica
-	// non avanza col micro-step: `RefreshTeamKnowledgeForPlanning` ricalcola una LOS fresca dalle
-	// posizioni correnti (`RTTurnManager.cpp:786`) e gira da `PlanBots()`, cioe' alla pianificazione
-	// SUCCESSIVA. ∴ un nemico entrato in vista a meta' percorso diventava `Live` solo al rinfresco, e
-	// tutti insieme comparivano a fine movimento -- che e' il difetto osservato nella seduta `U60`.
+	// 🔑 **`PlaybackKnowledgeForTeam` e non `KnowledgeForTeamPublic`** (`#3458`), come per il velo delle
+	// CELLE (`#2876`). La canonica non avanza col micro-step: `RefreshTeamKnowledgeForPlanning` ricalcola una
+	// LOS fresca dalle posizioni correnti e gira da `PlanBots()`, cioe' alla pianificazione SUCCESSIVA. ∴ con
+	// la canonica un nemico entrato in vista a meta' percorso diventerebbe `Live` solo al rinfresco, e
+	// comparirebbero tutti insieme a fine movimento (seduta `U60`).
 	//
-	// ⚠️ **Nessun ramo `if (sta in playback)`**: `PlaybackKnowledgeForTeam` ripiega **da se'** sulla
-	// canonica fuori dal playback (`RTTurnManager.cpp:6608`). Un ramo qui sarebbe una seconda copia di
-	// quella decisione, e le due divergerebbero.
+	// ⚠️ **Nessun ramo `if (sta in playback)`**: `ARTTurnManager::PlaybackKnowledgeForTeam` ripiega **da
+	// se'** sulla canonica fuori dal playback. Un ramo qui sarebbe una seconda copia di quella decisione, e
+	// le due divergerebbero.
 	//
 	// ⛔ **E non e' un leak**: la conoscenza chiesta e' quella di `PlayerTeamId` -- la stessa porta per
-	// squadra che il velo usa dal `#2876` -- e il transito avversario e' troncato a monte da [D-223].
-	// Cio' che si mostra resta cio' che la squadra osservatrice sa in quell'istante, che e' piu' stretto
-	// di cio' che mostrava prima, non piu' largo.
+	// squadra del velo delle celle -- e il transito avversario e' troncato a monte da [D-223]. Cio' che si
+	// mostra e' cio' che la squadra osservatrice sa in quell'istante.
 	return URTKnowledgeViewLibrary::ViewForTeam(
 		TurnManager->PlaybackKnowledgeForTeam(PlayerTeamId), Subjects, PlayerTeamId);
 }
