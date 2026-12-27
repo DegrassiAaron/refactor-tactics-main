@@ -115,6 +115,10 @@ Ogni passo parte quando il precedente è in `main`.
   ([#4215](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4215)) Python sulle righe aggiunte del diff, che cerca `⏱️` e `[Ff]ino al (#\d+|\d{4}-\d{2}-\d{2})` (una riga di storia
   aggiunta fa uscire 1, «vale fino al lock-in successivo» in `Unit/RTUnit.h` fa uscire 0); la pulizia di massa ([#4216](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4216)),
   col meccanismo proposto in `D-641` (5d), da confermare in #4216.
+  ✅ **Il controllo è fatto**: `python tools/commenti/righe-di-storia.py`, con lo schema che l'autore ha scelto il
+  2026-12-27 in #4215, più largo di questo: aggiunge `⌫` e «fino a» seguito da una issue, una decisione, una data o un
+  `CP`. Che la formattazione in mezzo (backtick, parentesi, asterisco) non conti è una lettura, dichiarata in
+  `AGENTS.md` §15. ⏳ La pulizia resta da fare.
 - **C. Turn senza include di UI** ([#4213](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4213), rilievo 6). `FRTActivationLine` è una struct C++ semplice: l'header passa da
   `UI/Feed/` a `Turn/Playback/`. L'inoltro `GetActivationLines` resta. Accettazione: il `grep` della tabella non
   trova righe; `python tools/architettura/mappa-cartelle.py --verifica` non peggiora; la build compila.
