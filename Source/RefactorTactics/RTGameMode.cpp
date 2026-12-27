@@ -7,8 +7,8 @@
 #include "Map/Actor/RTHexMapActor.h"
 #include "Unit/RTUnit.h" // FClassFinder<ARTUnit> nel costruttore, e il tipo di `HeroUnitClasses`
 #include "Combat/RTCombatLibrary.h" // ControlGroupForUnit: la partizione della squadra (`CP 19.3`, `#1124`)
-// `Map/RTHexLibrary.h` stava qui per lo `StableLess` sulle celle: l'ordine delle unita' passa dalla sede
-// unica (#2922) e questo file non lo chiama piu'.
+// Niente `Map/RTHexLibrary.h` per lo `StableLess` sulle celle: l'ordine delle unita' passa dalla sede
+// unica (#2922), e questo file non lo chiama.
 #include "Turn/Actions/RTActionQueueLibrary.h" // SortUnitsForResolution: la sede unica dell'ordine (#2922)
 #include "Turn/RTTurnManager.h"
 #include "Frontend/RTFrontendNavigator.h"
@@ -23,11 +23,11 @@
 #include "PieSession/RTPieVerdictOverlay.h"
 #include "ScenarioHarness/Authoring/RTScenarioIndex.h"
 #include "Ability/Lab/RTAbilityLab.h" // #3774: il passo del banco dentro il PIE
-#include "UObject/ConstructorHelpers.h" // FClassFinder: i BP_Unit_* dei quattro eroi (CP E21.1)
+#include "UObject/ConstructorHelpers.h" // FClassFinder: i BP_Unit_* degli eroi (CP E21.1)
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 
-/** Definita in Test/RTTestConsole.cpp: scenario da eseguire all'avvio invece della partita normale. */
+/** Definita in ScenarioHarness/Report/RTTestConsole.cpp: scenario da eseguire all'avvio invece della partita normale. */
 extern TAutoConsoleVariable<FString> CVarRTTestScenario;
 
 /**
@@ -67,9 +67,9 @@ namespace RTScenarioEntry
 	/**
 	 * Chi vince, in un posto solo.
 	 *
-	 * Il log dell'AUTO-RUN e la banda a schermo dicono entrambi la fonte, con etichette diverse. Prima
-	 * calcolavano la risposta ciascuno per conto proprio, con due ternari identici: aggiungere una terza
-	 * sorgente li avrebbe fatti divergere, e si sarebbe visto solo leggendo la banda accanto al log.
+	 * Il log dell'AUTO-RUN e la banda a schermo dicono entrambi la fonte, con etichette diverse. Se
+	 * calcolassero la risposta ciascuno per conto proprio, aggiungere una sorgente li farebbe divergere, e
+	 * si vedrebbe solo leggendo la banda accanto al log.
 	 */
 	static EWinner Winner()
 	{
@@ -151,10 +151,10 @@ TAutoConsoleVariable<float> CVarRTPlanningSeconds(
 /**
  * I ROSTER DELLE DUE SQUADRE, fuori dall'Editor (`#2748`, [D-507]).
  *
- * 🔴 **Erano la sola voce d'allestimento di una partita senza ingresso fuori dal `.uasset`.** Autobattle,
- * compagni al bot e ritmo del Planning hanno la scala proprieta' < riga di comando < console; `Team0Heroes` e
- * `Team1Heroes` no, e cambiare chi gioca voleva dire aprire `BP_GameMode`. `RTShippedGameModeTests.cpp` lo
- * annotava da se': una seduta che chiede `Hero.Riktor` in squadra 0 doveva modificare la proprieta' a mano.
+ * 🔴 **Queste due variabili danno ai roster lo stesso ingresso fuori dal `.uasset` delle altre voci
+ * d'allestimento.** Autobattle, compagni al bot e ritmo del Planning hanno la scala proprieta' < riga di
+ * comando < console; senza queste due, cambiare chi gioca vorrebbe dire aprire `BP_GameMode`, e una seduta
+ * che chiede `Hero.Riktor` in squadra 0 dovrebbe modificare la proprieta' a mano.
  *
  * ⚠️ **La stringa VUOTA e' «non impostata», e qui la sentinella non ruba un valore.** Per
  * `rt.Match.BotAllies` lo zero e' una richiesta legittima e la sentinella deve essere negativa; un roster
@@ -265,7 +265,7 @@ namespace RTAutobattleEntry
 		// ⚠️ **Letto come STRINGA, non con l'overload `int32`.** Quello passa da `FCString::Atoi`, e `Atoi`
 		// di `true` vale **0**: `-RTAutobattle=true` — la forma che si scrive per prima — avrebbe SPENTO la
 		// modalita' invece di accenderla, in silenzio e proprio sulla sorgente che esiste per il pacchetto
-		// Shipping, dove non c'e' una console per accorgersene. Trovato in code review.
+		// Shipping, dove non c'e' una console per accorgersene.
 		FString Raw;
 		if (FParse::Value(FCommandLine::Get(), TEXT("RTAutobattle="), Raw))
 		{
@@ -440,7 +440,7 @@ namespace RTRosterEntry
 	 *
 	 * ⚠️ **La stringa vuota e' la lista VUOTA, non una lista con una voce vuota.** `ParseIntoArray` senza
 	 * scarto dei vuoti risponde un elemento anche per `""`: `-RTTeam0=` darebbe «ne dichiara 1» dove di voci
-	 * non ce n'e' nessuna. Misurato scrivendo il test, che lo aspettava a zero.
+	 * non ce n'e' nessuna.
 	 */
 	static TArray<FName> ParseList(const FString& Raw)
 	{
@@ -554,15 +554,14 @@ ARTGameMode::ARTGameMode()
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.bStartWithTickEnabled = false;
 
-	// PRESENTAZIONE (CP E21.1, #287): i quattro eroi entrano in campo con la loro skeletal Paragon.
+	// PRESENTAZIONE (CP E21.1, #287): gli eroi entrano in campo con la loro skeletal Paragon.
 	//
-	// 🔴 **Il pezzo che mancava era questo, e non era l'asset.** I quattro `BP_Unit_*` esistono da tempo,
-	// sono versionati e portano gia' la mesh giusta — `Phase_GDC` inclusa, che e' il caso che non si chiama
-	// come il suo eroe. Ma `HeroUnitClasses` nasceva VUOTA e nessuno la riempiva: `BP_GameMode` non la
-	// tocca, quindi `SpawnHero` ricadeva sempre sul fallback e in partita si vedevano quattro cilindri
-	// mentre gli asset erano pronti a due passi.
+	// 🔴 **`HeroUnitClasses` si riempie QUI, perche' nessun altro la riempie.** I `BP_Unit_*` sono versionati
+	// e portano gia' la mesh giusta — `Phase_GDC` inclusa, che e' il caso che non si chiama come il suo eroe.
+	// Ma `BP_GameMode` non tocca questa mappa: senza queste righe `SpawnHero` ricadrebbe sempre sul fallback,
+	// e in partita si vedrebbero cilindri con gli asset pronti.
 	//
-	// ⚠️ **Il fallback non cambia.** `SpawnHero` usa `ARTUnit::StaticClass()` per ogni `HeroId` assente da
+	// ⚠️ **Il fallback resta.** `SpawnHero` usa `ARTUnit::StaticClass()` per ogni `HeroId` assente da
 	// questa mappa, e un finder che fallisce lascia la voce ASSENTE invece di aggiungerne una nulla: senza
 	// il Blueprint si torna al cilindro colorato e la partita resta giocabile.
 	//
@@ -579,24 +578,21 @@ ARTGameMode::ARTGameMode()
 			}
 		};
 
-		// ✅ **I path dicono ora l'IDENTITA', e non piu' lo slot asset Paragon** (`#2297` fetta E, [D-321]).
-		// 🔄 Con [D-585] (#4011) l'identita' di Gadget e Riktor e' di nuovo il nome dello slot: le loro cartelle
-		// sono tornate `Gadget/` e `Riktor/` nello stesso commit di questi path; quelle di Muiren e Ivrin no.
+		// ✅ **I path dicono l'IDENTITA', non lo slot asset Paragon** (`#2297` fetta E, [D-321]). Con [D-585]
+		// (#4011) l'identita' di Gadget e Riktor e' di nuovo il nome dello slot, e le loro cartelle sono
+		// `Gadget/` e `Riktor/`; quelle di Muiren e Ivrin portano il nome d'identita', non quello dello
+		// slot. Il rename d'identita' di [D-334] (`Hero.Riktor` -> `Hero.Branth`) e il suo inverso stanno
+		// nelle due decisioni.
 		//
-		// Fino al 2026-09-10 queste quattro righe puntavano a `Gadget`, `Phase`, `Riktor` e `Wraith`, che
-		// [D-321] ha misurato **non essere nomi ispirati**: sono i nomi degli **slot asset Paragon**. [D-334]
-		// aveva gia' rinominato l'identita' (`Hero.Riktor` -> `Hero.Branth`) lasciando indietro gli asset, e il
-		// disallineamento e' stato per settimane «la verita' del progetto, non un errore da correggere».
+		// 🔴 **Un rename di questi path NON e' un search/replace.** Sono letterali risolti da `FClassFinder`
+		// **nel costruttore**: se il path non risolve, la voce resta ASSENTE e in partita torna il cilindro
+		// **senza dire niente** (il difetto che `#287` ha chiuso). ∴ asset e codice si muovono **insieme**, e
+		// l'oracolo che lo prova e' `RTHeroSpawnTests`, che risolve davvero le classi invece di confrontare
+		// stringhe.
 		//
-		// 🔴 **Il rename NON e' un search/replace, ed e' la ragione per cui la fetta E aspettava.** Questi sono
-		// letterali risolti da `FClassFinder` **nel costruttore**: se il path non risolve, la voce resta ASSENTE
-		// e in partita torna il cilindro **senza dire niente** (il difetto che `#287` ha chiuso). ∴ asset e
-		// codice si muovono **insieme**, e l'oracolo che lo prova e' `RTHeroSpawnTests`, che risolve davvero le
-		// quattro classi invece di confrontare stringhe.
-		//
-		// ⚠️ **Cio' che NON si e' mosso, e non e' una dimenticanza**: i path dentro `/Game/FabAsset/Paragon/`
-		// restano quelli di terze parti — l'ultimo segmento e' il nome dell'asset originale, non l'id
-		// dell'eroe. `RTPackagingConfigTests` lo dichiara sul proprio letterale di controllo.
+		// ⚠️ **I path dentro `/Game/FabAsset/Paragon/` sono quelli di terze parti, e non e' una dimenticanza**:
+		// l'ultimo segmento e' il nome dell'asset originale, non l'id dell'eroe. `RTPackagingConfigTests` lo
+		// dichiara sul proprio letterale di controllo.
 		static ConstructorHelpers::FClassFinder<ARTUnit> GadgetBP(TEXT("/Game/RT/Characters/Gadget/Blueprints/BP_Unit_Gadget"));
 		static ConstructorHelpers::FClassFinder<ARTUnit> MuirenBP(TEXT("/Game/RT/Characters/Muiren/Blueprints/BP_Unit_Muiren"));
 		static ConstructorHelpers::FClassFinder<ARTUnit> RiktorBP(TEXT("/Game/RT/Characters/Riktor/Blueprints/BP_Unit_Riktor"));
@@ -627,11 +623,11 @@ void ARTGameMode::BeginPlay()
 		URTFrontendNavigator* Navigator = FRTMatchFrontendBridge::FindNavigator(GetGameInstance());
 		ListenForLevelRequests(Navigator);
 
-		// 🔴 **La partita si DICHIARA al flow, e non farlo produceva due dead-end** (vedi
+		// 🔴 **La partita si DICHIARA al flow, e non farlo produrrebbe due dead-end** (vedi
 		// `RTScreenIds::Match`). Il navigatore sopravvive al cambio di livello ma il suo stack no: senza
-		// questa riga restava `[Main]` — la radice lasciata dal menu — e `RESUME` ripresentava il Main Menu
-		// **sopra la partita viva**; oppure restava vuoto, avviando il gioco direttamente su `L_HexArena`,
-		// e `ESC` impilava `Pause` come radice da cui `ResumeMatch` non usciva piu'.
+		// questa riga resterebbe `[Main]` — la radice lasciata dal menu — e `RESUME` ripresenterebbe il Main
+		// Menu **sopra la partita viva**; oppure resterebbe vuoto, avviando il gioco direttamente su
+		// `L_HexArena`, e `ESC` impilerebbe `Pause` come radice da cui `ResumeMatch` non esce.
 		//
 		// ⚠️ **Dopo `ListenForLevelRequests` e non prima**: un `EnterMatch` che fallisse non deve portarsi
 		// via l'iscrizione, che con lo stato del flow non c'entra.
@@ -666,22 +662,21 @@ void ARTGameMode::BeginPlay()
 	// Orchestratore del turno: spawnato PRIMA delle unita' cosi' esiste gia' quando queste fanno BeginPlay
 	// (i BP_Unit possono agganciarsi ai suoi delegate di playback senza attese).
 	//
-	// ⚠️ **La ragione di sicurezza e' cambiata con CP 13.5, e va scritta perche' era un'invariante.** Fino al
-	// 2026-08-11 questo commento diceva «il TurnManager non tocca le unita' al proprio BeginPlay (fa solo
-	// StartPlanningTimer)»: non e' piu' vero, perche' `StartPlanningTimer` chiama `PlanBots`, che ora chiama
-	// `EnsureMatchRoster` e rinfresca la conoscenza di squadra.
+	// ⚠️ **Il `BeginPlay` del TurnManager tocca le unita' quando apre il turno da se'** — senza
+	// rivendicazione, o con una rivendicazione arrivata tardi: `StartPlanningTimer` chiama `PlanBots`, che
+	// chiama `EnsureMatchRoster` e rinfresca la conoscenza di squadra (CP 13.5, PR #540).
 	//
-	// Resta sicuro, ma per un motivo DIVERSO e piu' fragile: a questo punto nel mondo non c'e' ancora
-	// nessuna `ARTUnit` (le spawna `SetupHexMatch`, piu' sotto), e le due funzioni sono scritte per
-	// sopportarlo — `EnsureMatchRoster` con un roster vuoto **ritorna senza marcare `bMatchRosterBuilt`**,
-	// quindi ritenta al primo `LockInAndResolve`; il rinfresco su zero unita' produce uno stato vuoto, che e'
-	// gia' il default. Se una di quelle due guardie venisse indebolita, la prima partita si romperebbe **qui**
-	// e in silenzio. Trovato in code review della PR #540 come commento diventato falso.
+	// E' sicuro per un motivo fragile: a questo punto nel mondo non c'e' ancora nessuna `ARTUnit` (le
+	// spawna `SetupHexMatch`, piu' sotto), e le due funzioni sono scritte per sopportarlo —
+	// `EnsureMatchRoster` con un roster vuoto **ritorna senza marcare `bMatchRosterBuilt`**, quindi ritenta
+	// al primo `LockInAndResolve`; il rinfresco su zero unita' produce uno stato vuoto, che e' gia' il
+	// default. Se una di quelle due guardie venisse indebolita, la prima partita si romperebbe **qui** e in
+	// silenzio.
 	// 🔴 **La rivendicazione del turno 1 deve arrivare PRIMA del `BeginPlay` del TurnManager** — `#2102`,
-	// [D-314]. Da qui in poi il primo turno lo apre l'allestimento, quando la board esiste davvero: prima
-	// si apriva 348 ms troppo presto, su una board che nessuno aveva ancora allestito.
+	// [D-314]. Il primo turno lo apre l'allestimento, quando la board esiste davvero: aperto nel `BeginPlay`
+	// del TurnManager, partirebbe su una board che nessuno ha ancora allestito.
 	//
-	// ⚠️ **`SpawnActorDeferred` e non `SpawnActor`, ed e' l'unica ragione per cui cambia**: `SpawnActor`
+	// ⚠️ **`SpawnActorDeferred` e non `SpawnActor`, e la ragione e' una sola**: `SpawnActor`
 	// esegue `BeginPlay` prima di restituire, quindi la rivendicazione arriverebbe a turno gia' aperto —
 	// il caso che `ClaimFirstTurnForMatchSetup` sa solo *dichiarare*, non correggere.
 	ARTTurnManager* SpawningTurnManager =
@@ -742,12 +737,11 @@ void ARTGameMode::BeginPlay()
 		// avanzare, e una partita normale non lo paga.
 		SetActorTickEnabled(true);
 		RecenterCameraOnScenario();
-		// 🔴 **I controlli di playback si accendono ANCHE QUI** — `#3267`. Fino a questa riga
-		// `rt.Debug.PlaybackControls 1` non aveva alcun effetto in auto-run di scenario: la lettura della
-		// CVar vive dopo `SetupHexMatch`, e questo ramo esce con il `return` qui sotto senza mai
-		// raggiungerla. ∴ `K` e `L` restavano inerti **proprio dove servono** — l'auto-run e' il modo in cui
-		// si conducono le sedute di giudizio percettivo sul corpus `Visual.*`, e una scena dura pochi
-		// secondi — mentre funzionavano in partita normale, dove il giocatore puo' gia' fermarsi da se'.
+		// 🔴 **I controlli di playback si accendono ANCHE QUI** — `#3267`. Il percorso normale li accende dopo
+		// `SetupHexMatch`, e questo ramo esce con il `return` qui sotto senza mai arrivarci: senza questa
+		// riga `rt.Debug.PlaybackControls 1` non avrebbe alcun effetto in auto-run di scenario, e `K` e `L`
+		// resterebbero inerti **proprio dove servono** — l'auto-run e' il modo in cui si conducono le sedute
+		// di giudizio percettivo sul corpus `Visual.*`, e una scena dura pochi secondi.
 		//
 		// ⚠️ **Prima di `OpenClaimedFirstTurn`, e l'ordine e' quello che il percorso normale dichiara**:
 		// quella riga apre il turno 1, e un'accensione successiva lascerebbe scorrere con i comandi spenti
@@ -756,22 +750,20 @@ void ARTGameMode::BeginPlay()
 		// ⚠️ **`PlaybackStartPaused` viaggia con loro, ed e' una scelta misurata** (punto 3 dello scope di
 		// `#3267`). Il banco NON scade a playback fermo: in stato `Resolving` `FRTScenarioSession::Step`
 		// aspetta `!TM->IsResolving()`, e il suo tetto (`MaxResolveTicks`) non conta i passi in cui il
-		// playback e' fermo, quindi un playback fermo lo fa **attendere**, non fallire — che e' esattamente cio'
-		// che una seduta vuole. ⚠️ Fino a `#3488` questa riga diceva «senza timeout» ed era falsa: il tetto
-		// contava anche la pausa, e una seduta PIE moriva in ERROR circa nove secondi dopo l'inizio del
-		// playback. ⛔ Il prezzo, dichiarato: in una run **non
-		// presidiata** quella CVar appenderebbe lo scenario finche' nessuno preme `K`. Non e' accesa per
-		// default e vive fuori da Shipping, ma chi la accende in automazione deve saperlo.
+		// playback e' fermo (`#3488`), quindi un playback fermo lo fa **attendere**, non fallire — che e'
+		// esattamente cio' che una seduta vuole. ⛔ Il prezzo, dichiarato: in una run **non presidiata**
+		// quella CVar appenderebbe lo scenario finche' nessuno preme `K`. Non e' accesa per default e vive
+		// fuori da Shipping, ma chi la accende in automazione deve saperlo.
 		ApplyPlaybackControlCVars(
 			Cast<ARTTurnManager>(UGameplayStatics::GetActorOfClass(this, ARTTurnManager::StaticClass())));
 		// Lo scenario allestisce da se' e pilota il TurnManager, ma il campione di pacing del primo turno
-		// lo apre `StartPlanningTimer`: senza questa riga, l'harness auto-run perderebbe cio' che aveva.
+		// lo apre `StartPlanningTimer`: senza questa riga, l'harness auto-run resterebbe senza.
 		OpenClaimedFirstTurn();
-		// 🔴 **Il velo delle CELLE si aggancia anche qui** — #3763. Fino a questa riga uno scenario non lo
-		// agganciava mai: `HookKnowledgeVeil` sta in fondo alla funzione, e questo ramo esce col `return` qui
-		// sotto. Il velo sulle unita' si vedeva lo stesso, perche' passa da un'altra strada; quello sulle celle
-		// no, e le scene costruite per la percezione non potevano mostrarne la meta' che riguarda il terreno.
-		// E' la stessa forma del difetto che #3267 ha chiuso per i controlli di playback.
+		// 🔴 **Il velo delle CELLE si aggancia anche qui** — #3763. `HookKnowledgeVeil` sta in fondo alla
+		// funzione, e questo ramo esce col `return` qui sotto: senza questa riga uno scenario non lo
+		// aggancerebbe mai. Il velo sulle unita' si vedrebbe lo stesso, perche' passa da un'altra strada;
+		// quello sulle celle no, e le scene costruite per la percezione non potrebbero mostrarne la meta' che
+		// riguarda il terreno. E' la stessa forma del difetto che #3267 ha chiuso per i controlli di playback.
 		//
 		// ⚠️ **Dopo `OpenClaimedFirstTurn` e non prima**, nello stesso ordine del percorso normale (prima la
 		// conoscenza, poi il velo). Aprire il turno 1 ricalcola la conoscenza di squadra
@@ -783,25 +775,24 @@ void ARTGameMode::BeginPlay()
 
 	SetupHexMatch(HexMap);
 
-	// La registrazione del replay comincia QUI (`#469`), e la posizione e' stata corretta due volte perche'
-	// «dove si sa che e' una partita vera» e' piu' stretto di quanto sembri:
+	// La registrazione del replay comincia QUI (`#469`), perche' «dove si sa che e' una partita vera» e'
+	// piu' stretto di quanto sembri:
 	//
-	//  - non nel `BeginPlay` del TurnManager: lo spawnano a mano ventisette file di test e lo
-	//    `ScenarioHarness`, e li avremmo fatti scrivere archivi tutti;
+	//  - non nel `BeginPlay` del TurnManager: lo spawnano a mano molti file di test e lo `ScenarioHarness`,
+	//    e scriverebbero archivi tutti;
 	//  - non dentro `SetupHexMatch`: **`RTHeroSpawnTests` lo chiama direttamente**, perche' verifica lo
-	//    spawn del roster attraverso il percorso vero — e cosi' due test lasciavano un `history.rtindex`
+	//    spawn del roster attraverso il percorso vero — e i suoi test lascerebbero un `history.rtindex`
 	//    nella `Saved/` del progetto a ogni run.
 	//
 	// Qui invece ci si arriva **solo** avviando il gioco: `SetupHexMatch` ha questo unico chiamante in
 	// produzione, e il ramo dello scenario e' gia' uscito con un `return` piu' sopra. Dopo `SetupHexMatch`
 	// anche il formato e' risolto, quindi il manifest nasce con quello vero.
 	//
-	// ⚠️ `SetupHexMatch` e' `void` e ha cinque uscite anticipate: da qui non si sa se ha allestito davvero.
-	// Il caso che conta — formato non risolto — lo intercetta `BeginReplayRecording` stessa, che si rifiuta
-	// senza toccare il disco. Restano fuori i casi in cui il formato E' valido ma l'allestimento fallisce
-	// dopo (celle di partenza insufficienti, composizione che non torna): li' la registrazione parte per una
-	// partita con zero unita'. E' un comportamento **preesistente** — valeva anche con la chiamata dentro
-	// `SetupHexMatch`, che stava comunque prima di quei controlli — e non lo cambia questa riga.
+	// ⚠️ `SetupHexMatch` e' `void`: da qui non si sa se ha allestito davvero. Il caso che conta — formato
+	// non risolto — lo intercetta `BeginReplayRecording` stessa, che si rifiuta senza toccare il disco.
+	// Restano fuori i casi in cui il formato E' valido ma l'allestimento fallisce dopo (celle di partenza
+	// insufficienti, composizione che non torna): li' la registrazione parte per una partita con zero
+	// unita'.
 	if (ARTTurnManager* TurnManager =
 			Cast<ARTTurnManager>(UGameplayStatics::GetActorOfClass(this, ARTTurnManager::StaticClass())))
 	{
@@ -817,18 +808,17 @@ void ARTGameMode::BeginPlay()
 		// ⚠️ **L'ordine fra le due non e' libero**: `SetStartPlaybackPaused` e' subordinato ai controlli e
 		// non mette in coda la richiesta, quindi chiamarla per prima la butterebbe via in silenzio.
 		//
-		// ⛔ Fuori da una build Shipping non esiste nemmeno la lettura: senza queste righe il manager resta
-		// al proprio default fail-closed, che e' il comportamento spedito.
-		// ⏱️ *Queste righe stavano QUI, inline, fino a `#3267`*: cio' le rendeva irraggiungibili in
-		// auto-run di scenario, perche' quel ramo esce con un `return` cinquanta righe piu' su. Ora sono in
-		// `ApplyPlaybackControlCVars`, che entrambi i percorsi chiamano.
+		// ⛔ In una build Shipping non esiste nemmeno la lettura: senza queste righe il manager resta al
+		// proprio default fail-closed, che e' il comportamento spedito.
+		// Le righe stanno in `ApplyPlaybackControlCVars`, che anche il ramo dello scenario chiama: quel ramo
+		// esce con un `return` piu' su, e una lettura scritta inline qui non la raggiungerebbe (`#3267`).
 		ApplyPlaybackControlCVars(TurnManager);
 
 		// 🔴 **La conoscenza va ricalcolata QUI, e non e' una precauzione** ([#1762]).
 		//
-		// L'unico refresh finora avvenuto e' quello dentro il `BeginPlay` del TurnManager, che gira
-		// PRIMA di `SetupHexMatch`: e' uscito con zero unita', quindi con una conoscenza vuota per
-		// ogni squadra. Adesso le unita' esistono, e senza questa riga la prossima occasione sarebbe
+		// Fin qui la conoscenza di squadra e' vuota: il `BeginPlay` del TurnManager gira PRIMA di
+		// `SetupHexMatch`, e se la rinfresca lo fa con zero unita'. Le unita' esistono da questo punto,
+		// e senza questa riga la prossima occasione sarebbe
 		// il turno successivo — con il velo qui sotto che nel frattempo marca l'intera board come mai
 		// vista, le toglie il disegno ([D-225]) e con esso la collisione: al primo turno il click, che
 		// e' un raycast, non colpisce niente e il giocatore non puo' muoversi.
@@ -840,23 +830,23 @@ void ARTGameMode::BeginPlay()
 
 		// 🔑 **QUI si apre il turno 1** — `#2102`, [D-314]. E' il punto in cui l'allestimento ha finito:
 		// `FRTMatchBootstrapper::Bootstrap` ha scritto `ERTLoadPhase::Ready`, le unita' esistono, la board
-		// e' in campo. Prima il turno si apriva nel `BeginPlay` di questo attore, 348 ms troppo presto.
+		// e' in campo.
 		//
 		// ⚠️ **Dopo `RefreshTeamKnowledgeNow` e non prima**: `StartPlanningTimer` chiama `PlanBots()`, e il
 		// bot deve pianificare sulla conoscenza appena ricalcolata. Invertire le due righe farebbe decidere
-		// il bot sulla conoscenza vuota che il `BeginPlay` aveva lasciato — cioe' spostare il difetto invece
-		// di chiuderlo.
+		// il bot sulla conoscenza vuota che il `BeginPlay` lascia — cioe' spostare il difetto invece di
+		// chiuderlo.
 		TurnManager->OpenFirstTurnAfterSetup();
 	}
 
-	// 🔴 **Il consumatore del velo (`E13.8`), che a `#1467` mancava**: il meccanismo esisteva, era coperto
-	// da cinque test, e nessuno lo chiamava — quindi in partita la board restava interamente disegnata e la
-	// fog of war non si vedeva.
+	// 🔴 **Il consumatore del velo (`E13.8`, `#1467`)**: senza questa chiamata il meccanismo sarebbe coperto
+	// dai test e non chiamato da nessuno, e in partita la board resterebbe interamente disegnata, senza fog
+	// of war.
 	HookKnowledgeVeil();
 
-	// 🔴 **Il consumatore della finestra di reazione (`#2723`), che a `#2679`/`#2692`/`#2717` mancava**: la
-	// sospensione, il `Brace` e l'orologio erano costruiti e coperti, e nessuno legava il delegate che li
-	// rende raggiungibili. Stessa forma del difetto che `HookKnowledgeVeil` ha chiuso per il velo.
+	// 🔴 **Il consumatore della finestra di reazione (`#2723`)**: la sospensione, il `Brace` e l'orologio
+	// (`#2679`, `#2692`, `#2717`) diventano raggiungibili solo se qualcuno lega il delegate. Stessa forma
+	// del consumatore del velo qui sopra.
 	HookReactionWindow();
 }
 
@@ -1068,7 +1058,7 @@ void ARTGameMode::SetupHexMatch(ARTHexMapActor* HexMap)
 	// `AddUniqueDynamic` perche' un allestimento ripetuto non deve aprire due Result.
 	//
 	// ⚠️ **Resta qui e non nel bootstrapper**: e' un delegate dinamico, e il receiver deve essere questo
-	// `UObject`. E' la stessa riga di divisione dello Step precedente col frontend.
+	// `UObject`. E' la stessa linea di divisione del confine col frontend.
 	if (TurnManager)
 	{
 		TurnManager->OnMatchEnded.AddUniqueDynamic(this, &ARTGameMode::HandleMatchEnded);
@@ -1165,10 +1155,10 @@ void ARTGameMode::AssignSeats()
 		}
 	}
 
-	// 🔑 **Il POSTO e' una coppia (squadra, gruppo) e ha un numero**: `k` -> squadra `k % 2`, gruppo `k / 2`. E' l'ordine di prima — ALTERNATO
-	// e non «prima una squadra e poi l'altra»: con un posto per squadra il secondo arrivato prende la `1`, che e' il caso utile; riempire
-	// prima la `0` metterebbe due persone dalla stessa parte lasciando l'altra vuota — ma ora e' l'ordine in cui si OFFRONO i posti
-	// liberi, non una funzione della posizione di chi li prende (`#3895`). Il gruppo dentro la squadra (`CP 19.3`, `#1124`): il primo di
+	// 🔑 **Il POSTO e' una coppia (squadra, gruppo) e ha un numero**: `k` -> squadra `k % 2`, gruppo `k / 2`. L'ordine e' ALTERNATO e
+	// non «prima una squadra e poi l'altra»: con un posto per squadra il secondo arrivato prende la `1`, che e' il caso utile; riempire
+	// prima la `0` metterebbe due persone dalla stessa parte lasciando l'altra vuota. E' l'ordine in cui si OFFRONO i posti liberi,
+	// non una funzione della posizione di chi li prende (`#3895`). Il gruppo dentro la squadra (`CP 19.3`, `#1124`): il primo di
 	// ciascuna squadra e' il gruppo `0`, il secondo il gruppo `1`; con `SeatsPerTeam == 1` — la v0.1 — nessuno riceve un gruppo diverso da zero.
 	TArray<bool> Taken;
 	Taken.Init(false, TotalSeats);
@@ -1268,9 +1258,7 @@ void ARTGameMode::AssignUnitControlGroups()
 	// registrazione degli Actor renderebbe la partizione diversa a ogni avvio, che e' l'invariante n. 4.
 	//
 	// ⛔ **Stesso comparatore di `CollectLivingUnits`, insieme DIVERSO**: qui non c'e' il filtro `IsAlive()`,
-	// quindi l'array porta anche i caduti. Una stesura precedente diceva «l'ordine e' quello di
-	// `CollectLivingUnits`» e sbagliava proprio su questo — ed e' la stessa divergenza su cui #2942 poggia il
-	// proprio caso. Trovato in code review.
+	// quindi l'array porta anche i caduti. E' la stessa divergenza su cui #2942 poggia il proprio caso.
 	//
 	// 🔑 Al PRIMO giro `StableUnitId` vale ancora `0` per tutti — `EnsureMatchRoster()` non e' passato — e a
 	// spareggiare due unita' sulla stessa cella e' il NOME dell'Actor, l'ultima chiave di `UnitOrderLess`.
@@ -1337,11 +1325,11 @@ void ARTGameMode::InstallPieSessionPorts()
 		// 🔴 **Il tick va acceso QUI, e non e' una ripetizione di `BeginPlay`.**
 		// `PrimaryActorTick.bStartWithTickEnabled = false`, e l'unico altro `SetActorTickEnabled(true)`
 		// sta nel ramo `Started` del `BeginPlay`. Ma una seduta si apre da console **dopo** il Play, con
-		// la partita normale gia' allestita: li' `ResolveScenarioToRun()` era vuoto, il tick e' rimasto
-		// spento, e `ARTGameMode::Tick` e' l'unico che pompa `FRTScenarioCoordinator::Tick`. Senza questa
-		// riga la sessione parte e **non avanza di un frame**: nessun verdetto viene mai chiesto.
-		// Trovato in code review il 2026-09-20; nessun gate lo copriva perche' i gate della conduzione
-		// usano porte finte, e il difetto vive nella porta vera.
+		// la partita normale gia' allestita: li' `ResolveScenarioToRun()` e' vuoto, e il tick resta spento,
+		// e `ARTGameMode::Tick` e' l'unico che pompa `FRTScenarioCoordinator::Tick`. Senza questa riga la
+		// sessione parte e **non avanza di un frame**: nessun verdetto viene mai chiesto. I gate della
+		// conduzione usano porte finte e non lo vedrebbero: lo pinna
+		// `PieSession.LaunchingAStepEnablesTheTickThatAdvancesIt`, sulla porta vera.
 		Self->SetActorTickEnabled(true);
 
 		// Uno strumento fatto per guardare deve inquadrare cio' che allestisce, come fa il `BeginPlay`.
@@ -1381,9 +1369,8 @@ void ARTGameMode::InstallPieSessionPorts()
  *
  * ...ma NON in silenzio, e la frase esce da qui insieme alla scelta. Una console variable dura quanto il
  * processo dell'editor: digitata una volta, resta attiva a ogni Play successivo e continua a scavalcare la
- * tendina senza che nulla lo dica. E' successo davvero — si sceglieva uno scenario nel Details Panel e ne
- * partiva un altro, con l'unico indizio nel comportamento a schermo. La precedenza resta giusta; ad essere
- * sbagliato era il silenzio.
+ * tendina senza che nulla lo dica: si sceglierebbe uno scenario nel Details Panel e ne partirebbe un altro,
+ * con l'unico indizio nel comportamento a schermo. La precedenza e' giusta; il silenzio no.
  */
 ARTGameMode::FScenarioEntryChoice ARTGameMode::ChooseScenarioEntry(const FString& Property,
 	const FString& FromCommandLine, const FString& FromConsole)
@@ -1462,8 +1449,8 @@ FString ARTGameMode::ResolveScenarioToRun() const
 	}
 
 	// Questa funzione LEGGE le sorgenti; a decidere e' `ChooseScenarioEntry`, che e' pura e verificabile
-	// senza un mondo e senza toccare lo stato globale del processo (`#2182`). La regola non si e' spostata di
-	// sede: e' rimasta qui, in mezzo alle sue due sorelle — sorgente mappa e autobattle.
+	// senza un mondo e senza toccare lo stato globale del processo (`#2182`). La regola resta in questo file,
+	// in mezzo alle sue due sorelle — sorgente mappa e autobattle.
 	const FScenarioEntryChoice Choice = ChooseScenarioEntry(
 		ScenarioToRun, RTScenarioEntry::FromCommandLine(), CVarRTTestScenario.GetValueOnGameThread());
 
@@ -1486,8 +1473,8 @@ bool ARTGameMode::ResolveAutobattle() const
 		// dell'editor: digitata una volta, resta attiva a ogni Play successivo. Il verso che spegne e' quello
 		// che costa di piu' — un `BP_GameMode` configurato per la demo che parte come partita normale non
 		// lascia alcuna traccia a schermo, perche' la banda tace proprio quando la modalita' e' spenta, e si
-		// finisce a cercare il difetto nella proprieta' sbagliata. E' la stessa cura gia' presa da
-		// `ResolveScenarioToRun` e `ResolveMapSource`; qui mancava.
+		// finisce a cercare il difetto nella proprieta' sbagliata. E' la stessa cura di
+		// `ResolveScenarioToRun` e `ResolveMapSource`.
 		const bool bFromConsole = FromConsole != 0;
 		if (bAutobattle != bFromConsole)
 		{
@@ -1549,7 +1536,8 @@ int32 ARTGameMode::ResolveDemoArenaRadius() const
 	{
 		if (DemoArenaRadius != FromConsole)
 		{
-			// Non in silenzio, per la stessa ragione delle altre quattro: una console variable dura quanto
+			// Non in silenzio, per la stessa ragione di `ResolveScenarioToRun`, `ResolveMapSource`,
+			// `ResolveAutobattle`, `ResolveBotAllies` e `ResolveTeamHeroes`: una console variable dura quanto
 			// il processo dell'editor, e continuerebbe a scavalcare la proprieta' a ogni Play successivo
 			// senza che nulla lo dica.
 			UE_LOG(LogRT, Warning,
@@ -1736,7 +1724,7 @@ void ARTGameMode::SyncPieVerdictOverlay()
 
 	// 🔴 **`bIsFocusable` e' FALSO di default su `UUserWidget`**, e senza questo `NativeOnKeyDown` non
 	// viene mai chiamato: il pannello comparirebbe e i tasti non farebbero niente — un difetto che si
-	// scopre solo a schermo, cioe' nel momento piu' caro. Trovato in code review il 2026-09-20.
+	// scopre solo a schermo, cioe' nel momento piu' caro.
 	PieVerdictOverlay->SetIsFocusable(true);
 	PieVerdictOverlay->SetUserFocus(PC);
 }
@@ -1750,7 +1738,7 @@ void ARTGameMode::RecenterCameraOnScenario()
 	}
 
 	// INQUADRATURA. Il percorso dello scenario non passa da `SetupHexMatch`, dove la partita normale si
-	// preoccupa di cio' che si vede: senza questo, la camera restava dove l'aveva lasciata il proprio
+	// preoccupa di cio' che si vede: senza questo, la camera resterebbe dove l'ha lasciata il proprio
 	// BeginPlay — troppo alta e fuori centro. E' presentazione, non simulazione: non tocca l'esito.
 	//
 	// ⚠️ **Sta nel GameMode e non nel coordinatore**, ed e' una scelta di ciclo di vita e non di dominio:
@@ -1794,10 +1782,8 @@ FString ARTGameMode::GetScenarioBannerText() const
 	if (ScenarioId.IsEmpty())
 	{
 		// ⚠️ **Questa funzione e' la banda dello STATO ANOMALO della sessione, non solo dello scenario**, e il
-		// nome porta ancora il primo dei due casi che serve. E' deliberato: `UI/HUD/RTHUD.cpp` legge di qui, ed e'
-		// nel `writable` di un'altra track (`client_tools`, #78) — rinominare il metodo significherebbe
-		// toccare un file che questa sessione non possiede, per un guadagno che e' solo di nome. Chi apre
-		// E47.2/E47.3, che quel file lo possiedono, ha qui la ragione per rinominarlo.
+		// nome porta solo il primo dei due casi che serve. E' deliberato: `UI/HUD/RTHUD.cpp` legge di qui, e
+		// rinominare il metodo vorrebbe dire toccare anche quel file, per un guadagno che e' solo di nome.
 		//
 		// Una sola banda per volta, e vince lo scenario: con `ScenarioToRun` valorizzato la partita normale
 		// non viene allestita **affatto**, quindi non c'e' nessun autobattle da annunciare — dire entrambe le

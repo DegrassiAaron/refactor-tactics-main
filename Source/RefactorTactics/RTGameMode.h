@@ -4,7 +4,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "Templates/SubclassOf.h"
 #include "Core/RTTypes.h"
-// `ERTMapSource`. Vive in `Map/` e non qui da `E-SOLID` fetta 3: l'allestimento e' uscito dal GameMode, e
+// `ERTMapSource`. Vive in `Map/` e non qui: l'allestimento sta fuori dal GameMode (`E-SOLID` fetta 3), e
 // un `Match/` che dovesse includere questo header per leggere un enum di mappa avrebbe la dipendenza al
 // contrario. Resta incluso di qui perche' `MapSource` e' ancora una proprieta' di questo Actor.
 #include "Map/RTMapSource.h"
@@ -22,7 +22,7 @@
 class ARTUnit;
 class ARTCameraPawn; // `#4121`: `FrameScenarioOpening` la prende per riferimento
 class ARTHexMapActor;
-class ARTTurnManager; // `#3267`: `ApplyPlaybackControlCVars` lo prende, e l'header non lo includeva
+class ARTTurnManager; // `#3267`: `ApplyPlaybackControlCVars` lo prende, e l'header non lo include
 class URTFrontendNavigator;
 class URTKnowledgeVeilPresenter;
 class URTMatchFormatData;
@@ -45,21 +45,21 @@ public:
 	 * mappa non ha abbastanza celle percorribili (non si allestisce una partita a meta').
 	 * Pubblico e separato da BeginPlay per essere verificabile headless, senza il ciclo di vita del GameMode.
 	 *
-	 * 🔑 **Da `E-SOLID` fetta 3 e' una FACADE, e cio' che fa e' la linea del refactor**: risolve *cosa* e'
+	 * 🔑 **E' una FACADE (`E-SOLID` fetta 3), e cio' che fa e' la linea del confine**: risolve *cosa* e'
 	 * stato chiesto — le tre precedenze vivono qui — passa il risultato a `FRTMatchBootstrapper`, latcha
 	 * la modalita' della sessione se l'allestimento e' arrivato a deciderla, e assegna le squadre ai
 	 * giocatori presenti (`AssignSeats`, **D-285**). Il *come* nasce una partita (mappa, formato, celle,
 	 * roster, unita', equipaggiamento) sta dall'altra parte.
 	 *
-	 * ⚠️ **Resta pubblica perche' e' la porta dei test, non per comodo**: una quarantina di siti in
-	 * `Tests/` la chiamano direttamente per allestire una partita vera senza far correre `BeginPlay`.
+	 * ⚠️ **Resta pubblica perche' e' la porta dei test, non per comodo**: i test sotto `Tests/` la chiamano
+	 * direttamente per allestire una partita vera senza far correre `BeginPlay`.
 	 */
 	void SetupHexMatch(ARTHexMapActor* HexMap);
 
 	/**
 	 * ⚠️ **Pubblica perche' e' la porta dei test, come `SetupHexMatch`**: il cablaggio fra conduttore e
-	 * GameMode e' esattamente la meta' che le porte finte non possono vedere, ed e' li' che viveva il
-	 * difetto del tick spento. Un metodo privato qui avrebbe lasciato quel difetto senza oracolo.
+	 * GameMode e' esattamente la meta' che le porte finte non possono vedere — un tick spento vivrebbe li'.
+	 * Un metodo privato qui lascerebbe quel difetto senza oracolo.
 	 */
 	void InstallPieSessionPorts();
 
@@ -85,7 +85,7 @@ public:
 	/**
 	 * Eroi della squadra 0 (giocatore) e della squadra 1 (bot), per `HeroId` del catalogo eroi v0.1.
 	 *
-	 * Default: **Gadget + Phase** contro **Riktor + Ivrin**. Le due coppie non sono casuali — Phase bagna e
+	 * Default: **Gadget + Muiren** contro **Riktor + Ivrin**. Le due coppie non sono casuali — Muiren bagna e
 	 * Gadget fulmina (`+80` su `Status.Wet`), Riktor costruisce e Ivrin sfrutta lo spazio: ogni squadra ha una
 	 * combo interna giocabile, che e' l'unico modo di vedere in partita cio' che CP 6.2/6.3 hanno costruito.
 	 *
@@ -119,13 +119,12 @@ public:
 	/**
 	 * Quale formato SPEDITO usare quando `MatchFormat` non e' assegnato (issue #375).
 	 *
-	 * L'ordine e': asset assegnato ⇒ formato spedito con questa identita' ⇒ ripiego. Il ripiego non sparisce,
-	 * arretra: copre l'id sconosciuto, non piu' l'assenza di un file che qualcuno doveva creare in editor.
+	 * L'ordine e': asset assegnato ⇒ formato spedito con questa identita' ⇒ ripiego. Il ripiego copre l'id
+	 * sconosciuto, non l'assenza di un file che qualcuno dovrebbe creare in editor.
 	 *
 	 * Serve perche' il formato canonico della v0.1 non puo' dipendere da un `.uasset` che il repository non
-	 * contiene: CP 12.5 ha misurato una build pacchettizzata che girava sul RIPIEGO proprio per questo.
-	 * Svuotare il campo riporta al comportamento precedente, ed e' il modo di verificare che il ripiego
-	 * funzioni ancora.
+	 * contiene: senza, una build pacchettizzata girerebbe sul RIPIEGO (CP 12.5). Svuotare il campo lascia il
+	 * solo ripiego, ed e' il modo di verificare che funzioni ancora.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RefactorTactics|Match")
 	FName ShippedFormatId = FName(TEXT("Format.Skirmish2v2"));
@@ -134,10 +133,10 @@ public:
 	 * MODALITA' NON PRESIDIATA: **entrambe** le squadre passano al bot, e la partita si gioca da sola fino al
 	 * vincitore senza che nessuno tocchi nulla (CP 47.1, issue #954).
 	 *
-	 * Il turno avanzava gia' da solo — `StartPlanningTimer` chiama `PlanBots`, `OnPlanningTimeout` chiama
-	 * `LockInAndResolve`, e a fine risoluzione il timer riparte. L'unico punto che impediva l'autobattle in
-	 * partita era `SpawnHero`, che mette sotto il bot la sola squadra 1: **il delta e' una configurazione,
-	 * non un motore**, ed e' la ragione per cui questo e' un booleano e non un sistema.
+	 * Il turno avanza da solo — `StartPlanningTimer` chiama `PlanBots`, `OnPlanningTimeout` chiama
+	 * `LockInAndResolve`, e a fine risoluzione il timer riparte. Senza questa proprieta' `SpawnHero` mette
+	 * sotto il bot la sola squadra 1: **il delta e' una configurazione, non un motore**, ed e' la ragione per
+	 * cui questo e' un booleano e non un sistema.
 	 *
 	 * ⚠️ Il DEFAULT non cambia, ed e' pinnato da `RTHeroSpawnTests` (*«il giocatore comanda i suoi»*): senza
 	 * configurazione la squadra 0 resta di chi gioca. Questa proprieta' **estende** quel contratto, non lo
@@ -153,7 +152,7 @@ public:
 	 * Quanti COMPAGNI del giocatore pianifica il bot, contati dal fondo di `Team0Heroes`.
 	 *
 	 * `0` (default) = nessuno: la squadra 0 resta tutta di chi gioca, che e' il contratto pinnato da
-	 * `RTHeroSpawnTests`. `1` su `[Gadget, Phase]` lascia Gadget al giocatore e da' Phase al bot.
+	 * `RTHeroSpawnTests`. `1` su `[Gadget, Muiren]` lascia Gadget al giocatore e da' Muiren al bot.
 	 *
 	 * ⚠️ **E' il fratello minore di `bAutobattle`, non un suo caso particolare**: quella toglie il giocatore
 	 * dalla partita, questa gli riduce le unita' da comandare. Si sommano — `FRTMatchBootstrapper` cappa il
@@ -208,8 +207,8 @@ public:
 	 * `ResolveBotAllies()`, e ogni squadra per conto proprio.
 	 *
 	 * ⛔ **Non valida e non ripiega.** Una sorgente presente decide anche quando porta una voce sconosciuta,
-	 * una voce vuota o il numero sbagliato di voci: a fermare l'allestimento e' `FRTMatchBootstrapper`, che
-	 * lo faceva gia' per la proprieta'. Qui si sceglie CHI ha parlato, non se ha detto il vero.
+	 * una voce vuota o il numero sbagliato di voci: a fermare l'allestimento e' `FRTMatchBootstrapper`, come
+	 * per la proprieta'. Qui si sceglie CHI ha parlato, non se ha detto il vero.
 	 *
 	 * ⚠️ Con un `TeamId` diverso da 0 e 1 risponde la lista vuota.
 	 */
@@ -322,10 +321,9 @@ public:
 	 * Pausa in secondi **prima** di risolvere ogni turno dello scenario: il tempo per guardare dove sono le
 	 * unità prima che si muovano.
 	 *
-	 * È ciò che rende uno scenario **osservabile**. Fino a `4e6c2e0` la partita si risolveva tutta dentro
-	 * `BeginPlay` e finiva prima del primo fotogramma: non si vedeva niente, e il movimento che sembrava lo
-	 * scenario erano turni fantasma. Ora la sessione avanza **un passo per frame**, e questa è la pausa fra un
-	 * turno e l'altro.
+	 * È ciò che rende uno scenario **osservabile**: la sessione avanza **un passo per frame** (`4e6c2e0`), e
+	 * questa è la pausa fra un turno e l'altro. Risolta tutta dentro `BeginPlay`, la partita finirebbe prima del
+	 * primo fotogramma e non si vedrebbe niente.
 	 *
 	 * 0 = nessuna pausa, i turni si incatenano (il playback resta comunque visibile).
 	 */
@@ -349,8 +347,8 @@ public:
 		 *
 		 * 🔑 **Il testo lo decide la scelta, non chi la applica**, ed e' la meta' che rende il rifiuto
 		 * silenzioso impossibile: una precedenza che scavalca senza dirlo manda a cercare il difetto nella
-		 * property sbagliata — e' successo davvero, si sceglieva uno scenario nel Details Panel e ne partiva
-		 * un altro. Tenendo la frase qui, un test la puo' leggere senza un mondo e senza una console.
+		 * property sbagliata — si sceglie uno scenario nel Details Panel e ne parte un altro. Tenendo la frase
+		 * qui, un test la puo' leggere senza un mondo e senza una console.
 		 */
 		FString OverrideWarning;
 	};
@@ -358,17 +356,17 @@ public:
 	/**
 	 * La PRECEDENZA dello scenario, dati i tre valori gia' letti. Pura: nessuna sorgente globale.
 	 *
-	 * 🔑 **Estratta da `ResolveScenarioToRun` per `#2182`**, e il guadagno non e' solo la velocita': i suoi
-	 * test montavano un mondo e mutavano DUE stati globali del processo — `rt.Test.Scenario` e la riga di
-	 * comando — per porre una domanda che non ne ha bisogno. Una console variable dura quanto l'editor e la
-	 * si dimentica accesa; una riga di comando riscritta vale per ogni test successivo. E' esattamente cio'
-	 * che `FRTMatchBootstrapConfig` dichiara come proprio scopo: «un test puo' allestire una partita senza
-	 * toccare lo stato globale del processo».
+	 * 🔑 **Separata da `ResolveScenarioToRun` (`#2182`)**, e il guadagno non e' solo la velocita': senza, i
+	 * suoi test dovrebbero montare un mondo e mutare DUE stati globali del processo — `rt.Test.Scenario` e la
+	 * riga di comando — per porre una domanda che non ne ha bisogno. Una console variable dura quanto l'editor
+	 * e la si dimentica accesa; una riga di comando riscritta vale per ogni test successivo. E' esattamente
+	 * cio' che `FRTMatchBootstrapConfig` dichiara come proprio scopo: un test puo' allestire una partita
+	 * **senza toccare lo stato globale del processo**.
 	 *
-	 * ⛔ **La precedenza non si e' spostata di sede**, e la riserva e' dichiarata in `RTMatchBootstrapper.h`:
-	 * le tre scale del progetto — scenario, sorgente mappa, autobattle — vivono nello stesso file per
-	 * confrontarsi fra loro, e aprirne una seconda sede sarebbe il difetto. Qui cambia solo **da dove
-	 * arrivano gli ingressi**: prima li leggeva lei dai globali, adesso glieli passa chi la chiama.
+	 * ⛔ **La precedenza resta in questo file**, e la riserva e' dichiarata in `RTMatchBootstrapper.h`: le tre
+	 * scale del progetto — scenario, sorgente mappa, autobattle — vivono nello stesso file per confrontarsi
+	 * fra loro, e aprirne una seconda sede sarebbe il difetto. Gli ingressi non li legge lei dai globali:
+	 * glieli passa chi la chiama.
 	 */
 	static FScenarioEntryChoice ChooseScenarioEntry(const FString& Property,
 		const FString& FromCommandLine, const FString& FromConsole);
@@ -401,7 +399,7 @@ public:
 	 * scenario e ritorna: la partita normale **non viene allestita affatto**, quindi niente unità proprie,
 	 * niente selezione, niente barra abilità. Chi guarda vede uno schermo quasi vuoto e non ha modo di
 	 * sapere perché — la spiegazione c'è, ma è in una riga di Output Log che non si ha motivo di andare a
-	 * cercare. È successo il 2026-08-08, uscendo da `PIE-SCEN-KEEP` che lascia la property impostata.
+	 * cercare. Capita uscendo da `PIE-SCEN-KEEP`, che lascia la property impostata.
 	 *
 	 * Non si basa su `IsScenarioRunning()`: quello torna falso appena lo scenario finisce, cioè **proprio
 	 * quando** chi guarda resta davanti a un campo fermo a chiedersi dov'è la partita. La condizione giusta
@@ -487,15 +485,13 @@ public:
 	/**
 	 * Cosa e' successo all'allestimento: le condizioni rilevate e la fase raggiunta (CP 46.2, `#937`).
 	 *
-	 * ⚠️ **E' un rapporto, non una decisione.** Questo GameMode continua a decidere esattamente come prima
-	 * — ripiega dove ripiegava, rifiuta dove rifiutava — e in piu' **dichiara** cosa ha fatto. Le righe
-	 * aggiunte per CP 46.2 non cambiano un solo esito: se ne cambiassero uno, il perimetro concordato per
-	 * la riallocazione di questo file sarebbe stato superato.
+	 * ⚠️ **E' un rapporto, non una decisione.** Il GameMode decide dove ripiegare e dove rifiutare; il
+	 * rapporto **dichiara** cosa ha fatto, e non cambia un solo esito. Se ne cambiasse uno, uscirebbe dal
+	 * perimetro concordato per CP 46.2.
 	 *
-	 * Esiste perche' quelle condizioni finivano **solo** nel log: `MapSource=GeneratedTestArena` e il
-	 * formato di ripiego sono le due riserve che tengono `G13` 🟡, e nessuna delle due si vede a schermo.
-	 * E' lo stesso problema che `GetScenarioBannerText` risolve per le run di scenario — *«il sintomo non
-	 * punta alla causa»* — generalizzato all'avvio.
+	 * Esiste perche' senza di lui quelle condizioni finirebbero **solo** nel log: `MapSource=GeneratedTestArena`
+	 * e il formato di ripiego non si vedono a schermo. E' lo stesso problema che `GetScenarioBannerText`
+	 * risolve per le run di scenario — *«il sintomo non punta alla causa»* — generalizzato all'avvio.
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|Match")
 	const FRTStartupReport& GetStartupReport() const { return StartupReport; }
@@ -505,11 +501,10 @@ public:
 	 *
 	 * ✅ **Idempotente, e i posti sono STABILI** (`#3895`): chi ha gia' un posto valido lo tiene, anche se un altro controller esce o entra
 	 * fra due chiamate; chi arriva prende il primo posto libero, nell'ordine alternato (squadra 0, squadra 1, squadra 0 gruppo 1, ...).
+	 * Un posto ricalcolato dalla POSIZIONE nell'iteratore dei controller farebbe scalare i successivi a ogni uscita, cambiando squadra e
+	 * gruppo, cioe' chi comanda quali unita'.
 	 * Chiamata da DUE lati — `OnPostLogin` e `SetupHexMatch` — perche' il motore non garantisce il loro ordine e le regole esistono solo
 	 * dopo l'allestimento. Senza regole non fa nulla.
-	 *
-	 * ⏱️ *Fino a `#3895` il posto era la POSIZIONE nell'iteratore dei controller, ricalcolata a ogni chiamata: se uno usciva, i successivi
-	 * scalavano e cambiavano squadra e gruppo, cioe' chi comanda quali unita'.*
 	 *
 	 * 🔑 **Chi non trova posto** (oltre quelli del formato) resta com'era e il log lo dice; se un posto si libera, lo prende alla chiamata
 	 * successiva. Un NUOVO allestimento riparte da capo: vedi `ReleaseSeats`.
@@ -538,8 +533,8 @@ public:
 	 * **Chi entra dopo** non causa nessuna riassegnazione di UNITA: riceve il proprio gruppo da `AssignSeats`
 	 * (`ARTPlayerState::ControlGroup`, il primo posto libero) e comanda le unita che gia portano quel gruppo.
 	 *
-	 * ✅ **Il lato delle persone e di `AssignSeats`, e dal `#3895` e stabile**: chi ha un posto lo tiene, quindi il gruppo con cui
-	 * comanda le unita non cambia perche un altro controller esce o entra. ⏱️ *Fino ad allora i posti si ricalcolavano per posizione.*
+	 * ✅ **Il lato delle persone e di `AssignSeats`, ed e stabile** (`#3895`): chi ha un posto lo tiene, quindi il gruppo con cui
+	 * comanda le unita non cambia perche un altro controller esce o entra.
 	 *
 	 * `SetupHexMatch` riporta il guardiano a zero: un nuovo allestimento riparte da capo, con unita nuove o
 	 * lette dal livello.
@@ -583,7 +578,7 @@ public:
 	/**
 	 * Aggancia il velo al `TurnManager` e lo stende subito. Chiamata da `BeginPlay`.
 	 *
-	 * 🔑 **Da `E-SOLID` fetta 4 questo e' CABLAGGIO e basta.** Chi stende il velo, e per conto di quale
+	 * 🔑 **Questo e' CABLAGGIO e basta** (`E-SOLID` fetta 4). Chi stende il velo, e per conto di quale
 	 * squadra, e' `URTKnowledgeVeilPresenter`, che appartiene al client: il viewer e' del giocatore, non
 	 * della partita, e in multiplayer il GameMode e' uno solo e sta sul server.
 	 *
@@ -594,8 +589,8 @@ public:
 	 * 🔴 **E' pubblica per una ragione di misurabilita', non di comodo.** I test allestiscono una partita
 	 * chiamando `SetupHexMatch` **direttamente** — `FollowsRefreshPoints` e gli altri — e non fanno correre
 	 * `BeginPlay`: un aggancio scritto solo li' dentro non sarebbe attraversato da nessun test, e il velo
-	 * risulterebbe coperto mentre il suo **cablaggio** non lo e'. E' la stessa distanza fra «il meccanismo
-	 * esiste» e «qualcuno lo chiama» che ha lasciato `#1467` senza consumatore per giorni.
+	 * risulterebbe coperto mentre il suo **cablaggio** non lo e'. E' la distanza fra «il meccanismo esiste»
+	 * e «qualcuno lo chiama» (`#1467`).
 	 *
 	 * ⚠️ **Chiamarla due volte e' sicuro** — `AddUniqueDynamic` non duplica l'iscrizione — ed e' cio' che la
 	 * rende usabile da un test che non sa se `BeginPlay` sia gia' corso.
@@ -605,10 +600,10 @@ public:
 	/**
 	 * Lega il view model della finestra di reazione al `TurnManager`, **se un client c'e'** (`#2723`).
 	 *
-	 * 🔑 **E' il cablaggio che mancava, e senza di lui tre issue restavano irraggiungibili.** Il ramo che
-	 * apre una finestra interattiva e' protetto da `OnReactionWindowOpened.IsBound()`, e fino a `#2723` le
-	 * sole occorrenze del binding stavano nei test: in partita l'esito restava `NoDecider`, la risposta
-	 * sicura veniva applicata d'ufficio, e il giocatore non sapeva che una scelta esisteva.
+	 * 🔑 **Senza questo cablaggio la finestra di reazione sarebbe irraggiungibile in partita.** Il ramo che
+	 * apre una finestra interattiva e' protetto da `OnReactionWindowOpened.IsBound()`: senza un binding fuori
+	 * dai test l'esito resterebbe `NoDecider`, la risposta sicura verrebbe applicata d'ufficio, e il
+	 * giocatore non saprebbe che una scelta esiste.
 	 *
 	 * ⛔ **NESSUN ripiego senza proprietario, e qui la simmetria con `HookKnowledgeVeil` si ferma.** Quella
 	 * funzione crea un presenter anche quando `ARTPlayerController` non c'e' — *«harness headless, test di
@@ -639,15 +634,14 @@ public:
 	/**
 	 * Accende i controlli di playback secondo le CVar, per QUALUNQUE percorso di avvio — `#3267`.
 	 *
-	 * 🔴 **Esiste perche' `BeginPlay` ha piu' uscite, esattamente come `OpenClaimedFirstTurn`.** Fino a
-	 * `#3267` la lettura delle due CVar viveva **inline** dopo `SetupHexMatch`: il ramo
-	 * `ERTScenarioStart::Started` esce con un `return` cinquanta righe piu' su, quindi
-	 * `rt.Debug.PlaybackControls 1` non aveva alcun effetto in auto-run di scenario — e l'auto-run e'
-	 * precisamente il modo in cui si conducono le sedute di giudizio percettivo.
+	 * 🔴 **Esiste perche' `BeginPlay` ha piu' uscite, esattamente come `OpenClaimedFirstTurn`.** Il ramo
+	 * `ERTScenarioStart::Started` esce con un `return` prima di `SetupHexMatch`: una lettura delle due CVar
+	 * scritta **inline** dopo `SetupHexMatch` lascerebbe `rt.Debug.PlaybackControls 1` senza alcun effetto
+	 * in auto-run di scenario — e l'auto-run e' precisamente il modo in cui si conducono le sedute di
+	 * giudizio percettivo.
 	 *
-	 * ⚠️ **Estratta invece che ripetuta.** Lo scope della issue ammetteva tre forme — spostarla prima dello
-	 * `switch`, ripeterla nel ramo, o estrarla: ripeterla avrebbe messo la stessa regola in due posti, e
-	 * uno dei due sarebbe divergito. E' lo stesso argomento con cui `OpenClaimedFirstTurn` tiene la propria
+	 * ⚠️ **Estratta invece che ripetuta.** Ripeterla nel ramo metterebbe la stessa regola in due posti, e
+	 * uno dei due divergerebbe. E' lo stesso argomento con cui `OpenClaimedFirstTurn` tiene la propria
 	 * guardia in un posto solo.
 	 *
 	 * ⛔ **Il ramo `NotLoadable` NON la chiama, ed e' deliberato**: li' non parte nessuna partita e non c'e'
@@ -683,8 +677,8 @@ private:
 	 *
 	 * ⛔ **Il GameMode decide SE si gioca uno scenario; il coordinatore sa COME si esegue.** Qui restano la
 	 * precedenza fra le tre sorgenti (`ResolveScenarioToRun`) e la scelta fra scenario e partita; caricamento,
-	 * sessione, avanzamento e referto stanno dall'altra parte, con i quattro collaboratori dell'harness che
-	 * questo file non deve piu' nominare.
+	 * sessione, avanzamento e referto stanno dall'altra parte, con i collaboratori dell'harness, che questo
+	 * file non nomina.
 	 */
 	FRTScenarioCoordinator ScenarioCoordinator;
 
@@ -734,8 +728,8 @@ private:
 	 * Il ricordo di `GetLabStepText` (`#3774`): la scena per cui la riga e' stata composta, e la riga.
 	 *
 	 * 🔴 **Esiste perche' la riga si legge a ogni fotogramma** (`ARTHUD::DrawHUD`) e comporla costruisce da capo
-	 * il roster d'eroi, oggetti compresi: misurato, 189 `UObject` per lettura. Si ricompone solo quando la
-	 * scena cambia, cioe' quasi mai — il passo del banco ricarica il livello e il GameMode e' un altro.
+	 * il roster d'eroi, `UObject` compresi, a ogni lettura. Si ricompone solo quando la scena cambia, cioe'
+	 * quasi mai — il passo del banco ricarica il livello e il GameMode e' un altro.
 	 */
 	mutable FString LabStepScenarioId;
 	mutable FString LabStepText;
@@ -760,23 +754,23 @@ public:
 	 * Si iscrive alle richieste di livello del navigatore. **Pubblica e separata da `BeginPlay`** per essere
 	 * verificabile headless, come `SetupHexMatch`.
 	 *
-	 * ⚠️ **Il `public:` qui sopra non e' decorativo, e la prima stesura lo aveva dimenticato**: questo
-	 * blocco cadeva dentro l'unico `private:` del file, quindi la frase «pubblica … per essere verificabile»
-	 * descriveva una funzione che un test non poteva chiamare. Trovato in code review sulla PR #1304 — una
-	 * giustificazione che descrive il contrario di cio' che il codice fa e' peggio di nessuna.
+	 * ⚠️ **Il `public:` qui sopra non e' decorativo**: senza, questo blocco cadrebbe dentro il `private:` che
+	 * lo precede, e la frase «pubblica … per essere verificabile» descriverebbe una funzione che un test non
+	 * puo' chiamare (PR #1304). Una giustificazione che descrive il contrario di cio' che il codice fa e'
+	 * peggio di nessuna.
 	 *
-	 * 🔴 **Chiude un confine che per un intero checkpoint aveva un solo lato.** `ARTFrontendGameMode`
-	 * raccoglie `OnMatchRequested` **sulla mappa del menu**; dentro una partita quel GameMode non esiste,
-	 * quindi fino a `#941`:
+	 * 🔴 **E' il lato di partita del confine col frontend** (`#941`). `ARTFrontendGameMode` raccoglie
+	 * `OnMatchRequested` **sulla mappa del menu**; dentro una partita quel GameMode non esiste, quindi senza
+	 * questo ascolto:
 	 *
-	 * - `RETURN TO MAIN MENU` non aveva alcun consumatore — e infatti non esisteva: `ReturnMain()` muoveva
-	 *   lo stack e lasciava la partita viva **sotto** il menu, lo stato che CP 46.2 dichiara vietato;
-	 * - `PLAY AGAIN` dal Result — che si apre **dentro** il livello di partita — annunciava a zero
-	 *   ascoltatori, e il `PLAY` successivo veniva rifiutato da `MatchRequestNotConsumed`.
+	 * - `RETURN TO MAIN MENU` non avrebbe alcun consumatore: `ReturnMain()` muoverebbe lo stack e lascerebbe
+	 *   la partita viva **sotto** il menu, lo stato che CP 46.2 dichiara vietato;
+	 * - `PLAY AGAIN` dal Result — che si apre **dentro** il livello di partita — annuncerebbe a zero
+	 *   ascoltatori, e il `PLAY` successivo verrebbe rifiutato da `MatchRequestNotConsumed`.
 	 *
-	 * ⚠️ **La chiama `BeginPlay`, e non basta un test che la chiami a mano.** E' la lezione di `#939`: otto
-	 * test verdi non videro che il consumatore non era collegato a niente, perche' lo collegavano tutti da
-	 * se'. Un test deve arrivarci passando dal ciclo di vita.
+	 * ⚠️ **La chiama `BeginPlay`, e non basta un test che la chiami a mano** (`#939`): test che collegano il
+	 * consumatore da se' resterebbero verdi anche con un ciclo di vita che non lo collega a niente. Un test
+	 * deve arrivarci passando dal ciclo di vita.
 	 */
 	void ListenForLevelRequests(URTFrontendNavigator* Navigator);
 
