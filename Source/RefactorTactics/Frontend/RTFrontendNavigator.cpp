@@ -40,12 +40,12 @@ ERTNavResult URTFrontendNavigator::InitializeFrontend(FName RootScreenId)
 	// Questo subsystem sopravvive al cambio di livello **apposta** — e' cio' che permette a `ReturnMain` di
 	// funzionare dopo una partita — ma i widget dentro `LiveWidgets` appartengono al **mondo in cui sono
 	// stati costruiti**. Al secondo ingresso nel frontend (`Main Menu -> partita -> Main Menu`, il ciclo di
-	// CP 46.5) `PresentWidget` trovava l'istanza vecchia, saltava `CreateWidget`, e chiamava
-	// `AddToViewport` su un widget il cui mondo era stato smontato. Trovato in code review su PR #1264.
+	// CP 46.5) `PresentWidget` troverebbe l'istanza vecchia, salterebbe `CreateWidget` e chiamerebbe
+	// `AddToViewport` su un widget il cui mondo e' stato smontato (PR #1264).
 	//
 	// ⚠️ **Non contraddice la cache dichiarata da CP 46.1**: quella vale fra `PushScreen` e `PopScreen`,
 	// cioe' **dentro** una sessione. `InitializeFrontend` non e' una navigazione, e' l'inizio di una
-	// sessione nuova — e `LiveWidgets` era l'unico stato che non veniva azzerato insieme allo stack.
+	// sessione nuova — e `LiveWidgets` si azzera insieme allo stack come ogni altro stato di sessione.
 	//
 	// ⚠️ **`Bindings` NON si tocca**, ed e' la differenza con `Deinitialize`: `StartFrontendFrom` registra
 	// e *poi* inizializza, quindi azzerarli qui butterebbe via le schermate appena dichiarate.
@@ -54,8 +54,7 @@ ERTNavResult URTFrontendNavigator::InitializeFrontend(FName RootScreenId)
 	// questo navigatore e' `BlueprintCallable`. Un widget che navigasse dal proprio `Destruct` rientrerebbe
 	// in `SyncPresentation` **mentre `Stack` e' ancora quello della sessione vecchia**, ripresentando
 	// widget che il `Reset()` subito dopo dimenticherebbe — lasciandoli a schermo senza piu' nessun
-	// riferimento capace di rimuoverli. Con il flag abbassato, `SyncPresentation` e' un no-op.
-	// Trovato in code review su PR #1272.
+	// riferimento capace di rimuoverli. Con il flag abbassato, `SyncPresentation` e' un no-op (PR #1272).
 	bInitialized = false;
 	DismissAllWidgets();
 
@@ -120,11 +119,11 @@ bool URTFrontendNavigator::StartFrontendFrom(const TArray<FRTScreenBinding>& InS
 	// schermo vuoto.
 	const ERTNavResult Opened = InitializeFrontend(RTScreenIds::Main);
 
-	// ⚠️ **Le due condizioni si contano entrambe, e la prima stesura ne restituiva solo la seconda.**
-	// Trovato in code review: con zero schermate registrate `InitializeFrontend` risponde comunque `Ok` —
-	// lo stack e' legale senza binding, ed e' voluto da CP 46.1 — quindi il chiamante riceveva un successo
-	// sopra uno schermo nero. Il conteggio veniva calcolato, loggato e **buttato**: esattamente il segnale
-	// che l'header dichiara essere «l'unico» a distinguere un frontend vuoto da uno vivo.
+	// ⚠️ **Le due condizioni si contano entrambe.** Con zero schermate registrate `InitializeFrontend`
+	// risponde comunque `Ok` — lo stack e' legale senza binding, ed e' voluto da CP 46.1 — quindi restituire
+	// solo il suo esito darebbe al chiamante un successo sopra uno schermo nero, e **butterebbe** il
+	// conteggio: esattamente il segnale che l'header dichiara essere «l'unico» a distinguere un frontend
+	// vuoto da uno vivo.
 	return Registered > 0 && Opened == ERTNavResult::Ok;
 }
 
@@ -138,12 +137,11 @@ int32 URTFrontendNavigator::RegisterScreens(const TArray<FRTScreenBinding>& InSc
 {
 	int32 Registered = 0;
 
-	// 🔴 **L'insieme e' locale alla chiamata, e la prima stesura interrogava `Bindings`.** Un duplicato e'
-	// due righe **nella stessa dichiarazione**, non la stessa schermata dichiarata di nuovo piu' tardi:
-	// contro la mappa persistente, il secondo avvio del frontend trovava tutto «gia' legato», restituiva 0,
-	// e faceva rispondere `false` a `StartFrontend` su un menu aperto correttamente — accusando per giunta
-	// il `.ini` di una duplicazione inesistente. Il difetto stava esattamente sul ciclo
-	// `Main Menu -> partita -> Main Menu` di CP 46.5. Trovato in code review su PR #1272.
+	// 🔴 **L'insieme e' locale alla chiamata, e non e' `Bindings`.** Un duplicato e' due righe **nella
+	// stessa dichiarazione**, non la stessa schermata dichiarata di nuovo piu' tardi: contro la mappa
+	// persistente, il secondo avvio del frontend — il ciclo `Main Menu -> partita -> Main Menu` di CP 46.5 —
+	// troverebbe tutto «gia' legato», restituirebbe 0 e farebbe rispondere `false` a `StartFrontend` su un
+	// menu aperto correttamente, accusando per giunta il `.ini` di una duplicazione inesistente (PR #1272).
 	TSet<FName> SeenInThisCall;
 
 	for (const FRTScreenBinding& Binding : InScreens)
@@ -158,8 +156,8 @@ int32 URTFrontendNavigator::RegisterScreens(const TArray<FRTScreenBinding>& InSc
 
 		// ⚠️ **Il conteggio segue i binding, non le righe lette.** `RegisterScreen` fa `Bindings.Add`, che
 		// **sovrascrive**: due righe con lo stesso `ScreenId` producono un binding solo. Contarle entrambe
-		// faceva dire «registrate tutte» a un `.ini` in cui una schermata era sparita — trovato in code
-		// review, ed e' il difetto che il valore di ritorno esiste per rendere impossibile.
+		// farebbe dire «registrate tutte» a un `.ini` in cui una schermata e' sparita, ed e' il difetto che
+		// il valore di ritorno esiste per rendere impossibile.
 		// Il duplicato **non e' fatale**: l'ultimo vince, che e' la regola dei `.ini` a strati e va lasciata
 		// funzionare. Cio' che non deve fare e' passare in silenzio.
 		bool bAlreadyDeclaredHere = false;
@@ -239,10 +237,9 @@ ERTNavResult URTFrontendNavigator::ReturnMain()
 	SyncPresentation();
 
 	// 🔴 **L'azzeramento sta QUI, non solo in `PlayAgain`.** Il DoD descrive due uscite dal Result, e
-	// `MAIN MENU` e' questa: senza la riga, un risultato sopravviveva al ritorno al menu e a tutta la
-	// partita successiva avviata da `PLAY`, perche' `StartMatch` diretto non passa da `PlayAgain`.
-	// Il commento del campo prometteva «vuoto finche' una partita non e' finita» e non era vero.
-	// Trovato in review.
+	// `MAIN MENU` e' questa: senza la riga, un risultato sopravviverebbe al ritorno al menu e a tutta la
+	// partita successiva avviata da `PLAY`, perche' `StartMatch` diretto non passa da `PlayAgain`, e la
+	// promessa del campo — «vuoto finche' una partita non e' finita» — sarebbe falsa.
 	//
 	// ⚠️ **Dopo `SyncPresentation`, non prima**: lo smontaggio del widget esegue `NativeDestruct`, e un
 	// widget che leggesse il proprio dato mentre si chiude deve vedere cio' che stava mostrando — e' la
@@ -286,10 +283,9 @@ ERTNavResult URTFrontendNavigator::RejectMatchStart(ERTStartupOutcome Outcome, c
 	// motivo. Non esiste un accessor che restituisca una `FString` libera da mostrare: si legge
 	// `ERTStartupOutcome` e si chiede il testo a `DescribeOutcome`».
 	//
-	// Una prima stesura di CP 46.4 aveva un `GetLastMatchStartFailure()` che restituiva esattamente quella
-	// FString libera — un canale d'errore parallelo a quello che CP 46.2 aveva progettato per impedirlo, e
-	// che perdeva localizzazione, filtro sui non-fatali, split Shipping-safe e `PhaseWhenArmed`. Trovato in
-	// code review, e questa funzione e' cio' che resta di quel percorso: un esito tipizzato e un dettaglio.
+	// Un accessor che restituisse quella `FString` libera sarebbe un canale d'errore parallelo a quello che
+	// CP 46.2 ha progettato per impedirlo, e perderebbe localizzazione, filtro sui non-fatali, split
+	// Shipping-safe e `PhaseWhenArmed`. Da qui passano solo un esito tipizzato e un dettaglio.
 	UE_LOG(LogRT, Error, TEXT("[RT] Avvio partita rifiutato — %s (%s)"),
 		*URTStartupReportLibrary::DescribeOutcome(Outcome).ToString(), *Detail);
 
@@ -328,7 +324,7 @@ ERTNavResult URTFrontendNavigator::ArmErrorModal(ERTStartupOutcome Outcome, cons
 	else
 	{
 		// Il binding manca o non e' un modale d'errore: senza questa riga il menu resterebbe disabilitato
-		// sotto un modale invisibile — il soft-lock trovato in code review.
+		// sotto un modale invisibile, cioe' un soft-lock.
 		UE_LOG(LogRT, Error,
 			TEXT("[RT] ...e il modale d'errore non e' armabile: controlla il binding 'Error' in "
 				 "DefaultGame.ini. La schermata sotto resta disabilitata."));
@@ -339,31 +335,30 @@ ERTNavResult URTFrontendNavigator::ArmErrorModal(ERTStartupOutcome Outcome, cons
 
 ERTNavResult URTFrontendNavigator::ShowResult(const FRTMatchResult& InResult, const FRTMatchState& InState)
 {
-	// 🔴 **Il risultato si scrive PRIMA del push, e la versione precedente faceva il contrario.**
-	// La motivazione era «nessuno legge durante il push» — ed e' falsa, con la confutazione gia' scritta
-	// in questo file: `PushScreen` chiama `SyncPresentation` in modo sincrono, e il commento di
-	// `PresentWidget` dice che sia `CreateWidget` (`NativeOnInitialized`) sia `AddToViewport`
-	// (`NativeConstruct` e l'evento Blueprint `Construct`) «possono richiamare il navigatore — tutte le
-	// sue funzioni sono `BlueprintCallable`». `GetMatchResult()` e' `BlueprintPure`, ed e' l'unico canale
-	// che il widget ha: leggerlo nel proprio `Construct` e' il modo naturale di popolare i testi.
-	// Scrivendo dopo, quella lettura vedeva `InProgress` / round 0 alla PRIMA apertura. Trovato in review.
+	// 🔴 **Il risultato si scrive PRIMA del push.** «Nessuno legge durante il push» e' falso: `PushScreen`
+	// chiama `SyncPresentation` in modo sincrono, e il commento di `PresentWidget` dice che sia
+	// `CreateWidget` (`NativeOnInitialized`) sia `AddToViewport` (`NativeConstruct` e l'evento Blueprint
+	// `Construct`) «possono richiamare il navigatore — tutte le sue funzioni sono `BlueprintCallable`».
+	// `GetMatchResult()` e' `BlueprintPure`, ed e' l'unico canale che il widget ha: leggerlo nel proprio
+	// `Construct` e' il modo naturale di popolare i testi. Scrivendo dopo, quella lettura vedrebbe
+	// `InProgress` / round 0 alla PRIMA apertura.
 	//
 	// ⛔ **Questo ordine NON e' coperto da un test, e il perche' e' misurato.** Servirebbe un widget sonda
 	// che legga nel proprio `NativeOnInitialized`, e in un test headless quel momento non arriva mai:
 	// `PresentWidget` chiama `CreateWidget(GI, ...)`, il widget viene costruito — `FindLiveWidget` lo
-	// trova, della classe giusta — ma nasce senza mondo e `Initialize()` esce prima dell'hook. Provato con
-	// `MakeNavigator`, con `MakeFrontendWorld`, e legando a mano `FWorldContext::OwningGameInstance`:
-	// `mondo=NO`, `BirthCount=0` in tutti e tre. La correzione resta perche' la premessa vecchia e'
-	// **confutata leggendo il codice** — `SyncPresentation` e' sincrona e `PresentWidget` lo documenta —
-	// non perche' un verde lo dimostri. La prova sta a `PIE-V01-FRONTEND-RESULT`, che e' da creare.
+	// trova, della classe giusta — ma nasce senza mondo e `Initialize()` esce prima dell'hook. Vale con
+	// `MakeNavigator`, con `MakeFrontendWorld` e legando a mano `FWorldContext::OwningGameInstance`
+	// (misurato in `64a90a701`). L'ordine si regge **leggendo il codice** — `SyncPresentation` e'
+	// sincrona e `PresentWidget` lo documenta — non perche' un verde lo dimostri. La prova sta a
+	// `PIE-V01-FRONTEND-RESULT`.
 	const FRTMatchResultViewModel Previous = MatchResult;
 	MatchResult = FRTMatchResultViewModel::From(InResult, InState);
 
 	const ERTNavResult NavResult = PushScreen(RTScreenIds::Result);
 	if (NavResult != ERTNavResult::Ok)
 	{
-		// ⚠️ Il rollback tiene la garanzia che l'ordine sbagliato voleva: un risultato non deve restare
-		// dietro una schermata mai aperta, o la partita dopo lo rileggerebbe come fresco.
+		// ⚠️ Il rollback tiene la garanzia che scrivere dopo il push darebbe gratis: un risultato non deve
+		// restare dietro una schermata mai aperta, o la partita dopo lo rileggerebbe come fresco.
 		MatchResult = Previous;
 		UE_LOG(LogRT, Warning, TEXT("[RT] Fine partita: il Result non si e' aperto (%s), risultato non registrato."),
 			*UEnum::GetValueAsString(NavResult));
@@ -473,7 +468,7 @@ ERTNavResult URTFrontendNavigator::OpenSettings()
 	// ⚠️ **La stessa guardia di `ShowPause`, e per lo stesso motivo**: la presentazione tiene **un widget
 	// per `FName`**, quindi un doppio click su `SETTINGS` impilerebbe due voci per un solo widget — e il
 	// primo `BACK` ne toglierebbe una lasciando le impostazioni a schermo, cioe' un pulsante che sembra
-	// rotto. Trovato in code review sulla PR #1304.
+	// rotto (PR #1304).
 	//
 	// ⛔ **La deduplica NON va messa in `FRTScreenStack::PushScreen`**, benche' sia la sede piu' alta: lo
 	// stack non deduplica **per decisione** — *«`Settings` aperto dal Main e `Settings` aperto dalla Pause
@@ -496,7 +491,7 @@ ERTNavResult URTFrontendNavigator::RequestReturnToMainMenu()
 	}
 
 	// 🔴 Una richiesta ancora pendente e' la prova che nessuno l'ha consumata — gemella della guardia di
-	// `StartMatch`, e nata dallo stesso difetto: il consumatore vive in un altro file e puo' non esserci.
+	// `StartMatch`, e per lo stesso motivo: il consumatore vive in un altro file e puo' non esserci.
 	if (!PendingFrontendLevel.IsEmpty())
 	{
 		return RejectReturnToMain(ERTStartupOutcome::FrontendReturnNotConsumed, PendingFrontendLevel);
@@ -504,21 +499,20 @@ ERTNavResult URTFrontendNavigator::RequestReturnToMainMenu()
 
 	// «Tornare alla radice» ha un solo significato e un solo posto, azzeramento del risultato compreso.
 	//
-	// ✅ **Ed e' sicuro PERCHE' `EnterMatch` ha messo `Match` come radice.** Prima non lo era: con la
-	// radice a `Main`, `SyncPresentation` presentava il **Main Menu sopra la partita viva** nel frame che
-	// precede il cambio di livello — il difetto trovato in code review sulla PR #1304. Adesso la radice in
-	// partita e' una schermata **senza widget**, quindi tornarci smonta la pausa e non disegna niente; dal
-	// menu, dove la radice e' `Main`, presenta il menu, che e' giusto.
+	// ✅ **Ed e' sicuro PERCHE' `EnterMatch` ha messo `Match` come radice.** Con la radice a `Main`,
+	// `SyncPresentation` presenterebbe il **Main Menu sopra la partita viva** nel frame che precede il
+	// cambio di livello (PR #1304). La radice in partita e' invece una schermata **senza widget**, quindi
+	// tornarci smonta la pausa e non disegna niente; dal menu, dove la radice e' `Main`, presenta il menu,
+	// che e' giusto.
 	//
-	// ⛔ **E NON si smonta a mano.** Una revisione intermedia aveva sostituito questa riga con
-	// `bInitialized = false; DismissAllWidgets();`, e produceva due difetti **peggiori** di quello che
-	// voleva evitare — entrambi colti dai test, non dal ragionamento:
+	// ⛔ **E NON si smonta a mano.** Sostituire questa riga con `bInitialized = false; DismissAllWidgets();`
+	// produrrebbe due difetti **peggiori** di quello da evitare:
 	//
-	//   (a) lo stack restava dov'era, quindi con `Pause` ancora dentro l'input di gioco restava bloccato
-	//       **senza niente a schermo** se nessuno consumava la richiesta: lo stesso dead-end di F2, un
-	//       livello piu' in la';
-	//   (b) con `bInitialized` a `false`, `RejectReturnToMain` non poteva piu' presentare il modale
-	//       d'errore — `SyncPresentation` esce alla prima riga — e il rifiuto diventava **muto**, che e'
+	//   (a) lo stack resterebbe dov'e', quindi con `Pause` ancora dentro l'input di gioco resterebbe
+	//       bloccato **senza niente a schermo** se nessuno consumasse la richiesta: lo stesso dead-end di
+	//       F2, un livello piu' in la';
+	//   (b) con `bInitialized` a `false`, `RejectReturnToMain` non potrebbe piu' presentare il modale
+	//       d'errore — `SyncPresentation` esce alla prima riga — e il rifiuto diventerebbe **muto**, che e'
 	//       esattamente cio' che quel modale esiste per impedire.
 	const ERTNavResult Cleared = ReturnMain();
 	if (Cleared != ERTNavResult::Ok)
@@ -537,7 +531,7 @@ ERTNavResult URTFrontendNavigator::RequestReturnToMainMenu()
 
 FString URTFrontendNavigator::ConsumePendingFrontendLevel()
 {
-	// `MoveTemp` come il gemello quattro righe piu' su: due primitive diverse per lo stesso move-and-clear
+	// `MoveTemp` come il gemello `ConsumePendingMatchLevel`: due primitive diverse per lo stesso move-and-clear
 	// costringono chi legge a chiedersi se la differenza significhi qualcosa.
 	return MoveTemp(PendingFrontendLevel);
 }
@@ -552,7 +546,7 @@ FString URTFrontendNavigator::ConsumePendingMatchLevel()
 ERTNavResult URTFrontendNavigator::BackFromError(ERTLoadPhase PhaseWhenArmed)
 {
 	// A partita viva si **smonta**. `ReturnMain` porta via anche i modali, quindi non serve chiuderli
-	// prima — ed e' provato da `ReturnMainClearsScreensAndModals`, che esiste dal CP 46.1.
+	// prima — ed e' provato da `ReturnMainClearsScreensAndModals` (CP 46.1).
 	if (PhaseWhenArmed == ERTLoadPhase::Ready)
 	{
 		return ReturnMain();
@@ -603,20 +597,20 @@ void URTFrontendNavigator::PresentWidget(FName ScreenId, int32 ZOrder)
 	// riferimento al valore, e sia `CreateWidget` (che esegue `NativeOnInitialized`) sia `AddToViewport`
 	// (che esegue `NativeConstruct` e l'evento Blueprint `Construct`) possono richiamare il navigatore —
 	// tutte le sue funzioni sono `BlueprintCallable`. Una rientranza in `PresentWidget` fa `FindOrAdd` su
-	// `LiveWidgets`, il rehash sposta i valori, e il riferimento tenuto qui punta a memoria liberata.
-	// Trovato in code review; il costo della correzione e' zero e il difetto sarebbe stato intermittente.
+	// `LiveWidgets`, il rehash sposta i valori, e un riferimento tenuto qui punterebbe a memoria liberata.
+	// Il puntatore locale costa zero, e il difetto sarebbe intermittente.
 	UUserWidget* Widget = FindLiveWidget(ScreenId);
 	if (!Widget)
 	{
 		UClass* WidgetClass = Binding->LoadSynchronous();
 		if (!WidgetClass)
 		{
-			// ⚠️ **Un binding che non risolve e' diverso da un binding assente**, e fino alla code review
-			// uscivano dalla stessa porta in silenzio. L'assenza e' normale — un test headless non ha
-			// `.uasset` — ma un percorso *dichiarato* che non carica e' quasi sempre un nome sbagliato nel
-			// `.ini`, ed e' la trappola che `guida-frontend-main-menu-umg.md` §2 chiama «quella che costa di
-			// piu'»: la registrazione riesce, la navigazione risponde `Ok`, e lo schermo resta vuoto.
-			// L'unico segnale era un `LogUObjectGlobals: Failed to find object` che non nomina ne' la
+			// ⚠️ **Un binding che non risolve e' diverso da un binding assente**, e i due non escono dalla
+			// stessa porta in silenzio. L'assenza e' normale — un test headless non ha `.uasset` — ma un
+			// percorso *dichiarato* che non carica e' quasi sempre un nome sbagliato nel `.ini`, ed e' la
+			// trappola che `guida-frontend-main-menu-umg.md` §2 chiama «quella che costa di piu'»: la
+			// registrazione riesce, la navigazione risponde `Ok`, e lo schermo resta vuoto. Senza questa riga
+			// l'unico segnale sarebbe un `LogUObjectGlobals: Failed to find object` che non nomina ne' la
 			// schermata ne' il file da correggere.
 			UE_LOG(LogRT, Warning,
 				TEXT("Schermata '%s': la classe widget '%s' non si carica — controlla il percorso in ")
@@ -625,8 +619,8 @@ void URTFrontendNavigator::PresentWidget(FName ScreenId, int32 ZOrder)
 			return;
 		}
 
-		// ⚠️ **L'unico `CreateWidget` del codebase, insieme a quelli di `DismissWidget`.** Se ne compare uno
-		// dentro un widget, il DoD di CP 46.1 e' violato e il `grep` lo dice.
+		// ⚠️ **Questo e quello di `PresentMatchHud` sono i `CreateWidget` del frontend.** Se ne compare uno
+		// dentro un widget del frontend, il DoD di CP 46.1 e' violato e il `grep` lo dice.
 		Widget = CreateWidget<UUserWidget>(GI, WidgetClass);
 		if (!Widget)
 		{
@@ -686,18 +680,16 @@ void URTFrontendNavigator::PresentMatchHud()
 	{
 		MatchHudWidget->AddToViewport(MatchHudZ);
 
-		// 🔴 **L'unica riga che dica «lo Screen HUD §4.1 e' a schermo», e prima non esisteva.**
-		// Questa funzione ha quattro uscite e **tre erano mute** — classe non dichiarata, nessuna
-		// `GameInstance`, widget non creato — piu' quella di successo, muta anche lei. Una partita CON
-		// l'HUD e una SENZA producevano lo stesso log: nessuno. Chi esegue `PIE-V01-SCREENHUD` (`#613`,
-		// seduta `U49`) parte da qui — se questa riga non compare non c'e' niente da giudicare, e la voce
-		// non e' eseguibile invece che rossa.
+		// 🔴 **L'unica riga che dica «lo Screen HUD §4.1 e' a schermo».** Le uscite di questa funzione per
+		// classe non dichiarata, nessuna `GameInstance` e widget non creato sono **mute**: senza questa
+		// riga, una partita CON l'HUD e una SENZA produrrebbero lo stesso log, cioe' nessuno. Chi esegue
+		// `PIE-V01-SCREENHUD` (`#613`, seduta `U49`) parte da qui — se questa riga non compare non c'e'
+		// niente da giudicare, e la voce non e' eseguibile invece che rossa.
 		//
 		// ⚠️ **`__DATE__`/`__TIME__` datano il MODULO, non il commit**, ed e' esattamente cio' che serve:
-		// rispondono a *«sto guardando il binario che ho appena compilato?»*. In questa sessione la DLL si
-		// e' trovata piu' vecchia del sorgente **due volte**, e in entrambi i casi una misura sarebbe
-		// stata presa su un altro programma. Un fallimento che nomina un sistema non toccato e' il
-		// binario, non `main`.
+		// rispondono a *«sto guardando il binario che ho appena compilato?»*. Una DLL piu' vecchia del
+		// sorgente fa prendere una misura su un altro programma, e un fallimento che nomina un sistema non
+		// toccato e' il binario, non `main`.
 		UE_LOG(LogRT, Display,
 			TEXT("Screen HUD 4.1 montato: '%s' (z=%d) - modulo compilato il %hs alle %hs"),
 			*MatchHudWidget->GetClass()->GetName(), MatchHudZ, __DATE__, __TIME__);
@@ -715,7 +707,7 @@ void URTFrontendNavigator::DismissMatchHud()
 
 		// 🔴 **Il puntatore si azzera, e non e' un'ottimizzazione mancata.** L'istanza appartiene al mondo
 		// in cui e' stata costruita: riusarla dopo un cambio di livello chiama `AddToViewport` su un mondo
-		// smontato. E' il difetto di PR #1264, gia' pagato una volta su `LiveWidgets`.
+		// smontato. E' il difetto di PR #1264, lo stesso che `InitializeFrontend` previene su `LiveWidgets`.
 		MatchHudWidget = nullptr;
 	}
 }
@@ -774,9 +766,10 @@ void URTFrontendNavigator::SyncPresentation()
 	// E' `bIsEnabled` e non `Visibility`: nasconderlo lo farebbe sparire da sotto il modale, mentre deve
 	// restare leggibile — un modale che oscura il contesto che sta interrompendo e' peggio di nessun modale.
 	//
-	// 🔴 **Questa parte disabilitava la sola `CurrentScreen()`**, quindi con due modali impilati quello
-	// sotto restava **cliccabile** attraverso quello sopra. Trovato in code review: il DoD dice «il modale
-	// disabilita cio' che sta sotto», e un modale sotto un altro modale *sta sotto*.
+	// 🔴 **Si disabilita tutto cio' che non e' la cima, modali compresi**: disabilitando la sola
+	// `CurrentScreen()`, con due modali impilati quello sotto resterebbe **cliccabile** attraverso quello
+	// sopra. Il DoD dice «il modale disabilita cio' che sta sotto», e un modale sotto un altro modale *sta
+	// sotto*.
 	const FName InteractiveId = Stack.IsModalOpen() ? Stack.TopModal() : Stack.CurrentScreen();
 
 	for (const TPair<FName, TObjectPtr<UUserWidget>>& Pair : LiveWidgets)
@@ -797,11 +790,11 @@ void URTFrontendNavigator::SyncPresentation()
 	// ⚠️ E' **meta'** della precedenza `Modal/Reaction UI > HUD > world tactical hit`, non tutta: qui si
 	// decide se il HUD riceve input, non se un click che lo attraversa arriva al mondo. Quella meta' e' di
 	// CP 11.8 (#705), e ha bisogno di hitbox che il Canvas oggi non registra.
-	// 🔴 **Niente guardia `IsInViewport()` qui, a differenza del ciclo sopra.** Copiarla da li' e' stata la
-	// prima stesura, e `MatchHudIsInertUnderThePause` l'ha bocciata: in un test headless la
-	// `UGameInstance` non ha viewport, `AddToViewport` non presenta nulla, e con quella guardia
-	// `SetIsEnabled` non veniva chiamato **mai** — il widget restava al default `true` e la regola era vera
-	// solo in gioco, cioe' verificabile solo aprendo l'Editor.
+	// 🔴 **Niente guardia `IsInViewport()` qui, a differenza del ciclo sopra**, e
+	// `MatchHudIsInertUnderThePause` lo verifica: in un test headless la `UGameInstance` non ha viewport,
+	// `AddToViewport` non presenta nulla, e con quella guardia `SetIsEnabled` non verrebbe chiamato **mai** —
+	// il widget resterebbe al default `true` e la regola sarebbe vera solo in gioco, cioe' verificabile solo
+	// aprendo l'Editor.
 	//
 	// `SetIsEnabled` su un widget non presentato e' innocuo: scrive un flag che avra' effetto quando il
 	// widget entra in viewport. Il costo di toglierla e' zero, e in cambio la regola diventa una proprieta'
@@ -817,25 +810,24 @@ void URTFrontendNavigator::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 
-	// 🔴 **La configurazione si legge QUI, e non solo in `StartFrontend`.** Finche' `LoadConfig` stava
-	// unicamente in `StartFrontend` e `RegisterScreensFromConfig`, ogni property `Config` di questa classe
-	// esisteva **solo per chi arrivava dal menu**.
+	// 🔴 **La configurazione si legge QUI, e non solo in `StartFrontend`.** Con `LoadConfig` solo in
+	// `StartFrontend` e `RegisterScreensFromConfig`, ogni property `Config` di questa classe esisterebbe
+	// **solo per chi arriva dal menu**.
 	//
-	// Il difetto si vedeva sul HUD di partita (CP 11.7): avviando PIE direttamente su `L_HexArena` — il
-	// workflow di `PIE-HEXPLAY-*` — si passa solo da `ARTGameMode::BeginPlay` -> `EnterMatch()`, quindi
-	// `MatchHudWidgetClass` restava vuota, `PresentMatchHud` usciva sulla prima riga e a schermo non
-	// compariva niente. **Senza una riga di log**, perche' un binding assente e' un caso normale: il
-	// silenzio era corretto per il codice e indistinguibile da un difetto per chi guardava.
+	// Il caso e' il HUD di partita (CP 11.7): avviando PIE direttamente su `L_HexArena` — il workflow di
+	// `PIE-HEXPLAY-*` — si passa solo da `ARTGameMode::BeginPlay` -> `EnterMatch()`, quindi
+	// `MatchHudWidgetClass` resterebbe vuota, `PresentMatchHud` uscirebbe sulla prima riga e a schermo non
+	// comparirebbe niente. **Senza una riga di log**, perche' un binding assente e' un caso normale: il
+	// silenzio sarebbe corretto per il codice e indistinguibile da un difetto per chi guarda.
 	//
 	// ⚠️ Non basta il CDO: il commento di `StartFrontend` lo dichiara gia' — `LoadConfig` esplicito
 	// **invece** di affidarsi ai valori ereditati. Qui vale per lo stesso motivo, un livello piu' in alto.
 	LoadConfig();
 
-	// 🔴 **Il confine del mondo, non un chiamante alla volta.** `FindLiveWidget` documentava il difetto e
-	// indicava questa correzione: i widget vivi appartengono al mondo che li ha costruiti, e `ReturnMain`,
-	// `PushScreen` e `ShowModal` raggiungono `PresentWidget` senza passare da `InitializeFrontend`. Con
-	// `RETURN TO MAIN MENU` il mondo cambia a ogni ritorno, quindi la cache stantia smette di essere
-	// un'ipotesi e diventa il percorso normale.
+	// 🔴 **Il confine del mondo, non un chiamante alla volta.** I widget vivi appartengono al mondo che li
+	// ha costruiti, e `ReturnMain`, `PushScreen` e `ShowModal` raggiungono `PresentWidget` senza passare da
+	// `InitializeFrontend` (vedi `FindLiveWidget`). Con `RETURN TO MAIN MENU` il mondo cambia a ogni ritorno,
+	// quindi la cache stantia non e' un'ipotesi ma il percorso normale.
 	WorldCleanupHandle = FWorldDelegates::OnWorldCleanup.AddUObject(this, &URTFrontendNavigator::HandleWorldCleanup);
 }
 
@@ -852,12 +844,11 @@ void URTFrontendNavigator::HandleWorldCleanup(UWorld* World, bool /*bSessionEnde
 	// Non e' una navigazione: lo stack resta com'e'. Si butta cio' che e' legato al mondo, e chi apre il
 	// livello successivo ricostruira' da `InitializeFrontend`.
 	//
-	// ⚠️ **`bInitialized` cade PRIMA, come in `InitializeFrontend`**, e la prima stesura lo saltava —
-	// trovato in code review sulla PR #1304, ed e' lo stesso difetto che quella funzione documenta come
-	// *«trovato in code review su PR #1272»*: `DismissWidget` esegue `RemoveFromParent` -> `NativeDestruct`
-	// -> l'evento Blueprint `Destruct`, e ogni funzione di questo navigatore e' `BlueprintCallable`. Un
-	// widget che navigasse da li' rientrerebbe in `SyncPresentation` **dentro un mondo in `CleanupWorld`**,
-	// creando un widget che il `LiveWidgets.Reset()` subito dopo dimenticherebbe.
+	// ⚠️ **`bInitialized` cade PRIMA, come in `InitializeFrontend`** e per la stessa ragione (PR #1272,
+	// PR #1304): `DismissWidget` esegue `RemoveFromParent` -> `NativeDestruct` -> l'evento Blueprint
+	// `Destruct`, e ogni funzione di questo navigatore e' `BlueprintCallable`. Un widget che navigasse da
+	// li' rientrerebbe in `SyncPresentation` **dentro un mondo in `CleanupWorld`**, creando un widget che il
+	// `LiveWidgets.Reset()` subito dopo dimenticherebbe.
 	bInitialized = false;
 	DismissAllWidgets();
 }
@@ -880,10 +871,9 @@ void URTFrontendNavigator::Deinitialize()
 				 "Il consumatore di ConsumePendingMatchLevel non e' collegato."), *PendingMatchLevel);
 	}
 
-	// ⚠️ **La stessa rete per il verso opposto, e mancava.** La prima stesura di CP 46.6 controllava solo
-	// `PendingMatchLevel`: una richiesta di RITORNO mai consumata sarebbe uscita dalla sessione in silenzio,
-	// cioe' proprio il difetto — un aggancio scollegato — che questa diagnostica esiste per nominare.
-	// Trovato da un test rosso, che dichiarava un messaggio che nessuno emetteva.
+	// ⚠️ **La stessa rete per il verso opposto.** Senza, una richiesta di RITORNO mai consumata uscirebbe
+	// dalla sessione in silenzio, cioe' proprio il difetto — un aggancio scollegato — che questa
+	// diagnostica esiste per nominare.
 	if (!PendingFrontendLevel.IsEmpty())
 	{
 		UE_LOG(LogRT, Error,
@@ -894,8 +884,8 @@ void URTFrontendNavigator::Deinitialize()
 	// Lo stesso smontaggio di `InitializeFrontend`, in un posto solo: le due sedi divergerebbero al primo
 	// widget che richiede un passo di pulizia in piu'.
 	//
-	// ⚠️ **E nello stesso ORDINE**: il flag cade prima dello smontaggio, non dopo. Qui era invertito, e la
-	// finestra di rientranza era la stessa di `HandleWorldCleanup` — un `Destruct` che naviga mentre
+	// ⚠️ **E nello stesso ORDINE**: il flag cade prima dello smontaggio, non dopo. Invertito, aprirebbe la
+	// stessa finestra di rientranza di `HandleWorldCleanup` — un `Destruct` che naviga mentre
 	// `bInitialized` e' ancora `true`.
 	bInitialized = false;
 	DismissAllWidgets();

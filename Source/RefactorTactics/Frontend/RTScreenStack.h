@@ -4,7 +4,7 @@
 #include "RTScreenStack.generated.h"
 
 /**
- * L'esito di un'operazione di navigazione. **L'elenco e' chiuso**, come gli otto esiti del contratto del
+ * L'esito di un'operazione di navigazione. **L'elenco e' chiuso**, come gli esiti del contratto del
  * puntatore (CP 11.8): se una transizione non produce uno di questi, il contratto non la descrive e si
  * dichiara prima di scriverla.
  *
@@ -28,17 +28,16 @@ enum class ERTNavResult : uint8
 	/**
 	 * Un `FName` non puo' essere insieme schermata nello stack e modale sopra di esso.
 	 *
-	 * ⚠️ **Aggiunto in code review il 2026-08-16, e l'elenco e' dichiarato chiuso: eccolo esteso
-	 * esplicitamente invece che allargato in silenzio.** Non e' una raffinatezza: la presentazione tiene
-	 * **un widget per nome**, quindi lo stesso `FName` in entrambi i ruoli produce un widget solo, che
-	 * viene disabilitato in quanto «schermata sotto un modale» mentre **e'** il modale. Il pulsante di
-	 * chiusura diventa inerte e l'unica uscita e' un `ReturnMain` chiamato da fuori: e' il dead-end che
-	 * il DoD di CP 46.1 vieta.
+	 * ⚠️ **L'elenco e' dichiarato chiuso, e questo valore lo estende esplicitamente invece che in
+	 * silenzio.** Non e' una raffinatezza: la presentazione tiene **un widget per nome**, quindi lo stesso
+	 * `FName` in entrambi i ruoli produrrebbe un widget solo, disabilitato in quanto «schermata sotto un
+	 * modale» mentre **e'** il modale. Il pulsante di chiusura diventerebbe inerte e l'unica uscita sarebbe
+	 * un `ReturnMain` chiamato da fuori: e' il dead-end che il DoD di CP 46.1 vieta.
 	 *
-	 * ⚠️ **Il nome e' piu' generale della sua prima causa, e CP 46.6 usa la seconda**: `ShowPause` con la
-	 * pausa gia' nello stack risponde con questo esito. La ragione e' la stessa — un `FName` per un widget,
-	 * quindi due `Pause` impilate sarebbero due voci di stack e un widget solo, e il `RESUME` ne
-	 * smonterebbe una lasciando l'altra a coprire la partita.
+	 * ⚠️ **Il nome copre due cause, e CP 46.6 usa la seconda**: `ShowPause` con la pausa gia' nello stack
+	 * risponde con questo esito. La ragione e' la stessa — un `FName` per un widget, quindi due `Pause`
+	 * impilate sarebbero due voci di stack e un widget solo, e il `RESUME` ne smonterebbe una lasciando
+	 * l'altra a coprire la partita.
 	 */
 	ScreenIsAlreadyOnStack,
 
@@ -47,11 +46,11 @@ enum class ERTNavResult : uint8
 	 *
 	 * ⚠️ **L'elenco e' dichiarato chiuso, ed eccolo esteso esplicitamente** — stessa procedura di
 	 * `ScreenIsAlreadyOnStack`. Serve per la stessa ragione per cui `NoModalOpen` e' distinto da `Ok`: un
-	 * `RESUME` che non aveva niente da chiudere e un `RESUME` riuscito non devono avere lo stesso valore di
+	 * `RESUME` che non ha niente da chiudere e un `RESUME` riuscito non devono avere lo stesso valore di
 	 * ritorno, o un doppio invio mangerebbe la schermata sotto.
 	 *
 	 * ⛔ Non e' `NoModalOpen`: la pausa e' una **schermata**, e confonderli manderebbe chi indaga a cercare
-	 * un modale che non c'e' mai stato.
+	 * un modale che non c'e'.
 	 */
 	NoPauseOpen
 };
@@ -65,17 +64,16 @@ enum class ERTNavResult : uint8
  * presentazione si prova senza mondo, senza widget e senza editor — ed e' cio' che rende il DoD di CP 46.1
  * verificabile invece che ispezionabile.
  *
- * ⚠️ **Contraddice una previsione scritta in D-144 e nella spec owner**, che dichiaravano i checkpoint di
- * E46 privi di «un test automatico possibile». La previsione era sbagliata due volte: `RTScreenHudWidgets`
- * prova gia' widget UMG headless (CP 11.7), e soprattutto lo stack non e' un widget. Cio' che resta non
- * automatizzabile e' il **layout** dentro il `.uasset`, che e' di `PIE-V01-FRONTEND-NAV`.
+ * ⚠️ **I checkpoint di E46 hanno un test automatico** (D-144 barra la previsione contraria):
+ * `RTScreenHudWidgets` prova widget UMG headless (CP 11.7), e soprattutto lo stack non e' un widget. Cio'
+ * che resta non automatizzabile e' il **layout** dentro il `.uasset`, che e' di `PIE-V01-FRONTEND-NAV`.
  *
  * ## Cosa NON fa, e non e' una dimenticanza
  *
  * - **Non conosce i widget.** Le schermate sono `FName`; la mappa nome -> classe e' un *dato* del
  *   navigator, non logica di questo tipo. Cosi' un test non ha bisogno di asset per esistere.
  * - **Non tocca il `PlayerController`.** `ERTPointerContext::Modal` appartiene a CP 11.8, che ha gia' i
- *   sette contesti e la precedenza `Modal/Reaction UI > HUD > world`. Sono **due strati**: qui si decide
+ *   suoi contesti e la precedenza `Modal/Reaction UI > HUD > world`. Sono **due strati**: qui si decide
  *   *quale schermata e' visibile*, li' *chi consuma un click in partita*. Un navigatore che decidesse la
  *   precedenza dell'input duplicherebbe un contratto gia' scritto — ed e' il vincolo esplicito di #936.
  * - **Non deduplica.** `Settings` aperto dal Main e `Settings` aperto dalla Pause sono la stessa schermata
@@ -87,11 +85,10 @@ struct REFACTORTACTICS_API FRTScreenStack
 	GENERATED_BODY()
 
 	/**
-	 * 🔴 **Il default costruisce uno stack VUOTO, e va detto perche' i commenti qui sotto dicevano il
-	 * contrario.** «Sempre >= 1», «non vuoto per costruzione»: falsi per questo costruttore, e non in
-	 * teoria — `URTFrontendNavigator::Stack` e' default-costruito, quindi **prima** di
-	 * `InitializeFrontend` le sue `BlueprintPure` rispondono `Depth() == 0` e `CurrentScreen() == None`.
-	 * Trovato in code review.
+	 * 🔴 **Il default costruisce uno stack VUOTO**, e non in teoria: `URTFrontendNavigator::Stack` e'
+	 * default-costruito, quindi **prima** di `InitializeFrontend` le sue `BlueprintPure` rispondono
+	 * `Depth() == 0` e `CurrentScreen() == None`. Un'invariante come «sempre >= 1» vale solo per uno
+	 * stack costruito con una radice non vuota.
 	 *
 	 * Non si puo' cancellare: `USTRUCT` con `GENERATED_BODY()` **richiede** un costruttore di default —
 	 * la reflection lo usa per serializzazione e per i valori di default delle `UPROPERTY`. Quindi lo
@@ -99,8 +96,8 @@ struct REFACTORTACTICS_API FRTScreenStack
 	 * dichiarato** invece di negarlo in prosa:
 	 *
 	 * - `IsValid()` lo distingue, ed e' la domanda che un chiamante puo' porre;
-	 * - `ReturnMain()` su uno stack vuoto **non restituisce piu' `Ok`** — dichiarava successo restando
-	 *   senza schermata, che era il difetto peggiore dei tre;
+	 * - `ReturnMain()` su uno stack vuoto **non restituisce `Ok`**: dichiarerebbe successo restando senza
+	 *   schermata, ed e' l'esito piu' pericoloso: l'uscita di sicurezza che mente;
 	 * - il navigatore non lo espone: `bInitialized` resta `false` finche' non c'e' una radice.
 	 */
 	FRTScreenStack() = default;

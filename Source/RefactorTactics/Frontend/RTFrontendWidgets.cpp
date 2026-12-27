@@ -1,7 +1,7 @@
 #include "Frontend/RTFrontendWidgets.h"
 
-// `LogRT` si usa qui sotto. Fino a oggi arrivava per caso dal raggruppamento della unity build, e la
-// dipendenza implicita e' rimasta invisibile finche' un file nuovo nel modulo non ha cambiato il gruppo.
+// `LogRT` si usa qui sotto. Senza questo include arriverebbe per caso dal raggruppamento della unity build,
+// e la dipendenza implicita resterebbe invisibile finche' un file nuovo nel modulo non cambiasse il gruppo.
 #include "RefactorTactics.h"
 // Per `GConfig`/`GGameIni`: la label di versione legge `ProjectVersion` da `DefaultGame.ini` invece di
 // portarsi dietro una costante che il bump non aggiorna.
@@ -13,10 +13,10 @@
 
 FText URTMainMenuWidgetBase::GetVersionLabel() const
 {
-	// 🔴 **Calcolata una volta sola, e la prima stesura la ricalcolava a ogni chiamata.** Trovato in code
-	// review: questa e' `BlueprintPure` e il runbook la collega allo slot `Text` di un `TextBlock` — un
-	// **property binding di UMG viene valutato a ogni frame**. Erano 60 letture di `GConfig`, 60 copie di
-	// `FString` e 60 `FText::Format` al secondo per un valore che non puo' cambiare a runtime.
+	// 🔴 **Calcolata una volta sola.** Questa e' `BlueprintPure` e il runbook la collega allo slot `Text` di
+	// un `TextBlock` — un **property binding di UMG viene valutato a ogni frame**: ricalcolarla vorrebbe dire
+	// una lettura di `GConfig`, una copia di `FString` e un `FText::Format` per frame, per un valore che non
+	// puo' cambiare a runtime.
 	// `mutable` invece di `NativeOnInitialized`: il valore non dipende dal ciclo di vita del widget, e un
 	// calcolo pigro non obbliga chi deriva la classe a ricordarsi di chiamare `Super`.
 	if (!CachedVersionLabel.IsSet())
@@ -40,10 +40,8 @@ FText URTMainMenuWidgetBase::BuildVersionLabel()
 		// mancante, cioe' il difetto che questa label esiste per evitare. Uno spazio vuoto si nota; una
 		// versione sbagliata no.
 		//
-		// 🔴 **Ma silenzioso no.** Trovato in code review: senza questa riga la label spariva dallo schermo
-		// e nessun log lo diceva, mentre `StartFrontend` avvisa per molto meno. E il runbook indicava un
-		// sintomo che questo codice **non puo' produrre** (*«se mostra v1.0.0.0 stai leggendo il default
-		// dell'engine»*): chi indagava cercava la cosa sbagliata.
+		// 🔴 **Ma silenzioso no.** Senza questa riga la label sparirebbe dallo schermo e nessun log lo
+		// direbbe, mentre `StartFrontend` avvisa per molto meno.
 		UE_LOG(LogRT, Warning,
 			TEXT("ProjectVersion assente in [/Script/EngineSettings.GeneralProjectSettings] di ")
 			TEXT("DefaultGame.ini: il Main Menu non mostrera' nessuna versione"));
@@ -62,10 +60,9 @@ bool URTMainMenuWidgetBase::IsSettingsComingSoon()
 
 FText URTMainMenuWidgetBase::GetSettingsNoticeText()
 {
-	// ⚠️ **Nessun ramo per il caso «pannello vero».** La prima stesura ne aveva uno, guardato da
-	// `IsSettingsComingSoon()` che e' un `return true` letterale: codice irraggiungibile, e un commento che
-	// descriveva un comportamento inesistente. Trovato in code review. Quando il pannello arrivera', il
-	// ramo si scrive insieme allo stato che lo rende raggiungibile — e a un test che lo esercita.
+	// ⚠️ **Nessun ramo per il caso «pannello vero».** `IsSettingsComingSoon()` e' un `return true`
+	// letterale, quindi quel ramo sarebbe codice irraggiungibile. Quando il pannello arrivera', il ramo si
+	// scrive insieme allo stato che lo rende raggiungibile — e a un test che lo esercita.
 	return LOCTEXT("SettingsComingSoon", "Impostazioni: in arrivo in una versione successiva");
 }
 
@@ -141,7 +138,7 @@ void URTErrorModalWidgetBase::ShowFromReport(const FRTStartupReport& Report)
 		if (Note.Outcome == Fatal)
 		{
 			ShowFor(Note);
-			// La fase arriva **solo** da qui: e' l'unica delle tre funzioni che arma ad avere un report.
+			// La fase arriva **solo** da qui: e' l'unica delle funzioni che armano ad avere un report.
 			// Dopo `ShowFor` e non prima, cosi' un modale che non si e' armato non porta nemmeno la fase.
 			if (IsArmed())
 			{
@@ -168,7 +165,7 @@ FString URTErrorModalWidgetBase::GetDetail() const
 #if UE_BUILD_SHIPPING
 	// In Shipping il dettaglio **non esiste**, non e' nascosto: e' la differenza fra una guardia nel
 	// Blueprint — che qualcuno puo' dimenticare — e una stringa che non arriva. Il progetto usa gia'
-	// questa guardia in dodici file.
+	// questa guardia altrove (`grep -rl "UE_BUILD_SHIPPING" Source/`).
 	return FString();
 #else
 	return Detail;
@@ -183,7 +180,7 @@ bool URTErrorModalWidgetBase::ShouldShowDetails() const
 ESlateVisibility URTErrorModalWidgetBase::GetModalVisibility() const
 {
 	// `Visible` e non `SelfHitTestInvisible`: un modale deve **fermare** i click su cio' che sta sotto.
-	// E' l'unica delle tre schermate per cui questo valore non e' una formalita'.
+	// E' l'unica schermata di questo file per cui questo valore non e' una formalita'.
 	return IsArmed() ? ESlateVisibility::Visible : ESlateVisibility::Collapsed;
 }
 

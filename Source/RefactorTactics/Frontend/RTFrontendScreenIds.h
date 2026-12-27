@@ -7,14 +7,11 @@
  *
  * ## Perche' esistono
  *
- * Fino a `18b3f105` l'unico posto in cui `"Main"` compariva era un blocco anonimo dentro
- * `RTFrontendNavigationTests.cpp`. Andava bene finche' l'unico chiamante era un test: adesso lo stesso
- * nome deve comparire nel `.ini` che dichiara i binding, nel codice che apre la radice e nei test che lo
+ * Lo stesso nome compare nel `.ini` che dichiara i binding, nel codice che apre la radice e nei test che lo
  * verificano, e tre stringhe scritte a mano in tre punti sono tre occasioni di scriverne una diversa.
  *
- * 🔴 **Quel blocco e' stato ritirato insieme a questo header, e la prima stesura non l'aveva fatto.**
- * Trovato in code review: restava una copia dei letterali proprio nel file che questa motivazione cita,
- * quindi un rename del nome canonico avrebbe continuato a compilare li' asserendo contro il vecchio. Una
+ * 🔴 **I test di navigazione leggono `Main` e `Settings` da qui, e non ne tengono una copia.** Una copia
+ * continuerebbe a compilare dopo un rename del nome canonico, asserendo contro il vecchio. Una
  * giustificazione che descrive una duplicazione ancora in piedi e' peggio di nessuna giustificazione.
  *
  * ⚠️ **Un id sbagliato non e' un errore rumoroso**: `PushScreen(TEXT("Mian"))` restituisce `Ok` — lo stack
@@ -29,9 +26,9 @@
  *
  * ## Cosa NON sta qui
  *
- * I modali. `ShowModal` prende un `FName` come le schermate, ma un modale non e' una voce di navigazione
- * dichiarata a monte: nasce da una condizione (un errore d'avvio, una conferma) e il suo nome appartiene a
- * chi lo arma. Quando E46 avra' un modale ricorrente, avra' anche un posto dove metterlo — e sara' questo.
+ * I modali occasionali. `ShowModal` prende un `FName` come le schermate, ma un modale non e' una voce di
+ * navigazione dichiarata a monte: nasce da una condizione (un errore d'avvio, una conferma) e il suo nome
+ * appartiene a chi lo arma. Un modale ricorrente invece sta qui, ed e' il caso di `ErrorModal`.
  */
 namespace RTScreenIds
 {
@@ -51,11 +48,9 @@ namespace RTScreenIds
 	/**
 	 * Il modale d'errore d'avvio.
 	 *
-	 * ✅ **E' il modale ricorrente che la nota qui sopra aspettava.** Diceva: «un modale nasce da una
-	 * condizione e il suo nome appartiene a chi lo arma — quando E46 avra' un modale ricorrente, avra' anche
-	 * un posto dove metterlo, e sara' questo». `StartMatch` (CP 46.4) lo arma da C++ su un avvio rifiutato,
-	 * quindi il nome non appartiene piu' a un solo chiamante: era una costante locale nei test, e due
-	 * stringhe uguali scritte in due posti sono un refuso in attesa.
+	 * ✅ **E' un modale ricorrente, ed e' per questo che sta qui.** `StartMatch` (CP 46.4) lo arma da C++ su
+	 * un avvio rifiutato, quindi il nome non appartiene a un solo chiamante: due stringhe uguali scritte in
+	 * due posti sono un refuso in attesa.
 	 */
 	REFACTORTACTICS_API extern const FName ErrorModal;
 
@@ -73,12 +68,11 @@ namespace RTScreenIds
 	/**
 	 * Il menu di pausa (CP 46.6, `#941`).
 	 *
-	 * ⚠️ **E' una schermata, non un modale, e la scelta era gia' scritta.** `RTScreenStack.h` la dichiarava
-	 * prima che questo id esistesse: *«`Settings` aperto dal Main e `Settings` aperto dalla **Pause** sono
-	 * la stessa schermata con due ritorni diversi»*. Un modale avrebbe reso il DoD irrealizzabile — con un
-	 * modale aperto `PushScreen` risponde `BlockedByModal`, quindi il `SETTINGS` della pausa non potrebbe
-	 * aprire *lo stesso pannello di CP 46.3*: dovrebbe essere un secondo widget, che e' cio' che il DoD
-	 * vieta con «non una seconda copia».
+	 * ⚠️ **E' una schermata, non un modale**, come dichiara `RTScreenStack.h`: *«`Settings` aperto dal Main e
+	 * `Settings` aperto dalla Pause sono la stessa schermata con due ritorni diversi»*. Un modale renderebbe
+	 * il DoD irrealizzabile — con un modale aperto `PushScreen` risponde `BlockedByModal`, quindi il
+	 * `SETTINGS` della pausa non potrebbe aprire *lo stesso pannello di CP 46.3*: dovrebbe essere un secondo
+	 * widget, che e' cio' che il DoD vieta con «non una seconda copia».
 	 *
 	 * ⛔ **Non sospende niente.** Questa schermata copre la partita e le toglie il puntatore; il turno resta
 	 * dov'era perche' non avanza da solo. E' il vincolo offline-only del DoD reso architettura invece che
@@ -90,22 +84,22 @@ namespace RTScreenIds
 	/**
 	 * **La partita in corso: una schermata SENZA widget** (CP 46.6, `#941`).
 	 *
-	 * 🔴 **Esiste perche' la sua assenza produceva due dead-end**, entrambi trovati in code review sulla
-	 * PR #1304 e riprodotti a mano.
+	 * 🔴 **Senza questa schermata la pausa avrebbe due dead-end** (PR #1304).
 	 *
-	 * Il navigatore sopravvive al cambio di livello, ma il suo stack no: durante una partita restava
-	 * `[Main]` — la radice lasciata dal menu — oppure **vuoto**, se il gioco era partito direttamente sulla
-	 * mappa di partita (PIE su `L_HexArena`, il workflow di `PIE-HEXPLAY-*`). Da li':
+	 * Il navigatore sopravvive al cambio di livello, e il suo stack non sa da solo che una partita e'
+	 * cominciata: senza `Match` resterebbe `[Main]` — la radice lasciata dal menu — oppure **vuoto**, se il
+	 * gioco parte direttamente sulla mappa di partita (PIE su `L_HexArena`, il workflow di `PIE-HEXPLAY-*`).
+	 * Da li':
 	 *
-	 * - `RESUME` faceva `PopScreen` e `SyncPresentation` presentava la cima — cioe' **il Main Menu sopra la
-	 *   partita viva**, esattamente lo stato che CP 46.2 dichiara vietato. Il `RESUME` *apriva* il menu;
-	 * - su stack vuoto `ShowPause` impilava `Pause` come **radice**, e da una radice non si torna indietro:
-	 *   `ResumeMatch` rispondeva `BlockedAtRoot` per sempre, con `IsPauseOpen()` bloccata a `true` e il
-	 *   puntatore inchiodato in `Modal` per il resto della sessione. Senza niente a schermo.
+	 * - `RESUME` farebbe `PopScreen` e `SyncPresentation` presenterebbe la cima — cioe' **il Main Menu sopra
+	 *   la partita viva**, esattamente lo stato che CP 46.2 dichiara vietato. Il `RESUME` *aprirebbe* il menu;
+	 * - su stack vuoto `ShowPause` impilerebbe `Pause` come **radice**, e da una radice non si torna
+	 *   indietro: `ResumeMatch` risponderebbe `BlockedAtRoot` per sempre, con `IsPauseOpen()` bloccata a
+	 *   `true` e il puntatore inchiodato in `Modal` per il resto della sessione. Senza niente a schermo.
 	 *
-	 * La correzione non e' una guardia in piu': e' **dire al navigatore che la partita e' uno stato del
-	 * flow**. `ARTGameMode` chiama `EnterMatch()`, lo stack diventa `[Match]`, e i due difetti spariscono
-	 * insieme — c'e' sempre una radice legale sotto la pausa, e tornarci non disegna niente.
+	 * Il rimedio non e' una guardia in piu': e' **dire al navigatore che la partita e' uno stato del flow**.
+	 * `ARTGameMode` chiama `EnterMatch()`, lo stack diventa `[Match]`, e i due difetti non si danno — c'e'
+	 * sempre una radice legale sotto la pausa, e tornarci non disegna niente.
 	 *
 	 * ⛔ **Non ha, e non deve avere, un binding in `DefaultGame.ini`.** «Nessun widget» e' la sua
 	 * definizione, non una lacuna: `PresentWidget` esce alla prima riga quando un id non ha binding, ed e'

@@ -15,16 +15,12 @@ class UUserWidget;
 /**
  * Una schermata dichiarata in configurazione: **il nome, e cosa disegnarlo** (CP 46.3, `#938`).
  *
- * ⚠️ **Questo tipo era stato rimosso in code review a CP 46.1, ed e' tornato adesso — non per
- * ripensamento, ma alla condizione che quella rimozione aveva scritto.** La nota diceva: *«era una
- * `USTRUCT` con `ScreenId` + `WidgetClass` e zero consumatori […] Quando servira' un array configurabile
- * da `.ini` o da data asset, si riscrive insieme al suo lettore»*. Il lettore adesso c'e' ed e'
- * `RegisterScreensFromConfig`, che senza questo tipo non avrebbe niente da leggere: `UPROPERTY(Config)`
- * sa deserializzare un array di `USTRUCT`, non una `TMap`.
+ * ⚠️ **Esiste perche' ha un lettore**: `RegisterScreensFromConfig`, che senza questo tipo non avrebbe
+ * niente da leggere — `UPROPERTY(Config)` sa deserializzare un array di `USTRUCT`, non una `TMap`. Un tipo
+ * come questo senza consumatori sarebbe un'esposizione da togliere.
  *
- * ⚠️ **Niente `EditAnywhere`, e la differenza rispetto alla prima stesura e' il punto**: questi campi si
- * scrivono in `DefaultGame.ini`, non in un pannello. Esporli all'editor rifarebbe l'errore per cui il tipo
- * era stato tolto — sembrare il modo previsto di dichiarare le schermate senza esserlo.
+ * ⚠️ **Niente `EditAnywhere`**: questi campi si scrivono in `DefaultGame.ini`, non in un pannello.
+ * Esporli all'editor li farebbe sembrare il modo previsto di dichiarare le schermate senza esserlo.
  */
 USTRUCT()
 struct FRTScreenBinding
@@ -39,8 +35,8 @@ struct FRTScreenBinding
 	 * La classe del widget da presentare.
 	 *
 	 * ⚠️ `TSoftClassPtr` e non `TSubclassOf`: registrare una schermata **non deve caricare** il suo
-	 * `.uasset`. E' cio' che permette a `RegisterScreens` di girare in un test headless prima che i
-	 * `WBP_RT_*` esistano — e i binari sono lavoro d'editor, quindi quel «prima» dura giorni, non minuti.
+	 * `.uasset`. E' cio' che permette a `RegisterScreens` di girare in un test headless senza i `WBP_RT_*`:
+	 * i binari sono lavoro d'editor, e un test di navigazione non deve dipenderne.
 	 */
 	UPROPERTY()
 	TSoftClassPtr<UUserWidget> WidgetClass;
@@ -69,21 +65,22 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FRTOnMatchRequested, const FString&,
  *
  * ⛔ **I due consumatori non sono lo stesso Actor.** `PLAY` lo raccoglie `ARTFrontendGameMode`, che vive
  * sulla mappa del menu; il ritorno lo raccoglie `ARTGameMode`, che vive sulla mappa di partita. Sono due
- * mondi, e per un intero checkpoint questo secondo lato non aveva nessuno.
+ * mondi, e ciascuno ha bisogno del proprio consumatore.
  */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FRTOnReturnToFrontendRequested, const FString&, LevelName);
 
 /**
  * **L'unico owner del flow del frontend** (CP 46.1, #936).
  *
- * Possiede lo stack logico (`FRTScreenStack`) e ne traduce le transizioni in widget. E' l'unico punto del
- * codebase autorizzato a chiamare `CreateWidget`, `AddToViewport` e `RemoveFromParent` — ed e' il criterio
- * **verificabile** del DoD, non un'intenzione:
+ * Possiede lo stack logico (`FRTScreenStack`) e ne traduce le transizioni in widget. E' l'unico punto che
+ * crea, mette a schermo e smonta le **schermate del frontend** — ed e' il criterio **verificabile** del
+ * DoD, non un'intenzione:
  *
  *     grep -rn "AddToViewport\|RemoveFromParent\|CreateWidget" Source/
  *
- * non deve produrre occorrenze fuori da questo file. La baseline era **zero** in tutto `Source/`
- * (misurata su `5530bd03`): questa classe e' la prima a introdurle, e deve restare la sola.
+ * ⚠️ **Il comando trova anche widget fuori dal navigatore** — del HUD di partita, delle console di debug,
+ * dell'overlay del verdetto PIE — e nessuno e' una schermata del frontend. Il criterio e' che nessuno di quei
+ * punti crei un `WBP_RT_*` del frontend: si legge sulle schermate, non su ogni widget del codebase.
  *
  * ## Perche' un `UGameInstanceSubsystem`
  *
@@ -127,12 +124,9 @@ public:
 	 * Avvia il frontend da un **elenco esplicito** invece che dalla configurazione. E' il corpo di
 	 * `StartFrontend`, separato dalla lettura del `.ini`.
 	 *
-	 * ⚠️ **Non e' `BlueprintCallable`, e la prima stesura ci aveva provato.** L'avevo giustificata come «la
-	 * via Blueprint» citando il commento di `RegisterScreen` — *«popolate da configurazione o da Blueprint
-	 * all'avvio»* — ma quella via **esiste gia'**: `RegisterScreen` e' esposta da CP 46.1. UHT ha rifiutato
-	 * la firma (`TArray<FRTScreenBinding>` non e' un tipo Blueprint), e la correzione giusta non era marcare
-	 * la struct `BlueprintType`: sarebbe stata l'esposizione senza consumatori per cui questo stesso tipo
-	 * era stato rimosso la prima volta.
+	 * ⚠️ **Non e' `BlueprintCallable`.** La via Blueprint **esiste gia'**: `RegisterScreen` e' esposta da
+	 * CP 46.1. UHT rifiuta la firma (`TArray<FRTScreenBinding>` non e' un tipo Blueprint), e marcare la
+	 * struct `BlueprintType` per farla passare sarebbe un'esposizione senza consumatori.
 	 *
 	 * Resta C++ puro perche' e' cio' che rende **verificabile** il contratto di `StartFrontend`: senza un
 	 * modo di passare un elenco vuoto, il ramo «zero schermate» si proverebbe solo manomettendo `GConfig`.
@@ -175,10 +169,11 @@ public:
 	 * scroll, selezione e campi di testo** di ogni schermata gia' aperta — vedi `FindLiveWidget`.
 	 * `Bindings` invece sopravvive: `StartFrontendFrom` registra e *poi* inizializza.
 	 *
-	 * ⚠️ **Restituisce l'esito, e la prima stesura era `void`.** Con un `RootScreenId` vuoto il navigatore
-	 * restava muto: ogni `PushScreen` successivo rispondeva `Ok` — lo stack si muove — ma nessun widget
-	 * compariva mai, perche' `SyncPresentation` esce subito. Un fallimento indistinguibile dal successo e'
-	 * esattamente cio' che `ERTNavResult` esiste per impedire. Trovato in code review.
+	 * ⚠️ **Restituisce l'esito.** Con un `RootScreenId` vuoto non inizializza niente e risponde
+	 * `InvalidScreen`: un `void` lascerebbe il navigatore muto — ogni `PushScreen` successivo risponderebbe
+	 * `Ok`, lo stack si muoverebbe, ma nessun widget comparirebbe mai, perche' `SyncPresentation` esce
+	 * subito. Un fallimento indistinguibile dal successo e' esattamente cio' che `ERTNavResult` esiste per
+	 * impedire.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Frontend")
 	ERTNavResult InitializeFrontend(FName RootScreenId);
@@ -257,7 +252,7 @@ public:
 	 * ⚠️ **Il risultato si scrive prima del push, e si annulla se il push fallisce.** L'ordine è lo stesso
 	 * di `StartMatch` e per la stessa ragione: `PushScreen` presenta il widget in modo *sincrono*, e
 	 * `AddToViewport` esegue `Construct` — che è dove un widget legge `GetMatchResult()` per popolare i
-	 * testi. Scrivere dopo il push significava mostrargli `InProgress` e round 0 alla prima apertura.
+	 * testi. Scrivere dopo il push gli mostrerebbe `InProgress` e round 0 alla prima apertura.
 	 * Il rollback tiene la garanzia opposta: un risultato non resta dietro una schermata mai aperta.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "RefactorTactics|Frontend")
@@ -301,34 +296,34 @@ public:
 	 * toccheranno la simulazione; questa no. Il criterio e' un comando, e cerca la CHIAMATA:
 	 *
 	 *     git grep -n "SetPause(\|SetGlobalTimeDilation(" -- Source/ \
-	 *       | grep -vE "^[^:]+:[0-9]+:[[:space:]]*(//|\*|/\*)"        ->  zero righe (2026-08-23)
+	 *       | grep -vE "^[^:]+:[0-9]+:[[:space:]]*(//|\*|/\*)"        ->  zero righe
 	 *
-	 * ⚠️ **Il filtro sui commenti non e' un vezzo, ed e' la seconda correzione di questa riga.** La prima
-	 * stesura cercava `SetPause` nudo e trovava i tre commenti che nominano il token in prosa; la seconda
-	 * aggiungeva la parentesi e trovava **se stessa**, perche' il comando documentato contiene il proprio
-	 * pattern. Un criterio che si auto-invalida appena qualcuno lo scrive non e' un criterio: qui si
-	 * confrontano le *chiamate*, e le righe di commento escono dal conteggio.
+	 * ⚠️ **Il filtro sui commenti non e' un vezzo.** Senza la parentesi il pattern troverebbe i commenti
+	 * che nominano il token in prosa; senza il filtro troverebbe **se stesso**, perche' il comando
+	 * documentato contiene il proprio pattern. Un criterio che si auto-invalida appena qualcuno lo scrive
+	 * non e' un criterio: qui si confrontano le *chiamate*, e le righe di commento escono dal conteggio.
 	 *
 	 * ⚠️ **Chi toglie l'input al mondo non e' questo subsystem**: `ARTPlayerController::GetPointerContext`
-	 * legge `IsPauseOpen()` e risponde `ERTPointerContext::Modal`. La precedenza dell'input e' di CP 11.8 —
-	 * *«quando quegli owner arrivano, aggiungono il proprio ramo qui»*, dice quel file, e la pausa e' il
-	 * primo owner che arriva. Il navigatore espone uno stato; non decide chi consuma un click.
+	 * raccoglie `IsPauseOpen()` fra i fatti, e `URTPointerLibrary::DeriveContext` ne deriva
+	 * `ERTPointerContext::Modal`. La precedenza dell'input e' di CP 11.8. Il navigatore espone uno stato;
+	 * non decide chi consuma un click.
 	 */
 	/**
 	 * **La partita e' cominciata**: la radice del flow diventa `RTScreenIds::Match`, e a schermo non c'e'
 	 * niente (quell'id non ha un widget, per definizione).
 	 *
-	 * 🔴 **Senza questa chiamata la pausa aveva due dead-end**, e li ha avuti per un'intera revisione —
-	 * vedi la nota su `RTScreenIds::Match`, che li descrive entrambi. In breve: lo stack restava quello del
-	 * menu (`[Main]`) o vuoto, quindi `RESUME` ripresentava il Main Menu **sopra la partita**, e su stack
-	 * vuoto la pausa diventava una radice da cui non si esce.
+	 * 🔴 **Senza questa chiamata la pausa avrebbe due dead-end** — vedi la nota su `RTScreenIds::Match`,
+	 * che li descrive entrambi. In breve: lo stack resterebbe quello del menu (`[Main]`) o vuoto, quindi
+	 * `RESUME` ripresenterebbe il Main Menu **sopra la partita**, e su stack vuoto la pausa diventerebbe una
+	 * radice da cui non si esce.
 	 *
 	 * ⚠️ **La chiama `ARTGameMode::BeginPlay`, non il navigatore da se'.** Chi sa che una partita e'
 	 * cominciata e' chi ha il mondo, ed e' la stessa direzione di dipendenza di `InitializeFrontend`: il
 	 * subsystem non indovina in che livello si trova.
 	 *
 	 * ⚠️ **Vale anche quando il frontend non e' MAI partito** — PIE direttamente su `L_HexArena` — ed e'
-	 * anzi il caso che l'ha resa necessaria: li' non esisteva alcuno stack, e `ESC` ne creava uno storto.
+	 * anzi il caso che la rende necessaria: li' non esiste alcuno stack, e senza di lei `ESC` ne creerebbe
+	 * uno storto.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "RefactorTactics|Frontend")
 	ERTNavResult EnterMatch();
@@ -341,10 +336,10 @@ public:
 	 *
 	 * ⚠️ **Non c'e' stato da ripristinare, ed e' il motivo per cui il criterio del DoD e' soddisfatto per
 	 * costruzione.** *«`RESUME` restituisce l'input alla partita nello stato esatto in cui era»*: selezione,
-	 * waypoint e abilita' armata vivono in `ARTPlayerController` e **nessuno li ha toccati** — il contesto
+	 * waypoint e abilita' armata vivono in `ARTPlayerController` e **la pausa non li tocca** — il contesto
 	 * `Modal` e' *derivato*, non memorizzato, quindi appena la pausa si chiude `GetPointerContext()` torna a
-	 * calcolare da quei tre come prima. Una pausa che avesse salvato e ripristinato lo stato avrebbe creato
-	 * la copia che puo' divergere; qui non esiste copia.
+	 * calcolare da quei tre come prima. Una pausa che salvasse e ripristinasse lo stato creerebbe la copia
+	 * che puo' divergere; qui non esiste copia.
 	 *
 	 * ⚠️ **Chiude anche il `SETTINGS` aperto dalla pausa**, se e' in cima: la pausa e' la schermata a cui
 	 * il `RESUME` appartiene, e ripristina il mondo da qualunque profondita' sopra di essa. Senza, `RESUME`
@@ -365,7 +360,7 @@ public:
 	 * schermata, e dargliene uno rimetterebbe qualcosa sopra il gioco a ogni `RESUME`.
 	 *
 	 * ⚠️ Resta dentro questo subsystem, e non in una classe nuova, perche' l'invariante «un solo posto
-	 * chiama `CreateWidget`» e' il criterio con cui il frontend si verifica con un `grep`.
+	 * crea i widget del frontend» e' il criterio con cui il frontend si verifica con un `grep`.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "RefactorTactics|Frontend")
 	void PresentMatchHud();
@@ -390,7 +385,7 @@ public:
 	 *
 	 * ⚠️ Non e' `GetCurrentScreen() == Pause`, e la differenza e' osservabile: da `Pause` si apre
 	 * `Settings`, e in quel momento la partita sotto deve restare ugualmente non interattiva. Con il
-	 * confronto sulla cima, aprire le impostazioni avrebbe restituito il puntatore al mondo.
+	 * confronto sulla cima, aprire le impostazioni restituirebbe il puntatore al mondo.
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|Frontend")
 	bool IsPauseOpen() const;
@@ -415,10 +410,9 @@ public:
 	 * `RETURN TO MAIN MENU`: **smonta la partita** e chiede il livello del frontend.
 	 *
 	 * ⛔ **Non e' `ReturnMain()`, e la differenza e' l'intero checkpoint.** `ReturnMain` muove lo stack e
-	 * azzera il risultato: dopo di esso il menu si disegna **sopra una partita ancora viva**, che e'
-	 * esattamente lo stato che CP 46.2 dichiara *«vietato da CP 46.6»*. Fino a `#941` nessun percorso del
-	 * codebase riapriva il livello del frontend — misurato: l'unico `OpenLevel` verso un livello nominato
-	 * era quello che apre la *partita*.
+	 * azzera il risultato, ma la partita resta **viva**: a smontarla e' il cambio di livello che questa
+	 * funzione chiede. Un menu sopra una partita ancora viva e' esattamente lo stato che CP 46.2 dichiara
+	 * *«vietato da CP 46.6»* (`#941`).
 	 *
 	 * ⚠️ **Chiede, non apre**, per la stessa ragione di `StartMatch`: questo subsystem non ha un mondo. Il
 	 * consumatore e' `ARTGameMode` via `ConsumePendingFrontendLevel`.
@@ -428,10 +422,10 @@ public:
 	 * `Match`, che **non ha un widget**: tornarci smonta la pausa e non disegna nulla, e a ricostruire il
 	 * menu e' `ARTFrontendGameMode::BeginPlay` nel mondo nuovo.
 	 *
-	 * 🔴 **Finche' la radice in partita era `Main`, quella chiamata presentava il Main Menu SOPRA la
-	 * partita viva** — trovato in code review sulla PR #1304, ed e' la ragione per cui esiste `EnterMatch`.
-	 * La correzione sta li', non qui: una revisione intermedia aveva invece smontato a mano da questa
-	 * funzione, e produceva un blocco dell'input senza schermate e un rifiuto d'errore muto.
+	 * 🔴 **La radice in partita e' `Match`, non `Main`**: con `Main` quella chiamata presenterebbe il Main
+	 * Menu SOPRA la partita viva, ed e' la ragione per cui esiste `EnterMatch` (PR #1304). Il rimedio sta
+	 * li', non qui: smontare a mano da questa funzione produrrebbe un blocco dell'input senza schermate e
+	 * un rifiuto d'errore muto.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "RefactorTactics|Frontend")
 	ERTNavResult RequestReturnToMainMenu();
@@ -465,8 +459,8 @@ public:
 	 * Il livello del vertical slice, da `DefaultGame.ini`.
 	 *
 	 * ⚠️ **Sta qui e non in `DefaultEngine.ini`**: `GameDefaultMap` dichiara da dove il PACCHETTO avvia —
-	 * il menu — e non quale partita il menu apre. Erano due dati diversi nello stesso posto, e finche' non
-	 * si e' scritto questo il secondo non esisteva affatto.
+	 * il menu — e non quale partita il menu apre. Sono due dati diversi, e nello stesso posto ne resterebbe
+	 * uno solo.
 	 *
 	 * ⛔ **Niente `EditAnywhere` ne' `BlueprintReadWrite`**, per la stessa ragione scritta su
 	 * `FRTScreenBinding`: questo campo si scrive in `DefaultGame.ini`, non in un pannello. Esporlo
@@ -510,9 +504,7 @@ public:
 	/**
 	 * Il widget **istanziato** per quella schermata, `nullptr` se non ne e' mai stato creato uno.
 	 *
-	 * ⚠️ **Non dice se e' a schermo.** La prima stesura di questo commento affermava il contrario
-	 * (*«nullptr … se non e' sullo schermo»*) mentre l'implementazione legge solo la mappa — trovato in
-	 * code review, e corretto qui invece che nel codice per la ragione sotto.
+	 * ⚠️ **Non dice se e' a schermo**: l'implementazione legge solo la mappa, per la ragione sotto.
 	 *
 	 * I widget **restano istanziati** dopo un `Pop`: `DismissWidget` chiama `RemoveFromParent` e lascia la
 	 * voce. E' **cache voluta**, non una perdita: ricrearli a ogni navigazione costerebbe un caricamento
@@ -526,12 +518,11 @@ public:
 	 * ⚠️ **La cache muore a `InitializeFrontend`**, e il paragrafo qui sopra vale **dentro** una sessione.
 	 * Una sessione nuova ricostruisce tutto, perche' i widget vecchi appartengono a un mondo smontato.
 	 *
-	 * 🔴 **Cio' che NON e' coperto, e va saputo**: `ReturnMain`, `PushScreen` e `ShowModal` raggiungono
-	 * `PresentWidget` **senza** passare da `InitializeFrontend`. Se fra la costruzione di un widget e una
-	 * di quelle chiamate il mondo e' cambiato — per esempio `BackFromError(Ready)` dopo un cambio di
-	 * livello — la cache restituisce ancora l'istanza vecchia. La correzione robusta guarda il **confine
-	 * del mondo** (`FWorldDelegates::OnWorldCleanup`, o una validazione dentro `PresentWidget`) invece di
-	 * un solo chiamante, ed e' piu' larga di CP 46.3. Trovato in code review su PR #1272.
+	 * 🔴 **`ReturnMain`, `PushScreen` e `ShowModal` raggiungono `PresentWidget` senza passare da
+	 * `InitializeFrontend`.** Se fra la costruzione di un widget e una di quelle chiamate il mondo cambiasse
+	 * — per esempio `BackFromError(Ready)` dopo un cambio di livello — una cache legata al solo
+	 * `InitializeFrontend` restituirebbe l'istanza vecchia (PR #1272). Per questo la cache muore anche al
+	 * **confine del mondo**: vedi `Initialize` e `HandleWorldCleanup`.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Frontend")
 	UUserWidget* FindLiveWidget(FName ScreenId) const;
@@ -540,13 +531,10 @@ public:
 	/**
 	 * Si iscrive al **confine del mondo**, e non fa altro.
 	 *
-	 * 🔴 **Chiude un difetto che questo header dichiarava e che nessuno aveva ancora incontrato.**
-	 * `FindLiveWidget` lo descrive cosi': *«`ReturnMain`, `PushScreen` e `ShowModal` raggiungono
-	 * `PresentWidget` senza passare da `InitializeFrontend`. Se fra la costruzione di un widget e una di
-	 * quelle chiamate il mondo e' cambiato, la cache restituisce ancora l'istanza vecchia. La correzione
-	 * robusta guarda il confine del mondo (`FWorldDelegates::OnWorldCleanup`) […] ed e' piu' larga di
-	 * CP 46.3»*. CP 46.6 e' il primo checkpoint che quel confine lo attraversa **per progetto** invece che
-	 * per ipotesi: `RETURN TO MAIN MENU` cambia mondo ogni volta che viene premuto.
+	 * 🔴 **Tiene la cache dei widget dentro il mondo che li ha costruiti**: e' il caso che `FindLiveWidget`
+	 * descrive, in cui `ReturnMain`, `PushScreen` e `ShowModal` raggiungono `PresentWidget` senza passare da
+	 * `InitializeFrontend`. CP 46.6 attraversa quel confine **per progetto**: `RETURN TO MAIN MENU` cambia
+	 * mondo ogni volta che viene premuto.
 	 *
 	 * ⛔ **Non auto-avvia il frontend**: un subsystem nasce su *ogni* mappa, e aprire il Main Menu da qui lo
 	 * metterebbe sopra una partita in corso. Chi apre il frontend resta `ARTFrontendGameMode`.
@@ -608,7 +596,7 @@ private:
 	 *
 	 * ⚠️ **Estratta, non riscritta**: i due chiamanti differiscono solo per la riga di log, e sono proprio
 	 * i passi *dopo* — il modale che non si apre, il binding che non e' un modale d'errore — quelli che una
-	 * seconda copia lascerebbe indietro. Erano gia' costati un soft-lock una volta.
+	 * seconda copia lascerebbe indietro, e lasciarli indietro vale un soft-lock.
 	 */
 	ERTNavResult ArmErrorModal(ERTStartupOutcome Outcome, const FString& Detail);
 
@@ -632,8 +620,8 @@ private:
 	 * L'ultimo risultato mostrato.
 	 *
 	 * ⚠️ **Azzerato da `ReturnMain`**, che è il punto comune alle due uscite del Result: `MAIN MENU` lo è
-	 * direttamente, `PLAY AGAIN` ci passa attraverso. Prometterlo di `PlayAgain` soltanto era falso —
-	 * `MAIN MENU` seguito da `PLAY` lasciava il risultato vecchio leggibile per tutta la partita nuova.
+	 * direttamente, `PLAY AGAIN` ci passa attraverso. Azzerarlo solo in `PlayAgain` non basterebbe:
+	 * `MAIN MENU` seguito da `PLAY` lascerebbe il risultato vecchio leggibile per tutta la partita nuova.
 	 */
 	UPROPERTY()
 	FRTMatchResultViewModel MatchResult;
@@ -647,8 +635,7 @@ private:
 	 * La classe del HUD di partita, dichiarata in `DefaultGame.ini`.
 	 *
 	 * ⚠️ `TSoftClassPtr` per la stessa ragione di `FRTScreenBinding::WidgetClass`: dichiararlo non deve
-	 * **caricare** il `.uasset`, cosi' i test headless girano prima che il Blueprint esista — e i binari
-	 * sono lavoro d'editor, quindi quel «prima» dura giorni.
+	 * **caricare** il `.uasset`, cosi' i test headless girano senza il Blueprint, che e' lavoro d'editor.
 	 */
 	UPROPERTY(Config)
 	TSoftClassPtr<UUserWidget> MatchHudWidgetClass;

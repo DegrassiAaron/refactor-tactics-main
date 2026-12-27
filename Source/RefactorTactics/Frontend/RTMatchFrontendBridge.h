@@ -20,7 +20,8 @@ struct FRTMatchState;
  *
  * ∴ le callback del GameMode diventano adattatori sottili — chiedono a questo bridge *cosa* aprire e
  * aprono. Non e' una indirezione gratuita: la ragione per cui il GameMode cambia (Unreal, delegate, seam
- * dei test) e quella per cui cambia questa politica (il flusso del frontend) sono due, e prima erano una.
+ * dei test) e quella per cui cambia questa politica (il flusso del frontend) sono due, e tenerle nello stesso
+ * posto darebbe al GameMode due ragioni per cambiare.
  *
  * ## Perche' funzioni statiche e non un `UObject`
  *
