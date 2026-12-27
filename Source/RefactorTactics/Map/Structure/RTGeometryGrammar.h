@@ -284,8 +284,8 @@ struct REFACTORTACTICS_API FRTAnchorRef
  * 🔑 **I tredici anchor di ogni cella cadono su un reticolo intero, e questo e' il fatto che rende
  * decidibili le validazioni geometriche senza nessuna tolleranza.** In pointy-top le due basi non si
  * mescolano — la `X` porta sempre il `sqrt(3)`, la `Y` non lo porta mai — quindi ogni anchor sta in
- * `(M * HexSize * sqrt(3) / 4, N * HexSize / 4)` con `M` e `N` interi. Misurato il 2026-09-25 sui
- * tredici offset: il residuo dall'intero non supera `8,9e-16`, e la formula del centro di cella
+ * `(M * HexSize * sqrt(3) / 4, N * HexSize / 4)` con `M` e `N` interi. Misurato sui tredici offset: il
+ * residuo dall'intero non supera `8,9e-16`, e la formula del centro di cella
  * (`4q + 2r`, `6r`) e' esatta anche a `(50000, -30000)`.
  *
  * ⛔ **Non e' serializzato, non entra in `ComputeHash` e non e' una `USTRUCT`**: e' un derivato di calcolo
@@ -363,11 +363,9 @@ enum class ERTAnchorPairRefusal : uint8
 /**
  * La grammatica quantizzata delle direttrici, e il validator che la rende una regola — `#620`.
  *
- * Vive nel modulo RUNTIME e non nell'editor. La ragione storica — *«in `Source/RefactorTacticsEditor/`
- * non esiste alcun test»* — **non e' piu' vera**: misurato il 2026-08-31, quel modulo ha nove file di
- * test. La ragione che resta e' piu' forte e non dipende da un conteggio: una regola sta dove sta il
- * DATO che governa, e i tool sono tre (`Paint`, `Arch`, `Geometry`) mentre la grammatica e' una. L'editor la CHIAMA. Stessa ragione per cui
- * `URTHexOccupancyLibrary` sta qui pur servendo soprattutto l'authoring.
+ * Vive nel modulo RUNTIME e non nell'editor, perche' una regola sta dove sta il DATO che governa: i tool che
+ * la usano sono piu' d'uno (`Paint`, `Arch`, `Geometry`) mentre la grammatica e' una. L'editor la CHIAMA.
+ * Stessa ragione per cui `URTHexOccupancyLibrary` sta qui pur servendo soprattutto l'authoring.
  *
  * Il rifiuto e' a DUE STRATI, come il precedente del repository: `ValidateSegment` RIFIUTA — e' quello che
  * un tool chiama prima di accettare il gesto — mentre `Validate` SEGNALA l'elenco completo su una

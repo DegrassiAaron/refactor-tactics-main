@@ -163,11 +163,10 @@ struct FRTMapElementHandle
 	/**
 	 * Un arco di transizione, per chiave naturale `(From, To)`.
 	 *
-	 * 🔴 **Fino al 2026-09-23 `ERTMapElementKind::Transition` era un valore che nasceva morto**: il
-	 * `Kind` era dichiarato, ma non esisteva nessun costruttore che lo producesse — misurato, una sola
-	 * occorrenza in tutto `Source/`, il ramo `case` di una `Describe`. E il tipo era morto anche a valle:
-	 * `SameElement` non aveva il caso e cadeva su `default: return false`, quindi due handle **identici**
-	 * sarebbero risultati diversi e la deduplica su cui poggia la cancellazione multipla sarebbe saltata.
+	 * 🔴 **E' l'unico produttore di `ERTMapElementKind::Transition`**: senza, il `Kind` sarebbe dichiarato e
+	 * nato morto. Vale anche a valle: `SameElement` ha il caso, e senza cadrebbe su `default: return false` —
+	 * due handle **identici** risulterebbero diversi e la deduplica su cui poggia la cancellazione multipla
+	 * salterebbe.
 	 *
 	 * ⚠️ **La coppia si legge NON ORDINATA.** L'asset tiene le due direzioni come due `FRTHexEdge`
 	 * distinti e `ARTHexMapActor::RemoveTransitionData` le toglie insieme: per chi seleziona, l'andata e il

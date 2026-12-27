@@ -69,16 +69,13 @@ enum class ERTLayerRelation : uint8
 /**
  * Le intensita' del trattamento, con le leve `rt.Map.Layers.*` che le sostituiscono in PIE.
  *
- * 🔑 **Tre valori li ha scelti l'autore il 2026-10-13, a esposizione fissa** (#3723), sulle tavole della seduta `U85`:
- * lo scurimento «sotto», 0,4 per piano (fra 0,55, 0,4 e 0,25); lo schiarimento «sopra», 1,5 stop (fra 3, 2,5, 2 e
- * 1,5); la desaturazione «sotto», 1 (fra 0,4, 0,7 e 1). Ognuno su una tavola sua, con gli altri al valore di prima.
- * **L'opacita' «sopra» resta 0,35**, scelta nella seduta `U84` (2026-10-12) su piani davvero traslucidi: prima la
- * maschera di `M_HexCell` era inerte (#3704), i piani sopra erano opachi a ogni valore e 0,2 non era mai stato visto.
+ * 🔑 **Tre valori sono scelte dell'autore a esposizione fissa** (#3723, tavole della seduta `U85`): lo scurimento
+ * «sotto», 0,4 per piano; lo schiarimento «sopra», 1,5 stop; la desaturazione «sotto», 1. **L'opacita' «sopra», 0,35,
+ * e' scelta nella seduta `U84` su piani davvero traslucidi**, cioe' con la maschera di `M_HexCell` attiva (#3704).
  *
- * ⌫ *I valori di prima — desaturazione 0,7 e scurimento 0,55 (`U84`), schiarimento 3 stop (#3674, scelto su
- * `Visual.Map.MultiLevel` dopo aver provato 1,5 e 4) — l'autore li aveva scelti con l'esposizione automatica del
- * motore accesa: riportava su i piani scuriti, e abbassava il quadro quando i veli lo schiarivano (#3723).*
- * A schiarimento zero il suo giudizio era stato: «No, si sovrappongono e sembrano sparire».
+ * ⚠️ **Un valore scelto con l'esposizione automatica del motore accesa non vale qui**: l'adattamento riporterebbe su
+ * i piani scuriti e abbasserebbe il quadro dove i veli lo schiariscono (#3723). Lo schiarimento non e' zero perche'
+ * a zero, per l'autore, i piani «si sovrappongono e sembrano sparire» (#3674).
  */
 struct REFACTORTACTICS_API FRTLayerPresentationTuning
 {
@@ -90,8 +87,8 @@ struct REFACTORTACTICS_API FRTLayerPresentationTuning
 	 *
 	 * ➕ #3674: un velo dello stesso grigio del pavimento che copre non si vede, a nessuna opacita' — 35% di grigio sopra
 	 * 65% di grigio e' grigio. Schiarito, il velo ha un colore suo e la piattaforma torna a leggersi come un piano.
-	 * A 1,5 stop la luce e' ×2,8: il velo e' piu' chiaro del pavimento che copre, senza andare al bianco. Finche'
-	 * l'esposizione era automatica servivano 3 stop (×8), perche' l'adattamento abbassava il quadro (#3723).
+	 * A 1,5 stop la luce e' ×2,8: il velo e' piu' chiaro del pavimento che copre, senza andare al bianco. Con
+	 * l'esposizione automatica ne servirebbero 3 (×8), perche' l'adattamento abbassa il quadro (#3723).
 	 */
 	float UpperExposureStops = 1.5f;
 
@@ -161,16 +158,17 @@ namespace RTLayerPresentation
 	/**
 	 * Il colore PROPRIO di un volume, cioe' cio' che si vede dove la tinta non arriva: in lineare, e neutro.
 	 *
-	 * 🔑 **Due grigi, e non sono una scelta estetica: sono cio' che c'era.** Fino a #3706 queste famiglie avevano il
-	 * materiale della loro mesh — quello di default del motore sui prismi (`Blockers`, `StructuralBodies`,
-	 * `SurfaceVolumes`), quello delle forme base sul cubo dei pannelli (`EdgeFeatures`). I valori sono tarati perche'
-	 * una mappa a un piano si veda come prima (#3706, scope 3): si MISURANO sulle catture, non si scelgono.
+	 * 🔑 **Due grigi, e non sono una scelta estetica: riproducono i materiali delle mesh.** Senza `M_HexVolume` queste
+	 * famiglie avrebbero il materiale della loro mesh — quello di default del motore sui prismi (`Blockers`,
+	 * `StructuralBodies`, `SurfaceVolumes`), quello delle forme base sul cubo dei pannelli (`EdgeFeatures`). I valori
+	 * sono tarati perche' una mappa a un piano si veda come con quei materiali (#3706, scope 3): si MISURANO sulle
+	 * catture, non si scelgono.
 	 *
-	 * ⚠️ **Misurati in due passate, il 2026-10-13**, su `Visual.Map.BlockVolumes` e `Visual.Map.GrayKitYard`: media
-	 * sRGB di una zona, stessa camera. Con un valore solo (0,13) i blocchi tornavano com'erano (66/74/69 contro
-	 * 64/77/73) e i pannelli no (150 contro 128): i due materiali di partenza non avevano lo stesso colore.
-	 * ⌫ *Restano due differenze che un grigio piatto non puo' togliere*: la trama a griglia del materiale di default,
-	 * e la sua leggera dominante calda.
+	 * ⚠️ **Misurati in due passate**, su `Visual.Map.BlockVolumes` e `Visual.Map.GrayKitYard`: media sRGB di una
+	 * zona, stessa camera. Con un valore solo (0,13) i blocchi tornerebbero ai valori di partenza (66/74/69 contro
+	 * 64/77/73) e i pannelli no (150 contro 128): i due materiali di partenza non hanno lo stesso colore. Due
+	 * differenze un grigio piatto non le toglie: la trama a griglia del materiale di default, e la sua leggera
+	 * dominante calda.
 	 */
 	REFACTORTACTICS_API FLinearColor VolumeOwnColor(bool bEdgePanel);
 

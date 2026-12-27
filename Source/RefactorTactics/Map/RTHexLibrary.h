@@ -609,23 +609,21 @@ public:
 	 *
 	 * 🔑 **Quel fatto non si ricava qui: e' gia' scritto in `DirectionForEdgeIndex`**, in questo stesso file
 	 * — *«il bordo geometrico `k` ha il punto medio a `60k` gradi, mentre `AxialDirection(j)` punta a
-	 * `-60j`»*. Ricavarlo una seconda volta e' come ricopiare una formula, ed e' il modo in cui la prima
-	 * stesura di questo commento ha prodotto una premessa falsa invece di cercare quella vera.
+	 * `-60j`»*. Ricavarlo una seconda volta e' come ricopiare una formula, ed e' il modo in cui nasce una
+	 * premessa falsa invece di quella vera.
 	 *
-	 * ⌫ **Questa spiegazione diceva «il settore `0` e' centrato su `E`», ed era FALSA in entrambe le meta'.**
-	 * Trovata in code review, riderivata: il settore `k` e' il triangolo `(centro, P[k], P[k+1])`, quindi il
-	 * settore `0` copre `[-30, 0)` e ha bisettrice `-15`; l'angolo `0` e' il suo confine **superiore**, che
-	 * `RTHexOccupancyLibrary.h` chiama esso stesso *«il punto medio del lato E»*. E `PointingSectorAt(0)`
-	 * risponde **`1`**, non `0` — `floor((0 + 30 + 360) / 30) % 12 = 1`.
+	 * ⚠️ **Il settore `0` NON e' centrato su `E`.** Il settore `k` e' il triangolo `(centro, P[k], P[k+1])`,
+	 * quindi il settore `0` copre `[-30, 0)` e ha bisettrice `-15`; l'angolo `0` e' il suo confine
+	 * **superiore**, che `RTHexOccupancyLibrary.h` descrive come `P[1]`, il punto medio del lato `E`. E
+	 * `PointingSectorAt(0)` risponde **`1`**, non `0` — `floor((0 + 30 + 360) / 30) % 12 = 1`.
 	 *
-	 * 🔑 **E il fatto vero e' piu' utile di quello che avevo scritto**: le sei direzioni puntano ai settori
-	 * `(1 - 2j) mod 12`, cioe' `E=1 · NE=11 · NW=9 · W=7 · SW=5 · SE=3` — sempre **dispari**, e il settore
-	 * `0` non e' il settore di nessuna direzione. Una direzione punta a un **confine** fra due settori, non
-	 * al centro di uno: e' la ragione per cui il test dell'accordo campiona anche offset che stanno
-	 * nell'**interno** di un settore, e non solo i vicini.
+	 * 🔑 **Le sei direzioni puntano ai settori `(1 - 2j) mod 12`**, cioe' `E=1 · NE=11 · NW=9 · W=7 · SW=5 ·
+	 * SE=3` — sempre **dispari**, e il settore `0` non e' il settore di nessuna direzione. Una direzione punta a
+	 * un **confine** fra due settori, non al centro di uno: e' la ragione per cui il test dell'accordo campiona
+	 * anche offset che stanno nell'**interno** di un settore, e non solo i vicini.
 	 *
-	 * ⚠️ **La conclusione — due settori per passo, verso negativo — non cambia**: non dipendeva da dove
-	 * stia il settore `0`, ma solo dal fatto che un passo e' `-60` gradi e un settore ne e' `30`.
+	 * ⚠️ **La conclusione — due settori per passo, verso negativo — non dipende da dove stia il settore `0`**,
+	 * ma solo dal fatto che un passo e' `-60` gradi e un settore ne e' `30`.
 	 *
 	 * 🔴 **Che le due rotazioni siano la STESSA rotazione non e' evidente e non e' assunto**:
 	 * `RefactorTactics.Hex.SectorRotationAgreesWithOffsetRotation` prende un offset, lo ruota, e verifica

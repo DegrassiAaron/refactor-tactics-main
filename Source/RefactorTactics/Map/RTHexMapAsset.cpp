@@ -558,11 +558,8 @@ uint32 URTHexMapAsset::ComputeHash() const
 		}
 	}
 
-	// I MURI INTERNI, da `#1830` — e fino a quel giorno restavano fuori con una motivazione scritta sul tipo
-	// (`RTHexMapAsset.h`) che diceva *«vista e passo oggi non lo consultano […] il giorno in cui un muro
-	// interno dovra' bloccare la linea di vista […] allora, ma solo allora, questo tipo entrera' nell'hash»*.
-	// `D-269` e' quella decisione, e `URTHexOcclusionLibrary` e' il consumatore: il criterio di questo hash —
-	// ci entra cio' che puo' cambiare un ESITO — ora li include.
+	// I MURI INTERNI (`#1830`): per `D-269` un muro interno blocca la linea di vista, e `URTHexOcclusionLibrary`
+	// e' il consumatore. Il criterio di questo hash — ci entra cio' che puo' cambiare un ESITO — li include.
 	//
 	// 🔴 **Lasciarli fuori sarebbe un FALSO NEGATIVO, non un'omissione estetica**: due mappe che si giocano
 	// diversamente avrebbero lo stesso hash, `IsSnapshotStale` lascerebbe «fresco» uno snapshot dopo che un
@@ -664,30 +661,29 @@ TArray<FString> URTHexMapAsset::ValidateMap() const
 		// `RebakeTouchesOnlyTheInvestedRegion` (#883) gia' nomina: il bake non scrive mai la seconda faccia
 		// **proprio per questo**, ma la mano che autora puo' scriverla, e finora nessuno se ne accorgeva.
 		//
-		// 🔵 **Warning e non Error**, con il precedente di forma sedici righe piu' in basso — *«transizione
-		// ridondante tra celle gia' adiacenti»*: lo stato e' legale e risolto, ed e' ridondante, non illegale.
-		// Correggerlo da soli sarebbe l'auto-fix silenzioso che il Decision Record vieta.
+		// 🔵 **Warning e non Error**, con il precedente di forma della transizione ridondante, piu' in basso —
+		// *«transizione ridondante tra celle gia' adiacenti»*: lo stato e' legale e risolto, ed e' ridondante,
+		// non illegale. Correggerlo da soli sarebbe l'auto-fix silenzioso che il Decision Record vieta.
 		//
-		// 🔴 **Il messaggio dichiara la CONSEGUENZA A RUNTIME, e non lo faceva** — [D-437], `#3279`. Diceva
-		// soltanto *«ridondante»*, che chi disegna legge come *«innocuo, un doppione»* — ed e' la lettura
-		// che la decisione smentisce: le due facce hanno integrita' PROPRIA e sono lette da due regole
-		// diverse (`CoverBetween` tiene la piu' alta; `HexCoverDamageReduction` legge quella della propria
-		// cella), quindi **una puo' cadere mentre l'altra regge** e il colpo produce due eventi, due voci di
-		// TurnLog e due segni — a quote diverse se le celle hanno `Height` diversa.
+		// 🔴 **Il messaggio dichiara la CONSEGUENZA A RUNTIME** — [D-437], `#3279`. Il solo *«ridondante»* chi
+		// disegna lo leggerebbe come *«innocuo, un doppione»* — ed e' la lettura che la decisione smentisce: le
+		// due facce hanno integrita' PROPRIA e sono lette da due regole diverse (`CoverBetween` tiene la piu'
+		// alta; `HexCoverDamageReduction` legge quella della propria cella), quindi **una puo' cadere mentre
+		// l'altra regge** e il colpo produce due eventi, due voci di TurnLog e due segni — a quote diverse se le
+		// celle hanno `Height` diversa.
 		//
-		// ⚠️ **Questo e' il posto dove la legge chi disegna**, e va detto quanto vale. ⏱️ Questa riga diceva
-		// che `ValidateMap()` ha *«un solo chiamante non di test — `ARTHexMapActor::ValidateAsset`, un bottone
-		// manuale»*, e dal 2026-09-24 e' **falso**: `#1864` ne ha aggiunto un secondo,
-		// `URTHexMapSummaryLibrary::DescriviValidazione`, che alimenta il readout del mode Hex Map e si rifa'
-		// da solo quando la mappa smette di cambiare — quindi questa segnalazione raggiunge chi disegna
+		// ⚠️ **Questo e' il posto dove la legge chi disegna**, e va detto quanto vale. `ValidateMap()` non ha
+		// solo il bottone manuale di `ARTHexMapActor::ValidateAsset`: la chiama anche
+		// `URTHexMapSummaryLibrary::DescriviValidazione` (`#1864`), che alimenta il readout del mode Hex Map e si
+		// rifa' da solo quando la mappa smette di cambiare — quindi questa segnalazione raggiunge chi disegna
 		// **senza premere niente**, purche' il mode sia aperto.
 		//
-		// ⛔ **Ma il limite non e' sparito, si e' spostato**: quel readout si aggiorna sulla `Revision`
-		// dell'asset, e il Property Editor **non la muove** — `PostEditChangeChainProperty` esce senza
-		// incrementarla per ogni property che non sia `FRTHexCover::Type`. ∴ chi modifica l'asset dal
-		// pannello Details non vede aggiornarsi ne' questo readout ne' gli altri quattro di `#1186`. E
-		// **nessun hook di validazione al salvataggio esiste** (`grep -rn "EditorValidator\|IsDataValid\|
-		// DataValidation" Source/` → 0). Il limite resta, ed e' dichiarato invece che taciuto.
+		// ⛔ **Ma il limite c'e'**: quel readout si aggiorna sulla `Revision` dell'asset, e il Property Editor
+		// **non la muove** — `PostEditChangeChainProperty` esce senza incrementarla per ogni property che non
+		// sia `FRTHexCover::Type`. ∴ chi modifica l'asset dal pannello Details non vede aggiornarsi ne' questo
+		// readout ne' gli altri di `#1186`. E **nessun hook di validazione al salvataggio esiste**: in `Source/`
+		// non c'e' un `UEditorValidatorBase` ne' un override di `IsDataValid`. Il limite resta, ed e' dichiarato
+		// invece che taciuto.
 		//
 		// ⛔ **E non diventa un `Error`**: e' il non-goal di `#1893`, e alzarne la severita' non toglierebbe
 		// il caso dal runtime — toglierebbe solo la sua segnalazione dalla vista, perche' il gate sulle mappe
@@ -1148,9 +1144,8 @@ void URTHexMapAsset::ValidateMapDetailed(TArray<FRTMapValidationIssue>& OutIssue
 		// misurasse diversamente da `DeriveStandability`, il validator segnalerebbe celle che il bake
 		// considera sane, o tacerebbe su quelle che marca.
 		//
-		// ⌫ **Fino al 2026-09-25 quella promessa la teneva solo questo commento**, e il predicato aveva due
-		// stesure: nessun test le confrontava. Ora la sede e' UNA — `WhyNotStandable` — e la divergenza
-		// non e' piu' possibile per dimenticanza. Il perche' sta accanto a quella funzione.
+		// 🔑 **Quella promessa non la tiene un commento: la sede del predicato e' UNA — `WhyNotStandable` —**
+		// e la divergenza non e' possibile per dimenticanza. Il perche' sta accanto a quella funzione.
 		const FRTOccupancyMask Mask = URTHexOccupancyLibrary::ComputeMask(Geometry, HexSize);
 		const ERTStandabilityBlock Blocco = URTGeometryBakeLibrary::WhyNotStandable(this, Cell.Id, Mask,
 			Footprint, HexSize);
@@ -1578,14 +1573,13 @@ void URTHexMapAsset::PostEditChangeChainProperty(FPropertyChangedChainEvent& Pro
 	// ragione per cui `PostEditUndo` la emette. `OnMapChanged` e' l'UNICO canale con cui un edit del pannello
 	// dell'asset raggiunge `ARTHexMapActor`, che vi iscrive `RebuildAllForAssetChange`.
 	//
-	// 🔴 **Si emette sul cambio di `Type`, NON sull'esito del riallineamento.** Una prima stesura la
-	// condizionava a «almeno una integrita' e' cambiata», e sbagliava soggetto: la geometria disegnata dipende
-	// **solo** dal tipo — `AddEdgePanel(..., Cover.Type == High ? RTCoverHighHeight : RTCoverLowHeight)` — e
-	// `Integrity` non entra in nessuna trasformata. Con quella guardia, portare a `High` una copertura con
-	// integrita' d'autore (`18`, che la regola lascia stare di proposito) non avrebbe ridisegnato nulla: a
-	// schermo sarebbe rimasto un muretto **basso** su un bordo che ora nega vista, passo e proiettili. Due
-	// coperture identiche per geometria si sarebbero comportate in modo diverso per via di un numero che la
-	// geometria non legge.
+	// 🔴 **Si emette sul cambio di `Type`, NON sull'esito del riallineamento.** Condizionarla a «almeno una
+	// integrita' e' cambiata» sbaglierebbe soggetto: la geometria disegnata dipende **solo** dal tipo —
+	// `AddEdgePanel(..., Cover.Type == High ? RTCoverHighHeight : RTCoverLowHeight)` — e `Integrity` non entra
+	// in nessuna trasformata. Con quella guardia, portare a `High` una copertura con integrita' d'autore (`18`,
+	// che la regola lascia stare di proposito) non ridisegnerebbe nulla: a schermo resterebbe un muretto
+	// **basso** su un bordo che ora nega vista, passo e proiettili. Due coperture identiche per geometria si
+	// comporterebbero in modo diverso per via di un numero che la geometria non legge.
 	OnMapChanged.Broadcast();
 }
 
@@ -1667,8 +1661,9 @@ void URTHexMapAsset::MigrateToCurrentFormat()
 	// cio' che una mappa scritta prima gia' era: nessuna sua cella faceva punto, e la partita si decideva per
 	// eliminazione o al limite di round. Un obiettivo NON viene inventato da una ricarica.
 	// v13 -> v14 (#1828, `E23.7`): il muro interno guadagna la SCAVALCABILITA' (`bTraversable`). Il default
-	// `false` e' cio' che ogni muro scritto prima gia' era, e non per omissione: fino a `D-308` la
-	// scavalcabilita' non esisteva come dato, e nessuna geometria poteva dichiararsi superabile.
+	// `false` e' cio' che ogni muro scritto prima di v14 gia' era, e non per omissione: che la scavalcabilita'
+	// sia un dato lo stabilisce `D-308`, il campo arriva con #1828, e prima nessuna geometria si poteva
+	// dichiarare superabile.
 	// ⛔ **Una ricarica non deduce il campo dall'altezza**: un `Low` non diventa scavalcabile migrando, ed e'
 	// precisamente cio' che `D-308` vieta — *«la scavalcabilita' e' un dato, non una conseguenza dell'altezza»*.
 	// v14 -> v15 (#1865): la cella guadagna `BodyFill`, quanto volume si vede SOTTO la sua superficie. Il

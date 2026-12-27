@@ -44,11 +44,11 @@ namespace
 		// epsilon assoluto su di loro dipenderebbe da `HexSize` — che e' il vincolo di determinismo che
 		// `#1826` vieta, perche' la maschera entra in `ComputeHash` per la via del costo di cella.
 		//
-		// 🔴 **Costato un giro di test rossi**: la prima stesura confrontava `Num < 0.0` senza tolleranza, e
-		// su un segmento che GIACE sul lato di un triangolo `Num` non e' zero esatto ma rumore — con il segno
-		// che capita. Il diametro perdeva il settore `6` e ne accendeva tre invece di quattro: la maschera
-		// era `0x83` invece di `0xC3`, e l'asimmetria fra il settore `6` e il `7` veniva solo dal verso in cui
-		// i due triangoli enumerano i propri lati.
+		// 🔴 **Con una tolleranza, non con `Num < 0.0`**: su un segmento che GIACE sul lato di un triangolo `Num`
+		// non e' zero esatto ma rumore — con il segno che capita. Senza tolleranza il diametro perderebbe il
+		// settore `6` e ne accenderebbe tre invece di quattro — la maschera `0x83` invece di `0xC3` — e
+		// l'asimmetria fra il settore `6` e il `7` verrebbe solo dal verso in cui i due triangoli enumerano i
+		// propri lati.
 		constexpr double OverlapEpsilon = 1e-9;
 
 		const FVector2D Tri[3] = { T0, T1, T2 };
@@ -114,11 +114,11 @@ namespace
 		// contatto puntuale — `Exit == Enter` — tornerebbe a contare, e il muro centrale riaccenderebbe
 		// dodici settori.
 		//
-		// 🔴 **Un'uscita anticipata dentro il ciclo diceva la stessa cosa, ed e' stata tolta.** Non era una
-		// difesa in piu': era la stessa regola scritta due volte, e la verifica di mutazione l'ha
-		// dimostrato — allentandone una, l'altra teneva, e NESSUN test cadeva. Una regola che nessuna
-		// mutazione puo' far cadere non e' protetta: e' solo difficile da rompere per caso. Ora il punto di
-		// decisione e' uno, e allentarlo fa cadere esattamente i due test che lo proteggono.
+		// 🔴 **Il punto di decisione e' UNO, e niente uscita anticipata dentro il ciclo.** Un'uscita che dicesse
+		// la stessa cosa non sarebbe una difesa in piu': sarebbe la stessa regola scritta due volte, e
+		// allentandone una l'altra terrebbe senza che NESSUN test cada. Una regola che nessuna mutazione puo' far
+		// cadere non e' protetta: e' solo difficile da rompere per caso. Allentare questo punto fa cadere i test
+		// che lo proteggono.
 		return (Exit - Enter) > OverlapEpsilon;
 	}
 
@@ -128,10 +128,9 @@ bool URTHexOccupancyLibrary::PointInPolygon(const FVector2D& P, const TArray<FVe
 {
 	// Ray casting classico. `Polygon` e' implicitamente chiuso.
 	//
-	// ⌫ **Era file-local in questo `.cpp` fino al 2026-09-25.** L'ha portata fuori `#1868`: la copertura di
-	// una regione No-Walk chiede la stessa domanda, e due implementazioni del ray casting divergono sul
-	// **confine** — l'unico posto dove un test di appartenenza puo' dare due risposte. I due chiamanti
-	// interni non sono cambiati: stanno dentro `ComputeMask`, che e' membro di questa classe.
+	// ⚠️ **E' pubblica, ma i suoi chiamanti stanno dentro `ComputeMask`**, membro di questa classe: la
+	// copertura di una regione No-Walk passa da `URTGeometryGrammarLibrary::RingContainsPoint` (`#1868`), che
+	// decide sul reticolo intero. Il perche' sta nell'header.
 	bool bInside = false;
 	const int32 Num = Polygon.Num();
 	for (int32 I = 0, J = Num - 1; I < Num; J = I++)

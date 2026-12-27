@@ -305,8 +305,8 @@ ERTIntraCellTraversal URTHexCoverPlacementLibrary::ClassifyIntraCellTraversalWit
 	// partire o a cui arrivare, e togliere il muro scavalcabile li renderebbe liberi in `Traversable`
 	// rispondendo `AuthoredTraversal` a una transizione fra due punti in cui nessuno puo' stare.
 	//
-	// Trovato dal test `AuthoredTraversalUnblocksOnlyWhatItSeparates`: la prima stesura usava la maschera
-	// ripulita per DUE domande diverse — la connettivita' e l'occupabilita' — e solo la prima e' sua.
+	// La maschera ripulita risponde alla connettivita', non all'occupabilita': usarla per DUE domande diverse
+	// e' l'errore che `CoverPlacement.AuthoredTraversalUnblocksOnlyWhatItSeparates` prende.
 	const bool bFromFree = (Mask.Sectors & (1 << FromWedge)) == 0;
 	const bool bToFree = (Mask.Sectors & (1 << ToWedge)) == 0;
 	if (!bFromFree || !bToFree)

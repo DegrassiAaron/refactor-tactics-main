@@ -158,11 +158,11 @@ public:
 	 * Valida il livello ed emette TUTTE le segnalazioni, ognuna col token del proprio attore. Ritorna
 	 * quante ne ha emesse — `0` significa template pulito.
 	 *
-	 * 🔑 **E' l'aggancio AUTOMATICO**, e nasce da un difetto misurato il 2026-09-07: `CheckForErrors` non
-	 * viene invocato dal `MAP CHECKDEP` che l'editor esegue da solo all'apertura di un livello. Con uno
-	 * spawn duplicato salvato nel livello, quel check riportava `0 Error(s)` — cioe' la validazione
-	 * esisteva, era verde per costruzione, e nessuno l'aveva mai eseguita. Girava solo con `Build > Map
-	 * Check` a mano, che e' esattamente la cosa che un designer non deve dover ricordare.
+	 * 🔑 **E' l'aggancio AUTOMATICO**: `CheckForErrors` non viene invocato dal `MAP CHECKDEP` che l'editor
+	 * esegue da solo all'apertura di un livello. Senza questo aggancio, con uno spawn duplicato salvato nel
+	 * livello quel check riporterebbe `0 Error(s)` — la validazione esisterebbe, verde per costruzione, e
+	 * girerebbe solo con `Build > Map Check` a mano, che e' esattamente la cosa che un designer non deve
+	 * dover ricordare.
 	 *
 	 * ⚠️ **Non e' il gemello di `CheckForErrors`, e la differenza e' l'unita' di emissione**: li' ogni
 	 * attore dichiara i propri difetti e il Map Check li raccoglie; qui si emette tutto in una volta,

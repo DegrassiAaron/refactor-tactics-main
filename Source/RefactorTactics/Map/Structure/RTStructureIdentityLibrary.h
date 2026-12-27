@@ -84,8 +84,8 @@ public:
 	/**
 	 * IL NOME DELLA PORTA CHE STA SU QUEL BORDO — la risoluzione INVERSA di `FindDoorEdges`.
 	 *
-	 * 🔑 **Esiste perche' il runtime e il grafo parlano due vocabolari diversi**, e fino a `#833` non c'era
-	 * nessun ponte fra loro. L'intento di gioco parla di BORDI — `FRTHexCombatIntent::DeclaredDoorEdge`,
+	 * 🔑 **Esiste perche' il runtime e il grafo parlano due vocabolari diversi**, ed e' il ponte fra loro
+	 * (`#833`). L'intento di gioco parla di BORDI — `FRTHexCombatIntent::DeclaredDoorEdge`,
 	 * `FirstDoorEdge`, `FRTDoorOp{From, To}` — mentre il grafo di interazione e `ApplyInteraction` parlano di
 	 * NOMI (`FName SourceId`). Chi punta una leva punta un bordo; chi la fa agire ha bisogno del suo nome.
 	 *
@@ -142,10 +142,9 @@ public:
 	 * qualunque dei bersagli e' nominato anche da un'altra sorgente, l'esito e' vuoto: `INT-5` non ha deciso
 	 * la semantica di composizione, e risolvere comunque la deciderebbe qui.
 	 *
-	 * 🔴 **Si rifiuta l'INTERA risoluzione, e la ragione NON e' piu' l'atomicita'.** Questa riga diceva
-	 * *«perche' l'operazione su N bersagli e' dichiarata atomica»*, e [D-150] (2026-08-16) ha fatto cadere
-	 * proprio quella premessa: si applicano i bersagli applicabili e si riporta l'esito degli altri. La
-	 * ragione vera e' un'altra e sopravvive alla decisione: cio' che `INT-5` non ha deciso e' **chi comanda**
+	 * 🔴 **Si rifiuta l'INTERA risoluzione, e la ragione NON e' l'atomicita'**: per [D-150] l'operazione su N
+	 * bersagli non e' atomica, si applicano i bersagli applicabili e si riporta l'esito degli altri. La
+	 * ragione e' un'altra: cio' che `INT-5` non ha deciso e' **chi comanda**
 	 * quel bersaglio, non cosa fare dei bersagli rimasti. Un bersaglio conteso non ha un comandante
 	 * riconosciuto, quindi non risolve — e insieme a lui non risolve il binding che lo nomina, perche'
 	 * applicarne gli altri attribuirebbe a questa sorgente un'operazione parziale che nessuno le ha assegnato.

@@ -30,13 +30,9 @@ enum class ERTHexSurface : uint8
 /**
  * Tipo di copertura su UN bordo di cella.
  *
- * ⚠️ **I valori nuovi vanno in CODA**, e la ragione vale ancora per il prossimo che ne aggiungera' uno:
- * estendere un enum non e' una migrazione di formato — riordinarlo si', perche' il valore serializzato e'
- * l'indice. E un valore che nessuna regola sa ancora applicare non si inventa: si aggiunge quando la regola
- * esiste.
- *
- * ⚠️ Questa frase diceva *«`High` (CP 9.2) si aggiungera' in coda»* **al futuro**, e `High` e' qui sotto —
- * in coda — dal 2026-08-07. L'argomento era giusto e il tempo verbale no (#1320).
+ * ⚠️ **I valori nuovi vanno in CODA**: estendere un enum non e' una migrazione di formato — riordinarlo si',
+ * perche' il valore serializzato e' l'indice. E un valore che nessuna regola sa ancora applicare non si
+ * inventa: si aggiunge quando la regola esiste (#1320).
  */
 UENUM(BlueprintType)
 enum class ERTHexCoverType : uint8
@@ -83,12 +79,9 @@ struct FRTHexCover
 	 *    dato deterministico e non decorazione. ⚠️ Da non confondere con `D-172`/`D-186`, dove a restare fuori
 	 *    dall'hash e' la LETTURA di presentazione (`critico · ridotto · intatto`), non il numero.
 	 *
-	 * 🔴 **Questo commento prometteva la distruzione «con CP 9.2, che lo scalera'» — al futuro, e CP 9.2 era
-	 * chiuso dal 2026-08-07** ([#70](https://github.com/DegrassiAaron/refactor-tactics-main/issues/70)). La
-	 * frase e' stata trascritta in quattro documenti prima che qualcuno la verificasse (#1099, corretti in
-	 * #1104), e il generatore e' rimasto qui fino a #1107: un commento invecchia come la prosa e **non
-	 * fallisce mai** — nessun gate lo vede, nessun test lo contraddice. Per questo ora nomina i **simboli**
-	 * invece di un checkpoint: un simbolo si cerca, e se sparisce il compilatore lo dice.
+	 * 🔴 **Questo commento nomina i SIMBOLI, non un checkpoint** (#1099, #1104, #1107): un simbolo si cerca, e
+	 * se sparisce il compilatore lo dice, mentre un checkpoint promesso al futuro invecchia come la prosa e **non
+	 * fallisce mai** — nessun gate lo vede, nessun test lo contraddice.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RefactorTactics|Hex")
 	int32 Integrity = 30;
@@ -184,24 +177,19 @@ struct FRTHexCover
 	FRTHexCover() = default;
 
 	/**
-	 * 🔴 **Il default DERIVA dal tipo, e prima non lo faceva.** Il costruttore dichiarava
-	 * `InIntegrity = 30` fisso: `FRTHexCover(Edge, ERTHexCoverType::High)` costruiva una copertura alta a
-	 * **30**, cioe' il **60%** del suo valore di catalogo, senza che nulla l'avesse colpita — accettava il
-	 * `Type` e **ignorava la funzione che sa cosa quel tipo vale**.
+	 * 🔴 **Il default DERIVA dal tipo** (#1194). Un `InIntegrity = 30` fisso farebbe di
+	 * `FRTHexCover(Edge, ERTHexCoverType::High)` una copertura alta a **30**, cioe' il **60%** del suo valore di
+	 * catalogo, senza che nulla l'abbia colpita: accetterebbe il `Type` e **ignorerebbe la funzione che sa cosa
+	 * quel tipo vale**.
 	 *
-	 * ⚠️ **Misurato prima di cambiarlo** (#1194): degli **undici** siti che omettono `InIntegrity`,
-	 * **uno solo** cambia valore — `RTHexMapActorTests.cpp:457`, l'unico che passa `High` — e quel test conta
-	 * pannelli per bordo, non integrita'. Gli altri dieci passano `Low`, `None` o niente, per cui il catalogo
-	 * vale 30 come prima. *(Sono siti di CHIAMATA: `RTHexMapTests.cpp:427` sta in un ciclo e ne produce sei.)*
+	 * 🔑 **L'autoraggio dall'EDITOR e' l'altra meta' del percorso** (#1317, `D-430`). Chi aggiunge una entry
+	 * `Covers` nel dettaglio di un `URTHexMapAsset` non passa di qui — la struct nasce da `FRTHexCover()`, cioe'
+	 * `Low`/30 — ma cambiare `Type` in `High` ricalcola: `URTHexMapAsset::PostEditChangeChainProperty` chiama
+	 * `RealignedIntegrity` qui sotto.
 	 *
-	 * ⏱️ **L'autoraggio dall'EDITOR e' l'altra meta' del percorso, e dal 2026-09-21 e' chiusa** (#1317,
-	 * `D-430`). Chi aggiunge una entry `Covers` nel dettaglio di un `URTHexMapAsset` non passa di qui — la
-	 * struct nasce da `FRTHexCover()`, cioe' `Low`/30 — ma cambiare `Type` in `High` ora ricalcola:
-	 * `URTHexMapAsset::PostEditChangeChainProperty` chiama `RealignedIntegrity` qui sotto.
-	 *
-	 * ⚠️ **`ValidateMap` continua a non vederlo, e non e' cambiato**: la sua guardia resta `Integrity <= 0`.
-	 * Il meccanismo nuovo e' un **default che si propaga**, non una validazione — la distinzione conta,
-	 * perche' una `High` a 30 resta un dato **legittimo** che nessuno respinge.
+	 * ⚠️ **`ValidateMap` non lo vede**: la sua guardia e' `Integrity <= 0`. Il meccanismo e' un **default che si
+	 * propaga**, non una validazione — la distinzione conta, perche' una `High` a 30 resta un dato **legittimo**
+	 * che nessuno respinge.
 	 *
 	 * ⛔ **Le coperture gia' scritte in un `.uasset` non si toccano**: sono byte su disco, e una `High`
 	 * autorata a 30 resta a 30. Sotto il vocabolario di `D-186` si legge **«ridotta»**, che e' vero — e' piu'

@@ -10,8 +10,9 @@ struct FRTHexCellData;
  * Se un campo della cella si puo' comporre senza sapere PER CHI si compone.
  *
  * 🔑 **Due valori, e il secondo ne ha un solo abitante — che e' il reperto, non una sciatteria.**
- * Misurato il 2026-09-23 su `FRTHexCellData`: ogni suo campo e' geometria di mappa **redatta a mano**
- * nell'asset (`URTHexMapAsset::Cells`), e una mappa non e' segreta: i due giocatori la guardano insieme.
+ * Misurato su `FRTHexCellData` al commit `20f3cf0cb`: ogni campo che aveva allora e' geometria di mappa
+ * **redatta a mano** nell'asset (`URTHexMapAsset::Cells`), e una mappa non e' segreta: i due giocatori la
+ * guardano insieme.
  * Cio' che e' segreto e' **chi ci sta sopra**, e quello non e' un campo di questa struct — vive nello
  * snapshot, che nasce gia' per un osservatore.
  */

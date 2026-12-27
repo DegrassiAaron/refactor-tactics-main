@@ -262,10 +262,8 @@ struct FRTCoverOption
 /**
  * PASSARE DA UNA POSA ALL'ALTRA DENTRO LA STESSA CELLA.
  *
- * ✅ **TRE valori, tutti raggiungibili — aggiornato il 2026-09-03.** Questa riga diceva *«Due valori»* e
- * *«in v0.1 nessun vocabolario la esprime»*: era vero fino a `#1828`, che ha aggiunto `AuthoredTraversal`
- * **insieme al suo produttore** `FRTHexInteriorWall::bTraversable` (formato v14), esattamente come la riga
- * stessa prescriveva. Il commento e' sopravvissuto al fatto che descriveva.
+ * ✅ **Ogni valore e' raggiungibile**: `AuthoredTraversal` ha il suo produttore, `FRTHexInteriorWall::bTraversable`
+ * (formato v14, `#1828`).
  *
  * 🔑 **E la forma scelta chiude una regola di validazione invece di aprirla**: la regola 3 di `#1832` —
  * *«una traversata autorata che collega due regioni attraversando geometria bloccante»* — e'

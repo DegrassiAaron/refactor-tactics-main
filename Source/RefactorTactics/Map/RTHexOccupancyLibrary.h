@@ -15,9 +15,8 @@ static constexpr int32 RT_OccupancySectorCount = 12;
  * `Constrained` nasce con il suo consumatore (il costo): senza, sarebbe indistinguibile da `Free` per
  * chiunque legga, cioe' un campo che nessuno legge.
  *
- * 🔑 **E la frase sopra e' l'unica vera: questo enum misura la STRETTEZZA, e dal 2026-08-30 (`D-289`) non
- * decide piu' la calpestabilita'.** Il paragrafo lo diceva gia' — *«quelli dicono SE si passa, questo dice
- * QUANTO la cella e' stretta»* — mentre il valore `Blocked` qui sotto lo contraddiceva. Chi risponde a
+ * 🔑 **Questo enum misura la STRETTEZZA, e non decide la calpestabilita'** (`D-289`): *«quelli dicono SE si
+ * passa, questo dice QUANTO la cella e' stretta»*, e il valore `Blocked` qui sotto va letto cosi'. Chi risponde a
  * *«un'unita' ci sta?»* e' `URTHexCoverPlacementLibrary::HasLegalPlacement`, che cerca una regione di
  * settori liberi CONTIGUI compatibile con il footprint. Owner:
  * `docs/technical/systems/spec-cover-placement-intra-hex.md`.
@@ -34,10 +33,9 @@ enum class ERTCellOccupancy : uint8
 	/**
 	 * La cella e' MOLTO stretta.
 	 *
-	 * 🔴 **Questo commento diceva «Non si attraversa», e dal 2026-08-30 e' superato** (`D-289`). Il valore
-	 * non ha mai avuto un consumatore che negasse il passaggio — `Classify` e' chiamata solo dai test, e
-	 * `Surcharge` restituisce zero qui perche' *«chi la rende impassabile e' il bordo, non il costo»* — ma
-	 * il nome e la riga di prosa insieme dichiaravano una regola che il repository ora non ha piu'.
+	 * 🔴 **NON vuol dire «non si attraversa»** (`D-289`). Il valore non ha un consumatore che neghi il
+	 * passaggio — in produzione nessuno chiama `Classify`, che usano i test, e `Surcharge` restituisce zero qui
+	 * perche' *«chi la rende impassabile e' il bordo, non il costo»*.
 	 *
 	 * ⚠️ **Il nome resta `Blocked` di proposito**: e' un valore d'enum e rinominarlo non aggiunge una
 	 * verita', mentre romperebbe i test e i pannelli che lo nominano. A dire cosa significa e' questo
@@ -226,17 +224,16 @@ public:
 	/**
 	 * IL PUNTO E' DENTRO IL POLIGONO? Ray casting classico; `Polygon` e' implicitamente chiuso.
 	 *
-	 * ⏱️ **Fu esposta per le regioni No-Walk, e quelle non la usano piu'** (`#1868`). La diagnosi che motivo'
-	 * l'esposizione era giusta e va riletta, perche' e' diventata la misura del difetto: *«due ray casting
-	 * divergerebbero sul confine, che e' l'unico posto dove un test di appartenenza puo' dare due risposte —
-	 * e un poligono agganciato al reticolo ha i vertici esattamente sui punti notevoli della cella, quindi
-	 * il confine e' il caso normale, non il raro»*.
+	 * ⚠️ **Le regioni No-Walk non la usano** (`#1868`). Due ray casting divergerebbero sul confine, che e'
+	 * l'unico posto dove un test di appartenenza puo' dare due risposte — e un poligono agganciato al reticolo
+	 * ha i vertici esattamente sui punti notevoli della cella, quindi per lui il confine e' il caso normale,
+	 * non il raro.
 	 *
-	 * 🔴 **Ma UNA sola implementazione non bastava: il difetto non era la seconda copia, era questa.** Il
-	 * confronto qui sotto non e' simmetrico nello scambio dei due estremi del lato, quindi sul bordo
-	 * **invertire il verso dell'anello cambia la risposta** — e i centri di cella ci finiscono sopra per
-	 * costruzione. La copertura No-Walk passa ora da `URTGeometryGrammarLibrary::RingContainsPoint`, che
-	 * decide sul reticolo INTERO con una convenzione di bordo dichiarata.
+	 * 🔴 **E UNA sola implementazione non basterebbe, se fosse questa.** Il confronto qui sotto non e'
+	 * simmetrico nello scambio dei due estremi del lato, quindi sul bordo **invertire il verso dell'anello
+	 * cambia la risposta** — e i centri di cella ci finiscono sopra per costruzione. La copertura No-Walk passa
+	 * da `URTGeometryGrammarLibrary::RingContainsPoint`, che decide sul reticolo INTERO con una convenzione di
+	 * bordo dichiarata.
 	 *
 	 * ⚠️ **Resta pubblica e resta usata da `ComputeMask`**, dove il poligono nasce da `ToPolyline` e i suoi
 	 * estremi non sono punti notevoli della cella: li' il bordo non e' il caso normale. Chi le porta un

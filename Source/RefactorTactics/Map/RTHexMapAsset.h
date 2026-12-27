@@ -16,17 +16,12 @@
  * ⚠️ Esiste perche' la copertura non basta, e la misura che lo dimostra e' di `#712` / seduta `U22`: una
  * retta che taglia l'esagono passando per **due vertici opposti** attraversa una cella su tre per il
  * centro, e nelle altre due giace sul confine. Tracciata sulla griglia e' quindi per due terzi un bordo —
- * rappresentabile come `FRTHexCover` — e per un terzo una corda che non lo e'. Prima di questo tipo quel
- * terzo veniva calcolato, disegnato come anteprima, e poi **buttato via in silenzio**.
+ * rappresentabile come `FRTHexCover` — e per un terzo una corda che non lo e'. Senza questo tipo quel
+ * terzo sarebbe calcolato, disegnato come anteprima, e poi **buttato via in silenzio**.
  *
- * 🔑 **ENTRA in `ComputeHash` dal 2026-09-01** (`#1830`), e prima non ci entrava — la riga che lo teneva
- * fuori diceva: *«il movimento e' cella-a-cella e un muro che sta dentro una cella non ne blocca nessuno […]
- * il giorno in cui un muro interno dovra' bloccare la linea di vista, quella e' una decisione di gioco e va
- * scritta come tale — e allora, ma solo allora, questo tipo entrera' nell'hash»*.
- *
- * Quel giorno e' arrivato: `D-269` e' la decisione, `URTHexOcclusionLibrary` il consumatore, e la vista di
- * `URTHexVisionLibrary` insieme alla linea di `URTOffensiveActionLibrary` leggono questi segmenti. Il
- * criterio non e' cambiato — nell'hash entra cio' che puo' cambiare un ESITO — e' cambiato il fatto.
+ * 🔑 **ENTRA in `ComputeHash`** (`#1830`), perche' nell'hash entra cio' che puo' cambiare un ESITO, e un
+ * muro interno lo cambia: per `D-269` blocca la linea di vista, `URTHexOcclusionLibrary` e' il consumatore, e
+ * la vista di `URTHexVisionLibrary` insieme alla linea di `URTOffensiveActionLibrary` leggono questi segmenti.
  *
  * ⛔ **`StableId` resta fuori**, unico campo: nessuno risolve un muro interno per nome a runtime. Vedi il
  * commento esteso in `ComputeHash` e quello sul campo qui sotto.
@@ -521,9 +516,9 @@ public:
 	 *
 	 * v14 (#1828, `E23.7`): la traversata autorata sul muro interno (`FRTHexInteriorWall::bTraversable`).
 	 *     Nessun dato esistente cambia significato: un muro scritto prima non e' scavalcabile — default
-	 *     `false` — ed e' cio' che quei muri gia' erano, perche' fino a `D-308` la scavalcabilita' non
-	 *     esisteva come dato. ⚠️ Il campo NON deriva dall'altezza: `Low` non diventa scavalcabile per
-	 *     effetto di questo passo, ed e' precisamente cio' che `D-308` vieta.
+	 *     `false` — ed e' cio' che quei muri gia' erano: che la scavalcabilita' sia un dato lo stabilisce
+	 *     `D-308`. ⚠️ Il campo NON deriva dall'altezza: `Low` non diventa scavalcabile per effetto di questo
+	 *     passo, ed e' precisamente cio' che `D-308` vieta.
 	 * ⚠️ **Questo numero non viaggia da solo**: la sua storia e' qui, ma il valore che un asset porta nei
 	 * propri byte e' `FRTHexMapCustomVersion` (#687, D-137). Alzarlo senza aggiungere il valore
 	 * corrispondente all'enum non compila — e' voluto, vedi lo `static_assert` in `RTHexMapAsset.cpp`.
@@ -653,9 +648,8 @@ public:
 	 * bersagli e pretende la sequenza dichiarata. Un tetto scritto senza un fallimento che lo giustifichi
 	 * rifiuterebbe asset legittimi in nome di una costante che nessuno sa spiegare.
 	 *
-	 * 🔴 **Il COSTO pero' non e' lineare, e questa riga lo diceva.** Affermava che «ne' la risoluzione ne'
-	 * l'applicazione degradano con la cardinalita', essendo entrambe scansioni lineari»: falso, e trovato da una
-	 * code review. `ApplyInteraction` chiama la commutazione **una volta per bersaglio**, e ogni chiamata
+	 * 🔴 **Il COSTO pero' non e' lineare**: risoluzione e applicazione degradano con la cardinalita'.
+	 * `ApplyInteraction` chiama la commutazione **una volta per bersaglio**, e ogni chiamata
 	 * scandisce l'intero array delle celle due volte (gruppo + commutazione), quindi il costo va come
 	 * `bersagli × celle × porte`; la risoluzione paga `TargetIds × Bindings` per il controllo dei bersagli
 	 * contesi, piu' una scansione completa per ogni `FindDoorEdges`. La decisione di non mettere un tetto resta,
@@ -923,11 +917,10 @@ public:
 	 *    `ReplaceContent`) o un traboccamento lo hanno fatto ripartire da capo;
 	 *  - la revisione chiesta e' **futura**, che non e' una domanda sensata.
 	 *
-	 * ⛔ **Ogni voce porta la revisione a cui e' cambiata, e non e' un lusso.** Una prima stesura teneva il
-	 * solo elenco delle celle e restituiva tutto — un sovrainsieme, corretto ma inutile: misurato il
-	 * 2026-09-10, una pennellata su UNA cella ne consegnava **7** su una board di 7 celle e **61** su una di
-	 * 61, perche' il registro portava ancora le celle scritte alla costruzione dell'asset. Il costo tornava a
-	 * seguire la mappa, che e' esattamente il difetto da togliere. La data rende la finestra esatta.
+	 * ⛔ **Ogni voce porta la revisione a cui e' cambiata, e non e' un lusso.** Il solo elenco delle celle
+	 * restituirebbe un sovrainsieme, corretto ma inutile: una pennellata su UNA cella consegnerebbe anche le
+	 * celle scritte alla costruzione dell'asset, cioe' tutta la board, e il costo tornerebbe a seguire la mappa,
+	 * che e' esattamente il difetto da togliere. La revisione rende la finestra esatta.
 	 *
 	 * ⚠️ **Il registro NON si pota consultandolo**, e questo resta deliberato: i consumatori sono piu' d'uno,
 	 * e potare per il primo mentirebbe al secondo. A limitarlo e' la capacita', non la lettura.
