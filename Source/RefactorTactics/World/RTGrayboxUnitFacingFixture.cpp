@@ -23,8 +23,8 @@ namespace
 	/**
 	 * Spessore del marker come frazione della primitiva.
 	 *
-	 * ⌫ Era `0.16`, il cuneo di `RTScenarioPreviewActor`. Come per `FaceHeight`, quel numero viene da
-	 * un'anteprima con un'altra camera: a distanza tattica una barra cosi' sottile si perde.
+	 * ⚠️ Non lo `0.16` del cuneo di `RTScenarioPreviewActor`: come per `FaceHeight`, quel numero viene da
+	 * un'anteprima con un'altra camera, e a distanza tattica una barra cosi' sottile si perde.
 	 */
 	constexpr float RTGrayboxMarkerThickness = 0.24f;
 
@@ -131,7 +131,7 @@ void ARTGrayboxUnitFacingFixture::OnConstruction(const FTransform& Transform)
 
 	// ⚠️ Questa funzione non DECIDE niente: applica. Ogni riga di geometria sta nelle due statiche sopra,
 	// che un test puo' interrogare senza mondo — ed e' per questo che il legame fra l'asset e la libreria
-	// e' verificabile, cosa che con un Blueprint puro non era.
+	// e' verificabile, cosa che con un Blueprint puro non sarebbe.
 	// ⚠️ I materiali si applicano QUI e non nel costruttore: alla costruzione del CDO gli asset possono
 	// non esistere ancora. Se un path non risolve il componente resta grigio invece di rompersi — un
 	// checkout che non ha ancora eseguito il commandlet deve poter aprire la mappa.
