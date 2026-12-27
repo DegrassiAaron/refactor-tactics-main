@@ -614,6 +614,9 @@ python tools/architettura/misure-strutturali.py --check   # solo se la PR tocca 
                                                           # (Turn/RTTurnManager*, o chi ne definisce metodi)
 python tools/architettura/mappa-cartelle.py --verifica    # se la PR aggiunge o sposta file in Source/: al massimo
                                                           # 15 file C++ per cartella (#4061)
+python tools/commenti/righe-di-storia.py                  # se la PR aggiunge commenti al C++ di produzione
+                                                          # (Source/ o un plugin): exit 1 = una riga di
+                                                          # storia nuova (§15, D-641 (3)); exit 2 = errore
 python tools/bot-competence/check.py --check              # lo schema, i suoi `consumers`, il roster,
                                                           # Scenarios/, o QUALUNQUE rinomina di un nome
                                                           # Automation citato: e' una lettura offline,
@@ -649,6 +652,8 @@ python tools/architettura/misure-strutturali.py --autotest   # coi numeri veri d
                                                              # quanti casi lo dice il comando
 python tools/architettura/mappa-cartelle.py --autotest       # alberi sintetici: verdi e mutazioni che
                                                              # devono uscire 1 (D-606)
+python tools/commenti/righe-di-storia.py --autotest          # un repository sintetico: le forme, i test
+                                                             # esclusi, le righe gia' nella base, il comando
 python tools/bot-competence/check.py --autotest              # le funzioni pure. Quanti casi lo dice lui
 python -m unittest discover -s tools/hud-assets -p "*_test.py"   # la lettura di RTHUD.cpp: la forma attuale
                                                              # si legge, quella vecchia e una inventata no.
@@ -1145,11 +1150,16 @@ La regola scelta: *«Un commento dice l'invariante, il perché e il rimando alla
 PR e Decision Log. Un controllo blocca le nuove righe di storia; […]»*, più una pulizia di massa del codice di oggi.
 La parte omessa, «il vecchio si pulisce solo quando si tocca quella funzione», è quella che la pulizia sostituisce.
 
-- Il controllo è [#4215](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4215), da scrivere; fino ad
-  allora la regola si applica a mano.
+- Il controllo è `python tools/commenti/righe-di-storia.py` ([#4215](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4215)), nell'elenco di §9. Legge le
+  righe di commento che la PR aggiunge al codice di produzione, ed esce 1 su una riga di storia. Una riga il cui
+  commento è identico a quello di una riga di produzione della base, anche in un altro file, non conta: i limiti di
+  questo confronto sono nel docstring del controllo.
 - La pulizia è [#4216](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4216); il suo meccanismo si
   conferma in quella issue. Fino ad allora, se una PR pulisca la storia nelle funzioni che tocca è aperto
   ([`D-641`](docs/decisions/RT_PDR_00_Decision_Log.md) (7b)).
-- Lettura dell'assistente, da confermare in #4215: una riga con `⏱️`, o con «fino al» seguito da una issue o da una
-  data (*«fino al #4189»*, *«fino al 2026-11-11»*), è storia; una durata di gioco come *«vale fino al lock-in
-  successivo»* non lo è.
+- Le forme che il controllo ferma le ha scelte l'autore il 2026-12-27 in #4215, fra due opzioni: *«⏱️, ⌫, e «fino
+  a/al/ad/alla» seguito da una issue (#N), una decisione (D-N), una data o un CP. Più righe ferme, nessun falso
+  positivo nel mese misurato.»* Lettura dell'assistente: la formattazione fra «fino a» e il riferimento (un backtick,
+  una parentesi, un asterisco) non conta, e *«Fino a `#3508`»* vi rientra. Una durata di gioco come *«vale fino al
+  lock-in successivo»* non ha un riferimento, e il controllo non la ferma. Le altre forme di storia, come *«Questa
+  riga diceva…»* senza glifo o *«fino al merge di [#641]»*, il controllo non le vede, e la regola vale anche per loro.
