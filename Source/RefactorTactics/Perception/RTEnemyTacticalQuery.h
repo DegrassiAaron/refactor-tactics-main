@@ -21,8 +21,8 @@ class URTHeroData;
  * ⚠️ **Ogni campo e' Public per costruzione**, ed e' l'unica classe ammessa qui: la struttura E' la
  * risposta autorizzata. Un campo che non lo fosse non andrebbe nascosto — non andrebbe calcolato.
  * `RefactorTactics.Perception.EnemyTacticalRegionsFieldsAreClassified` lo verifica sulla reflection,
- * con la disciplina che `#2331` ha introdotto per `FRTIntentView`: il gate misura i CAMPI, non i valori,
- * perche' un quinto campo aggiunto domani passerebbe ogni assert scritto sui quattro di oggi.
+ * con la stessa disciplina di `FRTIntentView` (`#2331`): il gate misura i CAMPI, non i valori, perche' un
+ * campo aggiunto domani passerebbe ogni assert scritto su quelli di oggi.
  */
 USTRUCT(BlueprintType)
 struct FRTEnemyTacticalRegions
@@ -37,7 +37,7 @@ struct FRTEnemyTacticalRegions
 	 * Dove il soggetto puo' arrivare nella fase Move, ordinate `StableLess`. Include la cella di
 	 * partenza, come `URTHexSimLibrary::ReachableCells` da cui provengono.
 	 *
-	 * 🔑 **Il budget e' il PIU' ALTO spendibile in quella fase, non `MovePoints`** (`#3202`). Dal 2026-09-12
+	 * 🔑 **Il budget e' il PIU' ALTO spendibile in quella fase, non `MovePoints`** (`#3202`).
 	 * `Action.Sprint` risolve in `NormalMovement` ([D-116]): il suo ×2 ([D-412]) allarga QUESTA regione, non
 	 * quella dello scatto. Passo e scatto occupano lo stesso slot Movimento ([D-028]) — si prende il massimo,
 	 * mai la somma.
@@ -62,12 +62,11 @@ struct FRTEnemyTacticalRegions
 	 * `RegionsFor` risponde comunque `true`; un soggetto non osservato non produce regioni del tutto, e
 	 * `RegionsFor` risponde `false`. Sono due esiti diversi e un test li distingue.
 	 *
-	 * ⚠️ **Include ogni origine di mobilita' rapida, non solo quelle a budget.** Lo Scope di `#2632` nomina
-	 * `ReachableWithBudget` — ⌫ **e lo faceva per `Action.Sprint`, che dal 2026-09-12 non passa piu' di qui**
-	 * ([D-116], misurato da `#3202`): lo Sprint risolve con il passo, e allarga `ReachableCells`. Il ramo a
-	 * budget resta vivo per i kit; le mobilita' rapide LINEARI (`Action.Leap`,
-	 * `Action.Charge`, `Action.Dodge`, `Action.Reposition`) passano da `ResolveLinearMove`, che e' la
-	 * primitiva canonica della linearita' e non un secondo pathfinder. Escluderle renderebbe il DTO
+	 * ⚠️ **Include ogni origine di mobilita' rapida, non solo quelle a budget.** Il ramo a budget
+	 * (`ReachableWithBudget`, lo Scope di `#2632`) resta vivo per i kit — `Action.Sprint` non passa di qui:
+	 * risolve con il passo ([D-116], `#3202`) e allarga `ReachableCells`. Le mobilita' rapide LINEARI
+	 * (`Action.Leap`, `Action.Charge`, `Action.Dodge`, `Action.Reposition`) passano da `ResolveLinearMove`,
+	 * che e' la primitiva canonica della linearita' e non un secondo pathfinder. Escluderle renderebbe il DTO
 	 * auto-contraddittorio: `PostDashThreat` irradia dalle loro celle d'arrivo, che sarebbero minaccia
 	 * post-scatto partita da celle fuori dalla regione dello scatto. Scostamento dichiarato, non dedotto.
 	 */

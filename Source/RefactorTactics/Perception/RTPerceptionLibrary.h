@@ -172,7 +172,7 @@ public:
 
 	/**
 	 * La linea di vista fra due celle di **piani diversi** (`D-511`, #3743), con la ragione e la cella che la
-	 * fermano. Decisione d'autore del 2026-10-13: «Linea vera in 3D».
+	 * fermano. Decisione d'autore: «Linea vera in 3D».
 	 *
 	 * ## La regola
 	 *
@@ -207,7 +207,7 @@ public:
 		const FRTCellId& To);
 
 	/**
-	 * Il tetto di contatto a due celle del **fumo** (`#3757`, scelta d'autore del 2026-10-18: «come i muri»).
+	 * Il tetto di contatto a due celle del **fumo** (`#3757`, scelta d'autore: «come i muri»).
 	 * Stesso piano -> `URTTerrainLibrary::EffectiveTargetingRange`, invariato. Fra due piani conta il fumo
 	 * del piano in cui la linea di `DescribeSightAcrossLayers` attraversa ciascuna cella, da testa a testa:
 	 * la linea si traccia dalla cella piu' BASSA alla piu' ALTA, quindi il numero e' lo stesso nei due versi.

@@ -33,7 +33,7 @@ struct FRTEnemyArcView
 /**
  * L'ARCO DI UN NEMICO, come lo puo' vedere la squadra che lo guarda (#3762).
  *
- * 🔑 **La regola di privacy e' dell'autore, 2026-10-14.** Calcolare la vista del nemico sulla mappa intera puo'
+ * 🔑 **La regola di privacy e' dell'autore** (#3762). Calcolare la vista del nemico sulla mappa intera puo'
  * rivelare terreno mai visto: se l'arco si ferma contro un muro che la squadra non ha mai visto, quel muro si
  * scopre dalla forma dell'arco. Quindi **l'arco si calcola solo sul terreno che la squadra conosce.** La domanda,
  * come l'autore l'ha vista: *«La privacy dell'arco del nemico (#3762): va calcolato solo sul terreno che la tua

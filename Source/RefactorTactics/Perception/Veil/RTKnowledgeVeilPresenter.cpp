@@ -59,8 +59,8 @@ void URTKnowledgeVeilPresenter::Apply()
 		return;
 	}
 
-	// 🔑 **La via scelta e' `KnowledgeForTeamPublic`, e le altre due sono state scartate per ragioni
-	// diverse** — `E13.8` chiede che la scelta sia dichiarata, non solo fatta:
+	// 🔑 **La via scelta e' `KnowledgeForTeamPublic`, e le altre due si scartano per ragioni diverse** —
+	// `E13.8` chiede che la scelta sia dichiarata, non solo fatta:
 	//
 	//  - `MakeCurrentSnapshot` e' pubblica e consegnerebbe la conoscenza di ENTRAMBE le squadre, ma fa
 	//    `GetAllActorsOfClass` e due `Sort` ed e' la sua parte cara: qui serve una squadra sola, a ogni
@@ -92,9 +92,9 @@ void URTKnowledgeVeilPresenter::HandleTeamKnowledgeRefreshed(int32 /*TurnNumber*
 	// Il numero di turno non serve: il velo ridipinge lo stato corrente. Riceverlo e ignorarlo e' comunque
 	// giusto — e' la firma del delegate, non una scelta di questo sito.
 	//
-	// ⏱️ **«non ha memoria e non interpola» era vero fino a `#2875`**: da allora `ARTHexMapActor` fa
-	// convergere il valore disegnato verso quello che questa applicazione decide. Il CONTENUTO continua a
-	// venire da qui, cioe' dai punti di refresh; solo la convergenza segue il tempo.
+	// ⚠️ **Il velo ha una convergenza** (`#2875`): `ARTHexMapActor` fa convergere il valore disegnato verso
+	// quello che questa applicazione decide. Il CONTENUTO viene da qui, cioe' dai punti di refresh; solo la
+	// convergenza segue il tempo.
 	Apply();
 }
 

@@ -17,8 +17,8 @@ float URTVeilTransitionLibrary::Advance(float Current, float Target, float Delta
 	// reveal e non ha importanza — lo snap qui sotto lo chiude prima che la costante venga usata.
 	const float Tau = (Delta >= 0.f) ? Params.RevealSeconds : Params.HideSeconds;
 
-	// Il filtro SPENTO (`FRTVeilTransitionParams::Instant`): ogni passo arriva. E' il comportamento che il
-	// velo aveva prima di `#2874`, e serve come ramo di confronto — non e' un ingresso da rifiutare.
+	// Il filtro SPENTO (`FRTVeilTransitionParams::Instant`): ogni passo arriva. E' il velo senza filtro
+	// temporale (`#2874`), e serve come ramo di confronto — non e' un ingresso da rifiutare.
 	if (!(Tau > 0.f))
 	{
 		return Target;

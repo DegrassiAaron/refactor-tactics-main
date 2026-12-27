@@ -21,7 +21,7 @@ class URTHexMapAsset;
  * consumatori, e un consumatore che contenga la regola la rende inverificabile senza montare una partita.
  *
  * ⚠️ Questa e' la **prima cliente** di una query di propagazione che il brief §12 vuole generica: la
- * propagazione elettrica (CP 8.3) e il calore chiedono la stessa forma. Non e' stata generalizzata qui —
+ * propagazione elettrica (CP 8.3) e il calore chiedono la stessa forma. Non si generalizza qui —
  * generalizzare su un solo cliente produce l'astrazione sbagliata — ma quando arrivera' il secondo, e'
  * questa la funzione da guardare.
  */
@@ -35,11 +35,11 @@ public:
 	 * Quanto rumore SPENDE un arco che non si puo' attraversare: muro, o porta chiusa.
 	 *
 	 * **2**, dal documento sorgente (`docs/archive/src/design/rumore-e-percezione-acustica.md`, «Wall
-	 * Attenuation = 2», usato nel suo esempio). E' lo stesso documento che [D-042] ha fatto vincere sul
-	 * workbook per l'acqua bassa, e con cui il `+1` del ghiaccio e' stato verificato per incrocio.
+	 * Attenuation = 2», usato nel suo esempio). E' lo stesso documento che [D-042] fa vincere sul workbook
+	 * per l'acqua bassa, e con cui il `+1` del ghiaccio si verifica per incrocio.
 	 *
-	 * ⚠️ **Da consolidare nel Decision Log**: a differenza dei modificatori di superficie, questo numero non
-	 * ha ancora una voce `D-nnn`. E' dichiarato qui invece che inciso in una formula proprio perche' si veda.
+	 * Il numero lo fissa [D-091], insieme ai due modificatori di superficie che il workbook non aveva. E'
+	 * dichiarato qui invece che inciso in una formula proprio perche' si veda.
 	 *
 	 * Un arco bloccato ATTENUA e non interrompe: il suono passa attraverso una porta, il movimento no. E' la
 	 * differenza fra questa costante e il grafo — senza di essa `OcclusionAttenuates` e
@@ -103,11 +103,10 @@ public:
 	 * I due raggi della scala di precisione, dal §13 del documento sorgente sul rumore — *«Detection Level 2
 	 * — Area larga: possibile sorgente entro 4-5 celle»* e *«Level 3 — Area stretta: entro 2 celle»*.
 	 *
-	 * ⚠️ **Sono DICHIARATI, non dedotti, ed e' la correzione che questo checkpoint ha dovuto fare.** La prima
-	 * stesura ricavava il raggio all'indietro da un budget massimo teorico (cima della scala piu' la
-	 * superficie piu' rumorosa): aritmeticamente onesto e praticamente inutile, perche' produceva aree di
-	 * 271 celle per uno sprint sentito a due passi — cioe' «da qualche parte», che non e' un contatto.
-	 * Il documento sorgente il numero ce l'aveva gia'.
+	 * ⚠️ **Sono DICHIARATI, non dedotti.** Ricavare il raggio all'indietro da un budget massimo teorico
+	 * (cima della scala piu' la superficie piu' rumorosa) sarebbe aritmeticamente onesto e praticamente
+	 * inutile: produrrebbe aree di centinaia di celle per uno sprint sentito a due passi — cioe' «da
+	 * qualche parte», che non e' un contatto. Il documento sorgente il numero ce l'ha.
 	 *
 	 * `4` e non `5` per la fascia larga: il sorgente scrive «4-5» e si prende l'estremo prudente, che e'
 	 * anche quello che tiene l'area sotto le 61 celle.
