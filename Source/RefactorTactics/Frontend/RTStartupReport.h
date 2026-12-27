@@ -7,11 +7,10 @@
 /**
  * La **fase** dell'allestimento, mentre il caricamento e' in corso.
  *
- * ⚠️ **Esiste perche' il DoD di CP 46.2 la chiedeva e nessuno la produceva.** Il DoD nominava tre
- * messaggi — *«Loading map…», «Initializing scenario…», «Preparing bots…»* — e
- * `grep -rn "Loading map\|Initializing scenario\|Preparing bots\|LoadingPhase" Source/` dava **zero**:
- * tre stringhe scelte a mano nel widget sarebbero state tre **percentuali con un nome**, cioe' lo stesso
- * dato inventato che il DoD vieta due righe sopra quando parla della barra di avanzamento.
+ * ⚠️ **Esiste perche' il DoD di CP 46.2 chiede una fase che qualcuno produca.** Il DoD nomina i messaggi
+ * *«Loading map…», «Initializing scenario…», «Preparing bots…»*: stringhe scelte a mano nel widget
+ * sarebbero **percentuali con un nome**, cioe' lo stesso dato inventato che il DoD vieta quando parla
+ * della barra di avanzamento.
  *
  * Qui la fase e' un **dato**: il widget la legge, non la compone.
  */
@@ -31,26 +30,25 @@ enum class ERTLoadPhase : uint8
 };
 
 /**
- * L'esito dell'**avvio della partita**. Elenco **chiuso**, come `ERTNavResult` (CP 46.1) e come gli otto
- * esiti del contratto del puntatore: se un avvio non produce uno di questi, il caso non e' descritto e si
+ * L'esito dell'**avvio della partita**. Elenco **chiuso**, come `ERTNavResult` (CP 46.1) e come gli esiti
+ * del contratto del puntatore: se un avvio non produce uno di questi, il caso non e' descritto e si
  * dichiara qui prima di scriverlo.
  *
- * ## Perche' un ottavo vocabolario, e perche' istruito prima di scrivere
+ * ## Perche' un vocabolario proprio, e perche' istruito prima di scrivere
  *
- * Il repository ne ha gia' **sette** — `ERTHexTargetReason`, `ERTActionInvalidReason`,
+ * Gli altri vocabolari di esito del repository — `ERTHexTargetReason`, `ERTActionInvalidReason`,
  * `ERTHexWaypointReason`, `ERTDisplacementBlockReason`, `ERTMatchEndReason`, `ERTMoveOutcome`,
- * `ERTNavResult` — e **nessuno copre l'avvio**. L'alternativa non era «nessun vocabolario»: era che il
- * motivo nascesse come `FString` composta dentro il widget, e allora la UI sarebbe diventata la sorgente
- * della spiegazione — una seconda autorita' su *perche'* qualcosa non e' partito, libera di divergere dal
- * log. I valori qui sotto sono **misurati** su `RTGameMode.cpp`, uno per punto di uscita reale, non
- * immaginati.
+ * `ERTNavResult` — **non coprono l'avvio**. L'alternativa non e' «nessun vocabolario»: e' un motivo che
+ * nasce come `FString` composta dentro il widget, e allora la UI diventerebbe la sorgente della
+ * spiegazione — una seconda autorita' su *perche'* qualcosa non e' partito, libera di divergere dal log.
+ * Ogni valore qui sotto corrisponde a un punto di uscita reale — in `RTMatchBootstrapper.cpp` e, per
+ * l'avvio dal menu e il ritorno al menu, nel navigatore — non immaginato.
  *
  * ## La divisione che conta: fatale contro degradato
  *
- * Il DoD di CP 46.2 immaginava un mondo binario — o parte, o `SCENARIO COULD NOT START`. Il codice non si
- * comporta cosi': misurati **21 `UE_LOG(Warning)` contro 8 `UE_LOG(Error)`**, e i due casi piu' frequenti
- * dell'avvio sono **ripieghi silenziosi** che fanno partire una partita normale — l'arena di PROVA al
- * posto della mappa d'autore, e il formato di RIPIEGO. Sono **le due riserve che tengono `G13` 🟡**.
+ * Il DoD di CP 46.2 descrive un mondo binario — o parte, o `SCENARIO COULD NOT START`. Il codice non si
+ * comporta cosi': diversi esiti sono **ripieghi** che fanno partire una partita normale — l'arena di
+ * PROVA o demo al posto della mappa d'autore, il formato di RIPIEGO.
  *
  * Da qui le due forme, e `IsFatal()` e' cio' che le separa:
  *
@@ -74,9 +72,9 @@ enum class ERTStartupOutcome : uint8
 	/**
 	 * Un eroe della formazione non e' nel catalogo (`#1069`): l'allestimento si ferma.
 	 *
-	 * ⚠️ **Fatale, e prima non lo era**: la guardia faceva `continue` con un Warning, quindi la partita
-	 * partiva con le unita' risolte e senza le altre. E' lo stesso dato che `FormatMapMismatch` protegge
-	 * dall'altro lato — quanti ne schiera il formato — e riceve lo stesso trattamento.
+	 * ⚠️ **Fatale, non un Warning**: una guardia che facesse `continue` farebbe partire la partita con le
+	 * unita' risolte e senza le altre. E' lo stesso dato che `FormatMapMismatch` protegge dall'altro lato —
+	 * quanti ne schiera il formato — e riceve lo stesso trattamento.
 	 */
 	RosterHeroMissing,
 
@@ -85,8 +83,7 @@ enum class ERTStartupOutcome : uint8
 	/**
 	 * `MapSource=GeneratedTestArena`: si gioca sulla mappa di PROVA.
 	 *
-	 * ✅ E' **la prima riserva di `G13`** — *«la partita gira su `MapSource=GeneratedTestArena`, l'arena di
-	 * test, non un livello di gioco»* — e finora esisteva solo in una riga di log.
+	 * Senza questo valore il caso resterebbe solo una riga di log.
 	 */
 	UsingTestArena,
 	/** `MapSource=GeneratedDemoArena`: arena di ripiego per scelta esplicita. */
@@ -94,19 +91,19 @@ enum class ERTStartupOutcome : uint8
 	/**
 	 * Il livello non porta **nessun** `MapAsset`: si ripiega sull'arena demo.
 	 *
-	 * ⚠️ **Non copre l'asset presente e vuoto**, che e' `LevelMapEmpty`. Fino a #1921 questo valore diceva
-	 * «assente **o** senza celle», e i due casi mandavano a correggere cose diverse con la stessa frase.
+	 * ⚠️ **Non copre l'asset presente e vuoto**, che e' `LevelMapEmpty` (#1921): i due casi mandano a
+	 * correggere cose diverse, e una frase sola li confonderebbe.
 	 */
 	LevelMapMissing,
 	/**
 	 * Il livello porta un `MapAsset` che ha **zero celle**: si ripiega sull'arena demo (#1921).
 	 *
-	 * 🔑 **E' l'unico dei due che si verifica davvero oggi**, ed e' documentato come osservato in
-	 * `RTMatchBootstrapper`: *«un asset assegnato ma VUOTO non allestisce nulla e premere Play mostra una
-	 * schermata nera senza spiegazione (osservato in PIE su `L_DevSandbox`, il cui asset si e' ritrovato a
-	 * 0 celle)»*. Ha un esito proprio per la stessa ragione di `MatchRequestNotConsumed`: la causa e la
-	 * correzione sono diverse da quelle del fratello, e dire «il livello non porta una mappa» a chi
-	 * l'actor **l'ha posato** lo manda a cercare un difetto che non ha.
+	 * 🔑 **E' il caso osservato dei due**, documentato in `RTMatchBootstrapper`: *«un asset assegnato ma
+	 * VUOTO non allestisce nulla e premere Play mostra una schermata nera senza spiegazione (osservato in
+	 * PIE su `L_DevSandbox`, il cui asset si e' ritrovato a 0 celle)»*. Ha un esito proprio per la stessa
+	 * ragione di `MatchRequestNotConsumed`: la causa e la correzione sono diverse da quelle del fratello, e
+	 * dire «il livello non porta una mappa» a chi l'actor **l'ha posato** lo manda a cercare un difetto che
+	 * non ha.
 	 *
 	 * Degradato come `LevelMapMissing`: il ripiego e' lo stesso, cambia solo cio' che viene detto.
 	 */
@@ -131,9 +128,7 @@ enum class ERTStartupOutcome : uint8
 	 * Nessun formato assegnato **ne' spedito**: regole di ripiego.
 	 *
 	 * ⚠️ **Ramo raro**: `Format.Skirmish2v2` e' spedito da C++ (`9f44570d`), quindi in una build normale
-	 * non ci si arriva. 🔴 Una stesura precedente lo chiamava «seconda riserva di `G13`»: **falso**. La
-	 * seconda riserva e' *«la via a punti non e' mai stata esercitata, perche' la soglia obiettivo e' 0»*,
-	 * cioe' un **valore** del formato in vigore — non il ripiego del formato. Trovato da un test rosso.
+	 * non ci si arriva.
 	 */
 	UsingFallbackFormat,
 	/** Nessun `ARTTurnManager` nel livello: il formato non ha destinatario e non e' stato applicato. */
@@ -153,8 +148,8 @@ enum class ERTStartupOutcome : uint8
 	 *
 	 * ⚠️ Gemello di `MatchRequestNotConsumed`, e per lo stesso motivo ha un esito proprio: la causa non e'
 	 * nel `.ini` ma nel codice — nessuno chiama `ConsumePendingFrontendLevel`. Nel ciclo di partita il
-	 * consumatore e' `ARTGameMode`, non `ARTFrontendGameMode`: sono due mondi diversi, e per un intero
-	 * checkpoint questo lato del confine non aveva nessuno.
+	 * consumatore e' `ARTGameMode`, non `ARTFrontendGameMode`: sono due mondi diversi, e ciascun lato del
+	 * confine ha bisogno del proprio.
 	 */
 	FrontendReturnNotConsumed,
 
@@ -162,10 +157,9 @@ enum class ERTStartupOutcome : uint8
 	 * La formazione di una squadra non ha tante voci quante il formato ne schiera (`#2748`): l'allestimento
 	 * si ferma.
 	 *
-	 * ⚠️ **Il rifiuto esisteva gia', ed era MUTO**: un `Error` nel log e un `return`, senza nota nel rapporto.
-	 * Finche' la formazione viveva solo in un `.uasset` lo si incontrava in sviluppo; da quando ha la riga di
-	 * comando lo si puo' scrivere su un pacchetto, dove quel log non lo legge nessuno — campo vuoto e nessun
-	 * modale. Trovato dalla review di `#2748`.
+	 * ⚠️ **Il rifiuto porta una nota nel rapporto, non solo un `Error` nel log.** La formazione si scrive
+	 * anche da riga di comando, quindi anche su un pacchetto, dove quel log non lo legge nessuno: con il solo
+	 * `Error` e un `return` resterebbero un campo vuoto e nessun modale.
 	 *
 	 * In coda all'enum come ogni esito nuovo: e' `BlueprintType`, e cio' che un asset serializza e' l'indice.
 	 */
@@ -173,13 +167,12 @@ enum class ERTStartupOutcome : uint8
 
 	/**
 	 * Lo stesso eroe compare due volte nelle formazioni, nella stessa squadra o fra le due (`#2748`,
-	 * decisione d'autore del 2026-10-12): l'allestimento si ferma.
+	 * decisione d'autore): l'allestimento si ferma.
 	 *
-	 * 🔴 **Prima la copia veniva saltata con un `Warning`, e la partita partiva con un'unita' in meno** — una
-	 * partita che sembra normale e non e' quella dichiarata. Con la proprieta' come sola sorgente serviva
-	 * scrivere due volte lo stesso nome in un `.uasset`; con la console basta un refuso. E' la stessa regola
-	 * di `RosterHeroMissing` (`#1069`): una formazione che nessuno puo' onorare non e' una partita piu'
-	 * piccola.
+	 * 🔴 **Fatale, non un `Warning` che salta la copia**: saltarla farebbe partire la partita con un'unita'
+	 * in meno — una partita che sembra normale e non e' quella dichiarata. Dalla console basta un refuso per
+	 * scrivere due volte lo stesso nome. E' la stessa regola di `RosterHeroMissing` (`#1069`): una formazione
+	 * che nessuno puo' onorare non e' una partita piu' piccola.
 	 */
 	RosterHeroRepeated
 };
@@ -189,8 +182,8 @@ enum class ERTStartupOutcome : uint8
  *
  * ⚠️ Il `Detail` non e' il motivo — e' il suo *dettaglio*. Il motivo e' `Outcome`, ed e' quello che decide
  * la forma (modale o banner) e che un test puo' asserire. `ResolveRules` e `ValidateAgainstMap` producono
- * gia' quelle stringhe oggi: qui vengono **trasportate**, non ricomposte. E' lo stesso rapporto che il
- * TurnLog ha fra un reason code e i suoi parametri.
+ * gia' quelle stringhe: qui vengono **trasportate**, non ricomposte. E' lo stesso rapporto che il TurnLog
+ * ha fra un reason code e i suoi parametri.
  */
 USTRUCT(BlueprintType)
 struct REFACTORTACTICS_API FRTStartupNote
@@ -216,9 +209,9 @@ struct REFACTORTACTICS_API FRTStartupNote
  *
  * ⚠️ **Le note sono una LISTA, non una sola.** Un avvio accumula piu' condizioni insieme — mappa di
  * ripiego **e** nessun `TurnManager`, per esempio, che e' il caso provato end-to-end da
- * `BothFallbacksAreReportedTogether`. Mostrarne una sola nasconderebbe l'altra, ed e' il modo esatto in
- * cui queste cose sono rimaste invisibili finora: due righe di log **separate**, nessuna delle quali
- * qualcuno aveva motivo di andare a cercare.
+ * `BothFallbacksAreReportedTogether`. Mostrarne una sola nasconderebbe l'altra, e le ridurrebbe a cio' che
+ * sono senza report: due righe di log **separate**, nessuna delle quali qualcuno ha motivo di andare a
+ * cercare.
  */
 USTRUCT(BlueprintType)
 struct REFACTORTACTICS_API FRTStartupReport

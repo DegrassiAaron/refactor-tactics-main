@@ -44,9 +44,9 @@ ERTNavResult FRTScreenStack::ShowModal(FName ModalId)
 	}
 
 	// 🔴 Un nome non puo' avere due ruoli. La presentazione tiene **un widget per `FName`**: lo stesso id
-	// come schermata e come modale produce un widget solo, che `SyncPresentation` disabilita in quanto
-	// «schermata sotto un modale» mentre *e'* il modale — pulsante di chiusura compreso. Trovato in code
-	// review; senza questa guardia era un dead-end raggiungibile da Blueprint.
+	// come schermata e come modale produrrebbe un widget solo, che `SyncPresentation` disabiliterebbe in
+	// quanto «schermata sotto un modale» mentre *e'* il modale — pulsante di chiusura compreso. Senza
+	// questa guardia sarebbe un dead-end raggiungibile da Blueprint.
 	if (Screens.Contains(ModalId))
 	{
 		return ERTNavResult::ScreenIsAlreadyOnStack;
@@ -81,9 +81,8 @@ ERTNavResult FRTScreenStack::CloseModal()
 
 ERTNavResult FRTScreenStack::ReturnMain()
 {
-	// 🔴 Su uno stack default-costruito non c'e' nessuna radice a cui tornare, e questa funzione
-	// rispondeva `Ok`: l'uscita di sicurezza dichiarava successo lasciando lo stato senza schermata.
-	// Trovato in code review — era il piu' grave dei tre difetti del costruttore di default.
+	// 🔴 Su uno stack default-costruito non c'e' nessuna radice a cui tornare. Rispondere `Ok` farebbe
+	// mentire l'uscita di sicurezza: dichiarerebbe successo lasciando lo stato senza schermata.
 	if (!IsValid())
 	{
 		return ERTNavResult::InvalidScreen;

@@ -4,7 +4,7 @@
 
 bool URTStartupReportLibrary::IsFatal(ERTStartupOutcome Outcome)
 {
-	// ⚠️ `switch` esplicito e senza `default`: quando qualcuno aggiungera' un nono esito, il compilatore
+	// ⚠️ `switch` esplicito e senza `default`: quando qualcuno aggiungera' un esito nuovo, il compilatore
 	// chiedera' **di che tipo e'** invece di classificarlo in silenzio come non fatale. Un `default` qui
 	// renderebbe ogni caso nuovo un ripiego, che e' il lato sbagliato in cui sbagliare.
 	switch (Outcome)

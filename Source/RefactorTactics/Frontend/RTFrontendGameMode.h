@@ -11,9 +11,8 @@ class URTFrontendNavigator;
  *
  * ## Perche' esiste
  *
- * Fino a `18b3f105` `URTFrontendNavigator::InitializeFrontend` non era chiamata da nessuna parte fuori dai
- * test. Il navigatore c'era, le sue tre schermate base c'erano, i cinque `WBP_RT_*` erano versionati — e
- * niente li portava a schermo. Questa classe e' quel niente.
+ * E' cio' che porta a schermo il navigatore e i `WBP_RT_*`: fuori dai test e' l'unico chiamante di
+ * `URTFrontendNavigator::StartFrontend`, che inizializza il frontend sulla radice `Main`.
  *
  * ## Perche' un GameMode, e non la `GameInstance`
  *
@@ -41,12 +40,11 @@ class REFACTORTACTICS_API ARTFrontendGameMode : public AGameModeBase
 
 public:
 	/**
-	 * 🔴 **Esiste perche' senza di lui il menu non era cliccabile.** Trovato in code review: questa classe
-	 * non aveva costruttore, quindi ereditava i default di `AGameModeBase` — fra cui `DefaultPawnClass =
-	 * ADefaultPawn::StaticClass()` (`GameModeBase.cpp:71`). Su una mappa di menu significa un pawn volante
-	 * che possiede il giocatore e un mouse-look che cattura il cursore, mentre `bShowMouseCursor` resta
-	 * falso perche' ad accenderlo e' `ARTPlayerController`, che e' il controller della **partita**.
-	 * Il DoD di #938 chiede tre voci *«navigabili da mouse e tastiera»*: erano incliccabili.
+	 * 🔴 **Esiste perche' senza di lui il menu non sarebbe cliccabile.** Senza costruttore la classe
+	 * erediterebbe i default di `AGameModeBase` — fra cui `DefaultPawnClass = ADefaultPawn::StaticClass()`,
+	 * nel costruttore di `AGameModeBase`. Su una mappa di menu significa un pawn volante che possiede il
+	 * giocatore e un mouse-look che cattura il cursore anche dopo che `ConfigureMenuInput` lo ha reso
+	 * visibile. Il DoD di #938 chiede voci *«navigabili da mouse e tastiera»*.
 	 */
 	ARTFrontendGameMode();
 
@@ -102,8 +100,7 @@ protected:
 	 *
 	 * ⚠️ **`UFUNCTION` perché il delegate è dinamico**, e il delegate è dinamico perché è
 	 * `BlueprintAssignable`: il frontend è fatto di Blueprint, e un annuncio che solo il C++ può ascoltare
-	 * chiuderebbe fuori proprio chi lo userà. Un giro di indagine l'aveva reso non-dinamico per provare se
-	 * la reflection c'entrasse col mancato recapito — non c'entrava, e il cambio è stato annullato.
+	 * chiuderebbe fuori proprio chi lo userà.
 	 */
 	UFUNCTION()
 	void HandleMatchRequested(const FString& LevelName);
@@ -113,8 +110,8 @@ protected:
 	 *
 	 * ⚠️ **Si tiene invece di ricercarlo dalla `GameInstance`**: chi consuma dev'essere lo STESSO che ha
 	 * annunciato. Cercarlo a ogni callback funziona finche' ce n'e' uno solo, e smette di funzionare appena
-	 * non e' cosi' — misurato: il primo test spawnava il GameMode in un mondo la cui `GameInstance` non era
-	 * quella del navigatore, e il consumo trovava le mani vuote.
+	 * non e' cosi': un GameMode in un mondo la cui `GameInstance` non e' quella del navigatore troverebbe le
+	 * mani vuote al consumo.
 	 */
 	UPROPERTY()
 	TObjectPtr<URTFrontendNavigator> ListenedNavigator;

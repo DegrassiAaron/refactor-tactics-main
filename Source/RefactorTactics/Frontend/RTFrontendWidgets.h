@@ -19,26 +19,19 @@
  *
  *  1. **Il widget non compone il motivo.** Non esiste un accessor che restituisca una `FString` libera da
  *     mostrare: si legge `ERTStartupOutcome` e si chiede il testo a `DescribeOutcome`. E' la ragione per
- *     cui l'ottavo vocabolario e' stato istruito **prima** di scrivere questo file — senza, il motivo
- *     sarebbe nato qui, e la UI sarebbe diventata la sorgente della spiegazione.
+ *     cui quel vocabolario viene **prima** di questo file — senza, il motivo nascerebbe qui, e la UI
+ *     diventerebbe la sorgente della spiegazione.
  *  2. **Il widget non decide se e' fatale.** `IsFatal` vive nella libreria ed e' l'unico posto in cui la
  *     divisione modale/banner e' scritta.
  *  3. **Il widget non naviga da se'.** Nessuna di queste classi chiama `PushScreen`/`PopScreen`: espongono
  *     un **dato** — `GetPhaseWhenArmed()` — e il navigatore decide, perche' e' lui l'unico owner del flow
  *     (CP 46.1). La regola di *dove* torna il `BACK` vive in `URTFrontendNavigator::BackFromError`.
- *     🔴 **Questa riga citava `RequestBack`, che non e' mai esistito.** Per due giorni e' stata l'unica
- *     occorrenza di quel nome in tutto `Source/`, e descriveva un meccanismo che nessuno aveva scritto:
- *     il pulsante `BACK` era disegnato nel `.uasset` e non chiamava niente. Un commento che nomina un
- *     simbolo assente e' peggio di un commento mancante — si legge come una garanzia.
  *
  * ⚠️ **Il limite di questi vincoli, detto invece che sottinteso**: valgono per la superficie C++. Un
- * Blueprint derivato puo' sempre aggiungersi una variabile stringa e disegnarla.
- * 🔴 **La ragione che questa riserva dava e' scaduta il 2026-08-18**: diceva *«nessun gate lo impedisce,
- * perche' i `.uasset` non sono versionati in questo repository»*, e i cinque `WBP_RT_*` **sono versionati**
- * (PR #1178). Esiste anche un gate: `RTFrontendWidgetAssetTests.cpp` apre i package e verifica i binding
- * dentro di essi. La riserva **regge lo stesso** — un test sui binding non impedisce a un Blueprint di
- * disegnare una stringa propria — ma regge per un motivo diverso da quello scritto, e i due non vanno
- * confusi: il primo era un'assenza di infrastruttura, il secondo e' un limite di cio' che si verifica.
+ * Blueprint derivato puo' sempre aggiungersi una variabile stringa e disegnarla. I `WBP_RT_*` **sono
+ * versionati** (PR #1178), e `RTFrontendWidgetAssetTests.cpp` apre i package e verifica i binding dentro
+ * di essi; ma un test sui binding non impedisce a un Blueprint di disegnare una stringa propria. Il limite
+ * non e' un'assenza di infrastruttura: e' un limite di cio' che si verifica.
  */
 
 /**
@@ -49,7 +42,7 @@
  * sono lavoro d'editor: restano di `PIE-V01-FRONTEND-MAIN`, che e' l'unico posto in cui si puo' dire se
  * un bordo di focus si vede. Questa classe dichiara **cosa il menu puo' leggere**.
  *
- * ⚠️ **E non naviga**, come le altre tre di questo file: i pulsanti chiamano `URTFrontendNavigator`, che
+ * ⚠️ **E non naviga**, come le altre di questo file: i pulsanti chiamano `URTFrontendNavigator`, che
  * e' gia' `BlueprintCallable`. L'invariante 1 di CP 46.1 dice che il flow ha un owner solo, e un widget
  * che scegliesse la destinazione sarebbe il secondo.
  */
@@ -101,12 +94,12 @@ public:
 	 * che non fa nulla **senza dirlo** e' il dead-end che il DoD vieta, e lasciare la frase al `.uasset`
 	 * significherebbe che il rispetto di quella regola dipende da chi ha disegnato il widget.
 	 *
-	 * 🔴 **`static`, e la prima stesura non lo era.** Trovato in code review: il runbook diceva di derivare
-	 * `WBP_RT_SettingsPanel` da `UUserWidget` e di mostrarci questa frase — impossibile, perche' su una
-	 * `UUserWidget` la funzione non esiste. Chi costruiva il pannello non l'avrebbe trovata nella palette e
-	 * avrebbe scritto la stringa a mano, cioe' proprio cio' che questo file vieta. Statica e' chiamabile da
-	 * **qualunque** Blueprint, e i due posti che devono dire la stessa cosa — la voce del menu e il pannello
-	 * che si apre — la leggono dallo stesso punto.
+	 * 🔴 **`static`, perche' deve leggerla anche un widget che non deriva da questa classe.** Su un pannello
+	 * derivato da `UUserWidget` — `WBP_RT_SettingsPanel`, per esempio — una funzione di istanza non
+	 * esisterebbe: chi costruisce il pannello non la troverebbe nella palette e scriverebbe la stringa a
+	 * mano, cioe' proprio cio' che questo file vieta. Statica e' chiamabile da **qualunque** Blueprint, e i
+	 * due posti che devono dire la stessa cosa — la voce del menu e il pannello che si apre — la leggono
+	 * dallo stesso punto.
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|Frontend")
 	static FText GetSettingsNoticeText();
@@ -114,11 +107,9 @@ public:
 	/**
 	 * La visibilita' della riga *coming soon*, gia' nel tipo che il binding di `Visibility` accetta.
 	 *
-	 * 🔴 **Mancava, ed e' la quarta volta.** `GetLoadingVisibility` spiega il problema per le altre tre
-	 * classi di questo file — un `bool` non compare nel menu dei binding di `Visibility`, che vuole un
-	 * `ESlateVisibility`, quindi **chi cerca non lo trova** — e chiude dicendo che *«averne risolta una sola
-	 * avrebbe lasciato le altre due a far perdere tempo nello stesso identico punto»*. La classe nuova era
-	 * stata aggiunta senza. Trovato in code review.
+	 * 🔴 **Stessa ragione di `GetLoadingVisibility`, che vale per ogni classe di questo file**: un `bool` non
+	 * compare nel menu dei binding di `Visibility`, che vuole un `ESlateVisibility`, quindi **chi cerca non
+	 * lo trova**.
 	 *
 	 * `Collapsed` e non `Hidden`, come il banner: una riga assente non deve occupare spazio nel layout.
 	 */
@@ -130,8 +121,8 @@ public:
  * La schermata di **attesa**: mostra la fase raggiunta, e nient'altro.
  *
  * ⚠️ **Nessuna percentuale, e nessun testo scritto a mano.** La fase e' un dato (`ERTLoadPhase`) prodotto
- * da `ARTGameMode`: il widget lo legge. Il DoD nominava tre messaggi che nessuno produceva — tre stringhe
- * scelte a mano sarebbero state tre percentuali con un nome, cioe' lo stesso dato inventato che il DoD
+ * dall'allestimento in `RTMatchBootstrapper`: il widget lo legge. Per i messaggi di fase che il DoD nomina,
+ * stringhe scelte a mano sarebbero percentuali con un nome, cioe' lo stesso dato inventato che il DoD
  * vieta per la barra di avanzamento.
  */
 UCLASS(BlueprintType)
@@ -164,8 +155,8 @@ public:
 	 *
 	 * ⚠️ Esiste per la stessa ragione di `GetBannerVisibility()`: `IsLoading()` restituisce `bool` e lo
 	 * slot vuole un `ESlateVisibility`, quindi il menu dei binding lo **filtra via** e chi cerca non lo
-	 * trova. Le tre classi di questo file hanno lo stesso problema, e averne risolta una sola avrebbe
-	 * lasciato le altre due a far perdere tempo nello stesso identico punto.
+	 * trova. Ogni classe di questo file ha lo stesso problema, e risolverlo per una sola lascerebbe le altre
+	 * a far perdere tempo nello stesso identico punto.
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|Frontend")
 	ESlateVisibility GetLoadingVisibility() const;
@@ -179,7 +170,7 @@ private:
  * Il **modale d'errore**: la partita non e' partita, e si deve poter uscire.
  *
  * Compare **solo** per un esito fatale — `IsFatal(Outcome) == true`. Un ripiego non passa di qui: quello
- * e' del banner, e confondere i due era il difetto del DoD originale.
+ * e' del banner, e un modale per un ripiego farebbe uscire da una partita che e' partita.
  */
 UCLASS(BlueprintType)
 class REFACTORTACTICS_API URTErrorModalWidgetBase : public UUserWidget
@@ -229,8 +220,8 @@ public:
 	 * ⚠️ **Esiste perche' `FRTStartupNote` non e' costruibile da Blueprint**: i suoi campi sono
 	 * `BlueprintReadOnly` — di proposito, perche' una nota la produce chi rileva la condizione, non chi la
 	 * mostra — e questo rende il nodo `Make` inutilizzabile. Senza questa funzione il modale non sarebbe
-	 * armabile da un Blueprint, e quindi **non sarebbe provabile in PIE** finche' non esiste il codice che
-	 * lo arma davvero. Scoperto costruendo il widget, non previsto.
+	 * armabile da un Blueprint, e quindi **non sarebbe provabile in PIE** da solo, senza il codice che lo
+	 * arma davvero.
 	 *
 	 * Rifiuta gli esiti non fatali con la stessa regola di `ShowFor`.
 	 */
@@ -259,7 +250,7 @@ public:
 	 * La visibilita' del modale, gia' nel tipo del binding.
 	 *
 	 * ⚠️ Qui e' **`Visible` e non `SelfHitTestInvisible`**: un modale deve *fermare* i click su cio' che
-	 * sta sotto, ed e' l'unica delle tre schermate per cui il valore non e' una formalita'.
+	 * sta sotto, ed e' l'unica schermata di questo file per cui il valore non e' una formalita'.
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|Frontend")
 	ESlateVisibility GetModalVisibility() const;
@@ -290,11 +281,11 @@ private:
  * Il **banner di ripiego**: la partita e' partita, ma non e' quella che si crede.
  *
  * ⚠️ **Elenca TUTTE le condizioni degradate**, non la piu' grave. Un avvio ne accumula piu' d'una, e
- * mostrarne una sola nasconderebbe l'altra — che e' il modo esatto in cui queste cose sono rimaste
- * invisibili finora: due righe di log separate, nessuna delle quali qualcuno aveva motivo di cercare.
+ * mostrarne una sola nasconderebbe l'altra, riducendole a cio' che sono senza banner: due righe di log
+ * separate, nessuna delle quali qualcuno ha motivo di cercare.
  *
- * Riprende la forma di `ARTGameMode::GetScenarioBannerText()`, che esiste dal 2026-08-08 con la stessa
- * motivazione — *«il sintomo non punta alla causa»* — generalizzata all'avvio.
+ * Riprende la forma di `ARTGameMode::GetScenarioBannerText()`, che ha la stessa motivazione — *«il sintomo
+ * non punta alla causa»* — generalizzata all'avvio.
  */
 UCLASS(BlueprintType)
 class REFACTORTACTICS_API URTFallbackBannerWidgetBase : public UUserWidget
@@ -313,7 +304,7 @@ public:
 	/**
 	 * Tutte le righe in un solo `FText`, separate da `\n`.
 	 *
-	 * ⚠️ **Esiste per una ragione pratica misurata sul lavoro vero**: senza, il Blueprint deve ciclare
+	 * ⚠️ **Esiste per una ragione pratica misurata sul lavoro vero**: senza, il Blueprint dovrebbe ciclare
 	 * l'array e costruire un `TextBlock` per riga — cinque nodi, `Construct Object from Class` compreso.
 	 * Con questo accessor il widget e' **un `Text Block` con un binding**, e il ciclo vive dove e'
 	 * testabile. E' la stessa regola che il progetto applica altrove: i widget non compongono, leggono.

@@ -16,9 +16,8 @@ ARTFrontendGameMode::ARTFrontendGameMode()
 
 	// ⚠️ **`PlayerControllerClass` e `HUDClass` NON si toccano, ed e' una scelta.** I default di
 	// `AGameModeBase` — `APlayerController` e `AHUD` — sono gia' quelli giusti, e riassegnarli qui sarebbe
-	// uno specifier che non configura niente: lo stesso difetto per cui `FRTScreenBinding` era stata tolta
-	// la prima volta. In particolare **non** si usa `ARTPlayerController`: quello porta il contratto del
-	// puntatore tattico di CP 11.8, sette contesti che un menu non ha.
+	// uno specifier che non configura niente. In particolare **non** si usa `ARTPlayerController`: quello
+	// porta il contratto del puntatore tattico di CP 11.8, con contesti che un menu non ha.
 	//
 	// Il GameMode del frontend non ha niente da far avanzare: nessun tick.
 	PrimaryActorTick.bCanEverTick = false;
@@ -29,11 +28,11 @@ void ARTFrontendGameMode::BeginPlay()
 	Super::BeginPlay();
 	StartFrontendForThisGame();
 
-	// 🔴 **Senza questa iscrizione il consumatore era codice morto**, e otto test verdi non lo vedevano:
-	// li chiamavano tutti `ListenForMatchRequests` a mano. In PIE `PLAY` scriveva la richiesta, la
-	// annunciava a zero ascoltatori, e il sintomo arrivava sbagliato — il `PLAY` *successivo* veniva
+	// 🔴 **Senza questa iscrizione il consumatore sarebbe codice morto**, e i test che chiamano
+	// `ListenForMatchRequests` a mano non lo vedrebbero. In PIE `PLAY` scriverebbe la richiesta, la
+	// annuncerebbe a zero ascoltatori, e il sintomo arriverebbe sbagliato — il `PLAY` *successivo*
 	// rifiutato con «richiesta mai consumata», che punta il dito su chi non consuma invece che su chi non
-	// si e' mai iscritto. Trovato in code review.
+	// si e' mai iscritto.
 	//
 	// ⚠️ **Non e' subordinata all'esito di `StartFrontendForThisGame`**: sono due cose diverse, e legarle
 	// farebbe saltare l'ascolto per un motivo che con l'ascolto non c'entra. La guardia sul navigatore
