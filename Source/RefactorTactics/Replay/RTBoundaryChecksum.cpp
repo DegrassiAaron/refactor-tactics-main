@@ -53,14 +53,15 @@ TArray<FRTBoundaryChecksum> URTBoundaryChecksumLibrary::ChecksumsAlongTrace(cons
 
 	// 🔑 Sotto `WithMicroStep` il campo non esiste nella traccia e la deserializzazione lo lascia a `0` su
 	// OGNI voce. Chiavare su quello direbbe `T2|Move#0` dove nessun micro-step e' mai stato scritto: qui il
-	// taglio fine si spegne, e ogni boundary vale la fase intera. E' il comportamento storico, dichiarato.
+	// taglio fine si spegne, e ogni boundary vale la fase intera: lo si dichiara, non lo si deduce.
 	const bool bTracciaPortaIlMicroStep =
 		static_cast<uint16>(Version) >= static_cast<uint16>(ERTTurnLogFormatVersion::WithMicroStep);
 
 	// --- i boundary che la traccia attraversa, senza ripetizioni ---------------------------------------
 	//
-	// 🔴 **L'ordine di APPARIZIONE non basta piu', e prima bastava.** `EntryLess` ordina per turno e fase —
-	// quindi finche' la chiave era `(Turno, Fase)` leggere le voci in sequenza le produceva gia' ordinate.
+	// 🔴 **L'ordine di APPARIZIONE non basta.** `EntryLess` ha `Phase` come prima chiave e `TurnNumber`
+	// solo fra gli spareggi: dentro la traccia di un turno le voci escono per fase, e le tracce si accodano
+	// in ordine di turno. Con la sola chiave `(Turno, Fase)` l'ordine di apparizione basterebbe; ma
 	// **`MicroStepIndex` non e' nel comparatore**: due voci della stessa fase con micro-step `2` e `0`
 	// compaiono nell'ordine deciso da `Category` e dalle celle, non dal loro indice. Si ordina qui, e la
 	// regola e' esplicita invece che ereditata da un invariante che non copre questa coordinata.

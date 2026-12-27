@@ -40,8 +40,14 @@
  * calcolare avrebbe due sorgenti di verita' sulla stessa domanda, e sarebbe la seconda a decidere cosa il
  * giocatore vede — che e' esattamente cio' che `#472` vieta per il posizionamento.
  *
- * Fanno eccezione **due sole** cose, ed entrambe sono presentazione o configurazione, non posizione:
- * la radice degli archivi (`SetReplaysRoot`) e l'etichetta del turno (`GetTurnLabel`).
+ * Fanno eccezione solo cose che non sono posizione:
+ *
+ * - configurazione: la radice degli archivi (`SetReplaysRoot`) e il clamp del ritmo (`SetSecondsPerPhase`);
+ * - presentazione: l'ordine della lista (`LoadMatchList`) e le etichette del turno e della fase
+ *   (`GetTurnLabel`, `GetPhaseLabel`);
+ * - la selezione che attraversa il `PushScreen` (`SelectMatch`/`ConsumeSelectedMatch`);
+ * - due scelte di **privacy**: chi guarda (`OpenMatchAsRecordedObserver` legge `LocalObserverTeamId`) e
+ *   cosa esce verso Blueprint (`GetCurrentPhaseEntries` proietta con `ToPublicTrace`, [D-276]).
  *
  * **Non avvia il frontend.** `InitializeFrontend`/`RegisterScreen` sono di E46 (`#938`): questo tipo
  * espone, non avvia.
@@ -129,7 +135,7 @@ public:
 
 	// --- Apertura -----------------------------------------------------------------------------------
 
-	/** Apre una partita come spettatore **neutrale**. I **quattro** esiti restano distinti: criterio di `#472`. */
+	/** Apre una partita come spettatore **neutrale**. Gli esiti restano distinti: criterio di `#472`. */
 	UFUNCTION(BlueprintCallable, Category = "RefactorTactics|Replay")
 	ERTReplayOpenResult OpenMatch(const FGuid& MatchId);
 
@@ -165,8 +171,8 @@ public:
 	 * `OpenMatchAsTeam` con l'altra squadra: le tracce sono entrambe sul disco, e il confine che [D-316]
 	 * chiude e' quello della superficie pubblica — chi ha accesso alla cartella ha accesso a tutto.
 	 *
-	 * Gli esiti sono i **quattro** di `OpenMatch`, più nessuno: un manifest illeggibile risponde
-	 * `ManifestUnreadable` come sempre, invece di inventare un quinto stato per «non so chi guardava».
+	 * Gli esiti sono quelli di `OpenMatch`, e nessuno in più: un manifest illeggibile risponde
+	 * `ManifestUnreadable` come sempre, invece di inventare uno stato nuovo per «non so chi guardava».
 	 */
 	UFUNCTION(BlueprintCallable, Category = "RefactorTactics|Replay")
 	ERTReplayOpenResult OpenMatchAsRecordedObserver(const FGuid& MatchId);
@@ -189,9 +195,9 @@ public:
 	/**
 	 * ⚠️ `BlueprintCallable` e **non** `BlueprintPure`, ed e' deliberato: un nodo pure viene rivalutato a
 	 * ogni punto d'uso, e questo **copia** il manifest intero — `OrderedHashPerTurn` compreso, un `int64`
-	 * per turno registrato. Legato a una property binding lo copierebbe per frame. Trovato in code review,
-	 * ed e' la stessa lezione della cache di `PhasesPerTrace`, che si sarebbe persa al confine Blueprint.
-	 * I widget lo prendono **una volta** all'apertura.
+	 * per turno registrato. Legato a una property binding lo copierebbe per frame. E' la stessa ragione
+	 * della cache di `PhasesPerTrace`, che al confine Blueprint andrebbe persa. I widget lo prendono
+	 * **una volta** all'apertura.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "RefactorTactics|Replay")
 	FRTReplayManifest GetManifest() const { return ViewModel.GetManifest(); }
@@ -224,7 +230,7 @@ public:
 	/**
 	 * Il turno come si mostra: il numero, oppure **`—`** quando non e' dichiarabile.
 	 *
-	 * ⚠️ E' l'unica formattazione che questo tipo fa, ed e' deliberato: la decisione «una traccia non
+	 * ⚠️ Con `GetPhaseLabel` e' la sola formattazione che questo tipo fa, ed e' deliberato: «una traccia non
 	 * indirizzabile non si stampa `Turno 0`» e' una **regola**, non uno stile, e lasciarla al widget
 	 * significherebbe riscriverla in ogni schermata che mostra una posizione. Il resto della composizione
 	 * — il testo intorno, il layout, la lingua — resta di chi disegna.
@@ -235,8 +241,8 @@ public:
 	/**
 	 * La fase come si mostra: il nome, oppure **`—`** quando non c'e' una fase corrente.
 	 *
-	 * ⚠️ Esiste per la stessa ragione di `GetTurnLabel`, e la sua assenza era il gemello scoperto del
-	 * «Turno 0»: `Phase` vale `Planning` negli stati senza fase, e uno `Switch on ERTMatchPhase` in UMG
+	 * ⚠️ Esiste per la stessa ragione di `GetTurnLabel`, ed e' il gemello del «Turno 0»: `Phase` vale
+	 * `Planning` negli stati senza fase, e senza questa etichetta uno `Switch on ERTMatchPhase` in UMG
 	 * imboccherebbe quel ramo disegnando una fase che il replay dichiara impossibile.
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|Replay")
@@ -244,7 +250,7 @@ public:
 
 	// --- Comandi ------------------------------------------------------------------------------------
 	//
-	// I quattro `Can*` pilotano `IsEnabled` e rispondono alla stessa domanda dei quattro `Step*`: ai bordi
+	// I `Can*` pilotano `IsEnabled` e rispondono alla stessa domanda dei rispettivi `Step*`: ai bordi
 	// il comando e' **disabilitato, non silenzioso**.
 
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|Replay")
@@ -293,27 +299,25 @@ public:
 	 * 🔴 **Il tipo di ritorno e' il confine di [D-276], e non una preferenza di stile.** Questa e' la sola
 	 * superficie del replay che un widget puo' raggiungere — `BlueprintCallable` — ed e' cio' che quella
 	 * decisione chiama *«la riproduzione spettatore»*, uno dei tre posti in cui i campi di audit non devono
-	 * arrivare per errore. Finche' ha consegnato `FRTTurnLogEntry`, ogni widget legato a questo nodo
-	 * leggeva `Verdict`, `OpportunityId`, `ReactionInstanceId` e `ReactionResponse` di **entrambe** le
-	 * squadre. Il view model resta sulla voce completa perche' e' `USTRUCT()` e non `BlueprintType`: da li'
-	 * un widget non passa, e chi fa audit ha bisogno della voce intera.
+	 * arrivare per errore. Se consegnasse `FRTTurnLogEntry`, ogni widget legato a questo nodo leggerebbe
+	 * `Verdict`, `OpportunityId`, `ReactionInstanceId` e `ReactionResponse` di **entrambe** le squadre. Il
+	 * view model resta sulla voce completa perche' e' `USTRUCT()` e non `BlueprintType`: da li' un widget
+	 * non passa, e chi fa audit ha bisogno della voce intera.
 	 *
-	 * ✅ **E il filtro sulle VOCI esiste dal 2026-09-03** — [D-316], `#2098` — ma **non e' qui**, ed e' la
-	 * cosa da sapere prima di cercarlo in questa funzione. Le voci che questa consegna sono quelle della
+	 * ✅ **E il filtro sulle VOCI esiste** — [D-316], `#2098` — ma **non e' qui**, ed e' la cosa da
+	 * sapere prima di cercarlo in questa funzione. Le voci che questa consegna sono quelle della
 	 * traccia che `OpenMatchAsTeam` ha aperto: **gia' filtrate alla registrazione**, perche' il verdetto
 	 * congelato vive in memoria mentre la partita gira e non sopravvive alla serializzazione
 	 * (`FRTTurnLogEntry::Verdict` e' `Transient`). Chi apre con `OpenMatch` e' uno spettatore **neutrale** e
 	 * vede tutte le voci: [D-316] punto (5).
 	 *
-	 * 🔴 **Perche' non filtrare qui, che sembrava la sede ovvia.** A questo punto il verdetto e' azzerato
-	 * dalla deserializzazione: un filtro in lettura non avrebbe nascosto **troppo poco**, avrebbe nascosto
+	 * 🔴 **Perche' non filtrare qui, che parrebbe la sede ovvia.** A questo punto il verdetto e' azzerato
+	 * dalla deserializzazione: un filtro in lettura non nasconderebbe **troppo poco**, nasconderebbe
 	 * **tutto** — `AllowsTeam` e' fail-closed. Per farlo funzionare servirebbe il verdetto nel formato, che
-	 * e' il conto — versione, `EntryLess`, `MixEntryFields`, 11 golden — che [D-313] ha rifiutato di pagare.
+	 * e' il conto — versione, `EntryLess`, `MixEntryFields`, i golden — che [D-313] rifiuta di pagare.
 	 *
-	 * ⚠️ **Fino al 2026-09-02 questa riga citava `#1525`, e la citazione era sbagliata**: quella issue
-	 * riguarda il **playback della partita** — il modello che cammina nella nebbia — ed e' implementata.
-	 * Il filtro delle voci del replay e' un canale diverso, ed e' rimasto senza owner finche' qualcuno non
-	 * ha SEGUITO la citazione invece di crederle.
+	 * ⚠️ **Il filtro delle voci (`#2098`) non va confuso con `#1525`**: quella issue e' il playback della
+	 * partita — il modello che cammina nella nebbia — un canale diverso.
 	 *
 	 * ⚠️ `BlueprintCallable` per la stessa ragione di `GetManifest`: ogni chiamata rifa' un seek sulla
 	 * traccia e **alloca** l'array delle voci. Come nodo pure una list view lo rieseguirebbe a ogni tick,
@@ -330,8 +334,8 @@ public:
 	TArray<ERTMatchPhase> GetPhasesInCurrentTurn() const { return ViewModel.PhasesInCurrentTurn(); }
 
 	/**
-	 * Le **cinque** fasi che un replay puo' mostrare. `ERTMatchPhase` ne dichiara sette: `Planning` e
-	 * `MatchEnded` non sono mai emesse, e una UI che enumerasse l'enum disegnerebbe due comandi morti.
+	 * Le fasi che un replay puo' mostrare. `ERTMatchPhase` dichiara anche `Planning` e `MatchEnded`, che non
+	 * sono mai emesse, e una UI che enumerasse l'enum disegnerebbe due comandi morti.
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|Replay")
 	static TArray<ERTMatchPhase> GetObservablePhases() { return FRTReplayViewModel::ObservablePhases(); }
@@ -398,7 +402,7 @@ private:
 	 * ⚠️ `UPROPERTY()` come `URTFrontendNavigator::Stack`, e non e' cerimonia: oggi la sessione e' dati
 	 * puri, ma il giorno in cui qualcuno vi aggiungesse un `TObjectPtr<>` — un data asset dell'eroe per
 	 * disegnare le voci, per dire — quel riferimento sarebbe invisibile al GC e l'oggetto verrebbe raccolto
-	 * mentre il replay e' aperto. Annotarlo costa nulla e ripristina il pattern del repository.
+	 * mentre il replay e' aperto. Annotarlo costa nulla e segue il pattern del repository.
 	 */
 	UPROPERTY()
 	FRTReplayViewModel ViewModel;

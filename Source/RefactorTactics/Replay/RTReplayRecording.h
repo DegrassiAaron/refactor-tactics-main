@@ -11,19 +11,19 @@ struct FRTTurnAudit;
 /**
  * Lo **stato** di un archivio replay in scrittura, e il suo ciclo di vita (`#2286`, nona fetta di `#1818`).
  *
- * 🔑 **Perche' esce da `ARTTurnManager`.** Era il terzo — e ultimo — carico *inerte all'esito* che quella
- * classe teneva: registra cio' che il resolver ha gia' deciso, e nessuna regola lo rilegge. La matematica
- * era gia' fuori, in tre librerie pure; qui restavano il manifest, due timestamp e la sequenza.
+ * 🔑 **Perche' non sta in `ARTTurnManager`.** E' un carico *inerte all'esito*: registra cio' che il
+ * resolver ha gia' deciso, e nessuna regola lo rilegge. La matematica sta in librerie pure; qui stanno il
+ * manifest, due timestamp e la sequenza.
  *
- * ⛔ **Non logga, e non e' un dettaglio.** Tutti e tre i metodi che ha sostituito chiamavano `AddLogEvent`
- * per segnalare un fallimento — cioe' scrivevano nel TurnLog del manager. Un registratore che loggasse da
- * se' dovrebbe conoscere il TurnLog e il TurnManager: esattamente la dipendenza che questa estrazione
- * esiste per togliere. Qui si **restituisce un esito**, e chi chiama decide se e come dirlo.
+ * ⛔ **Non logga, e non e' un dettaglio.** Un registratore che segnalasse i fallimenti con `AddLogEvent`
+ * scriverebbe nel TurnLog del manager, e dovrebbe conoscere il TurnLog e il TurnManager: esattamente la
+ * dipendenza che questa estrazione esiste per togliere. Qui si **restituisce un esito**, e chi chiama
+ * decide se e come dirlo.
  *
  * ⚠️ **Non raccoglie i fatti, li riceve.** Le squadre osservatrici, l'osservatore locale e l'audit del turno
  * si compongono interrogando il mondo e lo stato della partita, e sono cose che l'orchestratore possiede.
- * Portarle qui avrebbe trascinato dentro `UGameplayStatics` e quattro buffer del manager — la stessa
- * ragione per cui `CollectPacingUnitFacts` e' rimasta di la' nella fetta precedente.
+ * Portarle qui trascinerebbe dentro `UGameplayStatics` e i buffer del manager — la stessa ragione per cui
+ * `CollectPacingUnitFacts` sta di la'.
  */
 USTRUCT()
 struct REFACTORTACTICS_API FRTReplayRecording

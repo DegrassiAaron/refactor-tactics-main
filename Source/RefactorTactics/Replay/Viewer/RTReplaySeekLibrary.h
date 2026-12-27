@@ -75,7 +75,7 @@ struct FRTReplayCursor
  * Il seek alla **fase** funziona per una ragione precisa e non per fortuna: `Phase` e' la PRIMA chiave di
  * `EntryLess` e `ERTMatchPhase` e' dichiarato in ordine cronologico (`RTTurnRules.h`), quindi dentro una
  * traccia canonica le voci di una fase sono contigue e le fasi si susseguono nell'ordine in cui sono state
- * giocate. ⚠️ In pratica le fasi osservabili sono **cinque**: nessun punto del resolver emette voci con
+ * giocate. ⚠️ In pratica non tutte le fasi sono osservabili: nessun punto del resolver emette voci con
  * `Planning` o `MatchEnded`, quindi un seek a quelle due risponde sempre `PhaseNotFound` — corretto, ma
  * sorprendente se non lo si sa. Il **turno** invece non e' un intervallo contiguo: in `EntryLess` sta dopo la fase, quindi
  * concatenare piu' turni in un solo array li mescolerebbe. Per questo l'unita' del seek al turno e' la
@@ -119,10 +119,9 @@ public:
 	 * corretto; chiedere un boundary diverso da `0` da' `BoundaryNotFound`, perche' quella traccia davvero
 	 * non lo porta. Nessuna inferenza dalla posizione, nessun fallback alla fase intera.
 	 *
-	 * 🔴 **La precisazione «antecedente» non era necessaria finche' TUTTE le tracce erano phase-only.** Lo
-	 * erano: `#1880` aveva consegnato il campo e questo lettore, ma nessuno lo scriveva, quindi anche una
-	 * traccia `WithMicroStep` nasceva con ogni voce a `0`. Da `#2260` il resolver lo popola, e le due
-	 * famiglie divergono: in una traccia nuova lo `0` e' il PRIMO boundary di un ciclo che ne ha altri.
+	 * 🔴 **«Antecedente» separa due famiglie di tracce** (`#1880`, `#2260`). Dove il resolver popola
+	 * `MicroStepIndex`, lo `0` e' il PRIMO boundary di un ciclo che ne ha altri; dove il campo non ha un
+	 * produttore — phase-only, o `WithMicroStep` con ogni voce a `0` — lo `0` e' l'unico.
 	 *
 	 * ⛔ **`MicroStepIndex < 0` e' rifiutato con `BoundaryNotFound`, senza scandire la traccia** (`#2260`).
 	 * `INDEX_NONE` e' cio' che una voce scrive per dire *«non appartengo a nessun ciclo di micro-step»* —

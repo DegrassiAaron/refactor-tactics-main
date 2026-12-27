@@ -11,11 +11,11 @@
 
 namespace
 {
-	// ⚠️ **Nomi distinti per file, e non e' pedanteria: e' un rosso gia' preso.** Con la unity build questo
-	// `.cpp` finisce nello stesso blob di `RTReplayRecorderLibrary.cpp`, che ha le proprie `K_VERSION` e
-	// `K_MATCH_ID` in un namespace anonimo: due nomi generici uguali sono una **ridefinizione**, e il build
-	// cade per chi arriva dopo. Il difetto non si vede finche' la build adattiva tiene i due file separati —
-	// qui e' comparso solo dopo un merge, quando il working set e' cambiato.
+	// ⚠️ **Nomi distinti per file, e non e' pedanteria.** Con la unity build questo `.cpp` finisce nello
+	// stesso blob di `RTReplayRecorderLibrary.cpp`, che ha le proprie `K_VERSION` e `K_MATCH_ID` in un
+	// namespace anonimo: due nomi generici uguali sono una **ridefinizione**, e il build cade per chi arriva
+	// dopo. Il difetto non si vede finche' la build adattiva tiene i due file separati, e compare quando il
+	// working set cambia, per esempio dopo un merge.
 	// Le chiavi in un posto solo, come `RTReplayRecorderLibrary`: una stringa ripetuta a mano fra scrittura
 	// e lettura e' il modo piu' silenzioso di rompere un round-trip.
 	const TCHAR* KAudit_Version   = TEXT("Version");
@@ -462,10 +462,9 @@ FRTKnowledgeVerdict URTReplayAuditLibrary::RecomputeVerdict(const FRTTurnAudit& 
 	Subject.TeamId = Record.SubjectTeamId;
 	Subject.Cell = Record.SubjectCell;
 
-	// 🔴 **L'istantanea giusta dipende dalla FASE**, e questa riga e' nata da un rosso su una partita vera:
-	// `TeamKnowledgeState` ha due assegnazioni per turno, quindi una voce del Dash porta il verdetto della
-	// conoscenza di Planning. Ricalcolarla contro quella del Blast produceva una divergenza che accusava il
-	// gioco di un difetto che non aveva.
+	// 🔴 **L'istantanea giusta dipende dalla FASE**: `TeamKnowledgeState` ha due assegnazioni per turno,
+	// quindi una voce del Dash porta il verdetto della conoscenza di Planning. Ricalcolarla contro quella del
+	// Blast produrrebbe una divergenza che accuserebbe il gioco di un difetto che non ha.
 	const TArray<FRTTeamKnowledge>& Reference = (Record.Phase < ERTMatchPhase::Blast)
 		? Audit.PlanningKnowledge
 		: Audit.BlastKnowledge;
@@ -515,8 +514,8 @@ TArray<FString> URTReplayAuditLibrary::FindVerdictMismatches(const FRTTurnAudit&
 		// scade, un ponte che crolla, una casella obiettivo: `AppendLogEntry` scrive `Everyone()` senza
 		// consultare nessuna conoscenza, e senza soggetto. Ricalcolarlo darebbe al piu' la maschera delle
 		// squadre registrate — mai `~0u` — e produrrebbe una divergenza a **ogni turno di ogni partita** su
-		// qualunque mappa con un obiettivo. Trovato in code review; il test verde lo era perche' l'arena piatta
-		// dell'harness un obiettivo non ce l'ha.
+		// qualunque mappa con un obiettivo. Un test sull'arena piatta dell'harness non lo vedrebbe, perche' un
+		// obiettivo non ce l'ha.
 		//
 		// ✅ E la regola si verifica invece di saltarla: se non c'e' soggetto, il verdetto DEVE essere
 		// `Everyone()`. Il controllo diventa piu' forte, non piu' debole.

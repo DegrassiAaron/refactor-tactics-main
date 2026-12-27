@@ -68,10 +68,9 @@ FString URTReplayRecorderLibrary::ManifestToJson(const FRTReplayManifest& Manife
 
 	// La versione per PRIMA, ed e' l'unico campo che un lettore deve saper trovare sempre: e' cio' che
 	// gli permette di rifiutare il resto senza interpretarlo.
-	// 🔴 `Current` e non `Initial`, ed e' una correzione: la riga diceva `Initial` fisso, quindi il giorno in
-	// cui `Current` fosse salito il recorder avrebbe scritto campi nuovi dichiarando la versione vecchia — e
-	// un lettore che si fida della versione avrebbe letto un file che non e' quello che dice di essere. Il
-	// difetto era latente finche' le versioni erano una sola; la `v2` di [D-316] lo rende attuale.
+	// 🔴 `Current` e non `Initial`: con `Initial` fisso, salito `Current`, il recorder scriverebbe campi nuovi
+	// dichiarando la versione vecchia — e un lettore che si fida della versione leggerebbe un file che non e'
+	// quello che dice di essere.
 	Root->SetNumberField(K_VERSION, static_cast<double>(ERTReplayManifestVersion::Current));
 	Root->SetStringField(K_MATCH_ID, Manifest.MatchId.ToString(EGuidFormats::Digits));
 	Root->SetStringField(K_FORMAT_ID, Manifest.FormatId.ToString());
@@ -134,10 +133,10 @@ bool URTReplayRecorderLibrary::ManifestFromJson(const FString& Json, FRTReplayMa
 		return false;
 	}
 
-	// ⚠️ **Un INTERVALLO, non un'uguaglianza** (`#471`). L'uguaglianza sembrava fail-closed ed era anche
-	// altro: il giorno in cui `Current` fosse salito a `2`, ogni archivio gia' scritto sarebbe diventato
-	// illeggibile — cioe' il formato avrebbe rotto la retrocompatibilita' al primo campo aggiunto, che e'
-	// esattamente cio' che il TurnLog ha evitato per cinque versioni di fila accodando i campi in coda.
+	// ⚠️ **Un INTERVALLO, non un'uguaglianza** (`#471`). L'uguaglianza sembrerebbe fail-closed e sarebbe
+	// anche altro: a ogni salita di `Current` ogni archivio gia' scritto diventerebbe illeggibile — cioe' il
+	// formato romperebbe la retrocompatibilita' al primo campo aggiunto, che e' esattamente cio' che il
+	// TurnLog evita accodando i campi in coda.
 	//
 	// Sotto `Initial` non c'e' niente da leggere, sopra `Current` c'e' un formato che questo binario non
 	// conosce: entrambi si rifiutano invece di interpretare campi arbitrari (ADR-0009 §4).
@@ -203,8 +202,8 @@ bool URTReplayRecorderLibrary::ManifestFromJson(const FString& Json, FRTReplayMa
 	}
 
 	// v3 ([D-317]). ⚠️ Assente su `v1` e `v2`, e il default `INDEX_NONE` di `Letto` e' la lettura **giusta**:
-	// quelle registrazioni non dichiarano un osservatore locale, quindi si aprono neutrali — che e'
-	// esattamente cio' che facevano prima. Nessun ramo di migrazione.
+	// quelle registrazioni non dichiarano un osservatore locale, quindi si aprono neutrali. Nessun ramo di
+	// migrazione.
 	double LocalObs = 0.0;
 	if (Root->TryGetNumberField(K_LOCAL_OBS, LocalObs))
 	{
@@ -272,11 +271,11 @@ bool URTReplayRecorderLibrary::RecordTurn(const FString& ReplaysRoot, FRTReplayM
 	// e non entra nei byte appena scritti; ma `Entries` arriva dalla partita viva, dove
 	// `ARTTurnManager::AppendLogEntry` l'ha congelato nell'istante in cui ogni fatto e' accaduto. E' l'unico
 	// momento in cui filtrare per osservatore e' possibile senza serializzare il verdetto — cioe' senza
-	// pagare la versione del formato, `EntryLess`, `MixEntryFields` e gli 11 golden che [D-313] ha rifiutato.
+	// pagare la versione del formato, `EntryLess`, `MixEntryFields` e i golden, il conto che [D-313] rifiuta.
 	//
-	// ⚠️ **E non e' solo la via meno costosa: e' la sola che il canone ammetteva.**
+	// ⚠️ **E non e' solo la via meno costosa: e' la sola che il canone ammette.**
 	// `conoscenza-parziale-visibile-spec.md` §3.5 mette il combat log nella colonna «alla scrittura» da
-	// [D-223]. Filtrare in lettura avrebbe contraddetto una decisione presa, non aggiunto un'opzione.
+	// [D-223]. Filtrare in lettura contraddirebbe una decisione presa, non aggiungerebbe un'opzione.
 	//
 	// ⛔ **Un fallimento qui e' un fallimento del turno.** La tentazione e' trattarle come un extra e
 	// proseguire: sarebbe un archivio in cui il manifest dichiara `ObserverTeamIds` e il file non c'e', e il
