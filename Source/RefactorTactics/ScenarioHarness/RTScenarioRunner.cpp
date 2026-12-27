@@ -57,12 +57,11 @@ namespace
 	 * container non ordinato — cioe' esattamente cio' che l'invariante #4 vieta, dentro lo strumento che
 	 * dovrebbe verificarlo.
 	 */
-	// ⛔ **SENZA CHIAMANTI, misurato il 2026-09-05.** `git grep HashFinalState -- Source/` da' questa
-	// definizione e una citazione in un commento di test: nient'altro. Lo `StateHash` che gli scenari
-	// pubblicano viene da `URTMatchStateHashLibrary::HashMatchState` via `RTScenarioSession.cpp`, e
+	// ⛔ **SENZA CHIAMANTI**: si rimisura con `git grep HashFinalState -- Source/`. Lo `StateHash` che gli
+	// scenari pubblicano viene da `URTMatchStateHashLibrary::HashMatchState` via `RTScenarioSession.cpp`, e
 	// `RTScenarioRunner` lo propaga da `RunResult.StateHash`. ⚠️ `D-284` e `D-324` contano questo fra i **due
-	// siti di `Mix`** da tenere allineati: uno dei due e' questa funzione morta, e la nota va letta sapendolo.
-	// La rimozione non e' fatta qui — sarebbe una pulizia che le due voci non prevedono.
+	// siti di `Mix`** da tenere allineati: uno dei due e' questa funzione morta, e la nota va letta
+	// sapendolo. La rimozione non sta qui — sarebbe una pulizia che le due voci non prevedono.
 	uint32 HashFinalState(const TMap<FString, ARTUnit*>& UnitsById)
 	{
 		TArray<FString> Ids;
@@ -184,10 +183,10 @@ namespace
 			// `UnitId` si azzera, ed e' l'unica normalizzazione che il confronto applica.
 			//
 			// Non e' un'indulgenza: quell'intero e' l'INDICE dell'unita' nello snapshot, e lo snapshot ordina
-			// per cella («ordine stabile: UnitId, poi cella»). Spostare l'unita' nascosta da un lato all'altro
-			// della mappa la fa scavalcare le altre nell'ordinamento, e gli indici di TUTTE scalano di uno.
-			// Misurato sul canary: la sola voce che differiva era `unit=2` contro `unit=1` sulla stessa cella,
-			// con lo stesso esito e la stessa azione.
+			// per cella («ordine stabile: UnitId, poi cella»). Spostare l'unita' nascosta da un lato
+			// all'altro della mappa la fa scavalcare le altre nell'ordinamento, e gli indici di TUTTE scalano
+			// di uno. Misurato sul canary: la sola voce che differiva era `unit=2` contro `unit=1` sulla
+			// stessa cella, con lo stesso esito e la stessa azione.
 			//
 			// L'identita' stabile di una voce e' la cella di partenza — lo dichiara `BuildMoveLog`: «chiave
 			// stabile dell'unita' nel turno: la sua cella di PARTENZA, mai un pointer». `SrcCell` resta nel
@@ -216,9 +215,9 @@ namespace
 	/**
 	 * Una voce in forma leggibile, con TUTTI i campi che la serializzazione scrive.
 	 *
-	 * ⚠️ Elencarne un sottoinsieme sembra innocuo e non lo e': la prima stesura ometteva `UnitId`, `Phase` e
-	 * `TurnNumber`, e davanti a due tracce che differivano stampava **zero righe** — una diagnostica che
-	 * dichiarava identiche due cose che il confronto aveva appena giudicato diverse. Chi aggiunge un campo al
+	 * ⚠️ Elencarne un sottoinsieme sembra innocuo e non lo e': senza `UnitId`, `Phase` e `TurnNumber`,
+	 * davanti a due tracce che differiscono solo li' si stamperebbero **zero righe** — una diagnostica che
+	 * dichiara identiche due cose che il confronto ha appena giudicato diverse. Chi aggiunge un campo al
 	 * TurnLog deve aggiungerlo anche qui, e il modo per accorgersene e' esattamente questo: un diff vuoto
 	 * accanto a un rosso.
 	 */
@@ -283,13 +282,12 @@ namespace
 	 * Riversa il risultato di UNA esecuzione nell'aggregato: assertion e note col loro `[etichetta]` davanti,
 	 * il massimo dei turni, e le quattro grandezze delle decisioni di finestra (`#512`).
 	 *
-	 * 🔴 **Esiste perche' la seconda copia aveva gia' perso un campo.** Questo blocco viveva solo dentro il
-	 * ciclo delle varianti; `RunRepeated` lo ha ricopiato e ha omesso `LastScriptedResponse`, quindi uno
-	 * scenario con `repeatCount` che scripta una decisione riportava `lastScriptedResponse: ""` accanto a un
-	 * `scriptedDecisionsApplied` diverso da zero — due campi dello stesso referto che si contraddicono. Il
-	 * commento della versione originale lo diceva gia': senza queste righe il `result.json` «direbbe il falso
-	 * proprio nel file per cui i campi sono stati aggiunti». Da qui in poi c'e' un posto solo da aggiornare
-	 * quando nasce un campo nuovo.
+	 * 🔴 **Esiste perche' una seconda copia perde un campo.** La chiamano sia il ciclo delle varianti sia
+	 * `RunRepeated`: una copia che omettesse `LastScriptedResponse` farebbe riportare a uno scenario con
+	 * `repeatCount` che scripta una decisione `lastScriptedResponse: ""` accanto a uno
+	 * `scriptedDecisionsApplied` diverso da zero — due campi dello stesso referto che si contraddicono, cioe'
+	 * un `result.json` che «direbbe il falso proprio nel file per cui i campi sono stati aggiunti». Un campo
+	 * nuovo si aggiunge qui, in un posto solo.
 	 */
 	void AppendRunInto(FRTTestResult& Aggregate, const FRTTestResult& RunResult, const FString& Label)
 	{
@@ -333,9 +331,9 @@ namespace
 	 *   · il **TurnLog** serializzato, turno per turno — cio' che e' SUCCESSO, byte per byte;
 	 *   · lo **StateHash** finale — cio' che ne e' RIMASTO.
 	 *
-	 * ⚠️ Nessuna delle due basta da sola, ed e' misurato: un TurnLog identico non prova che lo stato finale lo
-	 * sia (il log non registra tutto cio' che un digest copre), e lo StateHash da solo *«sarebbe rimasto verde
-	 * su #990»* — dove la divergenza compariva al turno 2 e lo stato finale tornava lo stesso.
+	 * ⚠️ Nessuna delle due basta da sola, ed e' misurato: un TurnLog identico non prova che lo stato finale
+	 * lo sia (il log non registra tutto cio' che un digest copre), e lo StateHash da solo non vede una
+	 * divergenza che compare a meta' partita e si riassorbe prima della fine (#990).
 	 */
 	FRTTestResult RunRepeated(UWorld* World, const FRTTestScenario& Scenario)
 	{
@@ -494,8 +492,8 @@ FRTTestResult URTScenarioRunner::RunSingle(UWorld* World, const FRTTestScenario&
 	FRTTestResult Result = Session.GetResult();
 	// Una sessione NON finita al tetto esterno si dichiara — `#3488`. Il tetto del turno non conta i passi a
 	// playback fermo, quindi un playback fermo che nessuno riprende — la console `rt.Test.Run` gira nel mondo
-	// PIE, col turn manager del GameMode e le sue CVar — arriva fin qui. L'esito era gia' `Error` per default,
-	// ma muto: un ERROR senza motivo non dice dove guardare.
+	// PIE, col turn manager del GameMode e le sue CVar — arriva fin qui. L'esito e' `Error` per default, ma
+	// senza motivo sarebbe muto: un ERROR senza motivo non dice dove guardare.
 	if (!Session.IsFinished())
 	{
 		Result.Outcome = ERTTestOutcome::Error;

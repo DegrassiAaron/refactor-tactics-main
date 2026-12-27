@@ -41,10 +41,10 @@ struct FRTReactionOpportunity;
 /**
  * Esecuzione di uno scenario come **macchina a stati**, avanzabile un passo alla volta.
  *
- * Esiste per una ragione misurata: risolvendo tutti i turni dentro `BeginPlay`, lo scenario finiva *prima
- * del primo fotogramma* e non si vedeva giocare. Con la sessione, chi guarda puo' farla avanzare **un passo
- * per frame** e vedere il playback scorrere; chi verifica in automatico la fa girare in un ciclo stretto e
- * ottiene lo stesso identico esito.
+ * Esiste per una ragione misurata: risolvendo tutti i turni dentro `BeginPlay`, lo scenario finirebbe *prima del
+ * primo fotogramma* e non si vedrebbe giocare. Con la sessione, chi guarda puo' farla avanzare **un passo per
+ * frame** e vedere il playback scorrere; chi verifica in automatico la fa girare in un ciclo stretto e ottiene lo
+ * stesso identico esito.
  *
  * Le due strade guidano la **stessa** sessione, non due copie della stessa logica: se divergessero, un test
  * verde non direbbe piu' niente su quel che si vede a schermo.
@@ -167,10 +167,10 @@ public:
 	/**
 	 * Questo nome di capability esiste nel vocabolario — disponibile o no?
 	 *
-	 * Esposto perche' un refuso va colto **senza eseguire lo scenario**. Eseguendolo si vede solo il primo
-	 * turno che il runner raggiunge: `RT_Showcase_Relay_v01` chiedeva `Facing` al turno 4 e nessuno se n'e'
-	 * accorto per mesi, perche' bastava un turno precedente `Blocked` a fermare la corsa prima. Il controllo
-	 * statico non ha quel punto cieco — `RefactorTactics.Scenario.ShippedScenariosRequireKnownCapabilities`.
+	 * Esposto perche' un refuso va colto **senza eseguire lo scenario**. Eseguendolo si vede solo il primo turno
+	 * che il runner raggiunge: un nome sbagliato in un turno tardo resta invisibile finche' un turno precedente
+	 * `Blocked` ferma la corsa prima. Il controllo statico non ha quel punto cieco —
+	 * `RefactorTactics.Scenario.ShippedScenariosRequireKnownCapabilities`.
 	 *
 	 * ⚠️ Un `false` NON e' un'attesa: e' un errore di scrittura dello scenario. Chi lo chiama tratti i due
 	 * casi in modo diverso, o rimette insieme cio' che questa funzione serve a separare.

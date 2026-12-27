@@ -139,10 +139,9 @@ struct FRTScenarioIntentView
 	/**
 	 * Il bersaglio dell'abilita', quando e' una unita'. Vuoto se non ce n'e' uno o se e' una cella.
 	 *
-	 * 🔴 **Senza questi campi la facade poteva SCRIVERE un bersaglio e non mostrarlo** — lo stesso difetto
-	 * che la review di `#1116` ha trovato su `RemoveIntent`, che chiedeva di nominare qualcosa che nessuna
-	 * API sapeva elencare. Una UI di combattimento che non dice CHI viene attaccato non e' una UI di
-	 * combattimento.
+	 * 🔴 **Senza questi campi la facade potrebbe SCRIVERE un bersaglio e non mostrarlo**: la stessa domanda
+	 * di `RemoveIntent`, che chiede di nominare qualcosa che un'API deve saper elencare (`#1116`). Una UI di
+	 * combattimento che non dice CHI viene attaccato non e' una UI di combattimento.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|Scenario")
 	FString Target;
@@ -243,8 +242,8 @@ struct FRTScenarioAssertionView
 	 * Il turno a cui l'assertion si riferisce.
 	 *
 	 * ⚠️ Per le assertion di fine scenario e' l'**ultimo turno giocato**, non `0`: la sessione le valuta a
-	 * partita finita e le marca con `TurnsPlayed`. La prima stesura di questa riga prometteva `0`, e un
-	 * pannello che avesse filtrato su quel valore per mostrarle avrebbe reso una lista vuota.
+	 * partita finita e le marca con `TurnsPlayed`. Un pannello che filtrasse su `0` per mostrarle renderebbe
+	 * una lista vuota.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|Scenario")
 	int32 Turn = 0;
@@ -401,9 +400,10 @@ struct REFACTORTACTICS_API FRTScenarioDraft
 	 * Valida e scrive via `URTScenarioLoader::SaveToFile`. Uno scenario invalido non tocca il disco.
 	 *
 	 * ⚠️ **Non e' `const`, e la ragione non e' tecnica**: un salvataggio riuscito REGISTRA il percorso come
-	 * fonte dello scenario. Senza, uno scenario creato nell'editor non ne avrebbe mai una — `SourcePath` lo
-	 * scriveva solo `OpenFromFile` — e `Reset` diventava un no-op silenzioso per tutto il flusso di `#1115`:
-	 * crea, modifica, salva, modifica ancora, RESET, e non tornava niente. Trovato dalla review di `#1117`.
+	 * fonte dello scenario. Senza, uno scenario creato nell'editor non ne avrebbe mai una — oltre a questa,
+	 * `SourcePath` lo scrive solo `OpenFromFile`, che uno scenario creato nell'editor non attraversa — e
+	 * `Reset` sarebbe un no-op silenzioso per tutto il flusso di `#1115`: crea, modifica, salva, modifica
+	 * ancora, RESET, e non torna niente (`#1117`).
 	 */
 	ERTScenarioAuthoringResult SaveToFile(const FString& FilePath, FString& OutError);
 
@@ -491,9 +491,9 @@ struct REFACTORTACTICS_API FRTScenarioDraft
 	 * Duplica un turno, inserendo la copia **subito dopo** l'originale — `#1627`.
 	 *
 	 * 🔑 Un designer che costruisce una sequenza scrive tre volte lo stesso schieramento con una variazione:
-	 * duplicare e ritoccare e' il gesto vero, e senza questa funzione l'unica strada era `AddTurn` piu' la
-	 * riscrittura a mano di ogni intent — cioe' tornare nel JSON, che e' il posto da cui `TD 0.2` toglie il
-	 * designer.
+	 * duplicare e ritoccare e' il gesto vero, e senza questa funzione l'unica strada sarebbe `AddTurn` piu'
+	 * la riscrittura a mano di ogni intent — cioe' tornare nel JSON, che e' il posto da cui `TD 0.2` toglie
+	 * il designer.
 	 *
 	 * `OutNewIndex` e' `SourceIndex + 1`: e' dove «duplica» mette la copia in ogni editor, e restituirlo
 	 * evita che il chiamante lo deduca (e lo deduca male dopo il prossimo cambiamento).
@@ -626,10 +626,9 @@ struct REFACTORTACTICS_API FRTScenarioDraft
 
 	// --- lettura di cio' che si e' scritto ---------------------------------------------------------------
 	//
-	// ⚠️ Senza queste, l'authoring poteva SCRIVERE un turno e non mostrarlo: `RemoveIntent` e
-	// `RemoveExpectation(indice)` chiedevano di nominare qualcosa che nessuna API sapeva elencare, e un
-	// designer con tre assertion non aveva niente su cui cliccare per togliere la seconda. Trovato dalla
-	// review di `#1116`.
+	// ⚠️ Senza queste, l'authoring potrebbe SCRIVERE un turno e non mostrarlo: `RemoveIntent` e
+	// `RemoveExpectation(indice)` chiedono di nominare qualcosa che un'API deve saper elencare, e un
+	// designer con tre assertion non avrebbe niente su cui cliccare per togliere la seconda (`#1116`).
 
 	/** Descrizione leggibile degli intent di un turno, nell'ordine in cui il file li porta. */
 	TArray<FRTScenarioIntentView> ListIntents(int32 TurnIndex) const;
@@ -706,9 +705,8 @@ struct REFACTORTACTICS_API FRTScenarioDraft
 	 * scritti: ricostruirlo richiederebbe eseguire lo scenario, che e' `RUN` (#1117) e non una preview.
 	 *
 	 * @param Outer proprietario dell'arena temporanea. ⚠️ **Non puo' essere `nullptr`**: `MakeFlatArena` e
-	 *        `MakeFixtureArena` rifiutano un Outer nullo, e la prima stesura di questa riga prometteva un
-	 *        fallback al transient package che non esiste — l'errore che ne usciva accusava la fixture o il
-	 *        raggio per uno sbaglio del chiamante.
+	 *        `MakeFixtureArena` rifiutano un Outer nullo, e non c'e' un fallback al transient package —
+	 *        l'errore che ne esce accusa la fixture o il raggio per uno sbaglio del chiamante.
 	 */
 	TArray<FRTCellId> GetReachableCells(const FString& UnitId, UObject* Outer, FString& OutError) const;
 

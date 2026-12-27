@@ -13,9 +13,8 @@ namespace
 	/**
 	 * Nome dell'assertion nel report, preso dall'ENUM invece che da uno switch scritto a mano.
 	 *
-	 * Lo switch precedente elencava due casi su cinque e restituiva `Unknown` per gli altri tre: un report che
-	 * diceva «Unknown» per ogni `UnitHpEquals` caduto. Una tabella scritta a mano diverge dall'enum che
-	 * descrive appena qualcuno aggiunge un valore — ed e' successo — quindi qui non ce n'e' piu' una.
+	 * Una tabella scritta a mano diverge dall'enum che descrive appena qualcuno aggiunge un valore, e il
+	 * report direbbe «Unknown» per ogni assertion che la tabella non elenca: per questo qui non ce n'e' una.
 	 */
 	FString KindToString(ERTAssertionKind Kind)
 	{
@@ -61,10 +60,10 @@ FString URTTestReportWriter::ToJson(const FRTTestResult& Result, const FString& 
 	// **quale** decisione, non chi l'ha fornita — un campo nuovo in `FRTTurnLogEntry` muoverebbe i golden
 	// per un dato che il replay non legge.
 	//
-	// ⚠️ `SchemaVersion` NON viene alzata, e il piano diceva di alzarla: la regola scritta accanto alla
-	// costante e' «a ogni cambio **non retrocompatibile**», e tre campi aggiunti sono additivi — un lettore
-	// vecchio li ignora e continua a leggere tutto il resto. Alzarla qui renderebbe la costante un contatore
-	// di modifiche invece del segnale di rottura che dichiara di essere.
+	// ⚠️ `SchemaVersion` NON viene alzata: la regola scritta accanto alla costante e' «a ogni cambio **non
+	// retrocompatibile**», e tre campi aggiunti sono additivi — un lettore vecchio li ignora e continua a
+	// leggere tutto il resto. Alzarla qui renderebbe la costante un contatore di modifiche invece del segnale
+	// di rottura che dichiara di essere.
 	Root->SetStringField(TEXT("decisionSource"), Result.DecisionSource);
 	Root->SetNumberField(TEXT("scriptedDecisionsApplied"), Result.ScriptedDecisionsApplied);
 	Root->SetNumberField(TEXT("scriptedDecisionsUnused"), Result.ScriptedDecisionsUnused);
@@ -160,21 +159,19 @@ bool URTTestReportWriter::Write(const FRTTestResult& Result, const FString& RunI
 
 FString URTTestReportWriter::FindLatestRunDirectory(const FString& ScenarioId)
 {
-	// 🔴 **Ordinava per NOME e prendeva l'ultimo, e non e' la stessa cosa che «la piu' recente»** (#1154).
-	// Fra soli nomi `YYYYMMDD-hhmmss` i due ordini coincidono — ed e' per questo che il difetto e' vissuto
-	// invisibile — ma basta UNA cartella con un nome diverso per romperli: in ASCII `s` (0x73) viene dopo
-	// `2` (0x32), quindi `selftest` era l'ultima per costruzione e lo sarebbe rimasta per qualunque
-	// timestamp futuro. Osservato in PIE il 2026-08-17: `rt.Test.Run` scriveva in `20260817-172722` e
-	// `rt.Test.DumpResult` stampava `selftest`, un report di due giorni prima.
+	// 🔴 **La piu' recente per TEMPO di scrittura, non l'ultima per NOME** (#1154). Fra soli nomi
+	// `YYYYMMDD-hhmmss` i due ordini coincidono, ma basta UNA cartella con un nome diverso per romperli: in
+	// ASCII `s` (0x73) viene dopo `2` (0x32), quindi `selftest` sarebbe l'ultima per costruzione e lo
+	// resterebbe per qualunque timestamp futuro — `rt.Test.DumpResult` stamperebbe `selftest` subito dopo un
+	// `rt.Test.Run` scritto in una cartella con timestamp.
 	//
-	// ⚠️ **Non e' diagnostica assente: e' diagnostica che MENTE.** Il contenuto di `selftest` era identico a
-	// quello del run appena eseguito, quindi chi confrontava il JSON concludeva che il comando funzionasse;
-	// al secondo run della stessa sessione avrebbe mostrato un valore diverso da quello reale, spacciandolo
-	// per l'ultimo.
+	// ⚠️ **Non sarebbe diagnostica assente: sarebbe diagnostica che MENTE.** Con un contenuto identico a
+	// quello del run appena eseguito, chi confronta il JSON concluderebbe che il comando funziona; al run
+	// successivo mostrerebbe un valore diverso da quello reale, spacciandolo per l'ultimo.
 	//
-	// ⛔ **Cancellare `selftest` non era il rimedio**: e' il primo che viene in mente e nasconde il difetto
-	// lasciandolo intatto — la prossima cartella non-timestamp (`latest`, `baseline`, un nome a mano) lo
-	// farebbe riemergere identico, e senza nessuno che se ne accorga.
+	// ⛔ **Cancellare `selftest` non e' il rimedio**: e' il primo che viene in mente e lascia il difetto
+	// intatto — la prossima cartella non-timestamp (`latest`, `baseline`, un nome a mano) lo farebbe
+	// riemergere identico, e senza nessuno che se ne accorga.
 	const FString ScenarioDir = FPaths::Combine(RunsRoot(), ScenarioId);
 	TArray<FString> Runs;
 	IFileManager::Get().FindFiles(Runs, *(ScenarioDir / TEXT("*")), /*Files=*/ false, /*Directories=*/ true);

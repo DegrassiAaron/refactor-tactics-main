@@ -167,12 +167,12 @@ namespace
 	/**
 	 * Cella da array `[q, r, layer]`, ESATTAMENTE tre elementi.
 	 *
-	 * ⛔ **Il layer non e' opzionale e la coda in eccesso non si scarta** (#2482). Le due forme che questa
-	 * funzione accettava prima — `[q, r]` con il layer dedotto a 0, e `[q, r, layer, ...]` con gli elementi
-	 * oltre il terzo ignorati in silenzio — sono la stessa classe di difetto: un array sotto-specificato, o
-	 * scritto per abitudine come una coordinata cubica, diventa una cella VALIDA e SBAGLIATA. Uno scenario
-	 * e' autorevole per il gate, quindi quella cella non produce un rosso: produce un verde su un'altra
-	 * partita. La cella dedotta E' il difetto, e nessun ripiego la migliora — meglio rifiutare che dedurre.
+	 * ⛔ **Il layer non e' opzionale e la coda in eccesso non si scarta** (#2482). `[q, r]` con il layer dedotto a
+	 * 0 e `[q, r, layer, ...]` con gli elementi oltre il terzo ignorati sarebbero la stessa classe di difetto: un
+	 * array sotto-specificato, o scritto per abitudine come una coordinata cubica, diventerebbe una cella VALIDA e
+	 * SBAGLIATA. Uno scenario e' autorevole per il gate, quindi quella cella non produrrebbe un rosso: produrrebbe
+	 * un verde su un'altra partita. La cella dedotta E' il difetto, e nessun ripiego la migliora — meglio
+	 * rifiutare che dedurre.
 	 *
 	 * Il messaggio nomina la lunghezza TROVATA oltre a quella attesa: e' il dato che distingue un layer
 	 * dimenticato da una coordinata cubica copiata, e senza di esso il log dice che l'array e' sbagliato
@@ -193,11 +193,10 @@ namespace
 				TEXT("%s: la cella deve essere [q, r, layer] — attesi 3 elementi, trovati %d"), Where, Arr->Num());
 			return false;
 		}
-		// 🔴 **L'arita' non e' il valore** (`#2698`). `AsNumber()` risponde `0` per QUALUNQUE valore che non
-		// sia un numero — `"1"`, `true`, `null`, un oggetto — e senza questo ciclo `["1","0","0"]` diventava
-		// la cella `(0,0,0)` e lo scenario caricava verde su una cella che nessuno aveva scritto. E' la
-		// stessa formula delle guardie di `#2546` un livello piu' in basso: la lunghezza giusta non rende
-		// buono il contenuto.
+		// 🔴 **L'arita' non e' il valore** (`#2698`). `AsNumber()` risponde `0` per QUALUNQUE valore che non sia un
+		// numero — `"1"`, `true`, `null`, un oggetto — e senza questo ciclo `["1","0","0"]` diventerebbe la cella
+		// `(0,0,0)` e lo scenario caricherebbe verde su una cella che nessuno ha scritto. E' la stessa formula
+		// delle guardie di `#2546` un livello piu' in basso: la lunghezza giusta non rende buono il contenuto.
 		//
 		// ⚠️ **E il RANGE va con il tipo, non dopo**: `static_cast<int32>` di un `double` fuori dai limiti
 		// e' comportamento indefinito, quindi il controllo deve precedere la conversione — non e' una
@@ -206,10 +205,9 @@ namespace
 		static const TCHAR* NomiComponenti[3] = { TEXT("q"), TEXT("r"), TEXT("layer") };
 		for (int32 i = 0; i < 3; ++i)
 		{
-			// 🔴 **Si guarda il TIPO JSON, non `TryGetNumber`**, e la differenza l'ha misurata il test di
-			// questa stessa issue: `FJsonValue::TryGetNumber` **converte** — risponde `true` su `"1"` e su
-			// `true`, restituendo 1. Una prima stesura di questa guardia lo usava, e `["1","0","0"]`
-			// continuava a caricare verde: il controllo c'era e non controllava.
+			// 🔴 **Si guarda il TIPO JSON, non `TryGetNumber`**: `FJsonValue::TryGetNumber` **converte** — risponde
+			// `true` su `"1"` e su `true`, restituendo 1 — e con lui `["1","0","0"]` continuerebbe a caricare
+			// verde: il controllo ci sarebbe e non controllerebbe.
 			if (!(*Arr)[i].IsValid() || (*Arr)[i]->Type != EJson::Number)
 			{
 				OutError = FString::Printf(
@@ -253,14 +251,13 @@ namespace
 	 * - il numero diventa booleano (`!= 0`) e stringa, e il booleano diventa numero (1/0);
 	 * - un decimale letto come intero si ARROTONDA (2,5 → 3).
 	 *
-	 * Una guardia «c'e'? e' del tipo giusto?» costruita su quelle funzioni era nominale: `"freeRun": "yes"` caricava
-	 * `true`, `"maxTurns": "4O"` caricava 4. Il tipo si chiede al valore, come gia' facevano `ParseCell` e
-	 * `LeggiCampoStringa` qui accanto.
+	 * Una guardia «c'e'? e' del tipo giusto?» costruita su quelle funzioni sarebbe nominale: `"freeRun": "yes"`
+	 * caricherebbe `true`, `"maxTurns": "4O"` caricherebbe 4. Il tipo si chiede al valore, come fanno `ParseCell`
+	 * e `LeggiCampoStringa` qui accanto.
 	 *
-	 * ⚠️ **La misura preventiva sul corpus aveva detto «zero valori col tipo sbagliato», ed era a meta'**: guardava un
-	 * elenco di chiavi scritto a mano, senza la chiave polimorfa `value`. Il loader stretto ne ha trovati quattro al primo
-	 * giro della suite, tutti `UnitAlive` con `"value": 1`, e sono stati portati a `true` — la forma che il writer scrive
-	 * gia'. L'oracolo e' questo loader sul corpus intero (`Scenario.ShippedScenariosAreValid`), non uno script.
+	 * ⚠️ **L'oracolo e' questo loader sul corpus intero** (`Scenario.ShippedScenariosAreValid`), non uno script:
+	 * un elenco di chiavi scritto a mano dimentica la chiave polimorfa `value`. Un `UnitAlive` si scrive
+	 * `"value": true`, la forma che il writer scrive.
 	 *
 	 * ⚠️ **`null` e' un tipo sbagliato, non un'assenza**: chi non vuole un campo lo omette, ed e' cio' che il writer fa.
 	 */
@@ -363,9 +360,9 @@ namespace
 	 * Legge un campo STRINGA distinguendo **assente** da **presente e malformato** (`#2698`).
 	 *
 	 * 🔴 **Il `TryGet*Field` di stringa risponde `false` a entrambi**, e usarlo come guardia di presenza — cioe'
-	 * `if (TryGet*Field(...) && !Vuota)` — fa saltare l'intero blocco in silenzio. `"ability": ""` e
-	 * `"ability": ["Hero.Gadget.ArcPulse"]` caricavano verde senza abilita': l'unita' non la usava, lo
-	 * scenario riportava `PASS`, e nessuno aveva scritto un test su una partita diversa apposta.
+	 * `if (TryGet*Field(...) && !Vuota)` — fa saltare l'intero blocco in silenzio: `"ability": ""` e
+	 * `"ability": ["Hero.Gadget.ArcPulse"]` caricherebbero verde senza abilita', l'unita' non la userebbe e lo
+	 * scenario riporterebbe `PASS` su una partita diversa da quella scritta.
 	 *
 	 * 🔑 **La stringa VUOTA e' un errore e non un'omissione**, verificato contro il writer invece che
 	 * deciso: `RTScenarioWriter` scrive ogni campo stringa sotto un `!IsEmpty()` / `!IsNone()`, quindi non
@@ -373,11 +370,11 @@ namespace
 	 * OMETTE, ed e' cio' che il writer fa.
 	 *
 	 * ⚠️ **`bIdentificatore` rifiuta anche `"None"`**, che e' il caso D.2 della issue e non e' pedanteria:
-	 * `FName(TEXT("None"))` **e'** `NAME_None`, quindi `"dash": "None"` faceva girare il blocco, validare
-	 * `dashTo`, caricare verde — e poi `RTScenarioSession` saltava lo scatto, perche' la sua guardia
-	 * d'esecuzione e' `!Intent.Dash.IsNone()`. Una destinazione parsata e consumata da nessuno, senza che
-	 * nulla lo dicesse. ⛔ Il confronto passa da `FName` di proposito: e' case-insensitive, e `"none"` e
-	 * `"NONE"` collidono con la sentinella allo stesso modo.
+	 * `FName(TEXT("None"))` **e'** `NAME_None`, quindi `"dash": "None"` farebbe girare il blocco, validare
+	 * `dashTo`, caricare verde — e poi `RTScenarioSession` salterebbe lo scatto, perche' la sua guardia
+	 * d'esecuzione e' `!Intent.Dash.IsNone()`. Una destinazione parsata e consumata da nessuno, senza che nulla lo
+	 * dica. ⛔ Il confronto passa da `FName` di proposito: e' case-insensitive, e `"none"` e `"NONE"` collidono con
+	 * la sentinella allo stesso modo.
 	 */
 	bool LeggiCampoStringa(const TSharedPtr<FJsonObject>& Obj, const TCHAR* Chiave, bool bIdentificatore,
 		FString& OutValore, bool& bOutPresente, FString& OutError, const TCHAR* Where)
@@ -436,10 +433,9 @@ namespace
 	/**
 	 * Categoria ed esito di un evento del TurnLog, scritti per NOME nello scenario.
 	 *
-	 * I nomi si risolvono per RIFLESSIONE (`StaticEnum<>`), non da una tabella scritta a mano: le tabelle
-	 * scritte a mano divergono dall'enum che descrivono, ed e' gia' costato due test rossi in questo stesso
-	 * file (l'elenco delle chiavi note contro il parser che leggeva `edge`). Cosi' aggiungere un esito al
-	 * TurnLog lo rende scrivibile negli scenari senza toccare il loader.
+	 * I nomi si risolvono per RIFLESSIONE (`StaticEnum<>`), non da una tabella scritta a mano: una tabella scritta
+	 * a mano diverge dall'enum che descrive al primo valore aggiunto. Cosi' aggiungere un esito al TurnLog lo
+	 * rende scrivibile negli scenari senza toccare il loader.
 	 */
 	/**
 	 * Il filtro OPZIONALE per `ActionId` di un'assertion sul TurnLog (`#170`). Assente = nessun filtro.
@@ -560,12 +556,11 @@ namespace
 
 		const UEnum* OutcomeEnum = URTScenarioLoader::OutcomeEnumForCategory(OutCategory);
 
-		// ⚠️ **Una categoria SENZA enum non e' «esito sbagliato»: e' «categoria non asseribile», e finche'
-		// i due casi non si distinguevano il messaggio diceva `(previsti: )` — una lista vuota che non
-		// spiega niente.** E' costato un ciclo: uno scenario che chiedeva `PredictionWhiffed` falliva il
-		// caricamento con un errore che sembrava un refuso nel nome dell'esito, mentre il difetto era che
-		// `Predictive` non aveva un caso in `OutcomeEnumForCategory`. Chi aggiunge una categoria nuova al
-		// TurnLog e dimentica la riga la' dentro riceve ora una frase che gliela indica.
+		// ⚠️ **Una categoria SENZA enum non e' «esito sbagliato»: e' «categoria non asseribile»**, e il messaggio
+		// li distingue. Confusi, direbbe `(previsti: )` — una lista vuota che non spiega niente — e uno scenario
+		// che chiede `PredictionWhiffed` fallirebbe con un errore che sembra un refuso nel nome dell'esito, mentre
+		// il difetto e' una categoria senza caso in `OutcomeEnumForCategory`. Chi aggiunge una categoria nuova al
+		// TurnLog e dimentica la riga la' dentro riceve una frase che gliela indica.
 		if (OutcomeEnum == nullptr)
 		{
 			OutError = FString::Printf(
@@ -591,7 +586,7 @@ namespace
 	}
 
 	/**
-	 * `at`: il CONFINE a cui valutare l'assertion (`#2867`). Assente = `CleanupEnded`, cioe' come prima.
+	 * `at`: il CONFINE a cui valutare l'assertion (`#2867`). Assente = `CleanupEnded`, la fine del turno.
 	 *
 	 * ⛔ **Qui il formato RIFIUTA un ancoraggio di presentazione invece di scoraggiarlo**, ed e' la ragione
 	 * per cui il nome si risolve per riflessione su un enum chiuso: `"at": "afterFrame"` non viene ignorato,
@@ -810,7 +805,7 @@ namespace
 		}
 
 		// Azione d'EROE: non sta nel catalogo core, e porta il flag sul proprio `Def` — lo eredita da
-		// `MakeHeroActionFromCore`, che dal 2026-09-04 lo copia (#2283).
+		// `MakeHeroActionFromCore`, che lo copia (#2283).
 		static const TMap<FName, bool> SelfByHeroAction = []()
 		{
 			TMap<FName, bool> Map;
@@ -893,10 +888,9 @@ void URTScenarioLoader::SetLabScenariosRootOverrideForTest(const FString& Root)
 
 const UEnum* URTScenarioLoader::OutcomeEnumForCategory(ERTLogCategory Category)
 {
-	// ⚠️ **La mappa non vive piu' qui** (`#1427`, 2026-08-27): la corrispondenza categoria -> enum degli
-	// esiti e' una proprieta' del TurnLog, e tenerla nello harness la rendeva irraggiungibile a chi il
-	// TurnLog lo scrive — `ScenarioHarness` dipende da `Turn`, non viceversa. Il report della divergenza
-	// golden rendeva `Outcome` come intero nudo per questo.
+	// ⚠️ **La mappa non vive qui** (`#1427`): la corrispondenza categoria -> enum degli esiti e' una proprieta'
+	// del TurnLog, e nello harness sarebbe irraggiungibile a chi il TurnLog lo scrive — `ScenarioHarness` dipende
+	// da `Turn`, non viceversa.
 	//
 	// Resta questo passacarte perche' il contratto d'errore del caricatore la nomina per nome, e chi legge
 	// quel messaggio deve trovare la funzione dove il messaggio dice.
@@ -960,21 +954,20 @@ namespace
 	 * Le regole di FORMA di una `decisions`: vocabolario di `respond`, presenza/assenza di `target`, e la
 	 * versione che quella forma richiede.
 	 *
-	 * 🔴 **Esiste perche' erano DUE copie, e sono divergite alla prima aggiunta.** Il parser
-	 * (`LoadFromString`) e il gate (`Validate`) portavano lo stesso controllo scritto due volte: aggiungendo
-	 * le risposte di profilo (E14.7 fetta 4) ne e' stata aggiornata **una sola**, e il corpus e' diventato
-	 * rosso con il messaggio della copia vecchia — «previste: FIRE, HOLD» — mentre il codice nuovo diceva
-	 * altro a dieci righe di distanza. Una funzione sola e' l'unica forma in cui non possono piu' dire cose
-	 * diverse. Il commento sotto `ValidateScenarioTurns` spiega perche' servono entrambi i chiamanti.
+	 * 🔴 **Una funzione sola, perche' due copie divergono alla prima aggiunta.** Il parser (`LoadFromString`) e il
+	 * gate (`Validate`) fanno lo stesso controllo: scritto due volte, un'aggiunta — come le risposte di profilo di
+	 * E14.7 — ne aggiornerebbe una sola, e il corpus diventerebbe rosso con il messaggio della copia vecchia
+	 * mentre il codice nuovo dice altro. Il commento sotto `ValidateScenarioTurns` spiega perche' servono entrambi
+	 * i chiamanti.
 	 */
 	bool ValidateDecisionForm(const FRTScenarioDecision& Decision, int32 ScenarioVersion, FString& OutError)
 	{
 		// 🔴 **Il selettore si valida QUI, prima del vocabolario di `respond`**, per la stessa ragione per cui
-		// questa funzione esiste: e' il punto che entrambi i chiamanti attraversano — il parser e il gate —
-		// e uno scenario COSTRUITO IN MEMORIA (l'editor, ogni test del runner) non passa dal primo. Con il
-		// controllo scritto nel solo parser, un `on` senza `reactor` prodotto da codice sarebbe arrivato
-		// intatto fino al matching, dove non avrebbe combaciato con nessuna finestra e sarebbe riemerso come
-		// un residuo che parla d'altro: «nessuna finestra per l'unita' ''».
+		// questa funzione esiste: e' il punto che entrambi i chiamanti attraversano — il parser e il gate — e uno
+		// scenario COSTRUITO IN MEMORIA (l'editor, ogni test del runner) non passa dal primo. Con il controllo nel
+		// solo parser, un `on` senza `reactor` prodotto da codice arriverebbe intatto fino al matching, non
+		// combacerebbe con nessuna finestra e riemergerebbe come un residuo che parla d'altro: «nessuna finestra
+		// per l'unita' ''».
 		if (Decision.bHasSelector)
 		{
 			if (Decision.On.IsEmpty())
@@ -1113,8 +1106,8 @@ namespace
 				{
 					return false;
 				}
-				// `objective`: la cella contendibile (`#2269`). Prima di questa riga un obiettivo era
-				// esprimibile solo da una fixture, e l'unica che ne posi uno e' `RelayBasin`.
+				// `objective`: la cella contendibile (`#2269`). Senza questa chiave un obiettivo sarebbe
+				// esprimibile solo da una fixture.
 				if (!OpzionaleBool(*Obj, TEXT("objective"), Cell.bIsObjective, TEXT("cells"), OutError)) { return false; }
 				CollectNotes(Obj, Cell.Notes);
 				OutScenario.Cells.Add(Cell);
@@ -1206,8 +1199,7 @@ namespace
 
 		// --- porte e grafo di interazione (opzionali, `#833`) --------------------------------------------------
 		//
-		// Senza queste due sezioni il grafo sorgente -> bersaglio sarebbe esercitabile solo da un test C++, e
-		// `scenario-map.md` dichiara gia' i tre scenari attesi che non erano scrivibili.
+		// Senza queste due sezioni il grafo sorgente -> bersaglio sarebbe esercitabile solo da un test C++.
 		const UEnum* DoorStateEnum = StaticEnum<ERTHexDoorState>();
 		const UEnum* DirEnum = StaticEnum<ERTHexDirection>();
 
@@ -1367,8 +1359,8 @@ namespace
 
 			// `health`/`shield` opzionali: assenti = i valori del roster. Il campo si legge solo se PRESENTE, cosi'
 			// il sentinella `-1` resta distinguibile da uno `0` chiesto davvero (vedi `FRTScenarioUnit::Health`).
-			// ⚠️ La lettura tipizzata SCRIVE solo se il campo c'e', quindi la guardia `HasField` di prima non serve
-			// piu' a proteggere il sentinella: assente resta `-1`.
+			// ⚠️ La lettura tipizzata SCRIVE solo se il campo c'e': e' lei a proteggere il sentinella, e assente
+			// resta `-1`.
 			if (!OpzionaleIntero(*Obj, TEXT("health"), Unit.Health, *DoveUnita, OutError)
 				|| !OpzionaleIntero(*Obj, TEXT("shield"), Unit.Shield, *DoveUnita, OutError)
 				|| !OpzionaleIntero(*Obj, TEXT("visionRange"), Unit.VisionRange, *DoveUnita, OutError)
@@ -1511,15 +1503,9 @@ namespace
 
 				FRTScenarioTurn Turn;
 
-				// Le chiavi di turno ammesse. Misurato sul corpus il 2026-08-16 (77 file): sono quattro —
-				// `intents` 113, `requires` 36, `_turno` 64, `_nota` 3 — e le due con `_` sono la convenzione
-				// dei commenti. `decisions` si e' aggiunta qui con la fase A di `#512`, quando nel corpus non
-				// compariva ancora; dalla **fase B** compare, in due file versionati
-				// (`RT_Showcase_Relay_v01` T4 e `Spec/Overwatch/HoldThenFire` T2), che e' il motivo per cui
-				// questa riga non dice piu' «non compare ancora»: chi rimisura il corpus contro un commento
-				// scaduto trova una contraddizione e non sa quale delle due credere.
-				// Senza questo controllo un refuso — `desicions` per `decisions` — viene
-				// ignorato e il turno cade su `HoldNoDecider`, che e' indistinguibile da «nessuno ha
+				// Le chiavi di turno ammesse: quelle del set qui sotto, piu' le chiavi `_*`, che sono la
+				// convenzione dei commenti. Senza questo controllo un refuso — `desicions` per `decisions` —
+				// verrebbe ignorato e il turno cadrebbe su `HoldNoDecider`, che e' indistinguibile da «nessuno ha
 				// risposto»: verde per il motivo sbagliato.
 				{
 					static const TSet<FString> KnownTurnKeys = {
@@ -1672,9 +1658,9 @@ namespace
 							Decision.Unit = Decision.On.Reactor;
 						}
 
-						// L'elenco delle chiavi attese si GENERA dal set e si ORDINA: le due copie sono divergite
-						// alla prima aggiunta (`edge`, poco piu' sotto), e un `TSet` non ha ordine — un messaggio che
-						// cambia testo fra due esecuzioni identiche fa dubitare del file invece che di se' stesso.
+						// L'elenco delle chiavi attese si GENERA dal set e si ORDINA: due copie divergerebbero
+						// alla prima aggiunta, e un `TSet` non ha ordine — un messaggio che cambia testo fra due
+						// esecuzioni identiche fa dubitare del file invece che di se' stesso.
 						static const TSet<FString> KnownDecisionKeys = {
 							TEXT("unit"), TEXT("respond"), TEXT("target"), TEXT("on")
 						};
@@ -1752,18 +1738,17 @@ namespace
 						FRTScenarioIntent Intent;
 						if (!OpzionaleStringa(*IntentObj, TEXT("unit"), Intent.UnitId, TEXT("intents"), OutError)) { return false; }
 
-						// Chiavi SCONOSCIUTE: rifiutate, non ignorate (CP 16.1). Prima di questo controllo il loader
-						// leggeva le chiavi note e passava oltre alle altre in silenzio: uno scenario che chiedeva
-						// qualcosa che l'harness non sa fare — un orientamento dichiarato, per dire — girava verde
-						// verificando tutto tranne cio' che gli premeva. Un test che passa senza verificare e' peggio
-						// di un test assente, perche' occupa il posto di quello vero.
+						// Chiavi SCONOSCIUTE: rifiutate, non ignorate (CP 16.1). Ignorate, uno scenario che chiede
+						// qualcosa che l'harness non sa fare — un orientamento dichiarato, per dire — girerebbe
+						// verde verificando tutto tranne cio' che gli preme. Un test che passa senza verificare e'
+						// peggio di un test assente, perche' occupa il posto di quello vero.
 						{
 							static const TSet<FString> KnownIntentKeys = {
 								TEXT("unit"), TEXT("ability"), TEXT("target"), TEXT("targetCell"),
 								TEXT("dash"), TEXT("dashTo"), TEXT("reaction"), TEXT("move"),
-								// `edge` — bordo bersagliato dalle azioni su STRUTTURA (CP 9.5). Mancava, e la sua
-								// assenza e' costata due test rossi su `main`: il parser che lo LEGGE e questo elenco
-								// che lo RIFIUTAVA sono nati su rami diversi, e il merge testuale non poteva vederlo.
+								// `edge` — bordo bersagliato dalle azioni su STRUTTURA (CP 9.5). ⚠️ Il parser che
+								// lo LEGGE e questo elenco che lo ammette vanno toccati insieme: su rami diversi,
+								// il merge testuale non vede la divergenza.
 								TEXT("edge"),
 								// `facing` — rotazione DICHIARATA in pianificazione (D-020, #291). Aggiunta qui e nel
 								// parser **nello stesso commit**, che e' la lezione lasciata da `edge`: le due copie
@@ -1798,10 +1783,11 @@ namespace
 							if (Unknown.Num() > 0)
 							{
 								Unknown.Sort();
-								// L'elenco delle chiavi attese si GENERA dal set, non si riscrive a mano: le due copie
-								// sono divergite alla prima aggiunta (`edge`), e un messaggio che elenca chiavi diverse
-								// da quelle accettate manda a cercare il difetto nel file invece che qui. Ordinato,
-								// perche' un `TSet` non ha ordine e il testo non deve cambiare fra due esecuzioni.
+								// L'elenco delle chiavi attese si GENERA dal set, non si riscrive a mano: due
+								// copie divergerebbero alla prima aggiunta, e un messaggio che elenca chiavi
+								// diverse da quelle accettate manda a cercare il difetto nel file invece che qui.
+								// Ordinato, perche' un `TSet` non ha ordine e il testo non deve cambiare fra due
+								// esecuzioni.
 								TArray<FString> Expected = KnownIntentKeys.Array();
 								Expected.Sort();
 								OutError = FString::Printf(
@@ -1811,12 +1797,12 @@ namespace
 							}
 						}
 
-						// 🔑 **`target` si controlla QUI anche se si legge piu' sotto** (`#2698`): il ramo che
-						// lo legge vive dentro `if (ability)`, quindi un `"target": ["B"]` senza abilita' non
-						// attraversava nessuna guardia. ⛔ Cio' che NON si controlla e' il CONSUMO — «un
-						// `target` senza `ability` chi lo usa?» — perche' e' esattamente la forma che il
-						// writer emette (`Intent.Target` non vuoto con `Ability` a `None`) e che il 2026-09-09
-						// ha gia' rotto il round-trip una volta.
+						// 🔑 **`target` si controlla QUI anche se si legge piu' sotto** (`#2698`): il ramo che lo
+						// legge vive dentro `if (ability)`, quindi un `"target": ["B"]` senza abilita' non
+						// attraverserebbe nessuna guardia. ⛔ Cio' che NON si controlla e' il CONSUMO — «un
+						// `target` senza `ability` chi lo usa?» — perche' e' esattamente la forma che il writer
+						// emette (`Intent.Target` non vuoto con `Ability` a `None`): rifiutarla romperebbe il
+						// round-trip.
 						// E38 CP 38.13: `actions`, l'elenco ordinato delle azioni del piano. Esclude i campi per tipo: le
 						// due forme insieme direbbero due ordini di dichiarazione.
 						if (IntentObj->HasField(TEXT("actions")))
@@ -1928,18 +1914,16 @@ namespace
 							const TArray<TSharedPtr<FJsonValue>>* TargetCellArr = nullptr;
 							if (IntentObj->HasField(TEXT("targetCell")))
 							{
-								// ⌫ **Qui c'era `TryGetArrayField(...) && Num() >= 2`, con il layer dedotto a 0 e
-								// la coda scartata in silenzio.** Il caso peggiore non era la coda: con
-								// `"targetCell": [3]` **e** un `target` valido, la condizione cadeva, il ramo
-								// `else if` trovava il `target` e non emetteva NESSUN errore. `bTargetsCell`
-								// restava falso, quindi anche il controllo di ambiguita' di `Validate` — scritto
-								// per rifiutare «dichiara sia il bersaglio sia una cella» — non scattava. Lo
-								// scenario caricava verde e bersagliava la stringa al posto della cella scritta
-								// dall'autore: non un rosso, **un verde su un'altra partita**.
-								//
 								// `ParseCell` e' la stessa guardia che ogni altra cella dello scenario attraversa
 								// (`cells`, `interiorWalls`, `doors`, `unita'`): esattamente `[q, r, layer]`, e
 								// ogni altra arita' e' un errore che nomina il campo e la lunghezza trovata.
+								// ⚠️ **Non `TryGetArrayField(...) && Num() >= 2`**: con `"targetCell": [3]` **e**
+								// un `target` valido la condizione cadrebbe, il ramo `else if` troverebbe il
+								// `target` e non emetterebbe NESSUN errore. `bTargetsCell` resterebbe falso,
+								// quindi anche il controllo di ambiguita' di `Validate` — «dichiara sia il
+								// bersaglio sia una cella» — non scatterebbe: lo scenario caricherebbe verde
+								// bersagliando la stringa al posto della cella scritta dall'autore, **un verde su
+								// un'altra partita**.
 								if (!IntentObj->TryGetArrayField(TEXT("targetCell"), TargetCellArr))
 								{
 									OutError = FString::Printf(
@@ -1969,9 +1953,9 @@ namespace
 								// se stesso». La domanda si pone al CATALOGO invece di elencare gli ActionId self,
 								// cosi' un'azione di Prep aggiunta domani non deve ricordarsi di questa riga.
 								//
-								// Se l'ID non e' nel catalogo core la Def torna vuota e la fase e' quella di default:
-								// non e' Prep, quindi il bersaglio resta obbligatorio. Le azioni d'eroe passano di
-								// qui, ed e' il comportamento che avevano prima.
+								// Se l'ID non e' nel catalogo core la Def torna vuota e la fase e' quella di
+								// default: non e' Prep, quindi il bersaglio resta obbligatorio. Le azioni d'eroe
+								// passano di qui.
 								// 🔑 Il FLAG, non la fase: `Action.CreateCover` e' `Preparation` e bersaglia una cella
 								// a portata 3, quindi `Hero.Riktor.KineticPanel` deve restare senza scorciatoie (#2283).
 								const bool bResolvesOnSelf = AbilityResolvesOnSelf(Intent.Ability);
@@ -2103,14 +2087,14 @@ namespace
 						// La condizione dichiarata sulla reazione armata ([D-109]). Oggetto e non stringa: `id` e
 						// `param` sono due cose diverse — quale condizione, e con quale soglia — e una stringa sola
 						// costringerebbe a inventare una sintassi (`"TargetHealth<=10"`) che nessuno ha deciso e che
-						// il validator del gioco non parla.
-						// 🔴 **Si guarda la PRESENZA prima del tipo, e non e' pignoleria.** `TryGetObjectField`
-						// restituisce `false` per QUALUNQUE valore che non sia un oggetto — una stringa, un numero,
-						// `null` — quindi un `"condition": "TargetHealthAtOrBelowPercent"` cadeva fuori dall'`if`
-						// senza un errore. E il gate delle chiavi sconosciute non lo vedeva, perche' `condition` e'
-						// una chiave NOTA: lo scenario girava senza condizione, l'opportunity non collassava, e
-						// l'autore leggeva solo `LogEventCount(HoldImmediate) atteso 2, ottenuto 0`. La forma con la
-						// stringa e' anche la prima che verrebbe in mente, visto che ogni altro campo dell'intent
+						// il validator del gioco non parla. 🔴 **Si guarda la PRESENZA prima del tipo, e non e'
+						// pignoleria.** `TryGetObjectField` restituisce `false` per QUALUNQUE valore che non sia un
+						// oggetto — una stringa, un numero, `null` — quindi un
+						// `"condition": "TargetHealthAtOrBelowPercent"` cadrebbe fuori dall'`if` senza un errore. Il
+						// gate delle chiavi sconosciute non lo vedrebbe, perche' `condition` e' una chiave NOTA: lo
+						// scenario girerebbe senza condizione, l'opportunity non collasserebbe, e l'autore
+						// leggerebbe solo `LogEventCount(HoldImmediate) atteso 2, ottenuto 0`. La forma con la
+						// stringa e' anche la prima che viene in mente, visto che ogni altro campo dell'intent
 						// (`unit`, `ability`, `target`, `reaction`, `edge`, `facing`) e' una stringa.
 						if (IntentObj->HasField(TEXT("condition")))
 						{
@@ -2181,17 +2165,16 @@ namespace
 								FName(*ConditionId), static_cast<int32>(FMath::RoundToDouble(ParamNumber)));
 						}
 
-						// `move` e' il TERZO campo di coordinate di questo stesso oggetto intent, e portava la
-						// stessa guardia dei due qui sopra: `TryGetArrayField` come test di PRESENZA, che
-						// risponde `false` sia per una chiave assente sia per una del tipo sbagliato.
-						// `"move": "[1,0,0]"` — una lista scritta come stringa, il refuso piu' facile da fare —
-						// saltava l'intero blocco, `Intent.Move` restava vuoto e nessun errore usciva: l'unita'
-						// non si muoveva e lo scenario caricava verde.
+						// `move` e' il TERZO campo di coordinate di questo stesso oggetto intent, con la stessa
+						// guardia dei due qui sopra. `TryGetArrayField` come test di PRESENZA risponde `false` sia
+						// per una chiave assente sia per una del tipo sbagliato: `"move": "[1,0,0]"` — una lista
+						// scritta come stringa, il refuso piu' facile da fare — salterebbe l'intero blocco,
+						// `Intent.Move` resterebbe vuoto e nessun errore uscirebbe. L'unita' non si muoverebbe e
+						// lo scenario caricherebbe verde.
 						//
-						// ⚠️ **Il difetto era gia' nominato in questo repository e nessuno lo aveva ancora
-						// colpito**: il test `Scenario.EveryCellFieldRejectsWrongArity` chiama `move` «il chiamante
-						// piu' esposto al refuso», perche' e' l'unico dei tre che porta una LISTA di celle e
-						// quindi ha due modi di essere scritto male invece di uno.
+						// ⚠️ Il test `Scenario.EveryCellFieldRejectsWrongArity` chiama `move` «il chiamante piu'
+						// esposto al refuso», perche' e' l'unico dei tre che porta una LISTA di celle e quindi ha
+						// due modi di essere scritto male invece di uno.
 						const TArray<TSharedPtr<FJsonValue>>* MoveArr = nullptr;
 						if (IntentObj->HasField(TEXT("move")))
 						{
@@ -2234,22 +2217,18 @@ namespace
 							}
 						}
 
-						// ⌫ **Qui stavano due controlli «campo dichiarato che nessuno consuma», rimossi il
-						// 2026-09-09 perche' ROMPEVANO IL ROUND-TRIP.** Rifiutavano `targetCell` senza
-						// `ability` e `dashTo` senza `dash`, ma `RTScenarioWriter` emette `targetCell` sul solo
-						// `bTargetsCell` mentre scrive `ability` solo se non e' `NAME_None`: un intent salvato
-						// come `{"unit":"A","targetCell":[...]}` tornava indietro RIFIUTATO, su un file che
-						// prima si ricaricava. Una guardia che invalida cio' che il writer produce non e' una
+						// ⛔ **Niente controlli «campo dichiarato che nessuno consuma»**: rifiutare `targetCell`
+						// senza `ability` e `dashTo` senza `dash` ROMPEREBBE IL ROUND-TRIP. `RTScenarioWriter`
+						// emette `targetCell` sul solo `bTargetsCell` e scrive `ability` solo se non e'
+						// `NAME_None`, quindi un intent salvato come `{"unit":"A","targetCell":[...]}` tornerebbe
+						// indietro RIFIUTATO. Una guardia che invalida cio' che il writer produce non e' una
 						// guardia: e' una regressione.
 						//
-						// ⌫ *Il difetto che coprivano non e' questo, ed e' stato chiuso dopo: oggi `ability` e `dash`
-						// passano da `LeggiCampoStringa`. Fino ad allora* le guardie esterne
-						// `if (ability non vuota)` e `if (dash non vuota)` usavano il `TryGet*Field` di stringa, quindi un
-						// `"ability": ""` o `"ability": ["X"]` salta l'intero blocco in silenzio. Il rimedio
-						// giusto e' applicare a QUEI campi la stessa distinzione presente/malformato che questa
-						// passata ha dato ai tre array — non un controllo a valle che indovina chi avrebbe
-						// dovuto consumare cosa, e che sull'`ability` malformata diceva «nessuna ability che lo
-						// usi» mandando l'autore a cercare un campo che ha davanti agli occhi.
+						// Il difetto che quei controlli inseguirebbero — un `"ability": ""` o `"ability": ["X"]`
+						// che salta l'intero blocco in silenzio — lo chiude `LeggiCampoStringa`, da cui passano
+						// `ability` e `dash`: la stessa distinzione presente/malformato dei tre array, non un
+						// controllo a valle che indovina chi avrebbe dovuto consumare cosa e che, sull'`ability`
+						// malformata, manderebbe l'autore a cercare un campo che ha davanti agli occhi.
 
 						CollectNotes(IntentObj, Intent.Notes);
 						Turn.Intents.Add(Intent);
@@ -2472,7 +2451,7 @@ namespace
 					// farebbe passare un test che non verifica nulla.
 					// ⚠️ L'elenco va tenuto allineato all'enum: chi scrive `OriginalTargetEqual` (senza la `s`)
 					// legge questa riga per capire cosa esiste, e un elenco stantio gli fa concludere che il
-					// vocabolario non c'e'. La v9 l'aveva dimenticato — trovato da una code review.
+					// vocabolario non c'e'.
 					OutError = FString::Printf(TEXT("assertion sconosciuta: '%s' (previste: UnitAtCell, TurnsCompleted, UnitHpEquals, UnitAlive, UnitFacing, LogEventCount, LogEventOrder, LogEventAmount, OriginalTargetEquals, EffectiveTargetEquals)"), *Type);
 					return false;
 				}
@@ -2495,12 +2474,10 @@ namespace
 				}
 				// `thenPhase` senza `LogEventOrder` non ha un secondo evento da filtrare.
 				//
-				// 🔴 **Si guarda la CHIAVE nel JSON, non il flag parsato**, e la prima stesura sbagliava
-				// proprio qui: `thenPhase` viene letta solo dentro il ramo `LogEventOrder`, quindi altrove
-				// `bHasThenPhase` resta falso e una guardia su di lui non scatterebbe mai — il campo
-				// passerebbe in silenzio. E' la classe di difetto che `#2698` misura per nome, *«le guardie
-				// esterne trattano un campo presente come assente»*, ritrovata scrivendo la guardia che
-				// doveva chiuderla. Colta dal test, non dalla lettura.
+				// 🔴 **Si guarda la CHIAVE nel JSON, non il flag parsato**: `thenPhase` viene letta solo dentro il
+				// ramo `LogEventOrder`, quindi altrove `bHasThenPhase` resta falso e una guardia su di lui non
+				// scatterebbe mai — il campo passerebbe in silenzio. E' la classe di difetto che `#2698` misura
+				// per nome, *«le guardie esterne trattano un campo presente come assente»*.
 				if (Obj->HasField(TEXT("thenPhase")) && Exp.Kind != ERTAssertionKind::LogEventOrder)
 				{
 					OutError = FString::Printf(
@@ -2543,12 +2520,11 @@ namespace
 
 				// --- chiavi ammesse in una voce di `expect` (`#2867`) ---------------------------------------
 				//
-				// 🔴 **Questo controllo non esisteva, e la sua assenza era la meta' piu' pericolosa del gate
-				// di versione.** Ogni altra sezione del formato — `turns`, `intents`, `decisions`, `on` — lo
-				// ha da tempo, e per la stessa ragione: un refuso veniva **ignorato**, non rifiutato. Su
-				// un'assertion questo significa che `"ate": "BlastEnded"` si valuterebbe a fine turno e
-				// uscirebbe VERDE misurando un altro momento — l'esito peggiore, perche' nessuno va a
-				// guardare un verde.
+				// 🔴 **Senza questo controllo il gate di versione sarebbe a meta'.** Ogni altra sezione del formato
+				// — `turns`, `intents`, `decisions`, `on` — lo ha, e per la stessa ragione: un refuso verrebbe
+				// **ignorato**, non rifiutato. Su un'assertion questo significa che `"ate": "BlastEnded"` si
+				// valuterebbe a fine turno e uscirebbe VERDE misurando un altro momento — l'esito peggiore,
+				// perche' nessuno va a guardare un verde.
 				{
 					static const TSet<FString> KnownExpectKeys = {
 						TEXT("type"), TEXT("unit"), TEXT("cell"), TEXT("value"),
@@ -2657,9 +2633,9 @@ bool URTScenarioLoader::LoadFromString(const FString& JsonText, FRTTestScenario&
 	{
 		return false;
 	}
-	// La PRESENZA della chiave si registra a parte dal valore: `mapRadius` e' inerte quando c'e' una fixture
-	// — la forma la decide la fixture — e senza questo booleano il writer lo scriveva comunque, materializzando
-	// in un file a fixture una chiave che quel file non aveva mai dichiarato. Vedi `bHasMapRadius`, `#3118`.
+	// La PRESENZA della chiave si registra a parte dal valore: `mapRadius` e' inerte quando c'e' una fixture — la
+	// forma la decide la fixture — e senza questo booleano il writer lo scriverebbe comunque, materializzando in
+	// un file a fixture una chiave che quel file non ha dichiarato. Vedi `bHasMapRadius`, `#3118`.
 	OutScenario.bHasMapRadius = Root->HasField(TEXT("mapRadius"));
 	if (!OpzionaleIntero(*Root, TEXT("mapRadius"), OutScenario.MapRadius, TEXT("scenario"), OutError)) { return false; }
 
@@ -2668,10 +2644,10 @@ bool URTScenarioLoader::LoadFromString(const FString& JsonText, FRTTestScenario&
 	// lettura e non conoscerle in scrittura e' cio' che le cancellava a ogni salvataggio (`#3118`).
 	CollectNotes(Root, OutScenario.Notes);
 
-	// I tag, GREZZI. La chiave `tags` era gia' nel formato ma la leggeva solo `URTScenarioIndex::ReadHeader`:
-	// il loader la ignorava, quindi il modello in memoria non la portava e un `load → save` l'avrebbe
-	// cancellata da ogni file che la dichiara. La normalizzazione resta dell'indice — se la applicasse anche
-	// qui, salvare uno scenario ne riscriverebbe i tag senza che nessuno l'abbia chiesto.
+	// I tag, GREZZI. Il loader li legge accanto a `URTScenarioIndex::ReadHeader`: senza, il modello in memoria non
+	// li porterebbe e un `load → save` li cancellerebbe da ogni file che li dichiara. La normalizzazione resta
+	// dell'indice — se la applicasse anche qui, salvare uno scenario ne riscriverebbe i tag senza che nessuno
+	// l'abbia chiesto.
 	const TArray<TSharedPtr<FJsonValue>>* TagsJson = nullptr;
 	if (Root->TryGetArrayField(TEXT("tags"), TagsJson))
 	{
@@ -2697,7 +2673,7 @@ bool URTScenarioLoader::LoadFromString(const FString& JsonText, FRTTestScenario&
 			// 🔴 **Il TIPO, non `TryGetString`**, per la stessa ragione misurata in `ParseCell` e nel
 			// blocco dei tag: `FJsonValueNumber::TryGetString` **converte** e risponde `true`, quindi un
 			// `42` fra le voci entrerebbe in coda come la stringa "42" — un id che nessuna riga del
-			// registro ha, scoperto solo quando il gate di catalogo diventa rosso. Misurato il 2026-09-20.
+			// registro ha, scoperto solo quando il gate di catalogo diventa rosso.
 			if (!Value.IsValid() || Value->Type != EJson::String)
 			{
 				OutError = TEXT("verifies: ogni voce deve essere una stringa");
@@ -2775,11 +2751,10 @@ bool URTScenarioLoader::LoadFromString(const FString& JsonText, FRTTestScenario&
 	// sull'engine (`JsonValue.h`): la stringa risponde `Value.ToBool()` e `true`, quindi `"true"` — e `"yes"` — entrano
 	// come booleani, e un numero fa lo stesso. E' la trappola che `TryGetString` ha gia' su questo file.
 	//
-	// ⚠️ **Senza bump di versione, ed e' argomentato** come le altre chiavi lo sono state. Il verso che conta e'
-	// «build vecchia, file nuovo»: una build che non la conosce la IGNORA — la radice non ha un controllo di
-	// chiave sconosciuta — e lo scenario gira come prima, headless identico per costruzione (li' il campo non
-	// fa niente) e in PIE senza finestra. Nessun esito si sposta, ed e' la stessa ragione per cui `previewUnit`
-	// non ne ha avuto uno.
+	// ⚠️ **Senza bump di versione, ed e' argomentato** come per le altre chiavi. Il verso che conta e' «build
+	// vecchia, file nuovo»: una build che non la conosce la IGNORA — la radice non ha un controllo di chiave
+	// sconosciuta — e lo scenario gira senza, headless identico per costruzione (li' il campo non fa niente) e in
+	// PIE senza finestra. Nessun esito si sposta, ed e' la stessa ragione per cui `previewUnit` non ha un bump.
 	if (!LeggiCampoTipizzato(TEXT("playerReactionWindows"),
 		[&] { return LeggiBool(*Root, TEXT("playerReactionWindows"), OutScenario.bPlayerReactionWindows) == ERTCampoScalare::Letto; },
 		TEXT("un booleano (true o false, non una stringa ne' un numero)"))) { return false; }
@@ -2825,17 +2800,17 @@ namespace
 	/**
 	 * L'arena PIATTA di uno scenario contiene questa cella?
 	 *
-	 * 🔴 **Il layer non e' un dettaglio, ed e' cio' che questo predicato aggiunge.** La forma precedente
-	 * era `HexDistance(Cella, FRTCellId(0, 0, Cella.Layer)) > MapRadius`: l'origine costruita **sul layer
-	 * della cella stessa**, quindi il raggio misurato DENTRO quel piano e la domanda «quel piano esiste?»
-	 * mai posta. Ogni layer passava.
+	 * 🔴 **Il layer non e' un dettaglio, ed e' cio' che questo predicato aggiunge.**
+	 * `HexDistance(Cella, FRTCellId(0, 0, Cella.Layer)) > MapRadius` costruirebbe l'origine **sul layer
+	 * della cella stessa**: il raggio misurato DENTRO quel piano, e la domanda «quel piano esiste?» mai
+	 * posta. Ogni layer passerebbe.
 	 *
 	 * `MakeFlatArena` genera `URTHexLibrary::HexArea(Centro, Raggio)`, e `HexArea` tiene il layer del
 	 * CENTRO — che e' lo `0`. ∴ un'arena piatta esiste su **un solo piano**, e un layer diverso e' fuori
 	 * mappa per costruzione, non per convenzione.
 	 *
-	 * ⛔ **Non e' «rifiuta i layer negativi».** Il difetto trovato portava `L=-1`, ma una regola sul segno
-	 * lascerebbe entrare un `L=+7` sulla stessa arena piatta. La domanda e' l'appartenenza, non il segno.
+	 * ⛔ **Non e' «rifiuta i layer negativi».** Una regola sul segno fermerebbe `L=-1` e lascerebbe entrare un
+	 * `L=+7` sulla stessa arena piatta. La domanda e' l'appartenenza, non il segno.
 	 *
 	 * ⚠️ **Vale solo per il raggio piatto.** Con una fixture la forma non e' un raggio e questo predicato
 	 * non si applica: quel caso lo chiude `FRTScenarioSession`, dove l'arena vera e' gia' costruita.
@@ -2931,8 +2906,8 @@ namespace
 		{
 			const FRTScenarioUnit& Unit = Scenario.Units[Index];
 
-			// Con lo scratch i confronti guardano le unita' PRECEDENTI, che e' la semantica che questo ciclo
-			// aveva prima dell'estrazione: `IgnoreUnitIndex` resta per il caso senza scratch.
+			// Con lo scratch i confronti guardano le unita' PRECEDENTI; `IgnoreUnitIndex` resta per il caso senza
+			// scratch.
 			if (!URTScenarioLoader::ValidateUnitPlacement(Scenario, Unit, Index, OutError, &Scratch))
 			{
 				return false;
@@ -2955,17 +2930,15 @@ namespace
 	{
 		for (const FRTScenarioTurn& Turn : Scenario.Turns)
 		{
-			// 🔴 **Le `decisions` si validano QUI e non solo nel parser**, ed e' la meta' che mancava: `Validate`
-			// e' il gate che ogni strada attraversa — `FRTScenarioSession::Start` lo chiama — mentre i controlli
-			// scritti dentro `LoadFromString` li vede solo chi arriva da JSON. Ogni scenario costruito in
-			// memoria (tutti i test di questa fase, e ogni chiamante di `RunScenarioIsolated`) saltava
-			// «unita' schierata», «FIRE richiede target» e «HOLD non ammette target»: un `D.Unit` scritto male
-			// non produceva un errore, restava non consumato e riemergeva piu' tardi come un residuo che parla
-			// d'altro.
+			// 🔴 **Le `decisions` si validano QUI e non solo nel parser**: `Validate` e' il gate che ogni strada
+			// attraversa — `FRTScenarioSession::Start` lo chiama — mentre i controlli scritti dentro
+			// `LoadFromString` li vede solo chi arriva da JSON. Uno scenario costruito in memoria (i test, ogni
+			// chiamante di `RunScenarioIsolated`) salterebbe «unita' schierata», «FIRE richiede target» e «HOLD
+			// non ammette target»: un `D.Unit` scritto male non produrrebbe un errore, resterebbe non consumato e
+			// riemergerebbe piu' tardi come un residuo che parla d'altro.
 			for (const FRTScenarioDecision& Decision : Turn.Decisions)
 			{
-				// La FORMA sta in `ValidateDecisionForm`, condivisa col parser: vedi il commento di quella
-				// funzione per la ragione — erano due copie e sono divergite.
+				// La FORMA sta in `ValidateDecisionForm`, condivisa col parser: vedi il commento di quella funzione.
 				if (!ValidateDecisionForm(Decision, Scenario.Version, OutError))
 				{
 					return false;
@@ -2999,12 +2972,10 @@ namespace
 					return false;
 				}
 
-				// 🔴 **Le celle dell'INTENT stanno nell'arena come ogni altra cella dello scenario** (`#2698`).
-				// La regola era gia' scritta trenta righe piu' sotto — *«fuori dall'arena e' un errore di
-				// scrittura, non un tiro che manca»* — sopra un `continue` che non controllava niente:
-				// `FlatArenaContains` era chiamata su `cells`, sulle unita' di variante e su `units`, e su
-				// nessuna cella di intent. `{"targetCell":[9,9,0]}` su `mapRadius: 3` caricava **PASS** a
-				// diciotto celle dal centro.
+				// 🔴 **Le celle dell'INTENT stanno nell'arena come ogni altra cella dello scenario** (`#2698`):
+				// fuori dall'arena e' un errore di scrittura, non un tiro che manca. La misura sta qui, in testa
+				// al ciclo, dove vede `targetCell`, `dashTo` e `move`: senza, `{"targetCell":[9,9,0]}` su
+				// `mapRadius: 3` caricherebbe **PASS** a diciotto celle dal centro.
 				//
 				// ⚠️ **L'eccezione `bUsesFixture` non e' una cortesia**: senza di essa ogni scenario su
 				// `TestArena` diventerebbe rosso. Una fixture porta la propria mappa, con i propri layer, e
@@ -3052,12 +3023,13 @@ namespace
 						*Intent.UnitId);
 					return false;
 				}
-				// ⚠️ **Reazione e condizione si validano PRIMA del blocco dell'abilita', e l'ordine non e' stilistico.**
-				// Quel blocco fa `continue` per le azioni di Prep che risolvono su chi le usa — `Action.Overwatch` e' una
-				// di quelle — e un `continue` salta il RESTO del corpo del ciclo, non solo i controlli sul bersaglio che
-				// lo motivano. Con le due validazioni piu' in basso, un intent che arma l'Overwatch NON veniva validato:
-				// ne' la sua condizione (#583) ne' la sua `reaction`, che poteva essere un nome inesistente e passare in
-				// silenzio. Trovato dal test `LoaderRejectsMalformedCondition`, che falliva sul solo caso con `ability`.
+				// ⚠️ **Reazione e condizione si validano PRIMA del blocco dell'abilita', e l'ordine non e'
+				// stilistico.** Quel blocco fa `continue` per le azioni di Prep che risolvono su chi le usa —
+				// `Action.Overwatch` e' una di quelle — e un `continue` salta il RESTO del corpo del ciclo, non
+				// solo i controlli sul bersaglio che lo motivano. Con le due validazioni piu' in basso, un intent
+				// che arma l'Overwatch NON verrebbe validato: ne' la sua condizione (#583) ne' la sua `reaction`,
+				// che potrebbe essere un nome inesistente e passare in silenzio. Lo difende
+				// `LoaderRejectsMalformedCondition`.
 				// La reazione si valida QUI e non a runtime perche' il suo modo di fallire e' silenzioso: armare
 				// una reazione inesistente non produce nessun effetto e nessun errore, e chi legge vedrebbe solo
 				// un'assertion sui danni che non torna, senza un indizio su dove guardare.
@@ -3165,10 +3137,8 @@ namespace
 					{
 						// Una cella bersaglio segue le stesse regole di ogni altra cella dello scenario: fuori
 						// dall'arena e' un errore di scrittura, non un tiro che manca.
-						// ⌫ **Fino a `#2698` questa era una regola dichiarata e non applicata**, e il `continue`
-						// qui sotto non controllava niente: la misura ora sta in testa al ciclo, dove vede anche
-						// `dashTo` e `move`. Questo ramo resta cio' che e' sempre stato — «non c'e' un `target`
-						// da risolvere per nome» — e il commento dice ora la regola che qualcuno applica.
+						// ⚠️ **La misura sta in testa al ciclo** (`#2698`), dove vede anche `dashTo` e `move`:
+						// questo ramo dice solo «non c'e' un `target` da risolvere per nome».
 						continue;
 					}
 					// Azione che risolve su chi la usa: il bersaglio vuoto e' la forma CORRETTA, non un'omissione.
@@ -3364,12 +3334,11 @@ namespace
 					return false;
 				}
 
-				// 🔴 **Questo controllo mancava**, e il percorso `units` lo ha da sempre: una variante poteva
-				// piazzare una unita' dentro un ostacolo e `Validate` la accettava. E' lo stesso «scenario
-				// impossibile» che la regola di base rifiuta a due funzioni di distanza — il gioco non
+				// 🔴 **La variante segue la regola di base** (`#1115`): senza questo controllo una variante
+				// potrebbe piazzare una unita' dentro un ostacolo e `Validate` la accetterebbe. E' lo stesso
+				// «scenario impossibile» che la regola di base rifiuta a due funzioni di distanza — il gioco non
 				// piazzerebbe mai li', e ogni assertion della variante misurerebbe una situazione che non puo'
-				// esistere. Trovato dalla review di `#1115`, quando l'estrazione di `ValidateUnitPlacement` ha
-				// reso visibile che le varianti erano rimaste con una copia PARZIALE della regola.
+				// esistere.
 				const FRTScenarioCell* OnBlocked = Scenario.Cells.FindByPredicate(
 					[&Moved](const FRTScenarioCell& C) { return C.Cell == Moved.Cell && C.bBlocksMovement; });
 				if (OnBlocked)
@@ -3461,10 +3430,9 @@ namespace
 				TEXT("file — un tetto invisibile e' un tetto che nessuno rivede");
 			return false;
 		}
-		// Il tetto del FILE non puo' scavalcare quello del RUNNER. `MaxTurnsHardCap` esisteva dal primo giorno
-		// dell'harness — «uno scenario non deve poter girare all'infinito» — ed era una costante **dichiarata e
-		// mai letta**: nessun chiamante in tutto `Source/`. Il free-run e' il primo caso in cui un file puo'
-		// davvero chiedere una partita senza fine, quindi e' anche il primo che le da' un consumatore.
+		// Il tetto del FILE non puo' scavalcare quello del RUNNER: `MaxTurnsHardCap` — «uno scenario non deve
+		// poter girare all'infinito» — ha qui il suo consumatore, perche' il free-run e' il caso in cui un file
+		// puo' davvero chiedere una partita senza fine.
 		if (Scenario.MaxTurns > URTScenarioRunner::MaxTurnsHardCap)
 		{
 			OutError = FString::Printf(
@@ -3544,9 +3512,8 @@ bool URTScenarioLoader::ValidateUnitPlacement(const FRTTestScenario& Scenario, c
 {
 	OutError.Reset();
 
-	// ⚠️ L'ordine dei controlli e' quello che aveva `ValidateScenarioUnits` prima dell'estrazione, e non e'
-	// arbitrario: i messaggi d'errore sono asseriti da test che nominano il PRIMO problema trovato. Cambiarlo
-	// farebbe accusare un campo diverso a scenari che oggi accusano quello giusto.
+	// ⚠️ L'ordine dei controlli non e' arbitrario: i messaggi d'errore sono asseriti da test che nominano il PRIMO
+	// problema trovato. Cambiarlo farebbe accusare un campo diverso a scenari che oggi accusano quello giusto.
 
 	if (Unit.Id.IsEmpty())
 	{
@@ -3554,10 +3521,9 @@ bool URTScenarioLoader::ValidateUnitPlacement(const FRTTestScenario& Scenario, c
 		return false;
 	}
 
-	// Con lo scratch il confronto guarda solo le unita' PRECEDENTI, come faceva il `TSet` accumulato prima
-	// dell'estrazione: e' cio' che decide quale unita' viene accusata quando un file ha piu' di un difetto.
-	// Senza, il confronto e' simmetrico — l'unica forma possibile per chi piazza una unita' che non e' ancora
-	// nell'array. Vedi `FRTUnitPlacementScratch`.
+	// Con lo scratch il confronto guarda solo le unita' PRECEDENTI: e' cio' che decide quale unita' viene accusata
+	// quando un file ha piu' di un difetto. Senza, il confronto e' simmetrico — l'unica forma possibile per chi
+	// piazza una unita' che non e' ancora nell'array. Vedi `FRTUnitPlacementScratch`.
 	const bool bDuplicateId = Scratch && Scratch->IdsBefore
 		? Scratch->IdsBefore->Contains(Unit.Id)
 		: [&]()
@@ -3663,11 +3629,6 @@ bool URTScenarioLoader::ValidateUnitPlacement(const FRTTestScenario& Scenario, c
 
 	// Con una fixture la forma non e' un raggio: che la cella esista lo verifica `FRTScenarioSession`
 	// sulla mappa vera, che e' l'unico posto dove la geometria reale e' gia' costruita.
-	//
-	// ⏱️ **Questa riga descriveva una delega che non aveva un'implementazione**, ed e' rimasta cosi'
-	// fino al 2026-08-30: misurato, `PlaceOnCell` posava l'unita' senza chiedere niente alla mappa, e nel
-	// percorso dello scenario non esisteva un solo errore per un'unita' fuori mappa. Il controllo ora c'e'
-	// davvero. Un commento che affida qualcosa a qualcun altro va verificato, non riletto.
 	const bool bUsesFixture = !Scenario.Fixture.IsEmpty();
 	if (!bUsesFixture
 		&& !FlatArenaContains(Unit.Cell, Scenario.MapRadius))

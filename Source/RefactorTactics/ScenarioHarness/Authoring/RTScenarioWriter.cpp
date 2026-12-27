@@ -1,13 +1,12 @@
 // Scrittura degli scenari di test nel formato JSON che `RTScenarioLoader.cpp` rilegge.
 //
-// Il verso che mancava. `URTScenarioLoader` sapeva leggere uno scenario e non sapeva scriverlo, e finche' e'
-// stato cosi' qualunque authoring visuale avrebbe dovuto conoscere il formato da se' — diventando una
-// **seconda** autorita' sul formato accanto al loader. Due autorita' sullo stesso formato divergono al primo
-// campo aggiunto, e il file che ne esce e' illeggibile per una delle due.
+// Il verso opposto del loader. Senza, qualunque authoring visuale dovrebbe conoscere il formato da se' —
+// diventando una **seconda** autorita' sul formato accanto al loader. Due autorita' sullo stesso formato
+// divergono al primo campo aggiunto, e il file che ne esce e' illeggibile per una delle due.
 //
 // Per questo i metodi implementati qui appartengono a `URTScenarioLoader` e non a una classe nuova: lettura e
-// scrittura sono due meta' della stessa regola. Vive in un `.cpp` separato solo perche' quello del loader ha
-// gia' 1769 righe.
+// scrittura sono due meta' della stessa regola. Vivono in un `.cpp` separato solo per la lunghezza di quello
+// del loader.
 //
 // ⚠️ **Due invarianti, e nessuna delle due e' cosmetica.**
 //
@@ -16,9 +15,8 @@
 //    `TMap` non e' l'ordine di inserimento. Un writer costruito cosi' produrrebbe due file diversi per lo
 //    stesso scenario, e un diff di PR diventerebbe rumore puro.
 // 2. **Simmetria.** Ogni campo scritto qui e' un campo che il loader legge, e i nomi degli enum si ricavano
-//    per RIFLESSIONE (`StaticEnum<>`), mai da una tabella scritta a mano. Il loader documenta gia' che una
-//    tabella parallela diverge dall'enum che descrive — «e' gia' costato due test rossi in questo stesso
-//    file». Una seconda tabella qui sarebbe la terza volta.
+//    per RIFLESSIONE (`StaticEnum<>`), mai da una tabella scritta a mano: una tabella parallela diverge
+//    dall'enum che descrive al primo valore aggiunto.
 
 #include "ScenarioHarness/Authoring/RTScenarioLoader.h"
 
@@ -57,11 +55,11 @@ namespace
 	/**
 	 * Le chiavi `_*` dell'oggetto corrente: la documentazione incorporata che il file portava.
 	 *
-	 * 🔑 **Si scrivono per PRIME, e la posizione e' misurata, non scelta.** Sul corpus del 2026-09-20 la nota
-	 * apre l'oggetto in 137 turni su 155, 83 assertion su 101, 6 intent su 6, 6 unita' su 8 — scriverle in
-	 * coda avrebbe riordinato tutti quei file al primo salvataggio. ⚠️ Alla RADICE la misura dice l'opposto e
-	 * il writer la segue: la' il blocco di note sta DOPO l'intestazione (`mapRadius`/`fixture`), in 134 file
-	 * su 136, e per questo la chiamata di radice non e' qui.
+	 * 🔑 **Si scrivono per PRIME, e la posizione e' misurata sul corpus, non scelta.** Nei nodi annidati —
+	 * turni, assertion, intent, unita' — la nota apre l'oggetto nella gran parte dei casi, e scriverle in
+	 * coda riordinerebbe quei file al primo salvataggio. ⚠️ Alla RADICE la misura dice l'opposto e il writer
+	 * la segue: la' il blocco di note sta DOPO l'intestazione (`mapRadius`/`fixture`) quasi ovunque, e per
+	 * questo la chiamata di radice non e' qui.
 	 *
 	 * `WriteRawJSONValue` e non `WriteValue`: il valore e' gia' JSON — vedi `FRTScenarioNote::RawJson`, che
 	 * lo produce UNA volta a caricamento e in forma canonica, cosi' che due salvataggi diano lo stesso testo.
@@ -75,14 +73,13 @@ namespace
 	}
 
 	/**
-	 * LE PORTE, che il writer fino a qui perdeva per intero — non solo le loro note.
+	 * LE PORTE, con le loro note.
 	 *
 	 * ⚠️ **E' la terza occorrenza della stessa cecita', e le prime due sono scritte in questo stesso file.**
-	 * Il campo esisteva nel loader e non nel writer, e `ScenariosEquivalent` non lo guardava: uno scenario con
-	 * porte, letto e riscritto, tornava senza porte e il round-trip restava verde — com'e' successo a
-	 * `interiorWalls` (`#2031`) e agli `statuses` (`#1629`). Misurato il 2026-09-20 mentre si riparava la
-	 * perdita delle note (`#3118`): zero occorrenze di `doors` in questo file, zero di `Doors` nel confronto,
-	 * e QUATTRO scenari versionati che le dichiarano.
+	 * Un campo che esiste nel loader e non nel writer, e che `ScenariosEquivalent` non guarda, sparisce in un
+	 * round-trip che resta verde: uno scenario con porte, letto e riscritto, tornerebbe senza porte — come
+	 * `interiorWalls` (`#2031`) e gli `statuses` (`#1629`). Gli scenari che le dichiarano si trovano con
+	 * `grep -rl '"doors"' Scenarios/` (`#3118`).
 	 *
 	 * 🔴 Qui la perdita non e' documentale: una porta che sparisce apre un varco che il file chiudeva.
 	 */
@@ -256,12 +253,10 @@ namespace
 	}
 
 	/**
-	 * I MURI INTERNI, che il writer fino a qui PERDEVA in silenzio — `#2031` sopra `#1830`.
+	 * I MURI INTERNI — `#2031` sopra `#1830`.
 	 *
-	 * 🔑 **Il campo esisteva nel loader e non nel writer, e nessun test se ne accorgeva** perche'
-	 * `ScenariosEquivalent` non lo guardava: uno scenario con geometria interna, letto e riscritto, tornava
-	 * senza muri e il round-trip restava verde. Misurato su `main` il 2026-09-01: zero occorrenze di
-	 * `interiorWalls` qui dentro, zero di `InteriorWalls` nel confronto.
+	 * 🔑 **Il campo va scritto qui E confrontato in `ScenariosEquivalent`**: con il solo loader, uno scenario
+	 * con geometria interna, letto e riscritto, tornerebbe senza muri e il round-trip resterebbe verde.
 	 *
 	 * ⚠️ Il vocabolario e' quello del loader e non un secondo dialetto: `axis` e `type` sono NOMI
 	 * d'enum, non indici, e `layer` si omette quando coincide con quello della cella — e' cio' che il
@@ -706,14 +701,13 @@ bool URTScenarioLoader::SaveToString(const FRTTestScenario& Scenario, FString& O
 	if (Scenario.bPlayerReactionWindows) { Writer->WriteValue(TEXT("playerReactionWindows"), true); }
 	if (!Scenario.Fixture.IsEmpty()) { Writer->WriteValue(TEXT("fixture"), Scenario.Fixture); }
 
-	// ⛔ **`mapRadius` NON si scrive sempre, e la riga precedente lo faceva.** Il campo conta solo quando
-	// l'arena si GENERA: con una `fixture` riferita per nome la forma la decide la fixture, e il loader lo
-	// dichiara. Scriverlo comunque materializzava in un file a fixture una chiave mai dichiarata — e nel caso
-	// misurato quella chiave CONTRADDICEVA la nota che lo stesso salvataggio aveva appena cancellato
-	// (`AutoBattle/ArenaV01.json`, `#3118`).
+	// ⛔ **`mapRadius` NON si scrive sempre.** Il campo conta solo quando l'arena si GENERA: con una `fixture`
+	// riferita per nome la forma la decide la fixture, e il loader lo dichiara. Scriverlo comunque
+	// materializzerebbe in un file a fixture una chiave mai dichiarata, che puo' contraddire le note del file
+	// stesso (`AutoBattle/ArenaV01.json`, `#3118`).
 	//
 	// Le due condizioni sono l'una la fedelta' e l'altra la sicurezza, e servono entrambe:
-	//   · `bHasMapRadius` — il file lo dichiarava, quindi torna, anche se inerte;
+	//   · `bHasMapRadius` — il file lo dichiara, quindi torna, anche se inerte;
 	//   · `!= DefaultMapRadius` — uno scenario COSTRUITO in memoria (un editor) non ha dichiarazione da
 	//     ereditare, e ometterlo a un valore diverso dal default lo farebbe rileggere sbagliato.
 	// Al default e non dichiarato si omette: il loader riapplica lo stesso 3, quindi non si perde niente.
@@ -722,10 +716,10 @@ bool URTScenarioLoader::SaveToString(const FRTTestScenario& Scenario, FString& O
 		Writer->WriteValue(TEXT("mapRadius"), Scenario.MapRadius);
 	}
 
-	// Le note di RADICE stanno qui e non in testa all'oggetto: sul corpus del 2026-09-20 il blocco `_*` segue
-	// l'intestazione in 134 file su 136 — 100 dopo `mapRadius`, 34 dopo `fixture`. Scriverle altrove avrebbe
-	// riordinato ogni file al primo salvataggio. Nei nodi ANNIDATI la misura dice l'opposto, e `WriteNotes`
-	// e' chiamata subito dopo `WriteObjectStart()`.
+	// Le note di RADICE stanno qui e non in testa all'oggetto: sul corpus il blocco `_*` segue l'intestazione
+	// (`mapRadius` o `fixture`) quasi ovunque, e scriverle altrove riordinerebbe ogni file al primo
+	// salvataggio. Nei nodi ANNIDATI la misura dice l'opposto, e `WriteNotes` e' chiamata subito dopo
+	// `WriteObjectStart()`.
 	WriteNotes(Writer, Scenario.Notes);
 
 	WriteScenarioCells(Writer, Scenario);

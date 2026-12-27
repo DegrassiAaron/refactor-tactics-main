@@ -43,9 +43,9 @@ public:
 	 * Cartella della run PIU' RECENTE di uno scenario, per tempo di scrittura del suo `result.json`. Vuota se
 	 * non ce n'e' nessuna leggibile.
 	 *
-	 * 🔴 Questa riga diceva *«la piu' recente per nome, che e' cronologico»*, ed era la premessa falsa del
-	 * difetto (#1154): vale solo finche' TUTTE le cartelle hanno un nome `YYYYMMDD-hhmmss`, e una sola
-	 * cartella con un nome diverso — `selftest` — la rendeva l'ultima per sempre.
+	 * 🔴 **Non «la piu' recente per nome»** (#1154): il nome e' cronologico solo finche' TUTTE le cartelle
+	 * hanno un nome `YYYYMMDD-hhmmss`, e una sola cartella con un nome diverso — `selftest` — diventerebbe
+	 * l'ultima per sempre.
 	 */
 	static FString FindLatestRunDirectory(const FString& ScenarioId);
 };

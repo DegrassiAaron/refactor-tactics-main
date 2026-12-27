@@ -26,13 +26,13 @@ struct FRTScenarioEntry
 /**
  * Indice degli scenari: `ScenarioId -> { percorso, tag }`.
  *
- * Prima di questo indice l'ID **era** il percorso (`Movement.Basic` -> `Scenarios/Movement/Basic.json`), e
- * la cartella era quindi l'unico raggruppamento possibile. Non basta: lo stesso scenario si apre per
- * verificare una regola oppure per guardare un'animazione, e queste lenti si incrociano fra loro
- * (`reactions` **e** `gadget`). Una gerarchia sola ne esprime una.
+ * Senza questo indice l'ID **sarebbe** il percorso (`Movement.Basic` -> `Scenarios/Movement/Basic.json`),
+ * e la cartella l'unico raggruppamento possibile. Non basta: lo stesso scenario si apre per verificare una
+ * regola oppure per guardare un'animazione, e queste lenti si incrociano fra loro (`reactions` **e**
+ * `gadget`). Una gerarchia sola ne esprime una.
  *
- * Staccando l'ID dal percorso si paga un prezzo — due file possono ora dichiarare lo stesso `scenarioId`,
- * cosa che il filesystem prima rendeva impossibile — e l'indice è il solo posto dove accorgersene:
+ * Staccando l'ID dal percorso si paga un prezzo — due file possono dichiarare lo stesso `scenarioId`, cosa
+ * che un ID uguale al percorso renderebbe impossibile — e l'indice è il solo posto dove accorgersene:
  * `ResolvePath` rifiuta un ID ambiguo invece di sceglierne uno.
  *
  * Funzioni pure dove possibile: `ReadHeader`, `BuildFrom` e `ApplyRedirects` non toccano il disco e si
@@ -148,11 +148,11 @@ public:
 	static FString ApplyRedirects(const TMap<FString, FString>& Redirects, const FString& ScenarioId);
 
 	// ⚠️ L'esempio qui sotto mostra lo STESSO tag in due forme, ed e' l'unico modo in cui puo' dimostrare
-	// qualcosa. Il rename del roster (#753) lo aveva rotto proprio li': la riga usava il nome ritirato
-	// dell'eroe maiuscolo e minuscolo, il replace ha aggiornato solo la forma maiuscola, e l'esempio si e'
-	// trovato a confrontare due tag DIVERSI — vero come frase, muto come esempio.
-	// Un rename che passa sulla prosa puo' invalidare un esempio senza rompere il codice, e nessun gate lo
-	// vede perche' il file compila: se un giorno queste due parole smettono di essere la stessa, e' rotto.
+	// qualcosa. Un replace che aggiorna una sola delle due forme — e' il rischio di un rename del roster
+	// (#753) — lo rompe proprio li': l'esempio si trova a confrontare due tag DIVERSI, vero come frase e
+	// muto come esempio. Un rename che passa sulla prosa puo' invalidare un esempio senza rompere il
+	// codice, e nessun gate lo vede perche' il file compila: se un giorno queste due parole smettono di
+	// essere la stessa, e' rotto.
 	/** Forma canonica di un tag: senza spazi ai bordi, minuscolo. `Gadget` e `gadget ` sono lo stesso filtro. */
 	static FString NormalizeTag(const FString& Tag);
 

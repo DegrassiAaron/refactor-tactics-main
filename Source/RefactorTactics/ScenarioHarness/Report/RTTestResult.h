@@ -213,7 +213,7 @@ struct FRTTestResult
 	/**
 	 * L'ultimo token restituito dal decisore scriptato, per come il gioco lo ha ricevuto — `HOLD` o
 	 * `FIRE:<StableUnitId>`. Serve a verificare la **traduzione**, che e' l'unica parte che lo scenario non
-	 * poteva esprimere: senza, si potrebbe solo osservare che «qualcosa e' successo».
+	 * puo' esprimere: senza, si potrebbe solo osservare che «qualcosa e' successo».
 	 */
 	FString LastScriptedResponse;
 
@@ -252,17 +252,16 @@ struct FRTTestResult
 	/**
 	 * L'identita' d'**authoring** di ogni unita', per `StableUnitId` (`#1625`).
 	 *
-	 * 🔴 **Esiste perche' i due spazi di id non si parlavano, e ricostruire il ponte a mano sarebbe stato un
-	 * difetto muto.** Uno scenario nomina le unita' con una `FString` — *«cio' che intent, decisioni e
-	 * assertion nominano; non e' un indice»* — mentre il TurnLog porta un `int32 StableUnitId`, che
+	 * 🔴 **Esiste perche' i due spazi di id non si parlano, e ricostruire il ponte a mano sarebbe un difetto
+	 * muto.** Uno scenario nomina le unita' con una `FString` — *«cio' che intent, decisioni e assertion
+	 * nominano; non e' un indice»* — mentre il TurnLog porta un `int32 StableUnitId`, che
 	 * `ARTTurnManager::EnsureMatchRoster` assegna **dopo** aver ordinato il roster per
-	 * `TeamId`/`Cell`/nome-actor. La corrispondenza fra i due esisteva solo dentro
-	 * `URTScenarioSession::UnitsById`, viva durante l'esecuzione, e non usciva di li'.
+	 * `TeamId`/`Cell`/nome-actor. La corrispondenza fra i due vive in `FRTScenarioSession::UnitsById`
+	 * durante l'esecuzione, e senza questo campo non uscirebbe di li'.
 	 *
-	 * ⛔ **La via scartata, e perche'.** Le si poteva ricostruire dalla cella iniziale, che e' univoca:
-	 * sarebbe stata una **seconda copia** di `MatchRosterLess` — la duplicazione che questo repository
-	 * paga ogni volta che la fa, e che diverge al primo pareggio su `(TeamId, Cell)` o al primo cambio di
-	 * quella regola. Qui si **trasporta** la corrispondenza vera invece di riderivarla.
+	 * ⛔ **Non dalla cella iniziale**, benche' univoca: sarebbe una **seconda copia** di `MatchRosterLess` —
+	 * una duplicazione che diverge al primo pareggio su `(TeamId, Cell)` o al primo cambio di quella regola.
+	 * Qui si **trasporta** la corrispondenza vera invece di riderivarla.
 	 *
 	 * ⚠️ **Non entra in `StateHash` ne' nel TurnLog**, come `StateDiff` e per la stessa ragione: e' una
 	 * lettura, e una lettura che cambiasse un esito sarebbe un secondo calcolo. Un `FString` per unita' non

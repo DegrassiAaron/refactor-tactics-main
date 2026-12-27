@@ -45,9 +45,9 @@ TAutoConsoleVariable<FString> CVarRTTestScenario(
  * distinzione fra maiuscole e minuscole. Un valore sconosciuto NON ripiega in silenzio: il GameMode lo
  * dichiara e tiene la proprieta', perche' una mappa scelta per sbaglio e' un playtest buttato.
  *
- * ⚠️ **Da riga di comando serve `-dpcvars=`, non `-ExecCmds=`** — misurato sul pacchettizzato il
- * 2026-08-10. `-ExecCmds` gira DOPO l'inizializzazione, quando il GameMode ha gia' allestito la
- * partita: la variabile viene impostata e non serve a niente, senza un errore che lo dica.
+ * ⚠️ **Da riga di comando serve `-dpcvars=`, non `-ExecCmds=`** (misurato sul pacchettizzato). `-ExecCmds`
+ * gira DOPO l'inizializzazione, quando il GameMode ha gia' allestito la partita: la variabile viene
+ * impostata e non serve a niente, senza un errore che lo dica.
  *
  *     RefactorTactics.exe -dpcvars=rt.Map.Source=LevelAsset
  */
@@ -60,13 +60,13 @@ TAutoConsoleVariable<FString> CVarRTMapSource(
 /**
  * La FIXTURE su cui giocare, per nome. Vince su `rt.Map.Source`.
  *
- * 🔴 **Esiste per rendere misurabile una verifica visiva che oggi non lo e'.** Le due arene generabili
- * da riga di comando non portano superfici: `MakeDemoArena` le lascia tutte `Default` e `MakeTestArena`
- * tutte `Rough`. Chi vuole guardare a schermo se le nove tinte della tavolozza si distinguono — e' la
- * domanda di `#1290` — doveva aprire l'editor e scrivere la fixture nell'asset a mano, quindi la sua
- * misura non si riproduceva e la sua evidenza viveva in `Saved/`, che non e' versionato.
+ * 🔴 **Esiste per rendere misurabile una verifica visiva.** Le due arene generabili da riga di comando non
+ * portano superfici: `MakeDemoArena` le lascia tutte `Default` e `MakeTestArena` tutte `Rough`. Chi vuole
+ * guardare a schermo se le tinte della tavolozza si distinguono — e' la domanda di `#1290` — senza questa
+ * variabile dovrebbe aprire l'editor e scrivere la fixture nell'asset a mano: la misura non si
+ * riprodurrebbe e l'evidenza vivrebbe in `Saved/`, che non e' versionato.
  *
- * `RelayBasin` porta **otto** superfici distinte ed e' la sola board adatta a quella domanda.
+ * `RelayBasin` e' la fixture con piu' superfici distinte, ed e' quella adatta a questa domanda.
  *
  *     RefactorTactics.exe -dpcvars=rt.Map.Fixture=RelayBasin
  *
@@ -93,11 +93,10 @@ TAutoConsoleVariable<FString> CVarRTMapSource(
 /**
  * Scatta un `HighResShot` quando la vista a picco e' pronta, e dice dove l'ha messo.
  *
- * 🔴 **Serve a confrontare due catture dello STESSO frame.** La misura di `#1290` veniva da
- * `HighResShot`, che ha un path di rendering proprio; una cattura della finestra mostra invece cio' che
- * il giocatore vede. Sulle stesse condizioni le due davano numeri diversi — 31% di pixel saturi contro
- * meno dell'1% — e finche' non si confrontano sullo stesso fotogramma non si sa quale delle due misuri
- * male.
+ * 🔴 **Serve a confrontare due catture dello STESSO frame.** `HighResShot` ha un path di rendering proprio,
+ * mentre una cattura della finestra mostra cio' che il giocatore vede, e sulle stesse condizioni le due
+ * possono dare numeri molto diversi (`#1290`): finche' non si confrontano sullo stesso fotogramma non si
+ * sa quale delle due misuri male.
  *
  * ⚠️ **Il ritardo non e' un margine di sicurezza, e' parte della misura**: l'esposizione automatica
  * impiega qualche decimo a stabilizzarsi, e scattare subito fotograferebbe una board a meta' adattamento.
