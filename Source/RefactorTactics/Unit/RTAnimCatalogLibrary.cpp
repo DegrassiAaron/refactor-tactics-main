@@ -242,16 +242,9 @@ int32 URTAnimCatalogLibrary::AllocateIds(FRTAnimCatalog& Catalog, const TArray<F
 		// 🔴 L'ID viene dall'high-water mark, e da NIENT'ALTRO. Questa funzione non legge gli ID gia'
 		// assegnati: e' cio' che le rende impossibile riciclarne uno dopo una rimozione.
 		//
-		// ⚠️ **Questa riga e' stata ripristinata il 2026-09-05 (#2442), e come si era rotta e' la
-		// lezione.** Il commit `d9168bac` — intitolato *«l'ultima modifica non staged del lavoro
-		// fermato»* — l'aveva sostituita con `max(ID esistenti) + 1`, dentro una variabile chiamata
-		// `MutantHighest`: era una **sonda di mutazione**, lasciata dentro da un «metto al sicuro tutto»
-		// di una sessione che si stava fermando. Il commento qui sopra continuava a dichiarare il
-		// contrario di cio' che il codice faceva.
-		//
-		// ⛔ Un working tree sporco puo' contenere una mutazione: committarlo in blocco la promuove a
-		// codice. Qui l'ha colta `RemovedIdIsNeverReused`, due giorni dopo e in un altro branch — che e'
-		// esattamente il lavoro per cui quel test esiste.
+		// ⚠️ **La presidia `Anim.Catalog.RemovedIdIsNeverReused`** (#2442): un `max(ID esistenti) + 1` al suo
+		// posto riciclerebbe l'ID dell'ultima voce rimossa, e il commento qui sopra dichiarerebbe il contrario di
+		// cio' che il codice fa.
 		Entry.Id = FName(*MakeId(Catalog.NextId));
 		++Catalog.NextId;
 
@@ -402,9 +395,8 @@ bool URTAnimCatalogLibrary::LoadFromString(const FString& JsonText, FRTAnimCatal
 			(*AuthoredObj)->TryGetStringField(KeyLabel, Entry.Authored.Label);
 			(*AuthoredObj)->TryGetStringField(KeyNotes, Entry.Authored.Notes);
 
-			// I binding (#2443). Assenti nei cataloghi scritti prima: un'assenza e' zero legami, non un
-			// errore di formato. ⏱️ *Fino a #3563 questo commento giustificava il NON-bump di `formatVersion`; la
-			// chiave `actionId` lo ha reso necessario — vedi `FirstFormatVersionWithActionId`.*
+			// I binding (#2443). Un catalogo senza la chiave ha zero legami: un'assenza non e' un errore di
+			// formato. La chiave `actionId` invece cambia il formato: vedi `FirstFormatVersionWithActionId`.
 			const TArray<TSharedPtr<FJsonValue>>* BindingsArr = nullptr;
 			if ((*AuthoredObj)->TryGetArrayField(KeyBindings, BindingsArr) && BindingsArr != nullptr)
 			{
@@ -436,10 +428,10 @@ bool URTAnimCatalogLibrary::LoadFromString(const FString& JsonText, FRTAnimCatal
 
 					// `actionId` (#3563): opzionale; assente o vuoto = binding di ruolo. ⛔ In un file dichiarato v1 e'
 					// un ERRORE: una build v1 lo avrebbe ignorato, legando la clip al ruolo invece che all'azione.
-					// 🔴 **Presente ma non stringa e' un ERRORE, non un binding di ruolo** (review Task 4): si guarda il
-					// TIPO del valore, perche' `TryGetStringField` converte un numero in testo e fallisce in silenzio su
-					// `null`, oggetto, array — e un `actionId` ignorato lega la clip al ruolo, il guasto che il bump esiste
-					// per evitare, qui per un file modificato a mano.
+					// 🔴 **Presente ma non stringa e' un ERRORE, non un binding di ruolo**: si guarda il TIPO del
+					// valore, perche' `TryGetStringField` converte un numero in testo e fallisce in silenzio su
+					// `null`, oggetto, array — e un `actionId` ignorato lega la clip al ruolo, il guasto che il
+					// bump esiste per evitare, qui per un file modificato a mano.
 					if (const TSharedPtr<FJsonValue> ActionField = (*BindingObj)->TryGetField(KeyActionId);
 						ActionField.IsValid() && ActionField->Type != EJson::String)
 					{
@@ -536,8 +528,9 @@ bool URTAnimCatalogLibrary::SaveToString(const FRTAnimCatalog& Catalog, FString&
 			Writer->WriteObjectStart();
 			Writer->WriteValue(KeyHero, Binding.HeroId.ToString());
 			Writer->WriteValue(KeyRole, RoleToString(Binding.Role));
-			// ⚠️ **Solo quando c'e'**, al contrario dell'array `bindings` (sopra): un binding di ruolo resta scritto
-			// come prima di #3563, quindi il diff di un catalogo che non usa le azioni non cambia riga per riga.
+			// ⚠️ **Solo quando c'e'**, al contrario dell'array `bindings` (sopra): un binding di ruolo si scrive
+			// senza `actionId` (#3563), quindi il diff di un catalogo che non usa le azioni non cambia riga per
+			// riga.
 			if (!Binding.ActionId.IsNone())
 			{
 				Writer->WriteValue(KeyActionId, Binding.ActionId.ToString());

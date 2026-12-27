@@ -46,15 +46,15 @@ namespace
 	 * ruolo `Attack` e' il colpo; sul ruolo `Cast` e' il gesto di attivazione di `AbilityActivated`. Sul RUOLO
 	 * cast e colpo suonano la stessa sequenza in due momenti diversi (spec «il momento» D2).
 	 *
-	 * 🔑 **Da #3563 sopra il ruolo ci sono le clip per ABILITA'** (`MakeActionClips`, qui sotto): il ruolo resta
-	 * il RIPIEGO, e una clip diversa per un'abilita' si scrive li', non cambiando questo ruolo.
+	 * 🔑 **Sopra il ruolo ci sono le clip per ABILITA'** (#3563, `MakeActionClips`, qui sotto): il ruolo resta il
+	 * RIPIEGO, e una clip diversa per un'abilita' si scrive li', non cambiando questo ruolo.
 	 *
-	 * ⚠️ I nomi si MISURANO: §AS.3b li ha letti sul disco, e **quattro caselle su dodici** fra i tre
-	 * ruoli discreti non si chiamano come ci si aspetta.
+	 * ⚠️ I nomi si MISURANO: §AS.3b li legge sul disco, perche' non tutte le caselle dei ruoli discreti si
+	 * chiamano come ci si aspetta.
 	 *
-	 * ⚠️ **La clip `Hit` e' ADDITIVA in tutti e quattro i pack, ed e' giusto cosi'** (#3590): una hit-react e' un sussulto
-	 * da sommare alla posa corrente, e la seduta `U8` (`PIE-AS4b`) l'ha vista. La regola «niente additive» vale per i
-	 * gesti (`RTRoleWantsAFullBodyClip`), non per le reazioni.
+	 * ⚠️ **La clip `Hit` e' ADDITIVA nei pack, ed e' giusto cosi'** (#3590): una hit-react e' un sussulto da
+	 * sommare alla posa corrente (seduta `U8`, `PIE-AS4b`). La regola «niente additive» vale per i gesti
+	 * (`RTRoleWantsAFullBodyClip`), non per le reazioni.
 	 */
 	FRTHeroPresentationClips MakeClips(const TCHAR* Pack, const TCHAR* Idle, const TCHAR* Move,
 		const TCHAR* Attack, const TCHAR* Hit, const TCHAR* Death)
@@ -84,10 +84,10 @@ namespace
 	 * 🔑 **Una riga per (abilita', beat)**, ciascuna una variante `AV_Roster` gia' attiva — la stessa forma di
 	 * `MakeRuolo`. Solo `Cast` e `Attack` (D3): gli altri ruoli non conoscono l'azione, e una voce li' non suonerebbe.
 	 *
-	 * ⚠️ **La mappa e' un giudizio dell'autore, scelto dai NOMI** (spec §2.6, approvata il 2026-10-07): la seduta
-	 * `PIE-CLIP-ABILITA` puo' cambiarne ogni riga. Chi la cambia cambia anche la seconda copia dichiarata,
-	 * `ClipAtteseDefault` in `Tests/Unit/RTAnimChannelTests.cpp`. Ogni nome e' stato MISURATO sul disco prima di
-	 * entrare qui (spec §2.6, che porta il comando di misura): i nomi non si deducono.
+	 * ⚠️ **La mappa e' un giudizio dell'autore, scelto dai NOMI** (spec §2.6): la seduta `PIE-CLIP-ABILITA` puo'
+	 * cambiarne ogni riga. Chi la cambia cambia anche la seconda copia dichiarata, `ClipAtteseDefault` in
+	 * `Tests/Unit/RTAnimChannelTests.cpp`. Ogni nome si MISURA sul disco prima di entrare qui (la spec §2.6 porta
+	 * il comando di misura): i nomi non si deducono.
 	 * 🔴 **E nessuna clip e' additiva** (#3590): un nome che esiste non basta, perche' su un gesto un'additiva suona e
 	 * non si vede. Lo presidia `Unit.DefaultGestureClipsAreNotAdditive`, che legge l'asset dove i pack ci sono.
 	 */
@@ -307,7 +307,7 @@ TSoftObjectPtr<UAnimSequenceBase> URTUnitAnimInstance::ActiveClipFor(const FName
 			{
 				return Attiva->Clip;
 			}
-			// ⚠️ La voce dell'azione c'era ma non per questo ruolo, o senza attiva: si prosegue (Review Focus (a)).
+			// ⚠️ La voce dell'azione c'e' ma non per questo ruolo, o senza attiva: si prosegue.
 		}
 	}
 	// Il ripiego e' la clip di ruolo di oggi, con le sue tre uscite a nulla tutte normali.
@@ -369,7 +369,7 @@ void FRTUnitAnimProxy::Initialize(UAnimInstance* InAnimInstance)
 
 	// ⚠️ **DUE ruoli, non tutti.** `ERTPresentationRole` ne nomina di piu' perche' servono all'authoring, ma
 	// questo grafo ha due sequence player e legge solo `Idle` e `Move`. Gli altri non passano da qui:
-	// `Attack`/`Hit`/`Death`/`Cast` dai `BlueprintImplementableEvent` di `ARTUnit` (`Cast` da #3549),
+	// `Attack`/`Hit`/`Death`/`Cast` dai `BlueprintImplementableEvent` di `ARTUnit` (`Cast`: #3549),
 	// `Dash`/`Defend`/`Fall` da niente, ancora.
 	//
 	// `ActiveClipFor` copre da solo le tre vie che danno «nessuna clip» — eroe fuori catalogo, ruolo non

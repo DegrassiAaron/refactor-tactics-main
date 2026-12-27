@@ -42,22 +42,17 @@ ARTUnit::ARTUnit()
 	RechargeBaseShield();
 
 	// ROOT NEUTRO (#593). Il root non porta scala, e questa e' l'unica proprieta' che conta: **qualunque
-	// componente aggiunto in Blueprint eredita la scala del root**. Finche' il root era il cilindro
-	// segnaposto — `(1.2, 1.2, 1.8)` — una Skeletal Mesh attaccata sotto veniva stirata di `1.8/1.2 = 1.5x`.
+	// componente aggiunto in Blueprint eredita la scala del root**. Con il cilindro segnaposto —
+	// `(1.2, 1.2, 1.8)` — come root, una Skeletal Mesh attaccata sotto verrebbe stirata di `1.8/1.2 = 1.5x`.
 	//
-	// ⚠️ **Questo NON basta a raddrizzare i quattro `BP_Unit_*` gia' esistenti**, ed e' il limite da
-	// dichiarare invece di lasciare credere il contrario. I loro nodi SCS dichiarano il proprio genitore
-	// **per nome** (`ParentComponentOrVariableName` + `bIsParentComponentNative`, presenti nella name table
-	// di tutti e quattro): finche' un componente nativo chiamato `Mesh` esiste — e esiste — la skeletal
-	// resta figlia di lui, che porta ancora `BaseMeshScale`. Riparentarla sotto `SceneRoot` e' un'apertura
-	// di editor: seduta **U7**, con Binary Asset Lease sui `.uasset`. Da qui si toglie la CAUSA per tutto
-	// cio' che nasce d'ora in poi; i quattro esistenti li raddrizza una persona.
+	// ⚠️ **Questo NON riparenta i nodi SCS dei `BP_Unit_*`.** Dichiarano il proprio genitore **per nome**
+	// (`ParentComponentOrVariableName` + `bIsParentComponentNative`): finche' un componente nativo chiamato
+	// `Mesh` esiste — e esiste — la skeletal resta figlia di lui, che porta `BaseMeshScale`. Riparentarla sotto
+	// `SceneRoot` e' un lavoro d'editor sui `.uasset`: da qui si toglie la CAUSA per cio' che nasce.
 	//
-	// 🔴 **Il precedente nel progetto e' UNO, non due**: `ARTCameraPawn.cpp:18` crea un `USceneComponent`
-	// chiamato «Root» e lo imposta come radice. `ARTHexMapActor.cpp:91` **no** — usa un
-	// `UInstancedStaticMeshComponent` (`Cells`) come root, cioe' lo stesso schema che questa modifica sta
-	// togliendo da qui. Una stesura precedente citava entrambi, e la code review l'ha falsificata: chi
-	// verificasse il precedente per decidere come radicare un actor nuovo troverebbe la risposta opposta.
+	// 🔴 **Lo schema e' quello di `ARTCameraPawn`**, per esempio, che crea un `USceneComponent` chiamato «Root» e
+	// lo imposta come radice. `ARTHexMapActor` **no**: usa un `UInstancedStaticMeshComponent` (`Cells`) come
+	// root, cioe' lo schema che qui si evita. Chi cerca un precedente per radicare un actor nuovo guardi il primo.
 	//
 	// (Su `ARTHexMapActor` la scelta e' difendibile e non si tocca qui: il suo root non porta scala
 	// deformante, e nessuno gli attacca componenti da Blueprint.)
@@ -76,22 +71,19 @@ ARTUnit::ARTUnit()
 		Mesh->SetStaticMesh(CylinderMesh.Object);
 	}
 
-	// Anello di team a terra: figlio del ROOT NEUTRO, non piu' del cilindro. Il cambio non e' cosmetico —
-	// da figlio della mesh, la sua posizione relativa Z veniva moltiplicata per `BaseMeshScale.Z`, ed e' la
-	// ragione per cui `RingLocalZ` aveva un parametro `ParentScaleZ` da compensare. Sotto un root unitario
-	// non c'e' piu' niente da compensare, e l'anello smette di dipendere dall'aspetto del segnaposto.
+	// Anello di team a terra: figlio del ROOT NEUTRO, non del cilindro. Non e' cosmetico: da figlio della mesh la
+	// sua posizione relativa Z sarebbe moltiplicata per `BaseMeshScale.Z`, e `RingLocalZ` dovrebbe compensarla.
+	// Sotto un root unitario non c'e' niente da compensare, e l'anello non dipende dall'aspetto del segnaposto.
 	//
-	// `SetUsingAbsoluteScale` resta, ma **non e' piu' la stessa difesa** e vale dirlo invece di lasciarlo
-	// credere ridondante. Contro l'ingrandimento del 15% alla selezione non serve piu': quello tocca
-	// `Mesh` (`OnSelected`, riga 266), che ora e' un FRATELLO dell'anello, non il suo genitore — la
-	// gerarchia lo ferma da sola. Cio' che continua a coprire e' un caso diverso: la scala dell'ATTORE,
-	// che e' la scala del root, e che chiunque puo' cambiare per istanza in livello o in Blueprint.
+	// `SetUsingAbsoluteScale` non difende dall'ingrandimento del 15% alla selezione: quello tocca `Mesh`
+	// (`OnSelected`), che e' un FRATELLO dell'anello, non il suo genitore, e la gerarchia lo ferma da sola. Copre
+	// un caso diverso: la scala dell'ATTORE, che e' la scala del root, e che chiunque puo' cambiare per istanza
+	// in livello o in Blueprint.
 	//
-	// ⚠️ E la copre a meta', per come e' fatto `bAbsoluteScale`: `CalcNewComponentToWorld` copia la
-	// scala relativa ma lascia la traslazione moltiplicata dal genitore. Su un attore scalato l'anello
-	// mantiene la propria DIMENSIONE e sposta la propria QUOTA. Non e' un difetto introdotto qui — vale
-	// identico prima di #593 — e raddrizzarlo vorrebbe dire scegliere fra due comportamenti, cioe' una
-	// decisione, non una riga.
+	// ⚠️ E la copre a meta', per come e' fatto `bAbsoluteScale`: `CalcNewComponentToWorld` copia la scala
+	// relativa ma lascia la traslazione moltiplicata dal genitore. Su un attore scalato l'anello mantiene la
+	// propria DIMENSIONE e sposta la propria QUOTA. Raddrizzarlo vorrebbe dire scegliere fra due comportamenti,
+	// cioe' una decisione, non una riga.
 	TeamRing = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TeamRing"));
 	TeamRing->SetupAttachment(SceneRoot);
 	TeamRing->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -170,14 +162,13 @@ ARTUnit::ARTUnit()
 	// personaggio vero) ne' `ApplyTeamColor`/`ApplyFacingArrow` (che sono presentazione del vivo).
 	// Sovrapposizione sopra la testa (`#2288`, `D-320`): nome, vita, scudo, stati.
 	//
-	// ⚠️ `Screen` space e non `World`: e' cio' che sostituisce il disegno in canvas, che era in coordinate
-	// schermo. In `World` la sovrapposizione rimpicciolirebbe con la distanza — e a camera tattica, dove le
-	// unita' stanno a quote diverse, due barre della stessa lunghezza logica avrebbero due lunghezze
-	// diverse a schermo. Chi la vuole diegetica cambia QUESTA riga, e sa gia' cosa sta scambiando.
+	// ⚠️ `Screen` space e non `World`, come il disegno in canvas che sostituisce. In `World` la sovrapposizione
+	// rimpicciolirebbe con la distanza — e a camera tattica, dove le unita' stanno a quote diverse, due barre
+	// della stessa lunghezza logica avrebbero due lunghezze diverse a schermo. Chi la vuole diegetica cambia
+	// QUESTA riga, e sa gia' cosa sta scambiando.
 	//
-	// 🔑 **`Screen` space risolve anche lo scarto «dietro la camera»** che il canvas otteneva con
-	// `Screen.Z <= 0`: un widget in screen space non viene proiettato a mano, e il motore non lo disegna
-	// quando il componente e' dietro il piano di vista.
+	// 🔑 **`Screen` space risolve anche lo scarto «dietro la camera»**: un widget in screen space non viene
+	// proiettato a mano, e il motore non lo disegna quando il componente e' dietro il piano di vista.
 	OverlayWidget = CreateDefaultSubobject<UWidgetComponent>(TEXT("OverlayWidget"));
 	OverlayWidget->SetupAttachment(SceneRoot);
 	OverlayWidget->SetWidgetSpace(EWidgetSpace::Screen);
@@ -187,44 +178,36 @@ ARTUnit::ARTUnit()
 	// `UnitHalfHeight` — quindi la testa e' esattamente una semi-altezza piu' su. Da li' in poi la distanza
 	// dalla testa la mette il **pivot**, che e' in frazioni del widget e quindi in **pixel**.
 	//
-	// ⚠️ **Perche' NON i 200 del canvas, che pure erano lo stesso punto.** `ARTHUD::WorldHeadOffset` sommava
-	// 200 unita' di MONDO e poi proiettava a mano; il commento di `ClampOverlayAnchor` dice cosa comporta:
-	// *«un offset fisso nel mondo produce uno spostamento VARIABILE sullo schermo, tanto piu' grande quanto
-	// l'unita' e' vicina alla camera»*. Il canvas lo correggeva a valle col clamp; qui non c'e' un clamp, e
-	// l'effetto si vedeva — misurato in PIE su `#2288`: la sovrapposizione di un'unita' lontana cadeva
-	// appena sopra la sua testa, quella di un'unita' vicina finiva a mezzo schermo piu' su.
+	// ⚠️ **Perche' NON un offset fisso nel MONDO sopra la testa**, come `ARTHUD::WorldHeadOffset` (200 unita' di
+	// mondo, proiettate a mano). Il commento di `ARTHUD::ClampOverlayAnchor` dice cosa comporta: *«un offset
+	// fisso nel mondo produce uno spostamento VARIABILE sullo schermo, tanto piu' grande quanto l'unita' e'
+	// vicina alla camera»*. Qui non c'e' un clamp a correggerlo: la sovrapposizione di un'unita' lontana
+	// cadrebbe appena sopra la sua testa, quella di un'unita' vicina a mezzo schermo piu' su (`#2288`).
 	//
-	// 🔑 Con l'ancora sulla testa e la distanza affidata al pivot, lo scostamento e' in **pixel** e non
-	// dipende piu' dalla distanza dalla camera.
+	// 🔑 Con l'ancora sulla testa e la distanza affidata al pivot, lo scostamento e' in **pixel** e non dipende
+	// dalla distanza dalla camera.
 	OverlayWidget->SetRelativeLocation(FVector(0.f, 0.f, UnitHalfHeight));
-	// ⚠️ **`DrawSize` esplicito e `bDrawAtDesiredSize = false`.** Misurato in PIE: con la dimensione
-	// desiderata le sovrapposizioni finivano **tutte impilate in alto a sinistra** invece che sopra le
-	// rispettive unita' — un widget in Screen space senza una dimensione dichiarata non ha un centro da cui
-	// proiettarsi. E' il difetto che nessun test headless poteva vedere, ed e' la ragione per cui la DoD di
-	// `#2288` chiede il PIE.
+	// ⚠️ **`DrawSize` esplicito e `bDrawAtDesiredSize = false`**: con la dimensione desiderata le sovrapposizioni
+	// finirebbero **tutte impilate in alto a sinistra** invece che sopra le rispettive unita' — un widget in
+	// Screen space senza una dimensione dichiarata non ha un centro da cui proiettarsi. Nessun test headless lo
+	// vede, ed e' la ragione per cui la DoD di `#2288` chiede il PIE.
 	OverlayWidget->SetDrawAtDesiredSize(false);
-	// 🔑 **Alto 228 e non 90, e la ragione e' il fumetto della skill (`#4025`).** Il `WBP_RT_UnitOverlay` ha ora
-	// un fumetto SOPRA il nome: contorno, bolla e testo scalato, in una `SizeBox` che nasce `Collapsed`.
+	// 🔑 **Alto 228, e la ragione e' il fumetto della skill (`#4025`).** Il `WBP_RT_UnitOverlay` ha un fumetto
+	// SOPRA il nome: contorno, bolla e testo scalato, in una `SizeBox` che nasce `Collapsed`.
 	//
-	// 🔴 **Che cosa e' misurato, e che cosa no.** MISURATO dalla seduta visiva di `#4025` (finestra `-game`,
-	// 1920x1080, due prove): a 200, con fumetto + token di danno + una riga di stati insieme, il blocco
-	// nome-barra-stati SCENDEVA di 18 px verso l'unita' per ~0,9 s, quanto dura il token, e poi tornava (la barra
-	// da y 626 a 644 e da 629 a 647); senza la riga di stati non succedeva. MISURATO anche il 228: rimisurato a
-	// `5167ae133`, il salto e' 0. DEDOTTO, non misurato: il contenuto di ~218 px (200 + 18), quindi ~10 px di
-	// margine. I ~190 che stimavano le metriche dei font (pila ~99 px, ~123 con le icone; fumetto ~+36; token
-	// ~+30) erano una sottostima. A 1440p e a 4K non c'e' misura.
-	//
-	// ⚠️ **Con i 90 di prima la pila sforava gia'**: ~99 / ~123 > 90 (stima), e `RootBox` impilava dall'alto,
-	// quindi a restare tagliati erano barra e stati, non il nome. Il fumetto, in cima, avrebbe solo peggiorato.
+	// 🔴 **Che cosa e' misurato, e che cosa no** (seduta visiva di `#4025`, finestra `-game`, 1920x1080).
+	// Misurato: a 200, con fumetto + token di danno + una riga di stati insieme, il blocco nome-barra-stati
+	// scende di 18 px verso l'unita' per quanto dura il token, e senza la riga di stati no; a 228 il salto e' 0
+	// (`5167ae133`). Dedotto: il contenuto di ~218 px (200 + 18), quindi ~10 px di margine; le stime dalle
+	// metriche dei font restano sotto. A 1440p e a 4K non c'e' misura.
 	//
 	// 🔴 **Cosa cambia di posto, e cosa no.** Nel `WBP` un `TopSpacer` in Fill assorbe lo spazio che il contenuto
 	// non usa, e il pivot `(0.5, 1)` qui sotto tiene il fondo del widget fermo sull'ancora:
-	//   - rispetto al layout di prima l'ancoraggio e' cambiato UNA volta, da «impilato in alto» a «impilato in
-	//     basso»: nome e barra stanno ora a distanza fissa sopra la testa;
+	//   - l'ancoraggio e' «impilato in basso»: nome e barra stanno a distanza fissa sopra la testa;
 	//   - quando compare il fumetto cresce verso l'ALTO e la barra non si muove;
 	//   - una riga di stati in piu' spinge su di una riga nome e fumetto — e' il prezzo dell'ancoraggio in basso;
-	//   - il numero e' ancorato a una misura (il salto a 200, assente a 228), non a una stima: un fumetto o un token piu'
-	//     alti, o una seconda riga di stati, vanno rimisurati nella seduta visiva prima di toccarlo.
+	//   - il numero e' ancorato a una misura (il salto a 200, assente a 228), non a una stima: un fumetto o un
+	//     token piu' alti, o una seconda riga di stati, vanno rimisurati nella seduta visiva prima di toccarlo.
 	//
 	// ⚠️ **Anche la LARGHEZZA e' un vincolo.** Il `WBP` limita `SkillCalloutRoot` a `MaxDesiredWidth` 190 perche'
 	// il fumetto nasce ingrandito: 190 × 1.15 (`SkillCalloutPopStartScale`, in `RTHudViewModel.cpp`) = 218.5 <= 220.
@@ -239,10 +222,9 @@ ARTUnit::ARTUnit()
 
 	// La classe di default del widget.
 	//
-	// 🔑 **In C++ e non sui quattro `BP_Unit_*`, e la ragione non e' la pigrizia.** La sovrapposizione e'
-	// **uguale per tutti** — lo era anche quando la disegnava il canvas, che non sapeva nemmeno quale eroe
-	// stesse disegnando. Metterla su ogni eroe sarebbe quattro binari da tenere allineati per un dato che
-	// non varia, e il primo dimenticato sarebbe un'unita' senza barra della vita che nessun test vede.
+	// 🔑 **In C++ e non sui `BP_Unit_*`.** La sovrapposizione e' **uguale per tutti**: metterla su ogni eroe
+	// sarebbe un binario per eroe da tenere allineato per un dato che non varia, e il primo dimenticato sarebbe
+	// un'unita' senza barra della vita che nessun test vede.
 	//
 	// ⚠️ Resta `EditDefaultsOnly`: un `BP_Unit_*` puo' **sovrascriverla** il giorno che un eroe voglia una
 	// sovrapposizione propria. Il C++ dichiara il default, il dato conserva l'ultima parola — che e' il
@@ -464,7 +446,7 @@ void ARTUnit::ApplyUnitMeshLOD()
 {
 	if (ForcedMeshLOD < 0)
 	{
-		return; // `-1` lascia decidere al motore: la via di prima, e resta raggiungibile
+		return; // `-1` lascia decidere al motore, e resta raggiungibile
 	}
 
 	TArray<USkeletalMeshComponent*> Skeletals;
@@ -485,8 +467,8 @@ void ARTUnit::ApplyUnitMeshLOD()
 
 void ARTUnit::ApplyMeshYawOffset()
 {
-	// La compensazione che `ACharacter` fa nel proprio costruttore e che qui non c'era: la skeletal e'
-	// modellata rivolta lungo +Y, il forward dell'attore e' +X.
+	// La compensazione che `ACharacter` fa nel proprio costruttore, fatta qui: la skeletal e' modellata rivolta
+	// lungo +Y, il forward dell'attore e' +X.
 	TArray<USkeletalMeshComponent*> Skeletals;
 	GetComponents<USkeletalMeshComponent>(Skeletals);
 	for (USkeletalMeshComponent* Skeletal : Skeletals)
@@ -704,17 +686,14 @@ bool ARTUnit::IsContactGhostVisibleForTest() const
 
 bool ARTUnit::ShouldShowPlaceholderMesh(bool bRender, bool bHasHeroMesh, bool bHasPose, bool bStrategic)
 {
-	// 🔴 **Due condizioni diverse che fino al 2026-09-05 coincidevano per caso** (#2545).
+	// 🔴 **Due condizioni diverse: che ci sia una MESH, e che ci sia una clip da suonare** (#2545).
 	//
-	// Il segnaposto spariva appena esisteva una MESH. Ma una mesh senza una clip da suonare non e' un
-	// corpo: e' una **posa di riferimento**, cioe' una T-pose — e una T-pose non dice «nessuno ha legato
-	// una clip a questo ruolo», dice «questa animazione e' rotta». Sul PACK `Riktor` — l'eroe
-	// che #2297 aveva chiamato `Branth` e #4011 ha riportato a `Riktor` — le catene si stendono sullo schermo,
-	// ed e' lo stesso sintomo che #1750 nomina. ⚠️ Il pack Paragon conserva il nome `Riktor` perche' e' di terze
-	// parti: e' l'IDENTITA' RT ad essere cambiata, non la cartella.
+	// Una mesh senza una clip da suonare non e' un corpo: e' una **posa di riferimento**, cioe' una T-pose — e
+	// una T-pose non dice «nessuno ha legato una clip a questo ruolo», dice «questa animazione e' rotta». Sul
+	// PACK `Riktor` le catene si stendono sullo schermo, ed e' lo stesso sintomo che #1750 nomina.
 	//
-	// Coincidevano perche' il roster ha sempre avuto le clip nel default C++. Da #2441 `ActiveClipVariant`
-	// puo' valere `NAME_None`, e rimuovere la variante attiva e' un'operazione **prevista**.
+	// Le due condizioni non coincidono: `ActiveClipVariant` puo' valere `NAME_None` (#2441), e rimuovere la
+	// variante attiva e' un'operazione **prevista**.
 	//
 	// D-495: nella vista strategica il segnalino e' il cilindro anche sugli eroi. `bRender` resta il primo
 	// termine dell'AND, cioe' il velo vince sempre: lo stato strategico sceglie QUALE corpo, mai SE.
@@ -770,8 +749,7 @@ ERTGhostPoseSource ARTUnit::GhostPoseSourceFor(const FPoseSnapshot& Snapshot, bo
 	}
 
 	// ⛔ **Il ripiego resta, e non e' una cortesia**: un contatto puo' nascere da RUMORE (`CP 13.4`), e
-	// un'unita' sentita e mai vista non ha nessuna posa da ricordare. E' la riga per cui il referto del
-	// 2026-08-30 ha rifiutato di dividere #1750 in due issue.
+	// un'unita' sentita e mai vista non ha nessuna posa da ricordare.
 	return bHasFallbackClip ? ERTGhostPoseSource::Fallback : ERTGhostPoseSource::None;
 }
 
@@ -816,30 +794,22 @@ void ARTUnit::RefreshComponentVisibility()
 	// sagoma dell'ultimo contatto compresa (Task 6) — che deve vedersi proprio quando l'unita' non si vede.
 	//
 	// 🔴 **Ogni riga qui e' una FUNZIONE dello stato, mai un'assegnazione che sovrascrive un altro owner.**
-	// La forma precedente accendeva `Mesh` e `SelectionRing` incondizionatamente su `bRender`, e quel
-	// «true» clobberava due decisioni prese altrove: il cilindro segnaposto nascosto sugli eroi skeletal
-	// tornava dentro il personaggio, e l'anello di selezione si accendeva su un nemico che nessuno aveva
-	// selezionato — bastava perderlo di vista e riavvistarlo. Con W scrittori e F flag servirebbero W×F
-	// congiunzioni sparse, e ognuna e' una che qualcuno dimentichera': qui i flag sono lo STATO e questa
-	// funzione e' l'unico posto che sa quali componenti esistono.
+	// Accendere `Mesh` e `SelectionRing` incondizionatamente su `bRender` sovrascriverebbe due decisioni prese
+	// altrove: il cilindro segnaposto nascosto sugli eroi skeletal tornerebbe dentro il personaggio, e l'anello
+	// di selezione si accenderebbe su un nemico che nessuno ha selezionato — basterebbe perderlo di vista e
+	// riavvistarlo. Con W scrittori e F flag servirebbero W×F congiunzioni sparse, e ognuna e' una che qualcuno
+	// dimentichera': qui i flag sono lo STATO e questa funzione e' l'unico posto che sa quali componenti
+	// esistono.
 	if (Mesh)
 	{
 		// ⚠️ Il cilindro e' un SEGNAPOSTO, e il posto non e' piu' vuoto quando l'eroe ha la sua skeletal.
 		// Il predicato si CALCOLA da qui invece di rileggere cio' che il Blueprint ha impostato.
 		//
-		// 🔴 **`SetVisibility` non scavalca `bHiddenInGame`** — una stesura precedente di questo commento
-		// affermava che «non conta» quale delle due forme il Blueprint usi, ed era falso in generale. Sono
-		// due flag distinti (si disegna solo con `bVisible && !bHiddenInGame`). Qui regge per una ragione
-		// piu' stretta: **sugli eroi il predicato vale `false` in entrambi i casi**, perche' `bHasHeroMesh`
-		// e' vero e il cilindro va nascosto comunque — le due forme coincidono per VERSO. Su un'unita'
-		// senza skeletal il cui `BP_Unit_*` usasse `bHiddenInGame = true`, questa riga chiederebbe di
-		// mostrare il cilindro e il cilindro resterebbe invisibile. Vedi `ShouldShowPlaceholderMesh`.
-		//
-		// 🔴 **D-495 rende reale il caso che qui sopra «oggi non esiste».** In strategica il predicato chiede il
-		// cilindro anche sugli EROI, cioe' proprio dove un `BP_Unit_*` puo' averlo spento con `bHiddenInGame`. Si
-		// toglie il flag quando il predicato chiede di mostrarlo, come la riga sopra prescriveva: senza, il
-		// segnalino resterebbe invisibile su ogni eroe che lo nasconde in quel modo, e la vista strategica
-		// mostrerebbe anelli senza corpo. Nascondere resta di `SetVisibility`, quindi il velo non cambia strada.
+		// 🔴 **`SetVisibility` non scavalca `bHiddenInGame`**: sono due flag distinti (si disegna solo con
+		// `bVisible && !bHiddenInGame`). Per questo, quando il predicato chiede il cilindro, si toglie anche il
+		// flag: serve sugli eroi in vista strategica (D-495), dove un `BP_Unit_*` puo' averlo spento con
+		// `bHiddenInGame`, e su un eroe senza posa (#2545). Senza, l'unita' mostrerebbe anelli senza corpo.
+		// Nascondere resta di `SetVisibility`, quindi il velo non cambia strada. Vedi `ShouldShowPlaceholderMesh`.
 		const bool bShowPlaceholder =
 			ShouldShowPlaceholderMesh(bRender, bHasHeroMesh, bHasPose, bStrategicPresentation);
 		if (bShowPlaceholder)
@@ -905,16 +875,14 @@ void ARTUnit::RefreshComponentVisibility()
 	//
 	// Il momento e' l'unica cosa che rende questo un ricordo invece di una vista:
 	//
-	//  - **prima**, perche' cio' che si vuole e' la posa dell'ultimo istante in cui l'osservatore la vedeva.
-	//    ⚠️ Il referto del 2026-08-30 §3 lo motivava con *«UE puo' aver smesso di aggiornare la posa»*, e
-	//    **misurato sull'engine 5.8 quel motivo e' falso**: il default e' `AlwaysTickPoseAndRefreshBones`
-	//    (`SkeletalMeshComponent.cpp:446`), la posa continua ad avanzare anche da nascosta. La regola regge
-	//    per una ragione piu' stretta — catturare prima non dipende da un'opzione di componente che
-	//    qualunque `BP_Unit_*` puo' cambiare senza toccare questo file;
-	//  - **una volta sola**, e proprio perche' la posa continua ad avanzare: una cattura ripetuta darebbe la
-	//    posa CORRENTE del nemico frame per frame. Non un ricordo sbiadito: una telecamera. Il one-shot lo
-	//    impone `NotifyRenderStateForPoseCapture`, che guarda la TRANSIZIONE e non la condizione — tre dei
-	//    quattro chiamanti di questa funzione la invocano a visibilita' invariata.
+	//  - **prima**, perche' cio' che si vuole e' la posa dell'ultimo istante in cui l'osservatore la vedeva, e
+	//    catturare prima non dipende da un'opzione di componente che qualunque `BP_Unit_*` puo' cambiare senza
+	//    toccare questo file. Non perche' UE smetta di aggiornare la posa: il default e'
+	//    `AlwaysTickPoseAndRefreshBones` (`SkeletalMeshComponent.cpp:446`), e la posa avanza anche da nascosta;
+	//  - **una volta sola**, e proprio perche' la posa continua ad avanzare: una cattura ripetuta darebbe la posa
+	//    CORRENTE del nemico frame per frame. Non un ricordo sbiadito: una telecamera. Il one-shot lo impone
+	//    `NotifyRenderStateForPoseCapture`, che guarda la TRANSIZIONE e non la condizione — selezione, colore
+	//    di squadra, contorno e vista strategica chiamano questa funzione a visibilita' invariata.
 	//
 	// ⚠️ `SnapshotPose` scrive la posa di RIFERIMENTO per le ossa fuori dalle *required bones* del LOD
 	// corrente, e quelle che le LOD dei pack rimuovono sono le catene di Riktor: vedi `LastSeenPose`, e
@@ -948,14 +916,12 @@ void ARTUnit::RefreshComponentVisibility()
  * La clip che la **sagoma dell'ultimo contatto** usa come posa di ripiego (#1750): l'idle dell'eroe.
  *
  * 🔑 **Si legge dal CDO di `UnitAnimClass`, non da una seconda lista.** Le clip vivono in
- * `URTUnitAnimInstance::ClipsPerHero` e i loro nomi **non si deducono** — la guida §AS.3b ha misurato che
- * sei caselle su venti non si chiamano come ci si aspetta, e su Ivrin l'idle e' `Idle_NonCombat`.
- * Duplicare qui quei nomi creerebbe una seconda fonte che invecchia da sola.
+ * `URTUnitAnimInstance::ClipsPerHero` e i loro nomi **non si deducono** (guida §AS.3b): su Ivrin, per esempio,
+ * l'idle e' `Idle_NonCombat`. Duplicare qui quei nomi creerebbe una seconda fonte che invecchia da sola.
  *
- * ⚠️ **Un eroe senza clip non e' un errore**: `FindClipsFor` restituisce `nullptr`, e la sagoma resta in
- * posa di riferimento come faceva prima. E' il comportamento di `#287` — *«se una clip manca, l'unita' resta
- * in posa di riferimento e la partita si gioca uguale»* — quindi il ripiego non introduce un modo nuovo di
- * fallire, ne toglie uno.
+ * ⚠️ **Un eroe senza clip non e' un errore**: `FindClipsFor` restituisce `nullptr`, e la sagoma resta in posa di
+ * riferimento. E' il comportamento di `#287` — *«se una clip manca, l'unita' resta in posa di riferimento e la
+ * partita si gioca uguale»* — quindi il ripiego non introduce un modo nuovo di fallire, ne toglie uno.
  *
  * ⚠️ `LoadSynchronous` e non un caricamento asincrono: la clip e' la stessa che la skeletal viva usa e in
  * pratica e' gia' in memoria. La sagoma si mostra su un cambio di conoscenza, non a ogni frame.
@@ -963,21 +929,14 @@ void ARTUnit::RefreshComponentVisibility()
 /**
  * La clip di ripiego della sagoma, come **funzione pura** delle clip e dell'eroe (#1750).
  *
- * 🔴 **Statica e non un ramo dentro il metodo d'istanza, e la ragione e' una verifica di mutazione fallita.**
- * La prima stesura del test leggeva `ClipsPerHero` dal CDO e confrontava `Idle` con `Run`: verde, e
- * **vacuo rispetto al fix** — scambiando `Idle` con `Run` qui dentro il test restava verde, perche' non
- * passava da qui. Verificava una proprieta' del CATALOGO, non il comportamento del ripiego.
- * ∴ la scelta vive in una funzione che il test puo' **chiamare**, e mutarla la fa cadere.
+ * 🔴 **Statica e non un ramo dentro il metodo d'istanza.** Un test che leggesse `ClipsPerHero` dal CDO e
+ * confrontasse `Idle` con `Run` verificherebbe una proprieta' del CATALOGO, non il comportamento del ripiego:
+ * scambiando `Idle` con `Run` qui dentro resterebbe verde, perche' non passa da qui. ∴ la scelta vive in una
+ * funzione che il test puo' **chiamare**, e mutarla la fa cadere.
  *
- * ⛔ `Idle` e NON `Run`: la sagoma e' un ricordo, e un ricordo che corre sul posto e' peggio di una
- * T-pose. Tre eroi su quattro condividono il nome `Idle`, quindi uno scambio fra i due campi passerebbe
- * qualunque controllo scritto sul solo NOME della clip — va confrontato il campo con l'altro campo.
- *
- * ✅ **Validato per mutazione, e la PRIMA mutazione e' quella che ha insegnato qualcosa.** Scambiato
- * `Idle` con `Run` nella versione precedente — dove la scelta viveva dentro il metodo d'istanza — la suite
- * restava **verde**: `29/29, 0 fallimenti`. Il test non passava da quel codice. Estratta questa statica e
- * fatta chiamare dal test, la stessa mutazione da' `29/29, 1 fallimenti` con il messaggio giusto su ogni
- * eroe. ⚠️ Un test verde su un fix corretto non dice che li stia guardando.
+ * ⛔ `Idle` e NON `Run`: la sagoma e' un ricordo, e un ricordo che corre sul posto e' peggio di una T-pose. Piu'
+ * eroi condividono il nome `Idle`, quindi uno scambio fra i due campi passerebbe qualunque controllo scritto sul
+ * solo NOME della clip — va confrontato il campo con l'altro campo.
  */
 TSoftObjectPtr<UAnimSequenceBase> ARTUnit::GhostFallbackClipFor(
 	const URTUnitAnimInstance* Clips, const FName& HeroId)
@@ -986,9 +945,9 @@ TSoftObjectPtr<UAnimSequenceBase> ARTUnit::GhostFallbackClipFor(
 	{
 		return nullptr;
 	}
-	// ⚠️ **La variante ATTIVA del ruolo `Idle`**, non «il campo Idle»: dal 2026-09-05 un ruolo puo' avere
-	// piu' varianti e nessuna attiva. `ActiveClipFor` restituisce vuoto in tutte e tre le vie che danno
-	// «niente» — eroe fuori catalogo, ruolo non popolato, nessuna attiva — e nessuna e' un errore.
+	// ⚠️ **La variante ATTIVA del ruolo `Idle`**, non «il campo Idle»: un ruolo puo' avere piu' varianti e
+	// nessuna attiva. `ActiveClipFor` restituisce vuoto in tutte e tre le vie che danno «niente» — eroe fuori
+	// catalogo, ruolo non popolato, nessuna attiva — e nessuna e' un errore.
 	return Clips->ActiveClipFor(HeroId, ERTPresentationRole::Idle);
 }
 
@@ -1035,17 +994,15 @@ void ARTUnit::PlayPresentationRole(ERTPresentationRole Ruolo, FName ActionId, FN
 #endif
 	UAnimSequenceBase* Sequenza = Path.IsNull() ? nullptr : Path.LoadSynchronous();
 
-	// 🔴 **Il ripiego sul RUOLO vale anche al CARICAMENTO, non solo nella scelta del path** (review finale I1).
-	// In un pacchetto le clip d'azione non erano cotte fino a #3562 (2026-10-14), e una variante attivata senza
-	// risincronizzare i `BP_Unit_*` torna in quella condizione — e `LoadSynchronous`
-	// torna `nullptr`: senza questo blocco il beat non suonerebbe NIENTE, dove prima di #3563 suonava la clip di
-	// ruolo. Si ritenta col path di SOLO ruolo (l'overload a due argomenti) quando e' diverso da quello risolto:
-	// se e' uguale non c'era una voce d'azione, e ricaricarlo darebbe lo stesso `nullptr`.
+	// 🔴 **Il ripiego sul RUOLO vale anche al CARICAMENTO, non solo nella scelta del path** (#3563). Una clip
+	// d'azione non cotta nel pacchetto — una variante attivata senza risincronizzare i `BP_Unit_*` (#3562) — fa
+	// tornare `nullptr` a `LoadSynchronous`: senza questo blocco il beat non suonerebbe NIENTE invece della clip
+	// di ruolo. Si ritenta col path di SOLO ruolo (l'overload a due argomenti) quando e' diverso da quello
+	// risolto: se e' uguale non c'era una voce d'azione, e ricaricarlo darebbe lo stesso `nullptr`.
 	//
-	// 🔴 **E vale per un GESTO che si carica ma e' ADDITIVO** (#3590): sullo slot si somma all'`Idle` come delta e la
-	// posa non cambia. Nella seduta `U70` le clip d'azione di Gadget suonavano cosi', senza una riga di log. Qui il
-	// ripiego e' un `Warning`, non un `Verbose`: un'additiva su un gesto e' un errore di dati, non un degrado
-	// previsto come la clip non cotta.
+	// 🔴 **E vale per un GESTO che si carica ma e' ADDITIVO** (#3590): sullo slot si somma all'`Idle` come delta e
+	// la posa non cambia. Qui il ripiego e' un `Warning`, non un `Verbose`: un'additiva su un gesto e' un errore
+	// di dati, non un degrado previsto come la clip non cotta.
 	// ⛔ Solo i gesti (`RTRoleWantsAFullBodyClip`): la hit-react additiva e' una reazione che si somma, e si vede.
 	const bool bGesto = RTRoleWantsAFullBodyClip(Ruolo);
 	const bool bAdditiva = bGesto && RTClipIsAdditive(Sequenza);
@@ -1119,7 +1076,6 @@ void ARTUnit::PlayPresentationRole(ERTPresentationRole Ruolo, FName ActionId, FN
 		break;
 	default:
 		// `Idle` e `Move` li suona il grafo; `Dash`, `Defend` e `Fall` non hanno ancora un consumatore.
-		// ⏱️ *Fino a #3549 anche `Cast` stava qui: il ruolo esisteva e nessuno lo suonava.*
 		break;
 	}
 }
@@ -1168,16 +1124,15 @@ float ARTUnit::GhostOpacityForContact(int32 ContactTurn, int32 CurrentTurn)
 	// due canali — *monocromo desaturato* e *senza freccia di facing* — e distingue la sagoma dall'Action
 	// Ghost, non da un'unita' viva: chi venisse a rileggere A4 non ci troverebbe questa regola.
 	//
-	// `1.0` e' opaco, e `Age == 0` — «perso di vista in QUESTO
-	// turno» — e' il caso piu' frequente, non un angolo. Finche' l'unita' vera restava disegnata accanto
-	// alla sagoma l'opacita' era cosmetica; da quando l'unita' ignota sparisce, la sagoma e' l'unica cosa
-	// che il giocatore vede di quel nemico e sta nella cella dell'ULTIMO CONTATTO, non in quella vera:
-	// dichiararla «non e' piu' li'» e' il lavoro della trasparenza.
+	// `1.0` e' opaco, e `Age == 0` — «perso di vista in QUESTO turno» — e' il caso piu' frequente, non un angolo.
+	// L'unita' ignota non si disegna, quindi la sagoma e' l'unica cosa che il giocatore vede di quel nemico, e
+	// sta nella cella dell'ULTIMO CONTATTO, non in quella vera: dichiararla «non e' piu' li'» e' il lavoro della
+	// trasparenza.
 	//
 	// Il valore: piu' leggibile di `0.45` perche' il contatto e' fresco, e abbastanza sotto `1.0` da far
 	// vedere il terreno attraverso la sagoma. ⚠️ **Non e' il canale portante** — nome, barra HP, anello di
 	// squadra, anello di selezione e freccia di facing sono gia' spenti su un'unita' ignota, e sono loro a
-	// distinguere il ricordo da un'unita' viva. E' il canale **dichiarato**, ed era violato.
+	// distinguere il ricordo da un'unita' viva. E' il canale **dichiarato**.
 	return (Age == 0) ? 0.75f : 0.45f;
 }
 
@@ -1251,15 +1206,13 @@ void ARTUnit::UpdateContactGhost(const FVector& CellCenterWorld, int32 ContactTu
 	{
 		ContactGhost->SetSkeletalMesh(HeroSkeletal->GetSkeletalMeshAsset());
 
-		// 🔴 **Il LOD della sagoma si inchioda QUI, e `ApplyUnitMeshLOD` non poteva farlo.** Quella gira una
-		// volta sola, in `BeginPlay`, e a quel punto `ContactGhost` non ha ancora nessuna mesh: il suo
-		// `continue` su `GetSkeletalMeshAsset() == nullptr` la salta, e la sagoma restava l'unica skeletal
-		// dell'unita' **non** inchiodata al LOD 0.
+		// 🔴 **Il LOD della sagoma si inchioda QUI, perche' `ApplyUnitMeshLOD` non puo' farlo.** Quella gira una
+		// volta sola, in `BeginPlay`, e a quel punto `ContactGhost` non ha ancora nessuna mesh: il suo `continue`
+		// su `GetSkeletalMeshAsset() == nullptr` la salta.
 		//
-		// ⛔ Non e' un dettaglio di qualita' visiva: `#1784` ha misurato che **le LOD dei pack rimuovono le
-		// ossa delle catene**, ed e' per quello che Riktor «si stende sullo schermo» da lontano. Una sagoma
-		// lasciata scendere di LOD riprodurrebbe il fotogramma che #1750 esiste per togliere — sullo stesso
-		// eroe, per la stessa causa, sul componente che nessuno aveva coperto.
+		// ⛔ Non e' un dettaglio di qualita' visiva: **le LOD dei pack rimuovono le ossa delle catene** (`#1784`),
+		// ed e' per quello che Riktor «si stende sullo schermo» da lontano. Una sagoma lasciata scendere di LOD
+		// riprodurrebbe il fotogramma che #1750 esiste per togliere — sullo stesso eroe, per la stessa causa.
 		//
 		// ⚠️ `SetForcedLOD` e' 1-BASED: `0` significa «scegli tu», `1` e' il LOD 0. Stessa nota di
 		// `ApplyUnitMeshLOD`, e stesso `+ 1`.
@@ -1271,14 +1224,10 @@ void ARTUnit::UpdateContactGhost(const FVector& CellCenterWorld, int32 ContactTu
 
 	// 🔴 **La posa di RIPIEGO (#1750).** Un `USkeletalMeshComponent` con una mesh e senza `AnimInstance`
 	// disegna la **posa di riferimento** dello skeleton — la T-pose — e su Riktor quella posa stende le
-	// catene attraverso lo schermo. E' il difetto che questa riga chiude, confermato a schermo il 2026-09-03.
+	// catene attraverso lo schermo. E' il difetto che questa riga chiude.
 	//
-	// ⚠️ **Il commento sopra prometteva la POSA e il codice copiava solo la MESH**: diceva «la mesh/posa
-	// arrivano dalla skeletal VIVA», la mesh si' e la posa no, e nessuno se ne era accorto perche' una
-	// T-pose somiglia a un personaggio, non a un errore. Dal secondo criterio la posa arriva **davvero**,
-	// ma per un'altra strada — non copiata insieme alla mesh: catturata al momento del contatto e applicata
-	// dal ramo `Snapshot` qui sotto. Il commento e' stato ristretto alla sola mesh, che e' cio' che quella
-	// riga fa.
+	// ⚠️ **Dalla skeletal VIVA si copia la MESH, non la posa.** La posa arriva per un'altra strada: catturata al
+	// momento del contatto e applicata dal ramo `Snapshot` qui sotto.
 	//
 	// 🔑 **Perche' una clip congelata e non uno snapshot della posa viva.** Il referto di spec-panel §4
 	// (`sagoma-ultimo-contatto-posa-spec-panel-2026-08-30.md`) prescrive l'ordine e la ragione:
@@ -1294,18 +1243,14 @@ void ARTUnit::UpdateContactGhost(const FVector& CellCenterWorld, int32 ContactTu
 	// ⛔ E `FindHeroSkeletal` continua a escludere `ContactGhost` per identita': la sagoma non e' la
 	// skeletal viva, e non deve diventarlo.
 	//
-	// ⚠️ **`AnimationSingleNode` invece della classe dedicata che il referto proponeva.** §3 raccomandava
-	// *«una classe dedicata — che applica una posa e non avanza»*. Per il RIPIEGO il motore ha gia' quel
-	// meccanismo, e una classe nostra sarebbe codice da mantenere per riscrivere `FAnimSingleNodeInstance`.
-	// La classe dedicata e' arrivata col secondo criterio — `URTContactGhostAnimInstance` — perche' li'
-	// serve davvero: un `FPoseSnapshot` vuole un `AnimInstance` che lo consumi.
-	// ⚠️ **E quella frase, scritta qui col primo criterio, si legge naturalmente come «serve un
-	// AnimBlueprint»: e' falsa.** Il grafo della sagoma e' C++ puro come `URTUnitAnimInstance`, e nessun
-	// `.uasset` e' stato aggiunto.
+	// ⚠️ **`AnimationSingleNode` per il RIPIEGO, e non una classe dedicata**: il motore ha gia' quel meccanismo,
+	// e una classe nostra sarebbe codice da mantenere per riscrivere `FAnimSingleNodeInstance`. La classe
+	// dedicata — `URTContactGhostAnimInstance` — serve allo snapshot, perche' un `FPoseSnapshot` vuole un
+	// `AnimInstance` che lo consumi; ed e' C++ puro come `URTUnitAnimInstance`, non un AnimBlueprint.
 	//
-	// 🔴 **E dal secondo criterio di #1750 il ripiego non e' piu' l'unica sorgente**: quando la squadra ha
-	// davvero VISTO l'unita', `RefreshComponentVisibility` ne ha catturato la posa e la sagoma mostra
-	// quella. Chi sceglie e' `GhostPoseSourceFor`, che e' pura perche' il test la possa chiamare.
+	// 🔴 **E il ripiego non e' l'unica sorgente** (#1750, secondo criterio): quando la squadra ha davvero VISTO
+	// l'unita', `RefreshComponentVisibility` ne ha catturato la posa e la sagoma mostra quella. Chi sceglie e'
+	// `GhostPoseSourceFor`, che e' pura perche' il test la possa chiamare.
 	UAnimSequenceBase* const IdleClip = GhostFallbackClipPath().LoadSynchronous();
 
 	switch (GhostPoseSourceFor(LastSeenPose, /*bHasFallbackClip*/ IdleClip != nullptr))
@@ -1348,15 +1293,12 @@ void ARTUnit::UpdateContactGhost(const FVector& CellCenterWorld, int32 ContactTu
 		// ⚠️ **Si torna a `AnimationSingleNode` esplicitamente**, e la guardia include il MODO perche' una
 		// sagoma passata per il ramo dello snapshot resterebbe altrimenti agganciata a quel grafo.
 		//
-		// 🔴 **Il cammino snapshot → ripiego NON e' raggiungibile oggi, e va detto invece che lasciato
-		// dedurre.** `LastSeenPose` non viene mai invalidato: una volta che l'unita' e' stata vista, il
-		// ricordo resta valido per tutta la partita, quindi `GhostPoseSourceFor` non torna piu' al ripiego su
-		// quell'unita'. Il caso *«vista, persa, e poi solo SENTITA»* mostra la posa dell'ultimo avvistamento
-		// sulla cella del rumore — ed e' **voluto**: la posa e' memoria come la cella, e il referto del
-		// 2026-09-05 §7 lo dichiara *«da dichiarare, non da correggere»*.
+		// 🔴 **Il cammino snapshot → ripiego NON e' raggiungibile oggi, e va detto invece che lasciato dedurre.**
+		// `LastSeenPose` non viene mai invalidato: una volta che l'unita' e' stata vista, il ricordo resta valido
+		// per tutta la partita, quindi `GhostPoseSourceFor` non torna piu' al ripiego su quell'unita'. Il caso
+		// *«vista, persa, e poi solo SENTITA»* mostra la posa dell'ultimo avvistamento sulla cella del rumore —
+		// ed e' **voluto**: la posa e' memoria come la cella.
 		// ∴ questa guardia e' una difesa contro un futuro invalidamento, non la copertura di un caso vivo.
-		// Una stesura precedente di questo commento affermava il contrario, e sarebbe stata la prima cosa a
-		// ingannare chi venisse a cercare quando il ripiego torna.
 		if (ContactGhost->GetAnimationMode() != EAnimationMode::AnimationSingleNode
 			|| ContactGhost->AnimationData.AnimToPlay != IdleClip)
 		{
@@ -1436,12 +1378,11 @@ FString ARTUnit::DisplayLabel(const FText& InDisplayName, FName InHeroId, const 
 
 FString ARTUnit::LogLabel(const ARTUnit* Unit)
 {
-	// ⚠️ Il ramo `nullptr` e' una guardia di firma, NON un caso raggiunto dai chiamanti di oggi: l'unico
-	// sito che usa questa funzione dereferenzia `Unit->Cell` nella stessa lista di argomenti, quindi un
-	// puntatore nullo cadrebbe prima di arrivare qui. Resta perche' la funzione e' pubblica e statica —
-	// chi la chiamera' da un contesto che ammette indici svuotati trova una stringa invece di un crash —
-	// ma non va letta come una protezione attiva. ⌫ Il commento diceva il contrario («diversi chiamanti
-	// passano `Units[i]`»), ed era una motivazione che il codice non sosteneva.
+	// ⚠️ Il ramo `nullptr` e' una guardia di firma, NON un caso raggiunto dai chiamanti di oggi: i due siti di
+	// `RTTurnManager.cpp` dereferenziano `Unit->Cell` nella stessa lista di argomenti, e quello di
+	// `RTTurnManagerInternal.h` la chiama dietro `IsValid(Unit)`. Resta perche' la funzione e' pubblica e statica
+	// — chi la chiamera' da un contesto che ammette indici svuotati trova una stringa invece di un crash — ma non
+	// va letta come una protezione attiva.
 	return Unit ? DisplayLabel(Unit->HeroDisplayName, Unit->HeroId, Unit->GetName())
 	            : TEXT("unita' sconosciuta");
 }
@@ -1490,11 +1431,10 @@ void ARTUnit::ApplyTeamColor()
 	// Quota dei due anelli a terra: compensa il solo VisualZOffset — sotto un root unitario non c'e' scala
 	// da dividere.
 	//
-	// 🔴 **Le due quote sono DIVERSE dal 2026-08-25, e devono esserlo**: erano lo stesso valore, i due
-	// dischi sono concentrici e le loro facce coincidevano — a schermo l'unita' selezionata lampeggiava fra
-	// il colore di squadra e quello di selezione. Restano pero' derivate dalla stessa sorgente
-	// (`RingLocalZ`), che e' la ragione per cui il valore era uno solo: due chiamate indipendenti si
-	// desincronizzano al primo che cambia (code review di #593).
+	// 🔴 **Le due quote sono DIVERSE, e devono esserlo**: i due dischi sono concentrici, e alla stessa quota le
+	// loro facce coinciderebbero — a schermo l'unita' selezionata lampeggerebbe fra il colore di squadra e quello
+	// di selezione. Restano pero' derivate dalla stessa sorgente (`RingLocalZ`): due chiamate indipendenti si
+	// desincronizzerebbero al primo che cambia (#593).
 	const float TeamRingZ = TeamRingLocalZ(VisualZOffset);
 	const float SelectionRingZ = SelectionRingLocalZ(VisualZOffset);
 
@@ -1572,11 +1512,10 @@ bool ARTUnit::RipristinaWaypointsDelTetto(const FName& TettoId)
 	bool bIntatto = Plan.PlannedWaypoints().Num() == WaypointsTenutiDalTetto;
 	for (int32 i = 0; bIntatto && i < WaypointsTenutiDalTetto; ++i)
 	{
-		// Entrambi gli indici sono guardati SUL POSTO, e non e' ridondanza: la sicurezza di
-		// `PlannedWaypoints[i]` veniva dal solo confronto di lunghezza qui sopra, cioe' da un invariante
-		// NON LOCALE. Un gate di mutazione che tolse quel confronto fece crashare la suite con
-		// `Array index out of bounds: 0 into an array of size 0` invece di renderla rossa: il difetto era
-		// nella guardia, non nella mutazione.
+		// Entrambi gli indici sono guardati SUL POSTO, e non e' ridondanza: senza, la sicurezza di
+		// `PlannedWaypoints[i]` verrebbe dal solo confronto di lunghezza qui sopra, cioe' da un invariante NON
+		// LOCALE, e una mutazione che togliesse quel confronto farebbe crashare la suite
+		// (`Array index out of bounds`) invece di renderla rossa.
 		bIntatto = WaypointsPrimaDelTetto.IsValidIndex(i) && Plan.PlannedWaypoints().IsValidIndex(i)
 			&& WaypointsPrimaDelTetto[i] == Plan.PlannedWaypoints()[i];
 	}
@@ -1741,11 +1680,11 @@ void ARTUnit::OnDeselected()
 bool ARTUnit::ApplyStatus(FGameplayTag Tag, int32 Turns)
 {
 	// Catalogo terreni §2: `Burning` e' "rimosso da `Wet`". La regola sta QUI e non nel chiamante, cosi'
-	// vale per ogni sorgente di bagnato — acqua bassa, `Phase.PressureJet`, `CircularTide` — invece che nel
+	// vale per ogni sorgente di bagnato — acqua bassa, `Hero.Muiren.PressureJet`, `CircularTide` — invece che nel
 	// punto che si e' ricordato di scriverla. L'ordine e' voluto: si spegne anche se il Wet arriva insieme.
 	//
-	// ⚠️ Lo spegnimento si RESTITUISCE (`#1314`): qui il TurnLog non c'e', e senza dirlo a chi chiama
-	// questo momento resta muto — che e' precisamente il difetto misurato.
+	// ⚠️ Lo spegnimento si RESTITUISCE (`#1314`): qui il TurnLog non c'e', e senza dirlo a chi chiama questo
+	// momento resterebbe muto.
 	bool bExtinguished = false;
 	if (Tag == TAG_Status_Wet)
 	{
@@ -1785,13 +1724,12 @@ namespace
 	 */
 	void OrdinaPerNome(TArray<FGameplayTag>& Tags)
 	{
-		// 🔴 **`FName::Compare` e NON `FString::operator<`**, ed e' una correzione di code review: la prima
-		// stesura rifaceva, in un'altra forma, il difetto che `RTTurnLogLibrary.cpp` documenta a proprie
-		// spese — `FString::UEOpLessThan` e' `FPlatformString::Stricmp(...) < 0`, quindi **non e' un ordine
-		// totale** sui byte. Due tag che differiscono solo per il caso pareggerebbero in entrambi i versi,
-		// resterebbero a pari merito, e `TArray::Sort` — che non e' stabile — deciderebbe secondo l'ordine
-		// di iterazione del contenitore: esattamente il non-determinismo che questa funzione esiste per
-		// togliere. In piu' `Compare` non alloca due `FString` per confronto.
+		// 🔴 **`FName::Compare` e NON `FString::operator<`**: `FString::UEOpLessThan` e'
+		// `FPlatformString::Stricmp(...) < 0`, quindi **non e' un ordine totale** sui byte (lo documenta anche
+		// `RTTurnLogLibrary.cpp`). Due tag che differiscono solo per il caso pareggerebbero in entrambi i versi,
+		// resterebbero a pari merito, e `TArray::Sort` — che non e' stabile — deciderebbe secondo l'ordine di
+		// iterazione del contenitore: esattamente il non-determinismo che questa funzione esiste per togliere. In
+		// piu' `Compare` non alloca due `FString` per confronto.
 		Tags.Sort([](const FGameplayTag& A, const FGameplayTag& B)
 		{
 			return A.GetTagName().Compare(B.GetTagName()) < 0;
@@ -1820,12 +1758,9 @@ TArray<FGameplayTag> ARTUnit::GetActiveStatusTags() const
 	// `TMap`/`TSet` non hanno un ordine di iterazione stabile: senza questo sort il risultato dipenderebbe
 	// dall'ordine di inserimento, e due esecuzioni identiche darebbero digest diversi (invariante #4).
 	//
-	// 🔑 **La stessa `OrdinaPerNome` che usano revoca e scadenza**, e non una copia: la sua ragione — perche'
-	// `FName::Compare` e non `FString::operator<`, che non e' un ordine totale — e' gia' pagata una volta, e
-	// riscriverla qui avrebbe rifatto un difetto che quel commento documenta a proprie spese. Il blocco e'
-	// stato spostato sopra il primo consumatore per questo (`#2274`).
-	//
-	// ⚠️ E' l'ordine che `GetActiveStatusNames` produceva gia' prima di `#2274`: il checksum non cambia.
+	// 🔑 **La stessa `OrdinaPerNome` che usano revoca e scadenza**, e non una copia (`#2274`): la sua ragione —
+	// perche' `FName::Compare` e non `FString::operator<`, che non e' un ordine totale — sta scritta una volta
+	// sola, e una copia qui potrebbe rifare il difetto che quel commento documenta.
 	OrdinaPerNome(ActiveTags);
 	return ActiveTags;
 }
@@ -1930,7 +1865,7 @@ TArray<FGameplayTag> ARTUnit::TickStatuses()
 
 int32 ARTUnit::GetEffectiveMoveRange() const
 {
-	// Root azzera. Slow (CP 4.7) non passa piu' da qui: e' un costo per cella nel pathfinding
+	// Root azzera. Slow (CP 4.7) non passa da qui: e' un costo per cella nel pathfinding
 	// (ARTTurnManager::MakeCurrentSnapshot), non una riduzione flat del budget.
 	const int32 Base = URTCombatLibrary::EffectiveMoveRange(MoveRange, HasStatus(TAG_Status_Root));
 
@@ -1975,14 +1910,13 @@ URTActionData* ARTUnit::MakeAbility(const FString& Name, int32 Range, int32 Powe
 	Ability->Power = Power;
 	Ability->AreaRadius = Area;
 	Ability->Shape = (Area > 0) ? ERTAbilityShape::Area : ERTAbilityShape::Single;
-	// 🔴 **Il cooldown si scrive in TUTTI E DUE i posti, e la seconda riga e' una correzione.**
+	// 🔴 **Il cooldown si scrive in TUTTI E DUE i posti.**
 	//
 	// `ConsumeAbility` legge lo specchio legacy `CooldownTurns`, ma l'HUD legge `Def.CooldownTurns` come
 	// DENOMINATORE della carica (`URTHudViewModel::BuildAbilityCooldowns`). Scrivendo solo il primo, un'abilita'
-	// in ricarica mostrava `TotalTurns = 0`, quindi `ChargeFraction = 1.f`: **barra piena su un'azione che non
-	// si puo' usare**. Ogni altro produttore del progetto tiene la coppia allineata di proposito
-	// (`RTCatalogLibrary`, `RTHeroCatalogLibrary`, `RTWorkbenchVariant`); questa era l'unica che non lo faceva,
-	// e il difetto era silente finche' l'unica abilita' legacy con ricarica era `Colpo pesante`.
+	// in ricarica mostrerebbe `TotalTurns = 0`, quindi `ChargeFraction = 1.f`: **barra piena su un'azione che non
+	// si puo' usare**. Anche `RTCatalogLibrary`, `RTHeroCatalogLibrary` e `RTWorkbenchVariant` tengono la coppia
+	// allineata.
 	Ability->CooldownTurns = Cooldown;
 	Ability->Def.CooldownTurns = Cooldown;
 	return Ability;
@@ -1996,23 +1930,22 @@ void ARTUnit::EnsureDefaultAbilities()
 	}
 	Abilities.Add(MakeAbility(TEXT("Attacco"), AttackRange, AttackPower, 0, 0));
 	Abilities.Add(MakeAbility(TEXT("Colpo pesante"), FMath::Max(1, AttackRange - 1), AttackPower + 20, 0, 2));
-	// L'Ultimate legacy aveva `EnergyCost = MaxEnergy` e cooldown **0**: il costo ERA il suo unico gate, e
-	// con `EnergyPerTurn = 25` su un cap di 100 tornava disponibile ogni **quattro** turni.
+	// Il `4` e' il periodo dell'Ultimate legacy sotto l'energia: `EnergyCost = MaxEnergy` e cooldown **0**, con
+	// `EnergyPerTurn = 25` su un cap di 100, vuol dire un uso ogni **quattro** turni.
 	//
-	// [D-324](../../../docs/decisions/RT_PDR_00_Decision_Log.md) toglie `Energy` dal gameplay. Lasciare qui
-	// lo `0` avrebbe reso l'Ultimate usabile OGNI turno — non la rimozione di un'economia, ma la sua
-	// sostituzione con nessuna. Il `4` traduce il gate nell'unico asse che
+	// [D-324](../../../docs/decisions/RT_PDR_00_Decision_Log.md) toglie `Energy` dal gameplay. Lasciare qui lo
+	// `0` renderebbe l'Ultimate usabile OGNI turno — non la rimozione di un'economia, ma la sua sostituzione con
+	// nessuna. Il `4` traduce il gate nell'unico asse che
 	// [D-265](../../../docs/decisions/RT_PDR_00_Decision_Log.md) lascia in piedi: slot, cooldown, drawback.
 	//
-	// ⚠️ **Conserva il PERIODO, non l'APERTURA, e la differenza va dichiarata.** `Energy` partiva da zero,
-	// quindi il primo uso arrivava al turno **5**; `AbilityCooldowns` nasce `SetNumZeroed`, quindi il primo
-	// uso e' disponibile al turno **1**. Fra due usi restano quattro turni in entrambi i regimi, ma l'attesa
-	// iniziale non c'e' piu'.
+	// ⚠️ **Conserva il PERIODO, non l'APERTURA, e la differenza va dichiarata.** `AbilityCooldowns` nasce
+	// `SetNumZeroed`, quindi il primo uso e' disponibile al turno **1**, dove con l'`Energy` da zero arriverebbe
+	// al turno **5**. Fra due usi restano quattro turni.
 	//
-	// ⛔ **Non e' stata ricostruita, ed e' una scelta.** Servirebbe innescare il contatore allo spawn — cioe'
-	// uno stato iniziale che nessun'altra abilita' del progetto ha — per riprodurre la rampa di un
-	// sottosistema **scartato** da `D-265`. Questo e' il percorso degli **archetipi legacy**: il roster
-	// spedito prende `Abilities = Hero->Actions` e non passa mai di qui (`D-324` punto 1).
+	// ⛔ **L'attesa iniziale non si ricostruisce, ed e' una scelta.** Servirebbe innescare il contatore allo spawn
+	// — cioe' uno stato iniziale che nessun'altra abilita' del progetto ha — per riprodurre la rampa di un
+	// sottosistema **scartato** da `D-265`. Questo e' il percorso degli **archetipi legacy**: il roster spedito
+	// prende `Abilities = Hero->Actions` e non passa mai di qui (`D-324` punto 1).
 	Abilities.Add(MakeAbility(TEXT("Ultimate"), AttackRange, AttackPower * UltimateMultiplier, UltimateRadius, 4));
 	// Scatto generico: portata, ricarica e identita' vengono da `Action.Dodge`, non da numeri inventati qui.
 	// E' anche cio' che lo rende riconoscibile come mobilita' rapida: il gate e' la FASE dichiarata dal
@@ -2060,9 +1993,8 @@ void ARTUnit::ConfigureFromHeroData(const URTHeroData* Hero)
 
 	// ⚠️ Questo elenco è il confine, ed è la ragione per cui esiste
 	// `RefactorTactics.Unit.HeroDataCrossesTheBoundary`: `ARTUnit` è una COPIA PER VALORE di `URTHeroData`,
-	// quindi ogni campo non nominato qui si perde in silenzio. È già successo due volte —
-	// `HeroDisplayName` e `HearingThreshold` erano dichiarati e popolati a catalogo, e non arrivavano.
-	// Un campo aggiunto all'eroe senza una riga qui rende rosso quel test il giorno stesso.
+	// quindi ogni campo non nominato qui si perde in silenzio. Un campo aggiunto all'eroe senza una riga qui
+	// rende rosso quel test il giorno stesso.
 	HeroId = Hero->HeroId;
 	HeroDisplayName = Hero->DisplayName;
 	MaxHealth = Hero->MaxHealth;
@@ -2070,7 +2002,7 @@ void ARTUnit::ConfigureFromHeroData(const URTHeroData* Hero)
 	VisionRange = Hero->VisionRange;
 	HearingThreshold = Hero->HearingThreshold;
 	PushResistance = Hero->PushResistance;
-	// [D-408]: il valore della Guardia e' un dato del personaggio, non piu' una costante condivisa.
+	// [D-408]: il valore della Guardia e' un dato del personaggio, non una costante condivisa.
 	GuardReduction = Hero->GuardReduction;
 	// E53 CP 53.2b ([D-589], [D-595], [D-599]): la difesa viaggia come la Guardia, per valore, dal catalogo all'unita'.
 	Defense = Hero->Defense;
@@ -2092,8 +2024,8 @@ void ARTUnit::ConfigureFromHeroData(const URTHeroData* Hero)
 	Abilities = Hero->Actions;
 
 	// Le azioni GENERICHE (D-025) si accodano al kit: sono dell'unita' quanto le sue, e da qui in poi il
-	// giocatore, il bot e l'harness le trovano tutti dalla stessa lista — nessuno dei tre ha una seconda
-	// strada per arrivarci, ed e' il motivo per cui prima non erano dichiarabili da nessuno.
+	// giocatore, il bot e l'harness le trovano tutti dalla stessa lista — nessuno dei tre ha una seconda strada
+	// per arrivarci.
 	//
 	// IN CODA, mai in testa: l'attacco base e' SEMPRE l'indice 0 (catalogo v0.1 §"Struttura di un eroe") e
 	// `PlannedAbilityIndex` e' un indice, non un ID. Metterle davanti sposterebbe in silenzio ogni piano
@@ -2194,7 +2126,8 @@ int32 ARTUnit::GetAbilityCooldown(int32 Index) const
 
 void ARTUnit::ClearReactionPlan()
 {
-	// E38 CP 38.15: TUTTE le reazioni, con le loro condizioni. Azzerare la prima lasciava armata la seconda nel turno dopo.
+	// E38 CP 38.15: TUTTE le reazioni, con le loro condizioni. Azzerare solo la prima lascerebbe armata la
+	// seconda nel turno dopo.
 	Plan.RemoveReactionEntries();
 	// Il segno dei waypoint di UNA reazione non sopravvive alla reazione (`#3927`).
 	WaypointsAllaReazione = INDEX_NONE;
@@ -2316,8 +2249,9 @@ int32 ARTUnit::ActionPointsAfterArming(int32 KitIndex, int32 SpentNow) const
 			&& CanBeAnExtraPrepAction(Ability);
 		Sostituita = bSiAggiunge ? INDEX_NONE : Principale;
 	}
-	// E38 CP 38.16, [D-626] (1): un'azione che riserva un tetto al movimento (l'Overwatch, il `Withdraw`) lo fa valere sull'intero
-	// percorso, e i tratti oltre il primo spariscono con il troncamento: la spesa dopo il gesto non li conta (revisione di CP 38.16b).
+	// E38 CP 38.16, [D-626] (1): un'azione che riserva un tetto al movimento (l'Overwatch, il `Withdraw`) lo fa
+	// valere sull'intero percorso, e i tratti oltre il primo spariscono con il troncamento: la spesa dopo il
+	// gesto non li conta (CP 38.16b).
 	int32 TrattiCheSpariscono = 0;
 	if (!Ability->Def.ReservesMovementProfileId.IsNone())
 	{
@@ -2452,7 +2386,7 @@ bool ARTUnit::DeclarePlannedAction(int32 AbilityIndex)
 	const int32 Principale = Plan.PlannedAbilityIndex();
 	if (Principale == INDEX_NONE)
 	{
-		Plan.SetPlannedAbilityIndex(AbilityIndex); // la principale e' libera: la prima azione armata, come prima della lista
+		Plan.SetPlannedAbilityIndex(AbilityIndex); // la principale e' libera: la prima azione armata
 		return true;
 	}
 	if (URTCatalogLibrary::MapResolutionPhase(Ability->Def.ResolutionPhase) == ERTMatchPhase::Prep)
@@ -2601,10 +2535,9 @@ bool ARTUnit::PlannedDashDeniedByStatus() const
 
 bool ARTUnit::PlannedDashDeniedByStun() const
 {
-	// [D-569]: una stordita non compie NESSUNA mobilita', e il criterio e' lo stato e non lo slot. Fino al 2026-11-03 qui c'era
-	// anche `TakesMainSlot` ([D-567]): la mobilita' del solo movimento restava permessa perche' [D-416] (1) lasciava il
-	// movimento a `Root`, e l'autore l'ha ribaltato. Un confronto con lo slot qui lascerebbe fuori la prossima mobilita'
-	// senza che nulla diventi rosso: lo prova `Status.StunCensus.EveryMobilityIsRefusedWhenStunned`, guidato dai cataloghi.
+	// [D-569]: una stordita non compie NESSUNA mobilita', e il criterio e' lo stato e non lo slot: un confronto
+	// con lo slot (`TakesMainSlot`, [D-567]) qui lascerebbe fuori la prossima mobilita' senza che nulla diventi
+	// rosso. Lo prova `Status.StunCensus.EveryMobilityIsRefusedWhenStunned`, guidato dai cataloghi.
 	return GetAbility(Plan.PlannedDashAbility()) != nullptr && HasStatus(TAG_Status_Stunned);
 }
 
@@ -2652,7 +2585,7 @@ void ARTUnit::SelectAbility(int32 Index)
 {
 	// `INDEX_NONE` DISARMA, ed e' un ingresso legittimo e non un errore da scartare: senza di esso non
 	// esisterebbe un modo di tornare allo stato neutro di D-128, e `RMB` non potrebbe uscire da un
-	// targeting. Ogni altro indice non valido resta ignorato, com'era.
+	// targeting. Ogni altro indice non valido resta ignorato.
 	if (Index == INDEX_NONE || Abilities.IsValidIndex(Index))
 	{
 		SelectedAbilityIndex = Index;

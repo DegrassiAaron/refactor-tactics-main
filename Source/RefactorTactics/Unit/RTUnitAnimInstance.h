@@ -267,10 +267,10 @@ REFACTORTACTICS_API bool RTClipIsAdditive(const UAnimSequenceBase* Clip);
  * Se il ruolo e' un GESTO che deve SOSTITUIRE la posa: `Cast` e `Attack`, i due beat che conoscono l'azione (D3) (#3590).
  *
  * 🔴 **Su un gesto un'additiva non si legge.** Lo slot la somma all'`Idle`: le clip d'azione di Gadget
- * (`LMB_Fire_*`, `Ability_Q_Target`, `Throw_Ready`) sono il rinculo e la mira di un personaggio gia' in posa di tiro,
- * e sull'`Idle` la posa non cambiava (seduta `U70`), mentre tracer e numeri arrivavano.
- * ⛔ **`Hit` NO, ed e' misurato a schermo**: la hit-react e' un sussulto autorato additivo in tutti e quattro i pack,
- * pensato per sommarsi alla posa corrente, e la seduta `U8` (`PIE-AS4b`, 2026-09-28) l'ha vista sui quattro eroi.
+ * (`LMB_Fire_*`, `Ability_Q_Target`, `Throw_Ready`) sono il rinculo e la mira di un personaggio gia' in posa
+ * di tiro, e sull'`Idle` la posa non cambierebbe, mentre tracer e numeri arrivano (seduta `U70`).
+ * ⛔ **`Hit` NO** (seduta `U8`, `PIE-AS4b`): la hit-react e' un sussulto autorato additivo, pensato per
+ * sommarsi alla posa corrente.
  * `Death`, `Idle` e `Move` restano fuori: nessuna misura dice che un'additiva li' sia invisibile.
  */
 REFACTORTACTICS_API bool RTRoleWantsAFullBodyClip(ERTPresentationRole Role);

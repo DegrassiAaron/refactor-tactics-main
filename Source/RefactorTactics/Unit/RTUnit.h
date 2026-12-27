@@ -111,12 +111,10 @@ public:
 	 * `URTHeroCatalogLibrary` per un numero che l'unita' puo' portarsi. Il default vale quanto quello di
 	 * catalogo, cosi' un'unita' senza eroe si comporta come prima di [D-408].
 	 */
-	// ⛔ `BlueprintReadOnly` come ogni altro dato d'unita' che il resolver legge (`MoveRange`,
-	// `VisionRange`, `PushResistance`, `StableUnitId`). La prima stesura lo aveva `BlueprintReadWrite`:
-	// sarebbe stato un canale per cui un Blueprint — anche di presentazione — muta un numero che
-	// `ARTTurnManager::ResolveCombatPasses` legge per decidere il danno. E' una seconda autorita' su una
-	// regola competitiva (`CLAUDE.md` §5 e §7), e non lascerebbe traccia nel TurnLog. Trovato da una code
-	// review.
+	// ⛔ `BlueprintReadOnly` come ogni altro dato d'unita' che il resolver legge (`MoveRange`, `VisionRange`,
+	// `PushResistance`, `StableUnitId`). `BlueprintReadWrite` sarebbe un canale per cui un Blueprint — anche di
+	// presentazione — muta un numero che `ARTTurnManager::ResolveCombatPasses` legge per decidere il danno: una
+	// seconda autorita' su una regola competitiva (`CLAUDE.md` §5 e §7), e non lascerebbe traccia nel TurnLog.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RefactorTactics|Unit")
 	int32 GuardReduction = 100; // [D-602]; = URTCombatLibrary::GuardReductionDefault, che questo header non include
 
@@ -161,16 +159,16 @@ public:
 	/**
 	 * Se vero, l'unita' e' pianificata automaticamente dal bot.
 	 *
-	 * ⚠️ **Chi lo scrive, misurato il 2026-08-29.** Tre siti in produzione: `FRTMatchBootstrapper`
-	 * quando spawna l'eroe, che legge la modalita' gia' risolta da chi ordina l'allestimento; il ramo dello
-	 * stesso bootstrapper che passa al bot le unita' gia' posate nel livello — e scrive **solo `true`**, e solo con l'autobattle
-	 * in vigore; e `FRTScenarioSession`. Gli altri commenti su questo campo rimandano qui invece di
-	 * ripetere il conteggio: ripetuto in piu' posti invecchia in tutti e diverge in qualcuno.
+	 * ⚠️ **Chi lo scrive.** In produzione: `FRTMatchBootstrapper` quando spawna l'eroe, che legge la modalita' gia'
+	 * risolta da chi ordina l'allestimento; il ramo dello stesso bootstrapper che passa al bot le unita' gia'
+	 * posate nel livello — e scrive **solo `true`**, e solo con l'autobattle in vigore; e `FRTScenarioSession`. Gli
+	 * altri commenti su questo campo rimandano qui invece di ripetere l'elenco: ripetuto in piu' posti invecchia in
+	 * tutti e diverge in qualcuno.
 	 *
-	 * ⛔ **Un'unita' posata a mano nel livello non passa da nessuno dei tre**: entra in campo con il
-	 * valore che porta dalla propria dichiarazione, ed e' la finestra che un conteggio dei writer non
-	 * copre. Oggi quel valore e' il default qui sotto: nessuna mappa versionata contiene un `ARTUnit`, e
-	 * `Content/RT/` non nomina questo campo, quindi nessun override lo sovrascrive.
+	 * ⛔ **Un'unita' posata a mano nel livello non passa da nessuno di questi**: entra in campo con il valore che
+	 * porta dalla propria dichiarazione, ed e' la finestra che un elenco dei writer non copre. Oggi quel valore e'
+	 * il default qui sotto: nessuna mappa versionata contiene un `ARTUnit`, e `Content/RT/` non nomina questo
+	 * campo, quindi nessun override lo sovrascrive.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RefactorTactics|Unit")
 	bool bIsBotControlled = false;
@@ -202,7 +200,7 @@ public:
 	/**
 	 * **La copia del piano al lock-in** ([D-608] (2), tappa 4, #4127): il piano com'era, il bersaglio per `StableUnitId`
 	 * e la mira congelata. La scatta `LockPlan()`, che chiama solo `ARTTurnManager::LockInAndResolve` (e di nuovo
-	 * `ValidatePlansAtLockIn` per un piano svuotato). Vale fino al lock-in successivo, come valeva la mira di prima.
+	 * `ValidatePlansAtLockIn` per un piano svuotato). Vale fino al lock-in successivo.
 	 */
 	const FRTLockedPlan& GetLockedPlan() const { return LockedPlan; }
 
@@ -281,8 +279,7 @@ public:
 	 * Il valore canonico vive nel catalogo (`URTHeroData::HearingThreshold`) e arriva qui da
 	 * `ConfigureFromHeroData`; il default 5 vale solo per un'unità che non è stata configurata da un eroe.
 	 *
-	 * Serve a `URTAcousticPropagationLibrary::IsAudible`, che prende la soglia come parametro e prima di
-	 * questo campo non aveva modo di ottenerla da un'unità in partita.
+	 * Serve a `URTAcousticPropagationLibrary::IsAudible`, che prende la soglia come parametro.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RefactorTactics|Unit")
 	int32 HearingThreshold = 5;
@@ -312,8 +309,7 @@ public:
 	/**
 	 * Eroe configurato via `ConfigureFromHeroData`. `NAME_None` = unità mai configurata da un eroe: oggi
 	 * accade a un'unità piazzata a mano in livello o quando `ConfigureFromHeroData` riceve `nullptr` e
-	 * ritorna fail-closed. ⚠️ Fino al 2026-08-13 questo commento diceva «unità legacy configurata via
-	 * archetipo», e citava un percorso che non esiste più: `ConfigureAsArchetype` è stato rimosso.
+	 * ritorna fail-closed.
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RefactorTactics|Unit")
 	FName HeroId;
@@ -323,11 +319,9 @@ public:
 	 * catalogo e trasportato qui da `ConfigureFromHeroData`. `FText` perché è testo mostrato all'utente e
 	 * deve restare localizzabile.
 	 *
-	 * ⚠️ **Non è lo Stable ID**, e i due piani restano separati anche quando dicono la stessa parola: è il
-	 * confine `DisplayName` di #715. La storia dei nomi: D-334 aveva sostituito le quattro identità del roster
-	 * (`Hero.Gadget` → `Hero.Aevik` e le altre), #2491 ha eseguito la migrazione, e D-585 (#4011) l'ha
-	 * rovesciata per `Gadget` e `Riktor`. Il blocker di namespace che rendeva impossibile il rename è sciolto
-	 * da D-130, che ha chiuso #716 scegliendo `Hero.<Nome>.<Abilità>`.
+	 * ⚠️ **Non è lo Stable ID**, e i due piani restano separati anche quando dicono la stessa parola: è il confine
+	 * `DisplayName` di #715. I nomi seguono D-585 (#4011), che rovescia per `Gadget` e `Riktor` il rename
+	 * `Hero.Gadget` → `Hero.Aevik` di D-334; il namespace `Hero.<Nome>.<Abilità>` è di D-130 (#716).
 	 * Vuoto = nessun eroe l'ha dichiarato: la presentazione ricade su `ShortHeroName`, mai su stringa vuota.
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RefactorTactics|Unit")
@@ -361,16 +355,15 @@ public:
 	 * Abilita' ARMATA dal giocatore per la pianificazione. `INDEX_NONE` = **nessuna**, ed e' lo stato in cui
 	 * un'unita' nasce e a cui torna dopo aver pianificato.
 	 *
-	 * 🔴 **Nasceva a `0`, e quello era il difetto** ([D-128](docs/decisions/RT_PDR_00_Decision_Log.md)). Con
-	 * un default valido un'abilita' era **sempre** armata: non esisteva uno stato neutro, e cliccare un
-	 * nemico pianificava sempre lo slot `0` — che il giocatore non aveva scelto, aveva trovato armato
-	 * all'avvio. L'affordance mostrata prima del click non prediceva il click, che e' l'invariante di
+	 * 🔴 **Nasce a `INDEX_NONE`, non a `0`** ([D-128](docs/decisions/RT_PDR_00_Decision_Log.md)). Con un default
+	 * valido un'abilita' sarebbe **sempre** armata: non esisterebbe uno stato neutro, e cliccare un nemico
+	 * pianificherebbe sempre lo slot `0` — che il giocatore non ha scelto, ha trovato armato all'avvio.
+	 * L'affordance mostrata prima del click non predirebbe il click, che e' l'invariante di
 	 * `docs/technical/systems/spec-pointer-interaction.md`.
 	 *
-	 * Ora il neutro esiste ed e' rappresentabile: `ERTPointerContext::Planning` con `INDEX_NONE`,
-	 * `ERTPointerContext::Targeting` con un indice valido. Il giocatore arma con gli hotkey `1`-`4`, e
-	 * l'HUD lo mostra — `RTHUD.cpp` evidenzia lo slot solo quando l'indice coincide, quindi nello stato
-	 * neutro nessuno slot risulta acceso.
+	 * Il neutro e' rappresentabile: `ERTPointerContext::Planning` con `INDEX_NONE`, `ERTPointerContext::Targeting`
+	 * con un indice valido. Il giocatore arma con gli hotkey `1`-`4`, e l'HUD lo mostra — `RTHUD.cpp` evidenzia lo
+	 * slot solo quando l'indice coincide, quindi nello stato neutro nessuno slot risulta acceso.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|Ability")
 	int32 SelectedAbilityIndex = INDEX_NONE;
@@ -379,10 +372,10 @@ public:
 	 * Variante di abilita' attiva su questa unita' (es. `Riktor.KineticPanel.Reinforced`). `None` = i numeri
 	 * del catalogo base.
 	 *
-	 * E' il **minimo** che rende consumabili i `Parameters` delle varianti, che fino a CP 9.5 nessuno leggeva:
-	 * il catalogo dichiarava due compromessi (45 punti struttura per un turno solo, oppure 25 con una
-	 * rotazione gratuita) senza che il gioco sapesse applicarli. CHI la sceglie, quando e con quale interfaccia
-	 * resta l'epic E7: qui c'e' il campo e il suo consumatore, non il loadout.
+	 * E' il **minimo** che rende consumabili i `Parameters` delle varianti: il catalogo dichiara due compromessi
+	 * (45 punti struttura per un turno solo, oppure 25 con una rotazione gratuita), e questo campo dice quale
+	 * applicare. CHI la sceglie, quando e con quale interfaccia resta l'epic E7: qui c'e' il campo e il suo
+	 * consumatore, non il loadout.
 	 *
 	 * Il vincolo di catalogo — una sola abilita' fondamentale con variante, per eroe — e' la ragione per cui
 	 * basta UN id per unita' invece di una mappa abilita -> variante.
@@ -398,14 +391,13 @@ public:
 	 * scelta — *dove va l'azione principale* — in due modi che il resolver legge in ordine: `Blast` guarda
 	 * PRIMA il flag, e quando e' acceso **ignora** il bersaglio-unita'.
 	 *
-	 * ⛔ **Finche' la regola e' stata una convenzione, nessuno l'ha applicata.** Misurato su `main`
-	 * `fdbc6797`: due scrittori del flag, quattro lettori, **zero** azzeramenti in produzione — e la
-	 * conseguenza si vede in un turno solo. Chi punta una cella e poi **cambia idea** puntando un nemico
-	 * ottiene un piano che risolve sulla cella di prima, e il bersaglio incassa `0` senza che niente lo dica.
+	 * ⛔ **Una convenzione non basta.** Senza l'azzeramento qui, chi punta una cella e poi **cambia idea** puntando
+	 * un nemico otterrebbe un piano che risolve sulla cella di prima, e il bersaglio incasserebbe `0` senza che
+	 * niente lo dica (#2884).
 	 *
-	 * 🔑 **Il rimedio non e' azzerare al consumo del piano.** Sarebbe bastato per il turno successivo e
-	 * avrebbe lasciato scoperto il cambio d'idea, che e' il caso piu' comune dei due: l'esclusivita' va
-	 * imposta **dove si dichiara**, non dove si consuma. Queste funzioni sono quel posto.
+	 * 🔑 **Il rimedio non e' azzerare al consumo del piano.** Basterebbe per il turno successivo e lascerebbe
+	 * scoperto il cambio d'idea, che e' il caso piu' comune dei due: l'esclusivita' va imposta **dove si
+	 * dichiara**, non dove si consuma. Queste funzioni sono quel posto.
 	 *
 	 * 🔒 I campi sono privati dalla tappa 3 di [D-608] (#4123): fuori da `ARTUnit` il piano si legge da `GetPlan()`, che e'
 	 * `const`, quindi il modulo **passa di qui** per costruzione. Lo pinnano anche `Plan.MindChangeRetiresTheOtherTarget` e
@@ -414,7 +406,7 @@ public:
 	void DeclareAttackOnUnit(ARTUnit* Target)
 	{
 		Plan.SetPlannedAttackTarget(Target);
-		Plan.SetAttackTargetsCell(false); // la dichiarazione opposta si RITIRA: era lei a vincere nel resolver
+		Plan.SetAttackTargetsCell(false); // la dichiarazione opposta si RITIRA: altrimenti vincerebbe lei nel resolver
 	}
 
 	// ⚠️ Il parametro NON si chiama `Cell`: quello e' un membro di `ARTUnit` — la cella su cui l'unita' sta —
@@ -440,16 +432,16 @@ public:
 	// garantire: armare la principale segna anche quanti waypoint c'erano (il Back lo rilegge), il disarmo spegne
 	// indice, bersaglio, bordo e quel segno insieme, il consumo di un resolver azzera e basta. Chi propone il piano
 	// (controller, harness degli scenari, applicazione del piano del bot) e chi lo consuma (i resolver) passano di
-	// qui; prima scrivevano i campi a mano.
+	// qui.
 	//
-	// 🔒 **I campi d'intento sono privati** dalla tappa 3 di [D-608] (#4123): stanno in `Plan`, un `FRTUnitPlan`, e fuori da
-	// `ARTUnit` si leggono da `GetPlan()`, che e' `const`. La porta la fa valere il compilatore; per i campi rimasti in
-	// `ARTUnit` (mira congelata, cache della carica, memoria del Back) la pinna ancora `Meta.PlanFieldsAreWrittenOnlyThroughTheUnit`.
-	// Dove nessuna operazione di qui produce lo stato che un test vuole, il test passa da `FRTUnitPlanTestAccess`
-	// (`Tests/Shared/RTUnitPlanTestAccess.h`), che e' `friend`.
+	// 🔒 **I campi d'intento sono privati** dalla tappa 3 di [D-608] (#4123): stanno in `Plan`, un `FRTUnitPlan`, e
+	// fuori da `ARTUnit` si leggono da `GetPlan()`, che e' `const`. La porta la fa valere il compilatore; per i
+	// campi rimasti in `ARTUnit` (mira congelata, cache della carica, memoria del Back) la pinna
+	// `Meta.PlanFieldsAreWrittenOnlyThroughTheUnit`. Dove nessuna operazione di qui produce lo stato che un test
+	// vuole, il test passa da `FRTUnitPlanTestAccess` (`Tests/Shared/RTUnitPlanTestAccess.h`), che e' `friend`.
 	//
-	// ⛔ **Nessuna regola di gioco qui dentro.** Sono le stesse assegnazioni di prima, raccolte: cosa armare, quando
-	// consumare, quale cella scegliere restano di chi chiama.
+	// ⛔ **Nessuna regola di gioco qui dentro.** Cosa armare, quando consumare, quale cella scegliere restano di chi
+	// chiama.
 
 	/** Il giocatore arma la principale: l'indice, e quanti waypoint c'erano in quel momento (`#3501`: il Back lo rilegge). */
 	void DeclarePlannedMainAction(int32 AbilityIndex)
@@ -487,8 +479,8 @@ public:
 	/**
 	 * **Il gesto della lista** (E38 CP 38.13, #4114): AGGIUNGE un'azione al piano invece di sostituire la principale, dove
 	 * la fase lo consente. E' la porta del gesto con cui il giocatore arma un'azione e dell'harness degli scenari a lista.
-	 *  - Un'azione di Prep va nella principale se e' libera, e altrimenti in una voce `Prep` in coda ([D-584] (1)): la
-	 *    principale tiene la prima azione armata, come prima della lista.
+	 *  - Un'azione di Prep va nella principale se e' libera, e altrimenti in una voce `Prep` in coda ([D-584] (1)):
+	 *    la principale tiene la prima azione armata.
 	 *  - Un'azione di un'altra fase va nella principale se e' libera. Se la principale tiene un'azione di Prep, quella passa
 	 *    fra le voci `Prep` senza cambiare posizione, e la nuova principale si aggiunge in coda.
 	 *  - Altrimenti la principale e' gia' presa da un'azione di una fase chiusa, e il gesto si RIFIUTA: una seconda voce di
@@ -512,7 +504,7 @@ public:
 	 *
 	 * ⚠️ **Sovrastima l'Overwatch in un caso stretto**: armarlo tronca i waypoint al `Withdraw` ([D-070]), e se il troncamento
 	 * li toglie tutti la voce Move (2 AP) sparisce. Qui la voce Move resta contata, quindi a residuo zero un Overwatch che
-	 * libererebbe AP puo' risultare non pagabile. Non misurato quando succede (revisione di #4153).
+	 * libererebbe AP puo' risultare non pagabile. Non misurato quando succede (#4153).
 	 * ➕ E38 CP 38.16: i tratti oltre il primo invece non si contano, perche' sotto il tetto riservato non nascono ([D-626] (1)): un
 	 * percorso a tre tratti non impedisce di armare l'Overwatch che lo riporta a uno.
 	 */
@@ -524,7 +516,7 @@ public:
 	 *
 	 * ➕ **Un piano gia' oltre il budget** (un percorso o uno scatto non passano da questa guardia) non blocca i gesti che non
 	 * peggiorano la spesa: riarmare la principale per cambiarle bersaglio, o `Wait` a costo 0. Senza, il giocatore non potrebbe
-	 * piu' toccare la principale finche' non accorcia il percorso [LETTURA, revisione di #4153].
+	 * piu' toccare la principale finche' non accorcia il percorso [LETTURA, #4153].
 	 */
 	bool CanAffordArming(int32 KitIndex, int32 SpentNow = INDEX_NONE) const;
 
@@ -586,14 +578,14 @@ public:
 	 * Un click su una cella della mappa porterebbe a un waypoint di movimento normale (#4155): il verso dichiarato non chiude il movimento,
 	 * e l'azione armata non e' uno scatto, per cui la cella e' la meta. Sono le due uscite di `ARTPlayerController::HandleClickOnCell` prima
 	 * del ramo del movimento che non dipendono dalla cella: dove sono vere, l'anteprima del costo e il rifiuto per budget direbbero un Move
-	 * che il click non fa (revisione di #4155). ⚠️ Se il click cambia quelle uscite, questa funzione cambia con lui.
+	 * che il click non fa (#4155). ⚠️ Se il click cambia quelle uscite, questa funzione cambia con lui.
 	 */
 	bool WaypointClickIsOpen() const;
 
 	/**
-	 * `KitIndex` e' gia' nel piano, in una voce qualunque, o e' l'azione armata: la sua spesa e' gia' contata. Chiederle quanto
-	 * costerebbe una seconda copia la direbbe «non si arma» mentre e' pianificata (revisione di #4153). La leggono `bOverBudget`
-	 * della dock e l'anteprima dello slot sotto il cursore (#4155).
+	 * `KitIndex` e' gia' nel piano, in una voce qualunque, o e' l'azione armata: la sua spesa e' gia' contata.
+	 * Chiederle quanto costerebbe una seconda copia la direbbe «non si arma» mentre e' pianificata (#4153). La
+	 * leggono `bOverBudget` della dock e l'anteprima dello slot sotto il cursore (#4155).
 	 */
 	bool IsAbilityInPlan(int32 KitIndex) const;
 
@@ -725,7 +717,7 @@ public:
 
 	/**
 	 * L'ordine in cui `Action.Cleanse` toglie gli stati (CP 5.2). ⚠️ Oggi lo dichiarano solo i test: nessun gesto del
-	 * giocatore ne' il bot lo scrivono ancora (#4076), com'era per la reazione prima di #4068.
+	 * giocatore ne' il bot lo scrivono.
 	 */
 	void SetPlannedCleansePriority(const TArray<FGameplayTag>& Priority) { Plan.PlannedCleansePriority = Priority; }
 
@@ -784,7 +776,7 @@ public:
 	/**
 	 * **La cella su cui il piano mira, come la legge chi RISOLVE** ([D-419], #3609). Una lettura sola per ogni
 	 * lettore del bersaglio — attacchi, cura, `ModifyArc`, azioni ambientali, strutture di bordo — invece di una
-	 * copia della stessa espressione per lettore, che e' come la mira congelata era arrivata a uno solo di loro.
+	 * copia della stessa espressione per lettore, che porterebbe la mira congelata solo a chi la copia.
 	 *
 	 * - bersaglio a CELLA: la cella dichiarata;
 	 * - mira congelata al lock-in, e l'azione NON aggancia: la mira congelata — anche se l'attore bersaglio non
@@ -798,9 +790,9 @@ public:
 	FRTCellId ResolutionAimCell(bool bDeclaresTracking) const
 	{
 		if (Plan.bAttackTargetsCell()) { return Plan.PlannedAttackCell(); }
-		// E38 CP 38.14: la mira congelata e' della VOCE (quella a fuoco, o la prima), nella copia al lock-in. Vale finche' la
-		// voce viva ha ancora il suo bersaglio: `ClearPlannedAttack` lo spegne quando la principale si consuma, come prima
-		// spegneva `bHasPlannedAim`.
+		// E38 CP 38.14: la mira congelata e' della VOCE (quella a fuoco, o la prima), nella copia al lock-in. Vale
+		// finche' la voce viva ha ancora il suo bersaglio: `ClearPlannedAttack` lo spegne quando la principale si
+		// consuma.
 		if (!bDeclaresTracking && Plan.PlannedAttackTarget())
 		{
 			if (const FRTPlanEntry* Copia = LockedPlan.Plan.EntryWithId(Plan.CurrentMainId()); Copia && Copia->bHasFrozenAim)
@@ -865,10 +857,10 @@ public:
 	 * I waypoint com'erano **prima** che un tetto li troncasse, e quanti il troncamento ne ha lasciati
 	 * (`#3417`, [D-444]).
 	 *
-	 * 🔑 **Esistono perche' un tetto che si ALZA non restituisce cio' che aveva tolto.** I due inneschi di
-	 * [D-401] troncano il piano al budget nuovo — lo `Sneak` dichiarato e la riserva che l'`Overwatch`
-	 * impone — e fin qui e' giusto. Ma toglierlo e' reversibile e il troncamento no: chi armava, ci
-	 * ripensava e disarmava restava col percorso corto, senza che niente glielo dicesse.
+	 * 🔑 **Esistono perche' un tetto che si ALZA non restituisce cio' che aveva tolto.** I due inneschi di [D-401]
+	 * troncano il piano al budget nuovo — lo `Sneak` dichiarato e la riserva che l'`Overwatch` impone — e fin qui
+	 * e' giusto. Ma toglierlo e' reversibile e il troncamento no: senza questa memoria chi arma, ci ripensa e
+	 * disarma resterebbe col percorso corto, senza che niente glielo dica.
 	 *
 	 * ⚠️ **La memoria e' di UN livello, non una pila, e il limite e' dichiarato.** Sneak dichiarato poi
 	 * `Overwatch` armato producono due troncamenti: il secondo ricorda il piano **gia' sgusciato**, quindi
@@ -1014,10 +1006,9 @@ public:
 	 * (`URTFacingLibrary::LegalFacings`), e nessuno dei due e' deducibile a fine turno: chi ha scattato ha
 	 * `PlannedCell` uguale alla cella attuale esattamente come chi non si e' mosso.
 	 *
-	 * ⚠️ Diceva «tre dopo un Move a budget, una sola dopo uno scatto lineare, sei da fermo»: era la tabella
-	 * per stile di ADR-0005 §1, che ADR-0008 §1 ha superato. Oggi lo stile dice solo QUALE budget si legge —
-	 * `Budget` -> Move, ogni `Linear*` -> Dash — e l'ampiezza la decide il personaggio (`#1605`). Sei da
-	 * fermo resta vero per tutti: `StationaryPivotMaxSteps` e' universale a 3.
+	 * ⚠️ Lo stile dice solo QUALE budget si legge — `Budget` -> Move, ogni `Linear*` -> Dash — e l'ampiezza la
+	 * decide il personaggio (ADR-0008 §1, `#1605`). Sei da fermo vale per tutti: `StationaryPivotMaxSteps` e'
+	 * universale a 3.
 	 *
 	 * Scritti dalle fasi che muovono, letti solo dal consumo della rotazione dichiarata, azzerati con essa.
 	 */
@@ -1037,14 +1028,13 @@ public:
 
 	/**
 	 * Il giocatore ha DICHIARATO di aver deciso le mosse di questa unita' per il turno corrente
-	 * ([#3145], decisione d'autore 2026-09-15).
+	 * ([#3145], decisione d'autore).
 	 *
-	 * 🔑 **E' dichiarato, non derivato, ed e' stata una scelta fra tre.** Le altre due — «ha dichiarato
-	 * qualcosa» e «ha dichiarato movimento E azione» — si calcolavano dai campi `Planned*` e non avrebbero
-	 * avuto schema; entrambe pero' rispondono male allo stesso caso: un'unita' che ha deciso di **non**
-	 * fare niente (`Action.Wait`, o restare ferma) e' conclusa quanto le altre, e nessuna formula sui campi
-	 * lo distingue dall'unita' che non e' stata ancora guardata. Solo il giocatore lo sa, quindi solo il
-	 * giocatore lo dice.
+	 * 🔑 **E' dichiarato, non derivato.** Le alternative — «ha dichiarato qualcosa» e «ha dichiarato movimento E
+	 * azione» — si calcolerebbero dai campi `Planned*` senza schema, ma rispondono male allo stesso caso: un'unita'
+	 * che ha deciso di **non** fare niente (`Action.Wait`, o restare ferma) e' conclusa quanto le altre, e nessuna
+	 * formula sui campi la distingue dall'unita' che non e' stata ancora guardata. Solo il giocatore lo sa, quindi
+	 * solo il giocatore lo dice.
 	 *
 	 * ⛔ **Non e' il lock-in.** Il lock-in e' del TURNO e lo chiude per tutti
 	 * (`ARTTurnManager::LockInAndResolve`, `SpaceBar`); questo e' di UNA unita' e non chiude niente —
@@ -1121,8 +1111,8 @@ public:
 	 * regola scritta: il giorno in cui un trigger fosse valutato in due punti — o un punto girasse due volte —
 	 * la regola cadrebbe **in silenzio**, senza che nessun test la stesse guardando.
 	 *
-	 * Questo contatore la rende esplicita e verificabile: e' la garanzia che D-092 prescriveva, e ora esiste
-	 * come dato invece che come conseguenza. Pinnata da `Reactions.CounterBlocksASecondActivation`.
+	 * Questo contatore la rende esplicita e verificabile: e' la garanzia che D-092 prescrive, scritta come dato
+	 * invece che come conseguenza. Pinnata da `Reactions.CounterBlocksASecondActivation`.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|Turn")
 	int32 ReactionActivationsThisTurn = 0;
@@ -1142,12 +1132,10 @@ public:
 	/**
 	 * Imposta statistiche e azioni interamente da `URTHeroData` (CP 6.1, epic E6): nessun numero scritto qui.
 	 *
-	 * E' l'UNICA via per configurare un'unita'. Fino al 2026-08-10 ne esisteva una seconda,
-	 * `ConfigureAsArchetype`, con le statistiche dei due archetipi scritte in C++: era gia' fuori da ogni
-	 * partita — il GameMode schiera i quattro eroi da CP 6.6 — e sopravviveva solo perche' 24 file di test
-	 * la usavano per costruire «un'unita' qualunque». Un secondo percorso di configurazione che nessuna
-	 * partita esercita e' un motore parallelo con numeri propri: i test che lo usavano misuravano un gioco
-	 * che non esisteva piu'.
+	 * E' l'unica via che prende statistiche e azioni da un eroe; `EnsureDefaultAbilities` resta il ripiego legacy
+	 * di un'unita' non configurata (D-324 punto 1). Un secondo percorso di configurazione che nessuna partita
+	 * esercita sarebbe un motore parallelo con numeri propri, e i test che lo usassero misurerebbero un gioco che
+	 * non esiste.
 	 *
 	 * `Hero == nullptr` non configura nulla (fail-closed, come il resto del motore azioni: un'unita' senza
 	 * dati non e' un'unita' con numeri a caso).
@@ -1158,7 +1146,7 @@ public:
 	 * Applica un loadout a questa unità: le tre categorie, ognuna col **suo** verbo (`#1054`, CP 7.4).
 	 *
 	 * - **variante d'arma** → MODIFICA l'attacco base (indice 0). Non viene accodata: sarebbe un'azione in
-	 *   più invece di un'arma diversa, ed è l'errore che l'harness faceva prima di `#63`.
+	 *   più invece di un'arma diversa (`#63`).
 	 * - **gadget** e **modulo di reazione** → CONCEDONO un'azione, che si accoda.
 	 *
 	 * Sta su `ARTUnit` e non su `URTCatalogLibrary` perché l'unità è il soggetto — e perché così la
@@ -1184,10 +1172,10 @@ public:
 	 * Accoda al kit le azioni CORE `ActionIds` (`Action.Interrupt`), oltre a cio' che eroe ed equipaggiamento
 	 * danno, e risincronizza le ricariche. Un id che il catalogo non conosce viene saltato.
 	 *
-	 * ⛔ **La partita non la chiama: e' la porta dello scenario (`grant`, `#4001`).** Oggi nessun eroe, gadget
-	 * o generica porta `Action.Interrupt` ([D-604] (g)), quindi `Interrupted` e `Neutralised` non hanno un
-	 * produttore in partita; l'autore ha scelto il 2026-11-16 che lo scenario conceda l'azione invece di
-	 * escludere i due casi. E' l'unico punto in cui l'harness e' piu' capace del gioco, e lo dice.
+	 * ⛔ **La partita non la chiama: e' la porta dello scenario (`grant`, `#4001`).** Oggi nessun eroe, gadget o
+	 * generica porta `Action.Interrupt` ([D-604] (g)), quindi `Interrupted` e `Neutralised` non hanno un produttore
+	 * in partita; per scelta dell'autore lo scenario concede l'azione invece di escludere i due casi. E' l'unico
+	 * punto in cui l'harness e' piu' capace del gioco, e lo dice.
 	 */
 	void GrantCoreActions(const TArray<FName>& ActionIds);
 
@@ -1198,9 +1186,9 @@ public:
 	 * Il nome con cui il KIT di questa unita' chiama l'azione `ActionId`: la prima voce con quell'id e un nome
 	 * leggibile. Vuoto se il kit non ha quell'azione, o non la nomina.
 	 *
-	 * Sta qui, in un posto solo, perche' la stessa ricerca era scritta dove serviva: la finestra di reazione
-	 * la usa per il proprio titolo (`#3667`). «Leggibile» esclude un nome di soli spazi, che a schermo e'
-	 * indistinguibile da un nome assente — la stessa scelta di `DisplayLabel`.
+	 * Sta qui, in un posto solo, perche' una copia per chiamante divergerebbe: la finestra di reazione la usa per
+	 * il proprio titolo (`#3667`). «Leggibile» esclude un nome di soli spazi, che a schermo e' indistinguibile da
+	 * un nome assente — la stessa scelta di `DisplayLabel`.
 	 */
 	FText KitDisplayNameFor(const FName& ActionId) const;
 
@@ -1215,11 +1203,10 @@ public:
 	 * Vero se questa unita' ha pianificato un MOVIMENTO NORMALE — una destinazione diversa dalla cella
 	 * attuale, oppure un percorso con almeno un passo.
 	 *
-	 * 🔴 **Un solo posto, ed e' il motivo per cui esiste.** La stessa domanda si faceva in due file con gli
-	 * operandi invertiti: `URTPlanValidationLibrary::MakePlanFor` decide se il piano CONTIENE una voce
-	 * `Action.Move`, `ARTTurnManager::ResolveDash` decide se scrivere la voce che dichiara quel movimento
-	 * SCARTATO. Sono la stessa regola: se una delle due guadagnasse un caso — un piano con soli
-	 * `PlannedWaypoints`, un bot che cominciasse a scrivere `PlannedPath` — validatore e resolver
+	 * 🔴 **Un solo posto, ed e' il motivo per cui esiste.** Fra i lettori, `URTPlanValidationLibrary::MakePlanFor`
+	 * decide se il piano CONTIENE una voce `Action.Move`, `ARTTurnManager::ResolveDash` decide se scrivere la voce
+	 * che dichiara quel movimento SCARTATO. Sono la stessa regola: se una delle due guadagnasse un caso — un piano
+	 * con soli `PlannedWaypoints`, un bot che cominciasse a scrivere `PlannedPath` — validatore e resolver
 	 * risponderebbero diversamente sulla stessa unita' nello stesso turno, in silenzio.
 	 *
 	 * ⚠️ **Non e' la stessa condizione che `ResolveMovement` applica per PERCORRERE il piano**: quello esige
@@ -1229,10 +1216,10 @@ public:
 	 * esiste perche' quell'invariante non e' data per scontata: se un giorno cadesse, questo predicato
 	 * direbbe «si muove» dove il resolver terrebbe l'unita' ferma.
 	 *
-	 * ⚠️ **Si legge PRIMA che `Cell` venga riscritta.** In `ResolveDash` la cella d'arrivo dello scatto
-	 * sovrascrive `Cell`: chiamato dopo, il confronto con `PlannedCell` e' vero per OGNI scatto che ha
-	 * spostato l'unita', anche per chi non aveva pianificato nulla. E' un difetto misurato il 2026-08-26,
-	 * ed e' difeso da `PlayerInteraction.NoSupersededEntryOnADashWithoutAPlannedMove`.
+	 * ⚠️ **Si legge PRIMA che `Cell` venga riscritta.** In `ResolveDash` la cella d'arrivo dello scatto sovrascrive
+	 * `Cell`: chiamato dopo, il confronto con `PlannedCell` sarebbe vero per OGNI scatto che ha spostato l'unita',
+	 * anche per chi non ha pianificato nulla. Lo difende
+	 * `PlayerInteraction.NoSupersededEntryOnADashWithoutAPlannedMove`.
 	 */
 	bool HasPlannedNormalMove() const { return Plan.PlannedCell != Cell || Plan.PlannedPath().Num() > 1; }
 
@@ -1246,11 +1233,10 @@ public:
 	 * muovere l'unita': mobilita' rapida dichiarata dal catalogo, azione utilizzabile (ricarica),
 	 * destinazione diversa dalla cella corrente.
 	 *
-	 * 🔴 **Sta qui perche' ha due consumatori, e la seconda copia sarebbe divergibile.** Oltre al resolver la
-	 * chiede l'ANTEPRIMA, che deve partire dalla cella post-scatto: la fase Dash precede il Blast, quindi chi
-	 * carica e poi spara agisce da dove e' arrivato. Finche' la condizione stava solo dentro `ResolveDash`,
-	 * l'anteprima non aveva modo di porre la domanda senza riscriverla. ⚠️ Da [D-471] l'anteprima la chiede
-	 * attraverso `PlannedDashMoves()`, che aggiunge i rifiuti dello stato e dello stordimento.
+	 * 🔴 **Sta qui perche' ha due consumatori, e la seconda copia sarebbe divergibile.** Oltre al resolver la chiede
+	 * l'ANTEPRIMA, che deve partire dalla cella post-scatto: la fase Dash precede il Blast, quindi chi carica e poi
+	 * spara agisce da dove e' arrivato. ⚠️ L'anteprima la chiede attraverso `PlannedDashMoves()` ([D-471]), che
+	 * aggiunge i rifiuti dello stato e dello stordimento.
 	 *
 	 * ⚠️ **Non promette la cella d'arrivo.** `ResolveDash` risolve la collisione simultanea (CP 4.8) e puo'
 	 * fermare lo scatto prima della destinazione: questa risponde «lo scatto parte», non «lo scatto arriva».
@@ -1306,8 +1292,7 @@ public:
 	 * lineare gia' deciso puo' ancora compierlo.
 	 *
 	 * 🔑 **Una regola, due lettori** ([D-471]): `ARTTurnManager::ResolveDash` per il suo rifiuto dichiarato nel
-	 * TurnLog, `PlannedDashMoves()` per tutti gli altri. Prima la condizione stava scritta dentro il resolver, e
-	 * l'anteprima non la conosceva.
+	 * TurnLog, `PlannedDashMoves()` per tutti gli altri.
 	 */
 	bool PlannedDashDeniedByStatus() const;
 
@@ -1343,11 +1328,11 @@ public:
 	 * mentre il click accetta ancora il piano di una stordita e lo nega la risoluzione ([D-565] (2)). Per questo i lettori di
 	 * pianificazione (anteprima, verso) la chiedono qui invece di leggere il budget.
 	 *
-	 * ⚠️ **`ARTTurnManager::ResolveDash` la pone invece PRIMA del Blast**, sullo stato di inizio turno, per decidere se scrivere la
-	 * voce `Unbalanced` di una corsa negata: una stordita sbilanciata scrive la sola voce `Stunned` del Move. Quella lettura non
-	 * e' la (4) di [D-569] — la voce porta `Phase = Move` ma nasce nel Dash — e per chi viene stordita DAL Blast di T non vede
-	 * lo stun: due voci, due fatti veri a due istanti diversi (deciso dall'autore il 2026-11-04, [D-573] (2bis); si riapre quando
-	 * `#3965` da' un produttore a `Stunned`).
+	 * ⚠️ **`ARTTurnManager::ResolveDash` la pone invece PRIMA del Blast**, sullo stato di inizio turno, per
+	 * decidere se scrivere la voce `Unbalanced` di una corsa negata: una stordita sbilanciata scrive la sola voce
+	 * `Stunned` del Move. Quella lettura non e' la (4) di [D-569] — la voce porta `Phase = Move` ma nasce nel Dash
+	 * — e per chi viene stordita DAL Blast di T non vede lo stun: due voci, due fatti veri a due istanti diversi
+	 * ([D-573] (2bis); si riapre quando `#3965` da' un produttore a `Stunned`).
 	 *
 	 * 🔑 **Una regola, tanti lettori**: il resolver (`BeginMovementResolution`, che scrive la voce di rifiuto, e `ResolveDash`, che
 	 * per questa unita' non scrive quella di `Unbalanced`), l'anteprima del Move (`FRTPlanPreviewInput::bMoveResolves`) e il verso
@@ -1461,13 +1446,13 @@ public:
 	 * Applica uno status per Turns turni (non accorcia una durata gia' piu' lunga), oppure legato alla cella
 	 * se Turns == PersistentWhileOnCell.
 	 *
-	 * Le due nature convivono senza sovrascriversi: chi e' bagnato dall'acqua E dall'abilita' di Phase resta
-	 * bagnato per la durata di Phase anche dopo essere uscito dall'acqua.
+	 * Le due nature convivono senza sovrascriversi: chi e' bagnato dall'acqua E dall'abilita' di Muiren resta
+	 * bagnato per i turni che l'abilita' assegna, anche dopo essere uscito dall'acqua.
 	 *
-	 * ⚠️ **Restituisce se ha SPENTO un `Burning`** (`#1314`). `ARTUnit` il TurnLog non ce l'ha — e' la
-	 * stessa ragione per cui `TickStatuses` restituisce i tag scaduti invece di scriverli — quindi il
-	 * momento in cui l'acqua spegne il fuoco puo' diventare una voce solo se questa funzione lo dichiara a
-	 * chi la chiama. Prima era muto, e il replay non poteva dire perche' un'unita' avesse smesso di bruciare.
+	 * ⚠️ **Restituisce se ha SPENTO un `Burning`** (`#1314`). `ARTUnit` il TurnLog non ce l'ha — e' la stessa
+	 * ragione per cui `TickStatuses` restituisce i tag scaduti invece di scriverli — quindi il momento in cui
+	 * l'acqua spegne il fuoco puo' diventare una voce solo se questa funzione lo dichiara a chi la chiama. Senza,
+	 * il replay non saprebbe dire perche' un'unita' smette di bruciare.
 	 */
 	bool ApplyStatus(FGameplayTag Tag, int32 Turns);
 
@@ -1540,8 +1525,8 @@ public:
 	 * l'hash del turno cambierebbe fra due esecuzioni identiche, che e' precisamente cio' che
 	 * `HashTurnLogOrdered` esiste per rendere visibile.
 	 *
-	 * ⚠️ **Restituisce invece di scrivere sul log**, e non e' un dettaglio: `ARTUnit` il TurnLog non ce
-	 * l'ha, ed e' la ragione per cui questo momento era muto. Chi lo registra e' il TurnManager.
+	 * ⚠️ **Restituisce invece di scrivere sul log**, e non e' un dettaglio: `ARTUnit` il TurnLog non ce l'ha, e
+	 * senza la restituzione questo momento sarebbe muto. Chi lo registra e' il TurnManager.
 	 */
 	TArray<FGameplayTag> TickStatuses();
 
@@ -1558,9 +1543,9 @@ public:
 	/**
 	 * Range di movimento tenendo conto degli status: **solo `Root`**, che lo azzera.
 	 *
-	 * `Slow` non passa piu' da qui da CP 4.7: e' un costo **per cella** nel pathfinding
-	 * (`ARTTurnManager::MakeCurrentSnapshot` -> `MoveCostModifier`), non una riduzione flat del budget.
-	 * Il corpo della funzione lo dice gia'.
+	 * `Slow` non passa da qui (CP 4.7): e' un costo **per cella** nel pathfinding
+	 * (`ARTTurnManager::MakeCurrentSnapshot` -> `MoveCostModifier`), non una riduzione flat del budget. Il corpo
+	 * della funzione lo dice gia'.
 	 */
 	int32 GetEffectiveMoveRange() const;
 
@@ -1571,11 +1556,6 @@ public:
 	 * §5), quindi morde il movimento a budget (`Action.Move`, `Action.Sprint`) e non le mobilita' lineari
 	 * (`Dash`/`Charge`/`Leap`/`Reposition`), che un costo per cella non ce l'hanno. Il corpo della funzione
 	 * lo dice gia'.
-	 *
-	 * ⚠️ Fino al 2026-08-10 questa riga diceva «Slow dimezza», ed era **falsa**: il dimezzamento era il
-	 * meccanismo che `Ranger.Burst` applicava allo stesso stato **prima di CP 4.7**, sopravvissuto alla
-	 * propria sostituzione. Il codice era corretto da allora; a mentire era il commento. Trovata dallo spec
-	 * panel su CP 36.3, che da questa firma avrebbe dovuto DERIVARE la primitiva di `Slow`.
 	 */
 	int32 GetEffectiveDashRange(int32 BaseRange) const;
 
@@ -1595,7 +1575,7 @@ private:
 	/**
 	 * Status legati alla cella (durata PersistentWhileOnCell). Contenitore separato e non una sentinella
 	 * dentro StatusTurns: le due nature devono poter coesistere sullo STESSO tag senza che una cancelli
-	 * l'altra (acqua bassa + `Phase.PressureJet` sono entrambe sorgenti di `Wet`).
+	 * l'altra (acqua bassa + `Hero.Muiren.PressureJet` sono entrambe sorgenti di `Wet`).
 	 */
 	UPROPERTY()
 	TSet<FGameplayTag> CellBoundStatuses;
@@ -1614,10 +1594,9 @@ private:
 	/**
 	 * Riallinea `AbilityCooldowns` ad `Abilities`: va chiamata OVUNQUE il kit venga popolato o sostituito.
 	 *
-	 * Era dimensionato solo in `BeginPlay` e in `ConfigureFromHeroData`, quindi un'unita' configurata come
-	 * archetipo in un world che non ha chiamato `World->BeginPlay()` — cioe' ogni world di test — teneva
-	 * l'array VUOTO: `ConsumeAbility` trovava `IsValidIndex` falso e non scriveva, `GetAbilityCooldown`
-	 * rispondeva sempre 0. Nessun test poteva accorgersene (#135).
+	 * ⚠️ Un kit popolato senza passare da qui lascerebbe l'array VUOTO in un world che non chiama
+	 * `World->BeginPlay()` — cioe' ogni world di test: `ConsumeAbility` troverebbe `IsValidIndex` falso e non
+	 * scriverebbe, `GetAbilityCooldown` risponderebbe sempre 0, e nessun test potrebbe accorgersene (#135).
 	 *
 	 * `SetNumZeroed` e non `Init`: azzera i nuovi slot senza cancellare i cooldown gia' scorrendo, cosi' la
 	 * chiamata resta sicura anche se il kit cambia a partita iniziata.
@@ -1630,10 +1609,9 @@ private:
 	/**
 	 * Crea un'abilita' data-driven in codice.
 	 *
-	 * ⚠️ Portava anche `EnergyCost` (tolto da `D-324`) e una coppia `Status`/`StatusDur` che **non e' mai
-	 * stata assegnata**: `URTActionData` non ha un campo per lo stato, quindi il `TAG_Status_Slow, 2` che
-	 * l'Ultimate legacy passava era inerte da sempre e faceva credere al lettore che l'abilita' applicasse
-	 * Slow. Rimossa insieme all'altro parametro morto invece di sopravvivergli.
+	 * ⚠️ **Non prende uno stato**: `URTActionData` non ha un campo per lo stato, quindi un parametro `Status`
+	 * sarebbe inerte e farebbe credere al lettore che l'abilita' lo applichi. Ne' un costo d'energia, che `D-324`
+	 * toglie dal gameplay.
 	 */
 	URTActionData* MakeAbility(const FString& Name, int32 Range, int32 Power, int32 Area, int32 Cooldown);
 
@@ -1653,10 +1631,9 @@ public:
 	/**
 	 * Se vero, ogni `SetVisualLocation` orienta l'unita' verso la direzione di spostamento (solo yaw).
 	 *
-	 * ⌫ *Diceva «i BP_Unit dei personaggi lo attivano», ed era falso: nessuno dei quattro `BP_Unit` lo scrive
-	 * (`#2167`).* Dal `#2167` la posa durante il playback non dipende da questo flag: la decide il TurnManager a ogni
-	 * passo con `URTPlaybackLibrary::StepYawAtAlpha`, uguale alla regola `FacingAtMicroStep` a ogni confine. Resta per
-	 * chi muove un'unita' fuori dal playback.
+	 * La posa durante il playback non dipende da questo flag (`#2167`): la decide il TurnManager a ogni passo con
+	 * `URTPlaybackLibrary::StepYawAtAlpha`, uguale alla regola `FacingAtMicroStep` a ogni confine. Serve a chi
+	 * muove un'unita' fuori dal playback.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RefactorTactics|Unit")
 	bool bFaceMovementDirection = false;
@@ -1681,13 +1658,13 @@ public:
 	/**
 	 * Classe di animazione applicata alla Skeletal Mesh che il Blueprint aggiunge, se ne ha una.
 	 *
-	 * 🔴 **Il default si assegna da qui, ed era una scelta sul PESO del repository.** Gli AnimBlueprint dei pack
-	 * Paragon pesano 650–735 KB l'uno: duplicarne quattro per ricablarne l'ingresso costerebbe ~2,8 MB, e i `.uasset`
-	 * non si comprimono per delta. `URTUnitAnimInstance` fa lo stesso lavoro in C++.
-	 * ➕ **Da #3562 (2026-10-14, D-515) i `BP_Unit_*` la scavalcano con `ABP_RTUnitAuthored`**, che NON e' uno di quegli
+	 * 🔴 **Il default si assegna da qui, ed e' una scelta sul PESO del repository.** Gli AnimBlueprint dei pack
+	 * Paragon pesano 650–735 KB l'uno: duplicarne quattro per ricablarne l'ingresso costerebbe ~2,8 MB, e i
+	 * `.uasset` non si comprimono per delta. `URTUnitAnimInstance` fa lo stesso lavoro in C++.
+	 * ➕ **I `BP_Unit_*` la scavalcano con `ABP_RTUnitAuthored`** ([D-515], #3562), che NON e' uno di quegli
 	 * AnimBlueprint: e' una sottoclasse senza grafo di `URTUnitAnimInstance` che porta solo `ClipsPerHero` (12 KB),
-	 * generata da `-run=RTBuildAnimBindings` e scritta nei blueprint da `-run=RTSyncUnitAnimRefs`. Il grafo resta in
-	 * C++. Questo default resta il ripiego (`ResolvedAnimClass`).
+	 * generata da `-run=RTBuildAnimBindings` e scritta nei blueprint da `-run=RTSyncUnitAnimRefs`. Il grafo resta
+	 * in C++. Questo default resta il ripiego (`ResolvedAnimClass`).
 	 *
 	 * ⚠️ **Non scavalca una scelta fatta in Blueprint**: se il componente porta gia' una `Anim Class`,
 	 * quella vince e questa non viene applicata — provare un AnimBP a mano resta possibile senza
@@ -1837,10 +1814,7 @@ public:
 	// `UnitAnimClass` per `(HeroId, ruolo)`. Il `TurnManager` chiama `PlayPresentationRole`, che risolve,
 	// suona sullo slot e POI notifica il Blueprint passandogli **cio' che ha suonato**.
 	//
-	// ⚠️ **I tre eventi ora portano un parametro**, ed e' una rottura del contratto C++/Blueprint che si e'
-	// potuta scegliere perche' misurata innocua: al 2026-09-05 **nessuno dei quattro `BP_Unit_*` li
-	// implementa** (verificato sulla name table dei binari, con token di controllo). Non c'e' nessun
-	// Blueprint da ricablare.
+	// ⚠️ **Gli eventi portano un parametro**: cio' che il C++ ha suonato (#2448).
 	//
 	// Se un BP non li implementa non succede nulla (nessun crash): la logica resta invariata (invariante #1).
 
@@ -1918,13 +1892,13 @@ public:
 
 	/**
 	 * Se l'ULTIMA `PlayPresentationRole(Ruolo)` ha ripiegato sulla clip di RUOLO perche' quella d'azione non si e'
-	 * caricata — seam di misura (#3563, review finale I1) — o perche' era un gesto ADDITIVO (#3590).
+	 * caricata — seam di misura (#3563) — o perche' era un gesto ADDITIVO (#3590).
 	 *
 	 * 🔑 **Registra la DECISIONE, non l'esito del caricamento**: headless i pack non ci sono e falliscono entrambi i
-	 * caricamenti, ma il tentativo sul ruolo e' cio' che separa un pacchetto che degrada come prima da uno muto.
-	 * Falso se il ruolo non e' mai stato suonato, se la clip d'azione si e' caricata e non e' un gesto additivo, o se
-	 * non c'era una voce d'azione (il path risolto E' gia' quello di ruolo). Il path RISOLTO resta in
-	 * `LastResolvedClipPathForTest`, la clip SUONATA in `LastPlayedClipForTest`.
+	 * caricamenti, ma il tentativo sul ruolo e' cio' che separa un pacchetto che degrada sulla clip di ruolo da uno
+	 * muto. Falso se il ruolo non e' mai stato suonato, se la clip d'azione si e' caricata e non e' un gesto
+	 * additivo, o se non c'era una voce d'azione (il path risolto E' gia' quello di ruolo). Il path RISOLTO resta
+	 * in `LastResolvedClipPathForTest`, la clip SUONATA in `LastPlayedClipForTest`.
 	 * ⚠️ Scritto solo sotto `WITH_DEV_AUTOMATION_TESTS`; non e' una `UPROPERTY` (`BlueprintSurfaceIsCensused`).
 	 */
 	bool LastClipLoadFellBackToRoleForTest(ERTPresentationRole Ruolo) const
@@ -1965,22 +1939,19 @@ public:
 	/**
 	 * Ultimo segmento di uno Stable ID: `Hero.Gadget` -> `Gadget`.
 	 *
-	 * ⚠️ **Non e' piu' il nome mostrato a schermo, ed e' cambiato il 2026-08-13** (#715). Fino ad allora
-	 * questa funzione ERA l'etichetta, e la sua descrizione lo diceva; oggi l'etichetta la sceglie
-	 * `DisplayLabel`, che preferisce il nome canonico dichiarato dal catalogo (D-120) e chiama questa solo
-	 * quando quel nome manca. Resta quindi il **ripiego**, non la regola.
+	 * ⚠️ **Non e' il nome mostrato a schermo** (#715): l'etichetta la sceglie `DisplayLabel`, che preferisce il
+	 * nome canonico dichiarato dal catalogo (D-120) e chiama questa solo quando quel nome manca. E' il **ripiego**,
+	 * non la regola.
 	 *
-	 * `NAME_None` -> `Fallback`, cosi' l'etichetta non sparisce mai. ⚠️ La descrizione precedente motivava
-	 * quel caso con «unita' legacy da archetipo»: `ARTUnit::ConfigureAsArchetype` non esiste piu'. Il caso
-	 * resta raggiungibile per altra via — un'unita' piazzata a mano in livello, o una che riceve
-	 * `ConfigureFromHeroData(nullptr)` e viene lasciata dal `return` fail-closed.
+	 * `NAME_None` -> `Fallback`, cosi' l'etichetta non sparisce mai. Ci arriva un'unita' piazzata a mano in
+	 * livello, o una che riceve `ConfigureFromHeroData(nullptr)` e viene lasciata dal `return` fail-closed.
 	 *
 	 * Pura e testabile: `RefactorTactics.Unit.ShortHeroNameFromStableId`.
 	 */
 	/**
 	 *  La clip di ripiego come **funzione pura** delle clip e dell'eroe: e' cio' che un test puo' chiamare.
-	 *  🔴 Statica perche' la prima stesura del test leggeva il CDO e non passava da qui: era verde e
-	 *  **vacua rispetto al fix**, e l'ha trovata una verifica di mutazione.
+	 *  🔴 Statica perche' un test che leggesse il CDO senza passare da qui sarebbe verde e **vacuo rispetto alla
+	 *  scelta della clip**.
 	 */
 	static TSoftObjectPtr<UAnimSequenceBase> GhostFallbackClipFor(
 		const class URTUnitAnimInstance* Clips, const FName& HeroId);
@@ -1989,30 +1960,25 @@ public:
 	 * 🔴 **La cattura della posa si arma su una TRANSIZIONE, non su una condizione** (#1750, secondo
 	 * criterio). Vero solo quando l'unita' passa da renderizzata a non renderizzata.
 	 *
-	 * ⛔ **Perche' non basta `!bRender`, misurato sui chiamanti.** `RefreshComponentVisibility` ha quattro
-	 * chiamanti, e **tre** la invocano a visibilita' invariata: `ApplyTeamColor`, `OnSelected`,
-	 * `OnDeselected`. Un `if (!bRender) SnapshotPose(...)` catturerebbe a ogni selezione e a ogni cambio
-	 * colore di un'unita' gia' nascosta.
+	 * ⛔ **Perche' non basta `!bRender`.** `bRender` dipende solo da vita e conoscenza, e selezione, colore di
+	 * squadra, contorno e vista strategica chiamano `RefreshComponentVisibility` a visibilita' invariata: un
+	 * `if (!bRender) SnapshotPose(...)` catturerebbe a ogni loro chiamata su un'unita' gia' nascosta.
 	 *
-	 * 🔴 **E la cattura ripetuta non e' innocua, misurato sull'engine.** Il default di
-	 * `VisibilityBasedAnimTickOption` e' `AlwaysTickPoseAndRefreshBones`
-	 * (`SkeletalMeshComponent.cpp:446`): la posa di un'unita' nascosta **continua ad avanzare**. Ricatturare
-	 * non darebbe «sempre lo stesso valore», darebbe la posa **corrente** del nemico frame per frame — non
-	 * un ricordo, una telecamera. E' il terzo leak che #1750 conta due volte nel titolo.
+	 * 🔴 **E la cattura ripetuta non e' innocua.** Il default di `VisibilityBasedAnimTickOption` e'
+	 * `AlwaysTickPoseAndRefreshBones` (`SkeletalMeshComponent.cpp:446`): la posa di un'unita' nascosta **continua
+	 * ad avanzare**. Ricatturare non darebbe «sempre lo stesso valore», darebbe la posa **corrente** del nemico
+	 * frame per frame — non un ricordo, una telecamera. E' il terzo leak che #1750 conta due volte nel titolo.
 	 *
-	 * ⚠️ Il referto del 2026-08-30 §3 motivava la cattura anticipata con l'opposto — *«UE puo' aver smesso
-	 * di aggiornare la posa»*. La raccomandazione regge, la ragione no: catturare **prima** e' giusto
-	 * perche' non dipende da un'opzione di componente che qualunque `BP_Unit_*` puo' cambiare.
+	 * ⚠️ Catturare **prima** e' giusto perche' non dipende da un'opzione di componente che qualunque `BP_Unit_*`
+	 * puo' cambiare, non perche' UE smetta di aggiornare la posa: come detto qui sopra, la posa avanza.
 	 */
 	static bool ShouldCaptureContactPose(bool bWasRendered, bool bWillBeRendered);
 
 	/**
 	 * Da dove la sagoma prende la posa, come **funzione pura** dello stato (#1750).
 	 *
-	 * 🔴 **Statica e non un ramo dentro `UpdateContactGhost`, e la ragione e' una verifica di mutazione
-	 * gia' fallita una volta su questa stessa issue**: il primo test del ripiego leggeva il CDO invece di
-	 * chiamare il codice del fix, ed era verde su un'implementazione mutata. La scelta vive dove un test la
-	 * puo' **chiamare**.
+	 * 🔴 **Statica e non un ramo dentro `UpdateContactGhost`**: un test che non chiamasse questa funzione
+	 * resterebbe verde su un'implementazione mutata. La scelta vive dove un test la puo' **chiamare**.
 	 *
 	 * ⚠️ **Uno snapshot con `bIsValid == false` non e' uno snapshot**: `FPoseSnapshot` nasce invalido
 	 * (`bIsValid(false)` nel costruttore), quindi il caso «mai catturato» e il caso «catturato male» hanno
@@ -2026,9 +1992,9 @@ public:
 	 * Etichetta da mostrare sopra l'unita': il nome CANONICO dichiarato dal catalogo (D-120), con ripiego
 	 * sull'ID stabile quando non c'e'.
 	 *
-	 * Tre casi, e nessuno produce una stringa vuota — che e' il difetto che `ShortHeroName` esisteva per
-	 * impedire e che un `FText` vuoto reintrodurrebbe in silenzio, perche' vuoto e' un valore legale:
-	 *   1. `InDisplayName` valorizzato        -> il nome canonico (`Gadget`, `Phase`, ...);
+	 * Tre casi, e nessuno produce una stringa vuota — che e' il difetto che `ShortHeroName` esiste per impedire e
+	 * che un `FText` vuoto reintrodurrebbe in silenzio, perche' vuoto e' un valore legale:
+	 *   1. `InDisplayName` valorizzato        -> il nome canonico (`Gadget`, `Muiren`, ...);
 	 *   2. `InDisplayName` vuoto              -> `ShortHeroName(InHeroId)`, cioe' l'ultimo segmento dell'ID;
 	 *   3. anche `InHeroId` a `NAME_None`     -> `Fallback` (il nome dell'attore).
 	 *
@@ -2039,11 +2005,10 @@ public:
 	/**
 	 * Il nome dell'unita' per una riga di log che una PERSONA leggera'.
 	 *
-	 * 🔑 **Esiste perche' lo stesso turno nominava la stessa unita' in due modi.** Le voci del TurnLog
-	 * passano da `SubjectNamesForLog()`, che risolve con `DisplayLabel` (D-120); gli eventi narrativi di
-	 * `AddLogEvent` scrivevano `GetName()`, cioe' il nome dell'Actor. Misurato nella seduta `U46` del
-	 * 2026-09-08: `RTUnit_3: il terreno non si attraversa di corsa` e `Riktor: resta (...)`, due righe
-	 * adiacenti sulla stessa unita', e nulla diceva al lettore che fosse la stessa.
+	 * 🔑 **Esiste perche' lo stesso turno nomini la stessa unita' in un modo solo.** Le voci del TurnLog passano da
+	 * `SubjectNamesForLog()`, che risolve con `DisplayLabel` (D-120); con `GetName()`, cioe' il nome dell'Actor,
+	 * gli eventi narrativi di `AddLogEvent` scriverebbero `RTUnit_3` dove le voci scrivono `Riktor`, e nulla
+	 * direbbe al lettore che e' la stessa unita'.
 	 *
 	 * Non duplica la cascata di `DisplayLabel`: la chiama, col nome dell'Actor come ultimo ripiego —
 	 * un'unita' senza eroe dichiarato non deve perdere il nome.
@@ -2065,26 +2030,15 @@ public:
 	 *
 	 *     Clearance + 1.0  >  7.5      ->      Clearance > 6.5
 	 *
-	 * `6.8` lascia **0.3** di margine, lo stesso che questa costante ha sempre tenuto.
+	 * `6.8` lascia **0.3** di margine.
 	 *
-	 * ⏱️ **Valeva `1.8` fino al 2026-08-28**, quando la faccia del tile stava a `2.5` e la soglia era
-	 * `1.5`. Lo spessore della cella e' passato da `5` a `15` uu (`0.06 H`, `Map/Actor/RTMapVisuals.h`) e questa
-	 * costante e' l'UNICA quota del progetto che ha dovuto seguirlo a mano: tutte le altre — i quattro lift
-	 * di `RTHexMapActor.cpp`, `RTLastContactGhostZ`, i pannelli di muro, il rilievo — sono scritte come
-	 * `RTCellTopZ + k` e sono salite da sole. ✅ **E non e' stato necessario accorgersene**: lo
-	 * `static_assert` qui sotto ha rotto la build, che e' il motivo per cui esiste.
+	 * ⚠️ **Segue a mano lo spessore della cella** (`Map/Actor/RTMapVisuals.h`): le quote scritte come
+	 * `RTCellTopZ + k` lo seguono da sole, questa no. Il legame con `RTCellTopZ` lo verifica il compilatore (#983):
+	 * lo `static_assert` qui sotto rompe la build se la disuguaglianza cade.
 	 *
-	 * 🔴 **Una stesura di #593 aveva messo `1.0`**, deducendolo dal `+1` della vecchia formula senza
-	 * misurare il disco: l'anello sarebbe finito con la faccia a `2.0`, mezza unita' DENTRO il disco
-	 * opaco, e identita' di squadra e anello di selezione sarebbero spariti a schermo. E' precisamente
-	 * l'errore contro cui `RTHexMapActor.cpp` mette in guardia accanto a quelle costanti — *«le linee di
-	 * debug disegnate SOTTO `RTCellTopZ` finiscono dentro il disco e diventano invisibili. E' successo
-	 * davvero»* — trovato in code review, non a schermo.
-	 *
-	 * ✅ **Il legame con `RTCellTopZ` lo verifica ora il compilatore** (#983): quella costante e' uscita dal
-	 * namespace anonimo di `RTHexMapActor.cpp` ed e' in `Map/Actor/RTMapVisuals.h`, quindi la disuguaglianza qui
-	 * sopra si puo' asserire invece di raccontarla. Prima questa riga diceva che il legame *non* era
-	 * verificato e rimandava a #983, e il numero `2.5` viveva in un commento su entrambi i lati.
+	 * 🔴 **Si ricava dalla quota del disco (`RTCellTopZ`), non da un offset fisso** (#593): una clearance sotto
+	 * la soglia lascia la faccia dell'anello DENTRO il disco opaco, e identita' di squadra e anello di selezione
+	 * spariscono a schermo — l'errore contro cui `RTHexMapActor.cpp` mette in guardia accanto alle sue costanti.
 	 */
 	static constexpr float RingGroundClearance = 6.8f;
 
@@ -2108,33 +2062,27 @@ public:
 	/**
 	 * Offset Z LOCALE per portare un anello a terra (`TeamRing`/`SelectionRing`) al piano della cella.
 	 *
-	 * ⚠️ **Aveva un secondo parametro `ParentScaleZ` fino a #593**, e la sua sparizione e' il punto: gli
-	 * anelli erano figli di `Mesh`, quindi la loro posizione relativa veniva moltiplicata per la scala Z
-	 * del cilindro e andava divisa per riportarla al piano. Sotto un root **unitario** quel fattore non
-	 * esiste, e un argomento che vale sempre `1` e' un dato che nessuno legge.
-	 *
-	 * ⚠️ Con lui e' sparita anche la guardia `ParentScaleZ == 0`: senza divisione non c'e' niente da
-	 * proteggere. Pura, e pinnata da `RefactorTactics.Unit.RingLocalZ`.
+	 * ⚠️ **Nessun parametro di scala del genitore** (#593): gli anelli stanno sotto un root **unitario**, quindi la
+	 * loro posizione relativa non va divisa per una scala Z, e un argomento che varrebbe sempre `1` sarebbe un dato
+	 * che nessuno legge. Pura, e pinnata da `RefactorTactics.Unit.RingLocalZ`.
 	 */
 	static float RingLocalZ(float VisualZOffset);
 
 	/**
 	 * 🔴 **Separazione fra i due anelli, e non e' cosmetica: senza, z-fightano.**
 	 *
-	 * `TeamRing` (raggio `1.6`) e `SelectionRing` (raggio `1.9`) sono due dischi CONCENTRICI, e fino al
-	 * 2026-08-25 stavano alla stessa quota — «stessa quota, stesso valore», scritto per contratto. Con
-	 * semi-altezza `RingHalfHeight` uguale, le loro facce superiori coincidevano **esattamente** nella
-	 * corona interna, e a schermo l'unita' selezionata mostrava un lampeggio fra il colore di squadra e
-	 * quello di selezione. Visto al PIE, non in code review.
+	 * `TeamRing` (raggio `1.6`) e `SelectionRing` (raggio `1.9`) sono due dischi CONCENTRICI: alla stessa quota,
+	 * con semi-altezza `RingHalfHeight` uguale, le loro facce superiori coinciderebbero **esattamente** nella
+	 * corona interna, e a schermo l'unita' selezionata lampeggerebbe fra il colore di squadra e quello di
+	 * selezione.
 	 *
 	 * ⚠️ **Si separa ALZANDO il TeamRing, mai abbassando il SelectionRing.** Il margine sul disco della
 	 * cella e' `RingGroundClearance + RingHalfHeight - RTCellTopZ`, cioe' **0.3**: scendere di un'unita'
 	 * farebbe sprofondare l'anello dentro il disco, che e' esattamente il difetto contro cui lo
 	 * `static_assert` qui sopra monta la guardia.
 	 *
-	 * ⚠️ **E le due quote restano derivate dalla STESSA sorgente** (`RingLocalZ`), che era la ragione del
-	 * contratto originale: due chiamate indipendenti si desincronizzano al primo che cambia (code review
-	 * di #593). Qui non si torna indietro su quello — si aggiunge un delta esplicito a una sola di esse.
+	 * ⚠️ **E le due quote restano derivate dalla STESSA sorgente** (`RingLocalZ`): due chiamate indipendenti si
+	 * desincronizzerebbero al primo che cambia (#593). La separazione e' un delta esplicito su una sola di esse.
 	 */
 	static constexpr float RingStackSeparation = 1.0f;
 
@@ -2163,26 +2111,21 @@ public:
 	 * rileggere cio' che il Blueprint ha impostato, cosi' il valore non dipende da quale delle due forme il
 	 * `BP_Unit_*` abbia usato per nascondere il cilindro.
 	 *
-	 * ⚠️ **`SetVisibility` NON scavalca `bHiddenInGame`**, e una stesura precedente di questa riga diceva
-	 * il contrario. Sono due flag distinti e un componente si disegna solo se `bVisible && !bHiddenInGame`:
-	 * su un `BP_Unit_*` che nasconda il cilindro con `bHiddenInGame = true`, `SetVisibility(true)` non lo
-	 * riporterebbe a schermo. Cio' che regge davvero e' piu' stretto: **sugli eroi il predicato calcola
-	 * `false` in entrambi i casi** (`bHasHeroMesh` e' vero, quindi il cilindro va nascosto comunque), e le
-	 * due forme coincidono per VERSO, non per una proprieta' di `SetVisibility`. Un'unita' **senza**
-	 * skeletal il cui Blueprint usasse `bHiddenInGame = true` resterebbe invisibile mentre questo codice
-	 * chiede di mostrarla: quel caso oggi non esiste nel repository, e se nascesse va risolto qui —
-	 * togliendo il flag alla fonte o chiamando anche `SetHiddenInGame`, non fidandosi di `SetVisibility`.
+	 * ⚠️ **`SetVisibility` NON scavalca `bHiddenInGame`**: sono due flag distinti e un componente si disegna solo
+	 * se `bVisible && !bHiddenInGame`, quindi su un `BP_Unit_*` che nasconda il cilindro con
+	 * `bHiddenInGame = true`, `SetVisibility(true)` non lo riporterebbe a schermo. Per questo, quando il predicato
+	 * chiede il cilindro, `RefreshComponentVisibility` toglie anche il flag: serve sugli eroi in vista strategica
+	 * ([D-495]) e su un eroe senza posa (#2545). Nascondere resta di `SetVisibility`.
 	 *
 	 * ⚠️ Nascosto NON significa scollegato: `Mesh` resta il proxy di click (QueryOnly + `ECR_Block`), e la
 	 * collisione la decide `bRender`, non questo predicato.
-	 * ⚠️ **`bHasPose` e' la terza condizione, aggiunta il 2026-09-05 (#2545).** Una mesh SENZA una clip
-	 * da suonare non e' un corpo: e' una posa di riferimento, cioe' una T-pose — e una T-pose si legge
-	 * come «questa animazione e' rotta» invece che come «nessuno ha legato una clip a questo ruolo».
+	 * ⚠️ **Conta anche `bHasPose`** (#2545). Una mesh SENZA una clip da suonare non e' un corpo: e' una posa di
+	 * riferimento, cioe' una T-pose — e una T-pose si legge come «questa animazione e' rotta» invece che come
+	 * «nessuno ha legato una clip a questo ruolo».
 	 *
-	 * 🔑 **`bStrategic` e' la quarta condizione, aggiunta il 2026-10-10 (D-495).** Nella vista strategica il
-	 * segnalino e' il cilindro anche sugli eroi: lo skeletal si spegne e il cilindro si riaccende. Entra **in
-	 * AND con `bRender`**, quindi non puo' riaccendere niente che il velo abbia spento — la privacy di
-	 * D-488 (4) si eredita da qui invece di essere riscritta.
+	 * 🔑 **E conta `bStrategic`** (D-495). Nella vista strategica il segnalino e' il cilindro anche sugli eroi: lo
+	 * skeletal si spegne e il cilindro si riaccende. Entra **in AND con `bRender`**, quindi non puo' riaccendere
+	 * niente che il velo abbia spento — la privacy di D-488 (4) si eredita da qui invece di essere riscritta.
 	 */
 	static bool ShouldShowPlaceholderMesh(bool bRender, bool bHasHeroMesh, bool bHasPose, bool bStrategic = false);
 
@@ -2355,11 +2298,11 @@ protected:
 	/**
 	 * 🔴 **La posa dell'ultimo contatto: presentazione, e SOLO presentazione** (#1750, secondo criterio).
 	 *
-	 * ⛔ **Non e' in `FRTLastKnownContact`, e il posto "naturale" era proprio quello sbagliato.** Accanto a
-	 * `Cell` e `TurnNumber` questo dato entrerebbe in `FRTTeamKnowledge` → `FRTHexSim`, cioe' nello
-	 * **snapshot di simulazione che un replay rilegge**: bump di versione del formato, corpus golden da
-	 * rigenerare, e soprattutto un dato **non deterministico** (dipende dal tempo di animazione) dentro la
-	 * struttura che il TurnLog esiste per tenere deterministica. Referto del 2026-08-30, §2.
+	 * ⛔ **Non e' in `FRTLastKnownContact`, e il posto "naturale" e' proprio quello sbagliato.** Accanto a `Cell` e
+	 * `TurnNumber` questo dato entrerebbe in `FRTTeamKnowledge` → `FRTHexSim`, cioe' nello **snapshot di
+	 * simulazione che un replay rilegge**: bump di versione del formato, corpus golden da rigenerare, e soprattutto
+	 * un dato **non deterministico** (dipende dal tempo di animazione) dentro la struttura che il TurnLog esiste
+	 * per tenere deterministica.
 	 *
 	 * ⚠️ **Un ricordo per ATTORE, mentre la conoscenza e' per SQUADRA (D-043).** Due incoerenze latenti,
 	 * che sono la stessa e scadono insieme — al secondo osservatore locale:
@@ -2383,15 +2326,17 @@ protected:
 	FPoseSnapshot LastSeenPose;
 
 	/**
-	 * Ricalcola la visibilita' di TUTTI i componenti visivi dallo stato dell'unita'
-	 * (`bKnownToObserver`, `bSelected`, `bShowFacingArrow`, i materiali, la vita).
+	 * Ricalcola visibilita' e contorno di TUTTI i componenti visivi dallo stato dell'unita' (`bKnownToObserver`,
+	 * `bSelected`, `bShowFacingArrow`, `bStrategicPresentation`, `LayerOutlineStencil`, i materiali, la vita, la
+	 * presenza della skeletal e della posa).
 	 *
-	 * 🔴 **Deriva, non assegna.** Chi cambia stato — `SetKnownToObserver`, `OnSelected`, `OnDeselected`,
-	 * `ApplyTeamColor` — muta il proprio flag e chiama questa: nessuno di loro scrive su un componente. Con
-	 * W scrittori e F flag l'alternativa sono W×F congiunzioni sparse, e ognuna e' una che qualcuno
-	 * dimentichera' — che e' esattamente come `SetKnownToObserver(true)` finiva per accendere l'anello di
-	 * selezione su un nemico che nessuno aveva selezionato. Qui il posto che sa quali componenti esistono
-	 * e' uno solo.
+	 * 🔴 **Deriva, non assegna.** Chi cambia conoscenza, selezione, colore, contorno o vista strategica muta il
+	 * proprio stato e chiama questa. La vita entra nel predicato, ma la sua caduta non richiama questa funzione:
+	 * alla morte l'unita' sparisce con `HideForDefeat` ([D-431] (3)). Il ricordo del contatto non si deriva qui:
+	 * lo mette in scena `UpdateContactGhost`, e `SetStrategicPresentation` spegne la forma che la vista nuova non
+	 * usa. Con W scrittori e F flag l'alternativa sono W×F congiunzioni sparse, e ognuna e' una che qualcuno
+	 * dimentichera' — per esempio un `SetKnownToObserver(true)` che accende l'anello di selezione su un nemico
+	 * che nessuno ha selezionato. Qui il posto che sa quali componenti esistono e' uno solo.
 	 *
 	 * 🔴 **Non usa `SetActorHiddenInGame`, ed e' il punto di questa funzione.** Quella propaga a TUTTI i
 	 * componenti dell'actor, inclusa la sagoma dell'ultimo contatto (Task 6), che vive su questo stesso
@@ -2426,10 +2371,10 @@ protected:
 	/**
 	 * La classe d'animazione in uso: `UnitAnimClass`, o `URTUnitAnimInstance` se e' nulla (#3562).
 	 *
-	 * 🔴 **Da #3562 `UnitAnimClass` dei `BP_Unit_*` e' un ASSET** (`ABP_RTUnitAuthored`). Un clone dove manca, o un
-	 * blueprint salvato dove non si caricava, la legge nulla: prima di questo ripiego l'unita' non risolveva nessuna
-	 * clip e restava in posa di riferimento, senza una riga di log. Il ripiego e' cio' che `UnitAnimClass` valeva
-	 * prima dei blueprint. Ogni lettura del CDO delle clip passa da qui, e `ApplyUnitAnimClass` lo scrive nel log.
+	 * 🔴 **`UnitAnimClass` dei `BP_Unit_*` e' un ASSET** (`ABP_RTUnitAuthored`, #3562). Un clone dove manca, o un
+	 * blueprint salvato dove non si caricava, la legge nulla: senza questo ripiego l'unita' non risolverebbe
+	 * nessuna clip e resterebbe in posa di riferimento, senza una riga di log. Il ripiego e' il default nativo di
+	 * `UnitAnimClass`. Ogni lettura del CDO delle clip passa da qui, e `ApplyUnitAnimClass` lo scrive nel log.
 	 */
 	TSubclassOf<UAnimInstance> ResolvedAnimClass() const;
 
@@ -2471,7 +2416,7 @@ public:
 	 * barra che pulsa. Gemella di `ShowDamageToken`, con la sua stessa forma e lo stesso campo
 	 * (`LastDamageToken`): il token e' uno, danno o cura. ⚠️ **Un'unita' colpita e curata nello stesso Blast
 	 * mostra prima il «-N» e poi il «+N», che lo sostituisce**: e' il limite «un evento, un token» gia' dichiarato
-	 * per i colpi (`URTUnitOverlayWidget::PushDamageToken`), e da [#3700] la cura si racconta dopo i colpi.
+	 * per i colpi (`URTUnitOverlayWidget::PushDamageToken`), e la cura si racconta dopo i colpi ([#3700]).
 	 * ⛔ Non applica niente: la cura e' gia' applicata.
 	 */
 	void ShowHealToken(int32 Amount);
@@ -2587,11 +2532,10 @@ protected:
 	/**
 	 * Root NEUTRO (#593): non porta scala, e non deve portarne.
 	 *
-	 * ⚠️ **E' l'unico componente la cui scala viene ereditata da chi si attacca in Blueprint.** Finche' il
-	 * root era `Mesh` — cilindro segnaposto, scala `(1.2, 1.2, 1.8)` — una Skeletal Mesh sotto veniva
-	 * stirata di `1.8/1.2 = 1.5x`, e i `BP_Unit_*` lo compensavano a mano con «World/Absolute Scale»: un
-	 * workaround da rifare su ogni BP nuovo, che nessun errore segnala se manca, e che comunque non
-	 * fermava l'ingrandimento del 15% alla selezione.
+	 * ⚠️ **E' l'unico componente la cui scala viene ereditata da chi si attacca in Blueprint.** Con `Mesh` come
+	 * root — cilindro segnaposto, scala `(1.2, 1.2, 1.8)` — una Skeletal Mesh sotto verrebbe stirata di
+	 * `1.8/1.2 = 1.5x`, e ogni `BP_Unit_*` dovrebbe compensarlo a mano con «World/Absolute Scale», senza che
+	 * nessun errore segnali quello dove manca.
 	 *
 	 * ⛔ **Non assegnargli una scala.** Se serve deformare il segnaposto, si deforma `Mesh`, che e' li'
 	 * per quello. `RefactorTactics.Unit.RootIsNeutral` lo pinna.
@@ -2713,7 +2657,7 @@ protected:
 	 * La «X» del segnalino del ricordo: testo piatto rivolto in alto, girato con lo yaw della camera.
 	 *
 	 * ⚠️ **Una «X» e' simmetrica per quarti di giro, la camera no**: ruota a passi di 45° (`YawStep`) e
-	 * con l'orbita a qualunque angolo. Fissata al mondo, al primo scatto diventerebbe una «+» (review di #3640).
+	 * con l'orbita a qualunque angolo. Fissata al mondo, al primo scatto diventerebbe una «+» (#3640).
 	 */
 	UPROPERTY(VisibleAnywhere, Category = "RefactorTactics|Unit")
 	TObjectPtr<UTextRenderComponent> ContactTokenMark;
@@ -2730,8 +2674,8 @@ protected:
 
 	/**
 	 * La scala del cilindro e la selezione nel momento in cui si e' entrati in strategica. Uscendo si ripristinano,
-	 * cosi' il bersaglio del click in tattica resta quello del Blueprint (review di #3650): un nemico mai selezionato
-	 * non deve uscire da un viaggio in strategica con un cilindro alto 180 invece di 100.
+	 * cosi' il bersaglio del click in tattica resta quello del Blueprint (#3650): un nemico mai selezionato non
+	 * deve uscire da un viaggio in strategica con un cilindro alto 180 invece di 100.
 	 */
 	FVector TacticalMeshScaleAtStrategicEntry = FVector::OneVector;
 	bool bSelectedAtStrategicEntry = false;
@@ -2741,10 +2685,10 @@ protected:
 	 *
 	 * 🔴 **In strategica il cilindro e' il SEGNALINO, e sta in piedi sulla cella.** Un `BP_Unit_*` d'eroe ha il
 	 * pivot ai piedi (`VisualZOffset = 0`) e un cilindro alto 100 centrato su quel pivot, cioe' per meta' sotto la
-	 * cella: in tattica non si vede (lo copre lo skeletal), ma resta il bersaglio del click. In strategica diventava
-	 * un segnalino tozzo, e il raggio inclinato della camera lontana lo mancava e prendeva la cella dietro (misurato:
-	 * colpito solo fra -20 e +80 sopra il suolo). Qui il cilindro prende la scala del segnaposto NATIVO e si alza di
-	 * `UnitHalfHeight - VisualZOffset`: e' la stessa posa del segnalino del ricordo. In tattica non cambia niente.
+	 * cella: in tattica non si vede (lo copre lo skeletal), ma resta il bersaglio del click. In strategica, cosi',
+	 * sarebbe un segnalino tozzo, e il raggio inclinato della camera lontana lo mancherebbe prendendo la cella
+	 * dietro. Qui il cilindro prende la scala del segnaposto NATIVO e si alza di `UnitHalfHeight - VisualZOffset`:
+	 * e' la stessa posa del segnalino del ricordo. In tattica non cambia niente.
 	 */
 	FVector PlaceholderScale() const;
 	FVector PlaceholderLift() const;
