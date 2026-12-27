@@ -13,7 +13,7 @@
 class URTHexMapAsset;
 
 /**
- * I sei campi che individuano una `ReactionOpportunity` in una partita (CP 14.3).
+ * I campi che individuano una `ReactionOpportunity` in una partita (CP 14.3).
  *
  * Esiste perche' l'id dell'opportunity dev'essere una FUNZIONE dello stato e non un valore generato: la
  * decisione presa in una finestra entra nel TurnLog, e il replay la ritrova solo se l'id si ricalcola identico
@@ -45,10 +45,8 @@ struct FRTReactionOpportunityKey
 	/**
 	 * Micro-step del movimento in cui l'opportunity nasce (CP 14.2).
 	 *
-	 * ⚠️ `FRTMovementResolutionState::MicroStepIndex` e' oggi documentato come «diagnostico: nessuna regola lo
-	 * legge». Entrando qui smette di esserlo: diventa parte di un identificatore che finisce nell'hash del
-	 * replay. Il commento alla sorgente va aggiornato quando questa chiave viene popolata dal resolver, o
-	 * mentira' esattamente come i due commenti su `Slow` corretti in `ceb1b29`.
+	 * ⚠️ Entrando qui `FRTMovementResolutionState::MicroStepIndex` non e' un dato diagnostico: e' parte di
+	 * un identificatore che finisce nell'hash del replay, e rinumerare i micro-step cambia gli `OpportunityId`.
 	 */
 	UPROPERTY()
 	int32 MicroStepIndex = 0;
@@ -60,10 +58,10 @@ struct FRTReactionOpportunityKey
 	/**
 	 * La reaction che l'ha aperta (`Action.Counter`, `Action.Deflect`, ...).
 	 *
-	 * `FName` come `FRTActionDef::ActionId`, e non `FString`: il chiamante scrivera' `Def.ActionId` senza
-	 * conversione. Con una `FString` il caller avrebbe dovuto passare `ActionId.ToString()`, che restituisce
+	 * `FName` come `FRTActionDef::ActionId`, e non `FString`: il chiamante passa l'`ActionId` senza
+	 * conversione. Con una `FString` il caller dovrebbe passare `ActionId.ToString()`, che restituisce
 	 * la casing dell'ISTANZA — e `FName` confronta senza distinguerla. Due punti del codice che l'engine
-	 * considera la stessa azione avrebbero prodotto due id diversi: esattamente «un identificatore che non e'
+	 * considera la stessa azione produrrebbero due id diversi: esattamente «un identificatore che non e'
 	 * funzione del suo stato», il difetto che questo file esiste per impedire, spostato di un livello.
 	 */
 	UPROPERTY()
@@ -92,7 +90,7 @@ struct FRTReactionOpportunityKey
  * che e' l'identita' del responder — quindi la sua classe di dato e' **Server-only** (PDR-04 §2), e
  * `RefactorTactics.Privacy.ServerOnlyTypesAreNotReplicated` lo verifica sulla reflection.
  *
- * ⚠️ **`FRTReactionOpportunityKey` da sola NON e' marcata, ed e' deliberato**: la terna che identifica una
+ * ⚠️ **`FRTReactionOpportunityKey` da sola NON e' marcata, ed e' deliberato**: la chiave che identifica una
  * finestra entra nel **TurnLog**, che dopo la resolution e' pubblico. Marcarla produrrebbe un falso
  * positivo, e il primo che lo incontra lo «risolve» togliendo il marcatore — indebolendo la guardia per un
  * difetto della guardia. Qui e' protetta perche' e' CONTENUTA, che e' la protezione giusta: durante il
@@ -503,8 +501,7 @@ struct FRTOverwatchTrigger
 	 *
 	 * ⚠️ **Non e' l'elenco dei `FIRE:`.** Senza una condizione dichiarata i due coincidono; una condizione
 	 * riduce le RISPOSTE, non questo elenco (`BuildOverwatchTriggers`: «filtra le risposte, non i
-	 * bersagli»). ⏱️ *Fino a `#3667` questa riga diceva «uno per ogni risposta `FIRE:`», che era vero solo
-	 * nel primo caso. Da allora il sottotitolo della finestra dipende dalla differenza.*
+	 * bersagli»). Il sottotitolo della finestra dipende dalla differenza (`#3667`).
 	 */
 	UPROPERTY()
 	TArray<int32> TargetUnitIds;
@@ -583,7 +580,7 @@ enum class ERTOverwatchDisarmCause : uint8
 	None,
 	/**
 	 * Il watcher ha subito uno spostamento forzato: spinta, trazione o caduta (`ARTTurnManager::ApplyForcedDisplacement`).
-	 * Lo scarto e le fughe scelte con una reazione non disarmano (decisione d'autore del 2026-10-15).
+	 * Lo scarto e le fughe scelte con una reazione non disarmano ([D-366]).
 	 */
 	ForcedDisplacement
 };
@@ -660,12 +657,12 @@ public:
 	 * Gli `ActionId` che possono **aprire** un decision boundary, cioe' i valori che
 	 * `FRTReactionOpportunityKey::ReactionDefId` puo' davvero assumere in partita.
 	 *
-	 * 🔑 **Non e' l'elenco delle reaction del catalogo, ed e' piu' STRETTO.** Misurato il 2026-09-10:
-	 * `Action.Counter`, `Action.Deflect` e `Action.Intercept` esistono a catalogo — sono la base dei moduli
-	 * di equipaggiamento (`Reaction.CounterShot`, `Reaction.AllyIntercept`, …) — e **non aprono nessuna
-	 * finestra**. Compaiono solo nei test, che costruiscono opportunity a mano. Derivare questo elenco dal
-	 * catalogo lo renderebbe piu' permissivo del gioco: chi scrive uno scenario potrebbe nominare una
-	 * reaction che nessuna finestra emettera' mai, e il file caricherebbe verde.
+	 * 🔑 **Non e' l'elenco delle reaction del catalogo, ed e' piu' STRETTO.** `Action.Counter`,
+	 * `Action.Deflect` e `Action.Intercept` esistono a catalogo — sono la base dei moduli di equipaggiamento
+	 * (`Reaction.CounterShot`, `Reaction.AllyIntercept`, …) — e **non aprono nessuna finestra**: come
+	 * `ReactionDefId` di un'opportunity compaiono solo nei test, che le costruiscono a mano. Derivare questo
+	 * elenco dal catalogo lo renderebbe piu' permissivo del gioco: chi scrive uno scenario potrebbe nominare
+	 * una reaction che nessuna finestra emettera' mai, e il file caricherebbe verde.
 	 *
 	 * ⚠️ **Sta qui e non nel loader dello scenario**, che e' il suo unico consumatore oggi. La ragione e' la
 	 * stessa per cui `ValidateDecisionForm` chiede il vocabolario di `respond` a `URTCatalogLibrary` invece
@@ -675,10 +672,11 @@ public:
 	 * domanda un livello piu' su.
 	 *
 	 * 🔴 **Chi aggiunge un produttore di finestre aggiunge il proprio `ActionId` QUI, nello stesso commit.**
-	 * I due produttori correnti sono `ARTTurnManager::ResolveMovement` (l'Overwatch armato, che passa
-	 * `Armed.ActionId`) e il ramo `Brace` del Blast. Il pin non e' questo commento: sono gli scenari del
-	 * corpus che nominano la propria reaction nel selettore — `Spec.Overwatch.HoldThenFire` e
-	 * `Spec.Brace.ProfileChangesResponse` — e che diventano rossi se un produttore cambia id.
+	 * I produttori sono il confine di reazione del movimento (`ARTTurnManager::ResolveReactionBoundary`,
+	 * l'Overwatch armato, che passa `Armed.ActionId`) e il ramo `Brace` del Blast. Il pin non e' questo
+	 * commento: sono gli scenari del corpus che nominano la propria reaction nel selettore —
+	 * `Spec.Overwatch.HoldThenFire` e `Spec.Brace.ProfileChangesResponse` — e che diventano rossi se un
+	 * produttore cambia id.
 	 */
 	static const TArray<FName>& BoundaryCapableReactionIds();
 
@@ -691,16 +689,15 @@ public:
 	/**
 	 * Quante volte UNA reaction armata puo' aprire una finestra nello stesso turno (ADR-0004 §8: **3**).
 	 *
-	 * ⚠️ Serve, e non e' un limite teorico: senza, un bersaglio che percorre cinque celle dentro la zona apre
-	 * **cinque** finestre con la stessa Overwatch, perche' `Charges = 1` limita i `FIRE` e non le domande. E'
-	 * il numero che la misura di overhead di CP 14.5 ha registrato prima che questo cap esistesse.
+	 * ⚠️ Serve, e non e' un limite teorico: senza, un bersaglio che percorre N celle dentro la zona aprirebbe
+	 * **N** finestre con la stessa Overwatch, perche' `Charges = 1` limita i `FIRE` e non le domande.
 	 *
 	 * Limita i **prompt**, cioe' le finestre che chiedono davvero qualcosa: un'opportunity a cardinalita' <= 1
 	 * si committa da sola senza interrompere nessuno, e contarla spenderebbe il budget del giocatore per una
 	 * domanda che non gli e' stata posta.
 	 *
 	 * Da non confondere col cap AGGREGATO per turno, che ADR-0004 §8 lascia volutamente assente (D-20) e che
-	 * [D-050] ha poi risolto altrove col Decision Time Bank — in tempo anziche' in prompt. I due non sono in
+	 * [D-050] risolve altrove col Decision Time Bank — in tempo anziche' in prompt. I due non sono in
 	 * contraddizione: questo limita una reaction, quello limita un giocatore.
 	 */
 	static constexpr int32 MaxPromptsPerReaction() { return 3; }
@@ -743,11 +740,10 @@ public:
 	 * `HOLD` quando e' fra le risposte legali — cioe' per ogni finestra dell'Overwatch, dove
 	 * `BuildOverwatchTriggers` la aggiunge sempre in coda — altrimenti la **prima** risposta dell'elenco.
 	 *
-	 * 🔴 **Il secondo ramo esiste perche' `HOLD` non e' un vocabolario universale, e fino al 2026-08-19 lo si
-	 * era assunto tale.** Il `Brace` chiama la propria scelta sicura `Hold Ground` ([D-047] §2.1): con un
-	 * ripiego costante su `HOLD` ogni sua finestra sarebbe scaduta su una risposta **non legale**, cioe' su un
-	 * `IsResponseAllowed` falso — un difetto che nessun test dell'Overwatch avrebbe visto, perche' li' la
-	 * stringa c'e' sempre.
+	 * 🔴 **Il secondo ramo esiste perche' `HOLD` non e' un vocabolario universale.** Il `Brace` chiama la
+	 * propria scelta sicura `Hold Ground` ([D-047] §2.1): con un ripiego costante su `HOLD` ogni sua finestra
+	 * scadrebbe su una risposta **non legale**, cioe' su un `IsResponseAllowed` falso — un difetto che nessun
+	 * test dell'Overwatch vedrebbe, perche' li' la stringa c'e' sempre.
 	 *
 	 * ⚠️ **E «la prima» non e' una convenzione estetica**: `URTCatalogLibrary::BraceAllowedResponses` dichiara
 	 * nel proprio commento che `Hold Ground` sta in testa *perche'* e' la scelta sicura di §9. Nell'Overwatch
@@ -768,10 +764,8 @@ public:
 	 * non deve spenderla. La garanzia sta in `SafeResponse`, che preferisce `HOLD` a qualunque altra risposta
 	 * quando c'e'.
 	 *
-	 * ⚠️ **Questo commento diceva «sempre `HOLD`, e il valore non dipende dall'opportunity» fino al
-	 * 2026-08-19.** Era vero finche' l'unico produttore di finestre era l'Overwatch; con il `Brace` di [D-047]
-	 * non lo e' piu', e una costante avrebbe fatto scadere le sue finestre su una risposta illegale. Il
-	 * parametro ora si legge, e il perche' sta in `SafeResponse`.
+	 * ⚠️ **Il valore dipende dall'opportunity, e non e' sempre `HOLD`**: con il `Brace` di [D-047] una
+	 * costante farebbe scadere le sue finestre su una risposta illegale. Il perche' sta in `SafeResponse`.
 	 *
 	 * ⚠️ Nessun timer qui dentro, e nessuno nel resolver: **quando** la finestra scada e' un fatto
 	 * dell'orologio, che vive nell'orchestratore. Questa funzione dice solo *cosa* vale allo scadere, ed e'
@@ -803,10 +797,10 @@ public:
 		const TArray<FRTSuppressionMover>& Movers);
 
 	/**
-	 * [D-349] Chi legge la voce di un silenzio (precisazione d'autore del 2026-10-15): la squadra del watcher, e nessun
-	 * altro. La voce racconta un piano, non un fatto visto nel mondo, e il nemico non deve sapere che quell'unita' aveva
-	 * un Overwatch armato. `NotPerceived` non la legge nemmeno la squadra: racconta un nemico che la squadra non ha
-	 * rilevato (AGENTS.md §4), e resta nella traccia d'audit.
+	 * [D-349] Chi legge la voce di un silenzio: la squadra del watcher, e nessun altro. La voce racconta un piano,
+	 * non un fatto visto nel mondo, e il nemico non deve sapere che quell'unita' aveva un Overwatch armato.
+	 * `NotPerceived` non la legge nemmeno la squadra: racconta un nemico che la squadra non ha rilevato
+	 * (AGENTS.md §4), e resta nella traccia d'audit.
 	 */
 	static FRTKnowledgeVerdict SilenceReaders(ERTOverwatchSilenceReason Reason, int32 OwnerTeamId);
 
@@ -859,7 +853,7 @@ public:
 	 * futuro di chi viene fermato — quei trigger sarebbero il futuro di un mondo che la decisione ha appena
 	 * annullato. Passa quindi il solo passo appena compiuto, e con esso l'indice vero.
 	 *
-	 * Senza il parametro ogni chiamata produrrebbe `MicroStepIndex = 0`, e poiche' l'indice e' uno dei sei
+	 * Senza il parametro ogni chiamata produrrebbe `MicroStepIndex = 0`, e poiche' l'indice e' uno dei
 	 * campi di `FRTReactionOpportunityKey`, due passi diversi dello stesso turno collasserebbero sullo stesso
 	 * `OpportunityId`: il replay attribuirebbe a uno la decisione dell'altro. E' esattamente il difetto che
 	 * `Seq` esiste per impedire, spostato di un campo.
@@ -926,7 +920,7 @@ public:
 		TFunctionRef<bool(int32 TargetUnitId)> bStanding);
 
 	/**
-	 * Id stabile e ispezionabile derivato dai sei campi di `Key`.
+	 * Id stabile e ispezionabile derivato da tutti i campi di `Key`.
 	 *
 	 * Stabile: la stessa chiave da' lo stesso id in ogni esecuzione e in ogni processo — nessun hash di
 	 * puntatore, nessun contatore globale, nessun GUID.

@@ -15,9 +15,9 @@ class ARTUnit;
  * Il playback di presentazione: la riproduzione VISIVA di un turno che la simulazione ha gia' risolto (#4057, #1818).
  *
  * 🔑 **Perche' esce da `ARTTurnManager`.** E' il primo punto in scope di E50 (#1816): *il playback dentro l'autorita'
- * competitiva*. #1817 ne aveva gia' portato fuori la matematica (`URTPlaybackLibrary`); restavano lo stato, l'orologio,
- * i cursori e le uscite verso gli Actor, che sono questa classe. Il piano di struttura del 2026-11-05 la colloca qui:
- * `Turn/Playback/` riproduce, non decide.
+ * competitiva*. La matematica sta in `URTPlaybackLibrary` (#1817); lo stato, l'orologio, i cursori e le uscite verso gli
+ * Actor sono questa classe, e stanno in `Turn/Playback/` perche' questa cartella riproduce, non decide
+ * (`docs/roadmap/plans/struttura-codice-spec-panel-2026-11-05.md`).
  *
  * ⛔ **Non decide niente, e la forma lo rende verificabile.** Qui non si scrive stato canonico: la timeline arriva in
  * sola lettura (`Timeline()`), cella e facing delle unita' si LEGGONO, e l'unico atto di flusso — chiudere il turno —
@@ -27,10 +27,10 @@ class ARTUnit;
  *
  * ⚠️ **L'API pubblica ha due livelli.** I metodi qui sotto hanno gli stessi nomi delle facciate di `ARTTurnManager`,
  * che restano il contratto per HUD, PlayerController, harness, Blueprint e test: la documentazione di ciascuno sta li',
- * e qui non si ripete — due copie divergerebbero. Le note nella sezione `private` sono quelle che documentavano i metodi
- * e lo stato dentro il TurnManager, spostate con loro.
+ * e qui non si ripete — due copie divergerebbero. Le note della sezione `private` documentano i metodi e lo stato propri
+ * del director.
  *
- * Senza riflessione, come `FRTPacingRecorder` e `FRTReplayRecording`: nessun membro era una `UPROPERTY`, e i puntatori
+ * Senza riflessione, come `FRTPacingRecorder` e `FRTReplayRecording`: nessun membro e' una `UPROPERTY`, e i puntatori
  * ad Actor sono `TWeakObjectPtr`, che il garbage collector non ha bisogno di vedere.
  */
 class REFACTORTACTICS_API FRTPlaybackDirector
@@ -196,9 +196,9 @@ private:
 	 * Mette in pausa il playback su un confine d'atto e disarma il predicato — `#3292`.
 	 *
 	 * 🔑 **Esiste perche' i siti che la chiamano sono piu' d'uno** — `NotePlaybackActShown`, per ogni fatto che
-	 * il playback rivela, e il cambio di fase — e quattro righe ripetute sono altrettante occasioni di
-	 * dimenticarne una. ⏱️ *Fino a #3549 erano i tre canali del `Blast`.* ⚠️ `PlaybackStepTargetElapsed = -1`
-	 * e' quella che si dimentica: senza, un passo pendente riprenderebbe da solo subito dopo la pausa.
+	 * il playback rivela, e il cambio di fase — e ogni riga ripetuta e' un'occasione di dimenticarne una.
+	 * ⚠️ `PlaybackStepTargetElapsed = -1` e' quella che si dimentica: senza, un passo pendente riprenderebbe da solo
+	 * subito dopo la pausa.
 	 */
 	void PausePlaybackAtActBoundary();
 
@@ -248,9 +248,9 @@ private:
 
 	/**
 	 * I due termini della fase — movimento e attesa — prima che il budget tocchi il secondo.
-	 * Raccoglie gli ingressi che solo il TurnManager possiede e delega la formula a
+	 * Raccoglie gli ingressi che solo il director possiede e delega la formula a
 	 * `URTPlaybackLibrary::PhaseTime`. ⚠️ Porta anche l'anticipo delle attivazioni (`Lead`), che le rotte del Dash, la
-	 * corsa rinviata e `StepMicroStep` leggono da qui (review della PR #3561).
+	 * corsa rinviata e `StepMicroStep` leggono da qui (PR #3561).
 	 */
 	FRTPhaseTime PhaseTimeForPlaybackPhase(ERTMatchPhase InPhase) const;
 
@@ -327,10 +327,9 @@ private:
 		 * un'estensione (`BeginPlayback(true)`) aggiunge alla fase che si stava mostrando: per loro e' l'istante
 		 * dell'estensione, e corrono alla velocita' di rotta da li'.
 		 *
-		 * 🔴 **Senza, un'anim nuova si animava sull'orologio di una fase gia' mostrata.** Da `#3666` si risponde
-		 * a una finestra a playback trattenuto, cioe' a fase finita: lo scarto `SIDESTEP` del `Brace` nasceva con
-		 * l'alpha di fase gia' a `1` e scattava a destinazione in un fotogramma (misurato: zero fotogrammi
-		 * intermedi). Prima di `#3666` la risposta arrivava a Blast in corso, e saltava a meta' strada.
+		 * 🔴 **Senza, un'anim nuova si animerebbe sull'orologio di una fase gia' mostrata.** Si risponde a una
+		 * finestra a playback trattenuto, cioe' a fase finita (`#3666`): lo scarto `SIDESTEP` del `Brace` nascerebbe
+		 * con l'alpha di fase gia' a `1` e scatterebbe a destinazione in un fotogramma.
 		 */
 		float StartElapsed = 0.f;
 	};
@@ -342,8 +341,8 @@ private:
 	 * puo' essere fermata localmente da un client, e la deducibilita' del ritmo ha gia' un proprietario
 	 * (`#759`).
 	 *
-	 * ⚠️ **Quella modalita' non esiste ancora nel codice** — `ERTMatchMode`, `bCompetitive`, `bIsPvP`:
-	 * zero occorrenze su `origin/main`, coerente con l'assenza di replica di rete misurata su `#1805`.
+	 * ⚠️ **Quella modalita' non esiste ancora nel codice** — `ERTMatchMode`, `bCompetitive`, `bIsPvP`: nessun
+	 * file di `Source/` li dichiara, coerente con l'assenza di replica di rete misurata in `#1805`.
 	 * ⛔ Inventarla per poterla negare sarebbe fabbricare una dipendenza. Il divieto si ottiene invece
 	 * **per costruzione**: chi non abilita esplicitamente questi controlli non li ha. Il giorno in cui il
 	 * PvP live esistera' sara' gia' fuori, senza che nessuno debba ricordarsi di escluderlo — che e' la
@@ -366,10 +365,10 @@ private:
 	/**
 	 * Il playback e' fermo.
 	 *
-	 * ⚠️ **Ferma la PRESENTAZIONE.** Questa riga aggiungeva *«la risoluzione e' gia' avvenuta per intero»*, e
-	 * dal 2026-09-08 non e' piu' vero (`#2679` fetta 3, [D-355]): con una finestra di reazione aperta il
-	 * playback mostra un turno **risolto a meta'**, e cio' che lo tiene fermo in quel caso non e' questo flag
-	 * ma `bPlaybackHeldByWindow`. I due sono separati apposta — vedi la sua dichiarazione.
+	 * ⚠️ **Ferma la PRESENTAZIONE, e non presuppone una risoluzione completa** (`#2679` fetta 3, [D-355]): con
+	 * una finestra di reazione aperta il playback mostra un turno **risolto a meta'**, e cio' che lo tiene fermo
+	 * in quel caso non e' questo flag ma `bPlaybackHeldByWindow`. I due sono separati apposta — vedi la sua
+	 * dichiarazione.
 	 */
 	bool bPlaybackPaused = false;
 
@@ -431,14 +430,14 @@ private:
 
 	/**
 	 * Il Blast come UNA sequenza per intento (#3549, D5): attivazione, impronte, muri, colpi, un atto dopo
-	 * l'altro. 🔴 Sostituisce i canali paralleli di prima (colpi, impronte da #2454, muri da #2828), che si
-	 * svelavano con contatori indipendenti: «l'attivazione precede il colpo dello stesso intento» non
-	 * discendeva dall'ordine delle code. La costruisce `URTPlaybackLibrary::BuildBlastSequence`.
+	 * l'altro. 🔴 **Una sequenza e non canali paralleli**: con contatori indipendenti per colpi, impronte (#2454) e
+	 * muri (#2828), «l'attivazione precede il colpo dello stesso intento» non discenderebbe dall'ordine delle code.
+	 * La costruisce `URTPlaybackLibrary::BuildBlastSequence`.
 	 *
 	 * ⚠️ **Un elemento e' un indice di timeline, e il tipo lo DICHIARA l'evento.** `AdvanceBlastSequence` sceglie
 	 * la cue per `Type` — un `Attack` per VITTIMA, un'impronta per INTENTO ([D-301]: l'area su sole celle vuote
-	 * ha un'impronta e zero colpi), un muro per BORDO — e non chiede mai a un colpo se sia un muro: e' la logica
-	 * nella presentazione che [D-278] vieta, e la ragione per cui i muri avevano un array proprio.
+	 * ha un'impronta e zero colpi), un muro per BORDO — e non chiede mai a un colpo se sia un muro: sarebbe la
+	 * logica nella presentazione che [D-278] vieta.
 	 * ⚠️ **Non si azzera in `BeginPlayback`**: estendendo (D-355) e' il `Previous` della ricostruzione. La
 	 * svuota `FinishPlayback`.
 	 */
@@ -447,12 +446,10 @@ private:
 	/**
 	 * Chi ha gia' ricevuto l'annuncio di morte in questo playback, per `StableUnitId`.
 	 *
-	 * 🔴 **Esiste perche' `IsHidden()` non puo' piu' fare da guardia** (#2452). Fino al 2026-09-05
-	 * l'idempotenza dell'annuncio veniva dall'hide stesso: si nascondeva l'unita' e la si riconosceva
-	 * «gia' mostrata» perche' era nascosta. Ma nascondere PRIMA di `PlayDefeatMontage()` rendeva il
-	 * montaggio `Death` invisibile, quindi l'hide si e' spostato a `FinishPlayback` — e senza un
-	 * marcatore proprio il catch-all rifarebbe partire il montaggio e ribroadcasterebbe
-	 * `OnUnitDefeated` sulla stessa unita'.
+	 * 🔴 **Esiste perche' `IsHidden()` non puo' fare da guardia** (#2452). Nascondere PRIMA di
+	 * `PlayDefeatMontage()` renderebbe il montaggio `Death` invisibile, quindi l'hide sta in `FinishPlayback`,
+	 * dopo l'annuncio — e senza un marcatore proprio il catch-all rifarebbe partire il montaggio e
+	 * ribroadcasterebbe `OnUnitDefeated` sulla stessa unita'.
 	 *
 	 * ⚠️ **Non se ne itera mai l'ordine** (solo `Contains`/`Add`): l'invariante «niente dipendenza
 	 * dall'ordine di un container hash» resta intatta.
@@ -482,9 +479,9 @@ private:
 	 * 🔴 **Esiste perche' `PlaybackElapsedTotal` non sopravvive a una finestra di reazione.** `ConcludeResolution` lo
 	 * azzera anche quando ci si arriva dalla RIPRESA dopo una finestra (`bIsResolving` vero), e `BeginPlayback(true)`
 	 * «conserva» un orologio gia' azzerato. I fumetti accesi prima della finestra hanno uno `StartAt` su quel tempo:
-	 * con il totale ripartito da zero `Now - StartAt` diventava negativo, e ogni fumetto del turno — anche quelli gia'
-	 * dissolti — tornava pieno e ingrandito. Cambiare l'azzeramento condiviso toccherebbe la barra e `Pacing.Close`
-	 * (TurnLog): fuori dalla fetta, quindi il fumetto ha un orologio suo.
+	 * sul totale ripartito da zero `Now - StartAt` diventerebbe negativo, e ogni fumetto del turno — anche quelli gia'
+	 * dissolti — tornerebbe pieno e ingrandito. Cambiare l'azzeramento condiviso toccherebbe la barra e `Pacing.Close`
+	 * (TurnLog), quindi il fumetto ha un orologio suo.
 	 *
 	 * ⚠️ **Si azzera in due punti soltanto**: all'inizio del playback di un turno nuovo (`BeginPlayback(false)`) e alla
 	 * fine VERA del playback (`FinishPlayback`, dopo il ramo sospeso), dove si spengono i fumetti. Mai in
@@ -514,7 +511,6 @@ private:
 	 * ⛔ Un cursore solo: due contatori separati, in un tick lungo, rivelerebbero l'elemento `k+1` prima dell'arrivo
 	 * di `k`. `BlastElementsShown()` ne deriva il prefisso congelato di D-355. Si azzera in `EnterPlaybackPhase` e
 	 * in `FinishPlayback`, MAI in `BeginPlayback` (l'estensione con `bPreserveClock` salta `EnterPlaybackPhase`).
-	 * ⏱️ *Fino al merge di #2454 in #3549 erano due: `BlastShown` sulla sequenza e `AttackBeatsDone` sui soli colpi.*
 	 */
 	int32 BlastBeatsDone = 0;
 	/**
@@ -584,16 +580,15 @@ private:
 	/**
 	 * L'azione dell'ultimo fatto MOSTRATO, da qualunque fase e da qualunque tipo — `#3292`, `#3549`.
 	 *
-	 * 🔴 **Esiste perche' l'atto in corso si leggeva da un canale solo, ed era la terza faccia dello stesso
-	 * difetto.** `RequestPlaybackStopAt` congelava `PlaybackAttacks[AttacksShown - 1]`: ∴ dopo essersi
-	 * fermati su un'IMPRONTA, il paragone tornava all'ultimo colpo — un'azione **precedente** — e il colpo
-	 * dello stesso intento che seguiva sembrava aprire un atto nuovo. Due fermate dentro un intento solo,
-	 * che e' precisamente cio' che `#3292` esclude.
+	 * 🔴 **Esiste perche' l'atto in corso non si puo' leggere da un canale solo** (`#3292`). Letto dall'ultimo
+	 * colpo, dopo una fermata su un'IMPRONTA il paragone tornerebbe a un'azione **precedente**, e il colpo dello
+	 * stesso intento che segue sembrerebbe aprire un atto nuovo: due fermate dentro un intento solo, che e'
+	 * precisamente cio' che `#3292` esclude.
 	 *
 	 * ⚠️ **Lo aggiorna `NotePlaybackActShown` quando si mostra un fatto con un'azione** — attivazioni di Prep e
-	 * Dash, elementi della sequenza di Blast (#3549; ⏱️ *prima i tre canali del Blast*) — e **solo** allora: un
-	 * `NAME_None` non cambia l'atto in corso. E' la stessa scelta della scansione all'indietro di
-	 * `NextActionBoundary`, che salta i vuoti invece di lasciarsene azzerare.
+	 * Dash, elementi della sequenza di Blast (#3549) — e **solo** allora: un `NAME_None` non cambia l'atto in
+	 * corso. E' la stessa scelta della scansione all'indietro di `NextActionBoundary`, che salta i vuoti invece di
+	 * lasciarsene azzerare.
 	 *
 	 * ⛔ **Non e' `PlaybackStopFromAction`**, benche' si somiglino: quella e' congelata all'armamento e non
 	 * si muove piu'; questa segue la riproduzione. Fonderle riporterebbe il paragone a inseguire il proprio
@@ -605,7 +600,7 @@ private:
 	 * La sorgente dell'atto MOSTRATO in corso: con `PlaybackLastShownAction` e' l'atto in corso (#3549).
 	 * ⚠️ `0` = nessuna sorgente, sentinella dello stato, diversa dal default `-1` della funzione (`IsActBoundary`).
 	 * 🔑 Un fatto con sorgente `0` (non attribuibile, [D-063]) non la sovrascrive; un cambio d'azione la riparte
-	 * (review della PR #3561, `NotePlaybackActShown`).
+	 * (PR #3561, `NotePlaybackActShown`).
 	 */
 	int32 PlaybackLastShownSource = 0;
 

@@ -14,10 +14,10 @@
  * comportamento di sempre. La v0.1 ammette un solo `Id`, e l'elenco vive nel codice —
  * `URTReactionOpportunityLibrary::IsDeclaredConditionAllowed` e' il validator.
  *
- * **Sta in un header proprio, e non accanto al modello dell'opportunity, per una ragione misurata**: il campo
- * vive su `ARTUnit`, che e' il tipo piu' incluso del progetto. Tenere il tipo in
- * `RTReactionOpportunityTypes.h` costringeva `RTUnit.h` a trascinarsi dietro la geometria di soppressione e
- * la percezione — due sottosistemi che un'unita' non ha bisogno di conoscere per portare due campi.
+ * **Sta in un header proprio, e non accanto al modello dell'opportunity, per una ragione di include**: il
+ * campo vive su `ARTUnit`, che e' il tipo piu' incluso del progetto. Tenere il tipo in
+ * `RTReactionOpportunityTypes.h` costringerebbe `RTUnit.h` a trascinarsi dietro la geometria di soppressione
+ * e la percezione — due sottosistemi che un'unita' non ha bisogno di conoscere per portare due campi.
  */
 USTRUCT()
 struct FRTDeclaredCondition

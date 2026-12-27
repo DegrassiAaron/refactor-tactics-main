@@ -11,8 +11,8 @@
  *
  * 🔑 **Lo scrive il PRODUTTORE, e la presentazione lo legge.** Il sottotitolo cambia frase a seconda di cio'
  * che e' successo — qualcuno e' entrato nell'area controllata, qualcuno ti spinge — e chi apre la finestra lo
- * sa. La prima stesura lo deduceva nel testo dall'id della reazione (`Action.Overwatch`, `Action.Brace`): una
- * terza copia di quegli id, che una reazione nuova avrebbe lasciato senza frase in silenzio.
+ * sa. Dedurlo nel testo dall'id della reazione (`Action.Overwatch`, `Action.Brace`) sarebbe una terza copia di
+ * quegli id, e una reazione nuova resterebbe senza frase in silenzio.
  *
  * Non e' informazione futura: dice che cosa e' APPENA successo a chi decide.
  */
@@ -31,12 +31,11 @@ enum class ERTReactionTriggerKind : uint8
  * Una risposta legale dentro una finestra: la stringa ESATTA da rimandare al core, e il bersaglio quando ne
  * ha uno.
  *
- * 🔴 **Ogni risposta e' rappresentabile, e non solo le `FIRE:<id>`.** La prima stesura elencava i soli
- * bersagli, e sarebbe stata muta su ogni finestra che non fosse un Overwatch: `RTTurnManager_Blast.cpp`
- * costruisce finestre del `Brace` da `URTCatalogLibrary::BraceExecutableResponses`, che offre
- * `Hold Ground` piu' le maneuver eseguibili del profilo — nessuna col prefisso `FIRE:`. Il widget avrebbe
- * mostrato un countdown **senza un bottone da premere**, e ogni finestra del `Brace` sarebbe scaduta da
- * sola. Trovato in code review, non dalla suite: i tre test partivano tutti da una finestra dell'Overwatch.
+ * 🔴 **Ogni risposta e' rappresentabile, e non solo le `FIRE:<id>`.** Un elenco dei soli bersagli sarebbe
+ * muto su ogni finestra che non sia un Overwatch: `RTTurnManager_Blast.cpp` costruisce finestre del `Brace`
+ * da `URTCatalogLibrary::BraceExecutableResponses`, che offre `Hold Ground` piu' le maneuver eseguibili del
+ * profilo — nessuna col prefisso `FIRE:`. Il widget mostrerebbe un countdown **senza un bottone da premere**,
+ * e ogni finestra del `Brace` scadrebbe da sola.
  *
  * La stringa viaggia con l'opzione invece di essere ricomposta da chi disegna: `FIRE:<indice>` e' un
  * FORMATO, e il suo unico produttore e' `URTReactionOpportunityLibrary::FireResponse`. Un widget che se la
@@ -57,14 +56,14 @@ struct FRTReactionWindowOptionView
 	 * `HOLD`, `Hold Ground`, una maneuver del `Brace`.
 	 *
 	 * 🔴 **E' un indice nello spazio di `MakeCurrentSnapshot`, che scarta i morti — NON un id stabile.** Il
-	 * pericolo e' gia' documentato in rosso in `RTTurnManager_Chunk.Blast` per `Key.OwnerId`: *«un solo
+	 * pericolo e' gia' documentato in rosso in `RTTurnManager_Blast.cpp` per `Key.OwnerId`: *«un solo
 	 * caduto che ordina prima di questa unita' sposta di uno tutti gli indici a valle»*, e chi risolvesse
 	 * l'indice su un roster, su `StableUnitId` o su una lista di Actor nominerebbe **l'unita' sbagliata** in
 	 * ogni partita in cui qualcuno e' gia' caduto. Si risolve solo contro lo stesso array che ha costruito
 	 * la finestra.
 	 *
-	 * ⚠️ Percio' il nome dice `SnapshotIndex` e non `UnitId`: la prima stesura lo chiamava `UnitId`, ed era
-	 * un invito a risolverlo nel posto sbagliato. Portare qui un id stabile e' lavoro del PRODUTTORE, che ha
+	 * ⚠️ Percio' il nome dice `SnapshotIndex` e non `UnitId`: `UnitId` sarebbe un invito a risolverlo nel
+	 * posto sbagliato. Portare qui un id stabile e' lavoro del PRODUTTORE, che ha
 	 * lo snapshot in mano — non di questa funzione, che non ce l'ha.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|Reaction")
@@ -152,19 +151,18 @@ struct FRTReactionWindowView
 	/**
 	 * Identita' della finestra a cui si sta rispondendo.
 	 *
-	 * E' la chiave autorevole, non una copia ridotta: i suoi sei campi sono gia' dichiarati non-futuri da
-	 * `OpportunityLeaksNoFuture`, e ricostruirne una versione «per la UI» avrebbe creato un secondo
+	 * E' la chiave autorevole, non una copia ridotta: i suoi campi sono gia' dichiarati non-futuri da
+	 * `OpportunityLeaksNoFuture`, e ricostruirne una versione «per la UI» creerebbe un secondo
 	 * identificatore per la stessa finestra — che e' il difetto che `FRTReactionOpportunityKey` esiste per
-	 * impedire. Serve a correlare la risposta quando il decisore umano sara' asincrono: oggi
-	 * `AskReactionDecision` e' sincrono e la correlazione e' implicita.
+	 * impedire. ⚠️ La risposta del decisore umano, che arriva dopo (`SubmitReactionResponse`), oggi non si
+	 * correla con questo campo: il view model usa `ARTTurnManager::GetOpenReactionWindowId`, l'`OpportunityId`
+	 * derivato dalla stessa chiave, e nel codice di produzione `Key` non ha un lettore.
 	 *
 	 * 🔴 **`UPROPERTY()` semplice, NON `BlueprintReadOnly`, e la differenza e' una decisione.** Esporlo ai
-	 * Blueprint avrebbe richiesto di marcare `BlueprintType` la chiave AUTOREVOLE — cioe' allargare in
+	 * Blueprint richiederebbe di marcare `BlueprintType` la chiave AUTOREVOLE — cioe' allargare in
 	 * permanenza la superficie di riflessione di un tipo del resolver per un consumatore che questo stesso
-	 * file dichiara futuro. E' lo stesso argomento con cui il campo «posso rispondere?» e' stato rifiutato,
-	 * e va applicato anche quando costa a me: la prima stesura aveva allargato la chiave, e una code review
-	 * ha fatto notare che un `UPROPERTY()` semplice compila lo stesso. Il giorno in cui un widget dovra'
-	 * leggerla, si esporra' allora — con il consumatore davanti.
+	 * file dichiara futuro, quando un `UPROPERTY()` semplice compila lo stesso. Il giorno in cui un widget
+	 * dovra' leggerla, si esporra' allora — con il consumatore davanti.
 	 */
 	UPROPERTY()
 	FRTReactionOpportunityKey Key;
@@ -193,9 +191,9 @@ struct FRTReactionWindowView
 	 * `Brace` ([D-047]).
 	 *
 	 * ⚠️ **Non e' la costante `HOLD`**, ed e' il motivo per cui il campo esiste. Un widget che scrivesse
-	 * `HOLD` da solo sarebbe corretto oggi e sbagliato con la prima finestra che non e' un Overwatch — la
-	 * regressione che `SafeResponse` ha gia' evitato una volta nel core, il 2026-08-19. Qui il valore si
-	 * LEGGE da `URTReactionOpportunityLibrary::SafeResponse`, che resta l'unico posto in cui si decide.
+	 * `HOLD` da solo sarebbe sbagliato su ogni finestra che non e' un Overwatch — la regressione che
+	 * `SafeResponse` evita nel core. Qui il valore si LEGGE da `URTReactionOpportunityLibrary::SafeResponse`,
+	 * che resta l'unico posto in cui si decide.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|Reaction")
 	FString SafeResponse;
@@ -203,19 +201,19 @@ struct FRTReactionWindowView
 	// --- I nomi (`#3667`): testo gia' scritto dal produttore, mai risolto da chi disegna -----------------
 	//
 	// 🔑 **Si risolvono dove l'indice di snapshot VALE**, cioe' nell'istante in cui il turn manager
-	// costruisce la vista. Da `#3666` la vista si costruisce prima e si consegna dopo: fra i due momenti
+	// costruisce la vista. La vista si costruisce prima e si consegna dopo (`#3666`): fra i due momenti
 	// questi campi sono testo, e non si ricalcolano. Un'unita' che cade nel frattempo non cambia il titolo.
 	//
 	// ⚠️ **Non sono informazione futura**, ed e' la ragione per cui `OpportunityLeaksNoFuture` li ammette:
 	// nominano la reazione e l'unita' di chi decide, che sono sue, e le unita' che la sua squadra rileva gia'.
 	//
-	// 🔴 **Tutto questo vale se la vista arriva alla squadra di chi decide, e oggi non lo verifica nessuno alla
-	// CONSEGNA.** I due siti la costruiscono per la squadra del proprietario e la spediscono a un delegate
-	// single-cast, legato al view model del giocatore locale. Che quel giocatore sia della stessa squadra lo
-	// garantisce il solo `!bOwnerIsBot`, che in v0.1 — un umano, due unita' ([D-155]) — coincide col gate di
-	// squadra. Il giorno in cui un processo ospita unita' umane di due squadre, questa vista arriverebbe
-	// all'avversario: prima di `#3667` portava l'esistenza della finestra e le risposte, ora anche i nomi.
-	// La riga da rileggere quel giorno sta nell'intestazione di `URTReactionWindowViewModel`.
+	// 🔴 **Tutto questo vale se la vista arriva alla squadra di chi decide, e alla CONSEGNA non lo verifica
+	// nessuno.** Il sito del movimento e quello del `Brace` la costruiscono per la squadra del proprietario e la
+	// spediscono a un delegate single-cast, legato al view model del giocatore locale. Che quel giocatore sia
+	// della stessa squadra lo garantisce il solo `!bOwnerIsBot`, che in v0.1 — un umano, due unita' ([D-155]) —
+	// coincide col gate di squadra. Il giorno in cui un processo ospita unita' umane di due squadre, questa vista
+	// arriverebbe all'avversario con l'esistenza della finestra, le risposte e i nomi. La riga da rileggere quel
+	// giorno sta nell'intestazione di `URTReactionWindowViewModel`.
 
 	/** Il nome della reazione, dal kit di chi decide: «Guardia reattiva». Vuoto se il kit non la nomina. */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|Reaction")
@@ -271,7 +269,7 @@ public:
 	 * - Squadra non risolta (`INDEX_NONE`, da un lato o dall'altro) -> **vista ai default**. Fail-closed, e
 	 *   non e' teorico: `INDEX_NONE` e' il default dei team id in tutto il progetto, e senza questa guardia
 	 *   un osservatore ignoto e un proprietario ignoto **coinciderebbero** — l'uguaglianza fra due valori
-	 *   che significano «non lo so» avrebbe consegnato la finestra intera. Segnalato in code review.
+	 *   che significano «non lo so» consegnerebbe la finestra intera.
 	 * - Osservatore avversario -> **vista ai default**: `bOpen` falso e nient'altro. Non un countdown a zero
 	 *   da nascondere: proprio nessun dato.
 	 * - Opportunity senza boundary (`AllowedResponses` ≤ 1) -> vista ai default anche per la propria squadra:
@@ -286,8 +284,7 @@ public:
 	 * parametro, e per esporla ai Blueprint bisognerebbe rendere `BlueprintType` l'opportunity AUTOREVOLE —
 	 * cioe' mettere `AllowedResponses` a portata di un widget, che e' esattamente cio' che questo filtro
 	 * esiste per impedire. Il chiamante e' il core, che ha gia' l'opportunity in mano; la presentazione
-	 * riceve il **risultato**, che e' `BlueprintType` per intero. UHT lo ha rifiutato al primo tentativo, e
-	 * aveva ragione.
+	 * riceve il **risultato**, che e' `BlueprintType` per intero.
 	 *
 	 * ➕ **`Names`** (`#3667`): i nomi che il produttore ha risolto dal proprio snapshot. Entrano nella vista
 	 * SOLO se la vista si apre: i rifiuti qui sopra escono prima di leggerli, quindi un avversario non
@@ -307,8 +304,8 @@ public:
 	 * e' un contatto ricordato: la squadra sa dove lo ha visto l'ultima volta, non che e' lui ADESSO, e dargli un
 	 * nome glielo direbbe.
 	 *
-	 * ⏱️ *Fino alla seconda revisione di `#3739` prendeva un `ERTAwareness`, che il sito del `Brace` calcolava da
-	 * se' con gli osservatori vivi DOPO i danni. Era un secondo predicato accanto a quello del Blast.*
+	 * ⚠️ Non un `ERTAwareness` calcolato dal sito del `Brace` con gli osservatori vivi DOPO i danni: sarebbe un
+	 * secondo predicato accanto a quello del Blast (`#3739`).
 	 *
 	 * @return vero se il nome e' entrato.
 	 */

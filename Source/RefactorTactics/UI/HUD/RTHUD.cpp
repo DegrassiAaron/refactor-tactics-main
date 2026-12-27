@@ -154,8 +154,8 @@ FString ARTHUD::RefusalText(ERTTargetRefusal Refusal, int32 EffectiveRange)
 	}
 
 	// ⛔ **IL COMPILATORE NON GARANTISCE CHE UN ESITO NUOVO ROMPA LA BUILD QUI** (`#3080`). Uno `switch`
-	// senza `default:` produce un **warning** (MSVC C4061/C4062), non un errore, e la build non lo alza: un
-	// esito senza `case` arriverebbe qui a ogni frame, dal `DrawHUD`.
+	// senza `default:` non produce nemmeno un warning (MSVC C4061/C4062 sono spenti per default e UBT non li
+	// accende, `#2836`): un esito senza `case` arriverebbe qui a ogni frame, dal `DrawHUD`.
 	//
 	// 🔑 **Cio' che regge davvero e' un banco, non un commento.**
 	// `RefactorTactics.HUD.RefusalTextCoversEveryOutcome` legge i valori dalla **reflection** e confronta

@@ -22,9 +22,8 @@ public:
 	static const FName FallbackFormatId;
 
 	/**
-	 * Errori delle regole risolte. L'elenco vive nel `.cpp` e non qui: questa riga ne portava **tre** su sette,
-	 * ed era gia' incompleta a CP 19.2 prima che CP 19.3 ne aggiungesse altri tre. Un elenco duplicato in un
-	 * commento invecchia in silenzio, e chi legge la sola dichiarazione crede di conoscere le regole.
+	 * Errori delle regole risolte. L'elenco vive nel `.cpp` e non qui: un elenco duplicato in un commento
+	 * invecchia in silenzio, e chi legge la sola dichiarazione crede di conoscere le regole.
 	 * Array vuoto = regole utilizzabili (stessa forma di `ValidateMap`/`ValidateHeroes`).
 	 */
 	static TArray<FString> ValidateRules(const FRTMatchRules& Rules);
@@ -64,11 +63,10 @@ public:
 	 * `URTHeroData` (`URTCatalogLibrary`, `URTHeroCatalogLibrary`). La CLASSE resta un data asset — un
 	 * designer puo' crearne uno e assegnarlo al GameMode, e quello vince — ma il formato canonico della v0.1
 	 * non puo' dipendere da un file che qualcuno deve ricordarsi di creare in editor: senza, il gioco
-	 * pacchettizzato gira sul RIPIEGO, ed e' esattamente cio' che CP 12.5 ha misurato.
+	 * pacchettizzato girerebbe sul RIPIEGO (la misura di CP 12.5).
 	 *
-	 * Oggi ne contiene **uno**: `Format.Skirmish2v2`. Gli altri entrano quando un checkpoint li consuma —
-	 * la stessa regola (D2) che tiene i campi della spec fuori da `URTMatchFormatData` finche' non hanno
-	 * un lettore.
+	 * Contiene `Format.Skirmish2v2`. Gli altri entrano quando un checkpoint li consuma — la stessa regola
+	 * (D2) che tiene i campi della spec fuori da `URTMatchFormatData` finche' non hanno un lettore.
 	 */
 	static URTMatchFormatData* FindShippedFormat(FName FormatId);
 

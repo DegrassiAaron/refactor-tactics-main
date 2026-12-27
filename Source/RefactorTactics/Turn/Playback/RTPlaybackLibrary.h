@@ -17,9 +17,9 @@ class USplineComponent; // [D-621] (#4136): la scarica a catena scrive i suoi tr
  * Il confine su cui un predicato di pausa **una tantum** deve fermare il playback (`#2855`).
  *
  * 🔑 **Un predicato, non una modalita'.** Si arma, il playback scorre, si consuma alla prima occasione
- * utile e torna a `None`. Fra `Step` — un micro-step — e la fine del turno non c'era nulla: seguire un
- * movimento cella per cella per arrivare al colpo che interessa e' il modo lento di fare la cosa
- * sbagliata.
+ * utile e torna a `None`. Senza, fra `Step` — un micro-step — e la fine del turno non ci sarebbe nulla:
+ * seguire un movimento cella per cella per arrivare al colpo che interessa e' il modo lento di fare la
+ * cosa sbagliata.
  *
  * ⛔ **Guarda solo AVANTI.** Nessun `Previous Phase`, nessun `Previous Action`, nessun rewind: quelli
  * sono seek su una traccia, e li possiede `URTReplaySeekLibrary`.
@@ -41,8 +41,7 @@ enum class ERTPlaybackStopAt : uint8
 	 *
 	 * ⚠️ **`PlaybackPhases` e' `Prep -> Dash -> Blast -> Move`, e il `Cleanup` c'e' solo quando una sua reazione e'
 	 * visibile a chi guarda** (#4059): senza, un `Next Phase` dall'ultima fase riprodotta non porta al `Cleanup`, porta
-	 * alla **fine del turno**. Va saputo, o chi lo usa lo scoprira' da un salto che sembra un bug. ⌫ *Fino a #4059 il
-	 * Cleanup non c'era mai.*
+	 * alla **fine del turno**. Va saputo, o chi lo usa lo scoprira' da un salto che sembra un bug.
 	 */
 	NextPhase,
 
@@ -55,8 +54,9 @@ enum class ERTPlaybackStopAt : uint8
 	 * sequenza per intento del `Blast` (#3549), percorsa sui battiti di `AttackBeatsDue` (`#2454`). ⚠️ Il confine
 	 * d'atto di un colpo cade al suo ARRIVO, non al lancio: e' li' che il colpo si mostra — e un colpo che segue la
 	 * propria attivazione o impronta non apre un atto, perche' la coppia `(sorgente, azione)` e' la stessa. Un
-	 * `Move` e' un atto solo — `Action.Move` — salvo il colpo dell'Overwatch, che da #4059 e' un atto a se' dentro la
-	 * fase; per il resto il confine del Move **e'** il confine di fase: fermarsi li' e' la risposta giusta, non un ripiego.
+	 * `Move` e' un atto solo — `Action.Move` — salvo il colpo dell'Overwatch, che e' un atto a se' dentro la fase
+	 * (#4059); per il resto il confine del Move **e'** il confine di fase: fermarsi li' e' la risposta giusta, non un
+	 * ripiego.
 	 */
 	NextAction
 };
@@ -65,34 +65,32 @@ enum class ERTPlaybackStopAt : uint8
  * Di che cosa e' fatto il tempo di UNA fase del playback: due termini, e la ragione per cui sono due.
  *
  * 🔑 **Il budget di presentazione puo' comprimere `Slack` e non puo' toccare `Shown`.** E' la decisione
- * del product owner del 2026-08-30 (`#1878`) resa esprimibile: *«la durata target della Resolution non
- * deve determinare la velocita' visuale base della locomozione»*. Finche' la fase aveva un numero solo,
- * «comprimere un'attesa» e «accelerare un cilindro» erano la stessa moltiplicazione.
+ * del product owner di `#1878` resa esprimibile: *«la durata target della Resolution non deve determinare
+ * la velocita' visuale base della locomozione»*. Con un numero solo per fase, «comprimere un'attesa» e
+ * «accelerare un cilindro» sarebbero la stessa moltiplicazione.
  *
  *  - `Shown` — **incomprimibile**: il tempo che serve a mostrare qualcosa. La locomozione (celle diviso
  *    il rate base) e, nel `Blast`, anche il tempo di lettura dei colpi.
  *  - `Slack` — **comprimibile**: il beat di una fase che non mostra nulla.
  *
- * 🔴 **Il tempo dei colpi sta in `Shown`, e la prima stesura lo metteva in `Slack`.** L'ordine di recupero
- * di `#1878` autorizza a comprimere *«beat non informativi (`PhaseBeatSeconds` su fasi che non mostrano
- * nulla)»* — i colpi mostrano, quindi non sono in quella lista. Classificarli comprimibili produceva due
- * difetti misurati in review:
- *  1. con lo slack a zero la fase `Blast` durava **zero**, e il blocco di finalizzazione scaricava tutti i
- *     colpi rimasti **in un frame** — distruggendo il pavimento *«una fase che si vede non puo' durare
- *     zero»* proprio nella fase che questa issue esiste per rendere leggibile;
- *  2. la spinta del knockback usa `Alpha = Elapsed / PhaseDur`, quindi comprimere quello slack la faceva
- *     scorrere **fino a 6,5x piu' in fretta** — cioe' esattamente *«la durata target determina la
- *     velocita' visuale»*, l'invariante che questa issue nega.
+ * 🔴 **Il tempo dei colpi sta in `Shown`, non in `Slack`.** L'ordine di recupero di `#1878` autorizza a
+ * comprimere *«beat non informativi (`PhaseBeatSeconds` su fasi che non mostrano nulla)»* — i colpi
+ * mostrano, quindi non sono in quella lista. Classificarli comprimibili produrrebbe due difetti (7a83aba3b):
+ *  1. con lo slack a zero la fase `Blast` durerebbe **zero**, e il blocco di finalizzazione scaricherebbe
+ *     tutti i colpi rimasti **in un frame** — distruggendo il pavimento *«una fase che si vede non puo'
+ *     durare zero»* proprio nella fase che `#1878` esiste per rendere leggibile;
+ *  2. la spinta del knockback usa `Alpha = Elapsed / PhaseDur`, quindi comprimere quello slack la farebbe
+ *     scorrere **piu' in fretta** — cioe' esattamente *«la durata target determina la velocita' visuale»*,
+ *     l'invariante che `#1878` nega.
  *
- * ⚠️ **Conseguenza da sapere: oggi il budget ha poco su cui agire** — solo il beat di `Prep`. ⏱️ *Fino a #4059 anche
- * quello del `Cleanup`, che e' diventato una fase che mostra (le reazioni, poi le rotte, come il `Dash`).*
- * E' poco ed e' onesto: gli altri sei livelli dell'ordine di recupero (idle gap, camera hold, transizioni,
- * code VFX, eventi paralleli) **non esistono ancora nel codice**, e questa struttura non li anticipa. Quando
- * arriveranno, ciascuno decidera' da se' in quale dei due termini cade.
+ * ⚠️ **Conseguenza da sapere: il budget ha poco su cui agire** — fra le fasi del playback, solo il beat di
+ * `Prep`. Il `Cleanup` non ne ha: e' una fase che mostra (le reazioni, poi le rotte, come il `Dash`; #4059).
+ * E' poco ed e' onesto: gli altri livelli dell'ordine di recupero (idle gap, camera hold, transizioni, code
+ * VFX, eventi paralleli) **non esistono nel codice**, e questa struttura non li anticipa. Quando arriveranno,
+ * ciascuno decidera' da se' in quale dei due termini cade.
  *
- * ⚠️ **`Total()` vale esattamente quanto valeva `PhaseDuration` prima di questa separazione**, fase per
- * fase: la somma dei due termini non e' una formula nuova, e' la stessa scomposta. Chi cerca il totale
- * continua a chiamare `PhaseDuration`.
+ * ⚠️ **`Total()` e' la durata di `PhaseDuration`**, fase per fase: la somma dei due termini non e' una
+ * formula nuova, e' la stessa scomposta. Chi cerca il totale chiama `PhaseDuration`.
  */
 USTRUCT(BlueprintType)
 struct FRTPhaseTime
@@ -112,8 +110,8 @@ struct FRTPhaseTime
 	 * resto — nel Dash, prima che partano le rotte. Zero nelle altre fasi: nel Blast le attivazioni sono elementi
 	 * della sequenza.
 	 * ⚠️ **E' GIA' dentro `Shown`**, non un terzo termine: `Total()` non lo somma. Esiste perche' chi anima le rotte
-	 * (`ARTTurnManager`) lo legga dalla stessa formula che dimensiona la fase. ⏱️ *Fino alla review della PR #3561
-	 * lo ricalcolava `ARTTurnManager::PlaybackActivationLeadSeconds`, una seconda copia di `N x AttackShowSeconds`.*
+	 * (`FRTPlaybackDirector`) lo legga dalla stessa formula che dimensiona la fase, invece di tenerne una seconda copia
+	 * di `N x AttackShowSeconds` (review della PR #3561).
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|Playback")
 	float Lead = 0.f;
@@ -187,8 +185,7 @@ public:
 	 * Convenzione UE: +X = 0, +Y = 90, -X = +/-180, -Y = -90. Direzione nulla -> 0.
 	 *
 	 * Vive qui, con il resto della presentazione del turno: lavora su coordinate MONDO e non sa nulla della
-	 * topologia della griglia. Stava in `URTGridLibrary` per ragioni storiche ed e' stata spostata con la
-	 * rimozione del substrato quadrato (CP 7.2).
+	 * topologia della griglia (CP 7.2).
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|Playback")
 	static float DirectionYaw(const FVector& From, const FVector& To);
@@ -225,24 +222,21 @@ public:
 	 * 🔴 **`NumFootprints` non e' un terzo modo di dire "ci sono colpi", ed e' la ragione per cui questa
 	 * funzione esiste.** `ResolveCombatPasses` emette un `Attack` per **VITTIMA** e un `AttackFootprint` per
 	 * **INTENTO**: un'area che investe solo celle vuote produce zero colpi e **una** impronta. Contando i soli
-	 * colpi, quel turno non apriva la fase — quindi non esisteva un istante in cui disegnarla, ed e'
+	 * colpi, quel turno non aprirebbe la fase — quindi non esisterebbe un istante in cui disegnarla, ed e'
 	 * esattamente il caso che `D-301` esiste per far esistere.
 	 *
 	 * ⚠️ **E cambia anche la DURATA della fase, non solo la sua esistenza**: `PhaseTime` prende
-	 * `Max(sequenza, spinta)`. ⏱️ *Fino a #3549 era `Max(colpi, muri, impronte, spinta)`: i canali paralleli sono
-	 * diventati una sequenza per intento.* ⛔ Ne segue un effetto che va saputo: il `Blast` e' l'unica fase in cui lo
-	 * scivolamento del knockback segue l'Alpha di FASE, quindi allungarla **rallenta la spinta** — e da
-	 * `#2828` puo' allungarla un canale che con l'unita' spinta non ha rapporto, i muri abbattuti da altri.
-	 * ℹ️ Non e' nuovo: lo faceva gia' il conteggio dei colpi altrui, e `#2828` estende lo stesso
-	 * comportamento a un terzo canale invece di introdurlo.
+	 * `Max(sequenza, spinta)` (#3549). ⛔ Ne segue un effetto che va saputo: il `Blast` e' l'unica fase in cui lo
+	 * scivolamento del knockback segue l'Alpha di FASE, quindi allungarla **rallenta la spinta** — e puo'
+	 * allungarla un elemento della sequenza che con l'unita' spinta non ha rapporto: i colpi altrui, i muri
+	 * abbattuti da altri (`#2828`).
 	 *
 	 * 🔴 **E `NumStructureHits` non e' un quarto modo di dirlo, per la stessa ragione un passo piu' in
 	 * la'** (`#2828`). Un colpo che abbatte un muro e non ferisce nessuno produce zero `Attack`, zero
-	 * spinta e — se il muro alto fermava la linea di tiro — puo' non produrre nemmeno un'impronta su una
-	 * cella occupata. Senza questo termine la fase non si apriva, quindi l'evento non aveva un istante in
-	 * cui essere mostrato: cioe' **esattamente il difetto che `#2828` esiste per chiudere**, ricomparso un
-	 * livello piu' sotto. ⚠️ E sarebbe stato muto: nessun log, nessun rosso, solo un evento che non
-	 * compare mai.
+	 * spinta e — se il muro alto ferma la linea di tiro — puo' non produrre nemmeno un'impronta su una
+	 * cella occupata. Senza questo termine la fase non si aprirebbe, quindi l'evento non avrebbe un istante
+	 * in cui essere mostrato: cioe' **esattamente il difetto che `#2828` esiste per chiudere**, un livello
+	 * piu' sotto. ⚠️ E sarebbe muto: nessun log, nessun rosso, solo un evento che non compare mai.
 	 *
 	 * 🔴 **E `NumActivations` e' il quinto, per la stessa ragione** (#3549, spec §2.4 C3): un Blast di sole
 	 * cure o purificazioni non ha colpi, impronte, muri ne' spinta, e senza questo termine le sue attivazioni
@@ -256,7 +250,7 @@ public:
 	 *
 	 * ⛔ **Nessuna somma e nessuna soglia: le ragioni sono INDIPENDENTI**, e basta che una sia vera.
 	 * Sommarle per «misurare quanto succede» aprirebbe la fase sugli stessi casi e chiuderebbe quelli con
-	 * un solo fatto, che sono precisamente quelli per cui i termini sono stati aggiunti.
+	 * un solo fatto, che sono precisamente quelli per cui i termini esistono.
 	 *
 	 * ⚠️ Pura di proposito: la decisione si prova senza mondo, senza Actor e senza PIE. Chi la cambia
 	 * cambia la **durata** di un turno, che e' cio' che i test di pacing sorvegliano.
@@ -316,7 +310,6 @@ public:
 	 * Il VOLO di un colpo (#3578, spec «il profilo FX» §2.2, R12, R13): un `Attack` con geometria risolta, con un id
 	 * (`ActionId` o `BaseActionId`), la cui forma di DEFAULT ha un tracer (`Single`, `Line`). Decide il RITMO: non
 	 * legge l'override ne' chi guarda.
-	 * ⌫ *Era «un attacco base, idoneita' PROVVISORIA»: la tabella del sotto-progetto 4 l'ha sostituita.*
 	 */
 	static bool IsTracerEligible(const FRTResolvedEvent& Ev);
 
@@ -416,38 +409,30 @@ public:
 	 *                       `k·A` — per un colpo e' il LANCIO — e un colpo ARRIVA entro `k·A + A/2`, prima
 	 *                       dell'elemento dopo; il volo non allunga la fase. Il tempo ha un pavimento di uno
 	 *                       anche quando non c'e' nulla da scaglionare, perche' un Blast di sola spinta si vede
-	 *                       e deve durare.
-	 *                       ⏱️ *Fino a #3549 era il `Max` fra i canali paralleli (colpi, muri da `#2828`,
-	 *                       impronte da `#3278`; i colpi su `AttackBeatsDue` da `#2454`). Ogni volta il difetto
-	 *                       era lo stesso: il canale apriva la
-	 *                       fase e non la dimensionava, e cio' che non faceva in tempo usciva dal catch-all
-	 *                       nello stesso fotogramma.*
+	 *                       e deve durare. Un termine che aprisse la fase senza dimensionarla farebbe uscire
+	 *                       cio' che non fa in tempo dal catch-all, nello stesso fotogramma.
 	 *  - `Cleanup`        → come il `Dash` (#4059): qui senza reazioni, quindi `MaxMoveSegments / CellsPerSecond`.
 	 *  - ogni altra fase  → un beat (`PhaseBeatSeconds`).
 	 *
 	 * `CellsPerSecond <= 0` significa movimento istantaneo, non una divisione per zero.
 	 *
 	 * 🔑 **La formula di durata ha un solo owner — `PhaseTime` — e il totale del round non ne ha una
-	 * propria**: `ARTTurnManager::BeginPlayback` somma le fasi attive.
-	 * ⏱️ *Questa riga diceva «e' l'UNICA formula» e rimandava a un `RawTotal` che nel codice non esiste
-	 * piu': un riferimento morto sopravvissuto a un rename. Corretto il 2026-09-22.*
+	 * propria**: `FRTPlaybackDirector::BeginPlayback` somma le fasi attive.
 	 *
-	 * ⛔ **Non aggiungerne una aggregata.** Ne e' esistita una — `EstimatePlaybackSeconds`, rimossa il
-	 * 2026-08-31 — che sommava movimento, colpi e beat sull'intero round: dava un numero **diverso** da
-	 * questo, perche' il `Blast` prendeva allora `Max(colpi, spinta)` e non la somma. Era coperta da quattro
-	 * asserzioni e chiamata da nessuno, cioe' una verita' verde e morta accanto a quella viva. Se serve il
-	 * totale, si somma questa.
+	 * ⛔ **Non aggiungerne una aggregata** (98ee0bd64). Una formula che sommasse movimento, colpi e beat
+	 * sull'intero round darebbe un numero **diverso** da questo, e chiamata da nessuno sarebbe una verita'
+	 * verde e morta accanto a quella viva. Se serve il totale, si somma questa.
 	 *
 	 * ⛔ **QUESTO WRAPPER NON CONOSCE NE I MURI, NE LE IMPRONTE, NE LE ATTIVAZIONI** — gli zeri dichiarati
 	 * (#2828, #3278, #3549). Delega a `PhaseTime` con `NumActivations = 0` e `NumSequenceElements = NumAttacks`:
 	 * su un `Blast` la sequenza vera e' piu' lunga dei soli colpi, e la durata restituita e' **sottostimata**.
 	 * ✅ Resta `PhaseTime(...).Total()` — la formula ha un owner solo — ma su un ingresso FISSATO, che non e'
-	 * la stessa cosa di «non esiste modo di farne divergere le due letture», come questa riga affermava.
+	 * la stessa cosa di «non esiste modo di farne divergere le due letture».
 	 *
-	 * 🔑 **Chi dimensiona il playback vero non passa di qui**: `ARTTurnManager::PhaseTimeForPlaybackPhase`
-	 * chiama `PhaseTime` con le attivazioni e la lunghezza della sequenza del Blast (#3549). ⏱️ *Fino al
-	 * Task 7 di #3549 passava la SOMMA provvisoria dei tre canali.* Questa forma sopravvive per i gate di pacing sulle fasi
-	 * classiche, e la riga esiste perche' chi la usi altrove sappia cosa NON sta contando.
+	 * 🔑 **Chi dimensiona il playback vero non passa di qui**: `FRTPlaybackDirector::PhaseTimeForPlaybackPhase`
+	 * chiama `PhaseTime` con le attivazioni e la lunghezza della sequenza del Blast (#3549). Questa forma resta
+	 * per i gate di pacing sulle fasi classiche, e la riga esiste perche' chi la usi altrove sappia cosa NON sta
+	 * contando.
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|Playback")
 	static float PhaseDuration(ERTMatchPhase Phase, int32 MaxMoveSegments, int32 NumAttacks,
@@ -456,18 +441,16 @@ public:
 	/**
 	 * La formula di durata, nei suoi due termini: quanto della fase e' mostrato e quanto e' attesa.
 	 *
-	 *  - `Prep`  → `Shown = NumActivations x ASS`, `Slack = PhaseBeatSeconds`: il beat di oggi resta, le
-	 *              attivazioni si mostrano (#3549). `Lead = NumActivations x ASS`.
+	 *  - `Prep`  → `Shown = NumActivations x ASS`, `Slack = PhaseBeatSeconds`: il beat resta, e le attivazioni
+	 *              si mostrano (#3549). `Lead = NumActivations x ASS`.
 	 *  - `Dash`  → `Shown = NumActivations x ASS + movimento`: prima le attivazioni, poi le rotte, che partono
 	 *              dopo `Lead = NumActivations x ASS`. Nelle altre fasi `Lead` e' zero.
 	 *  - `Move`  → tutto `Shown`, il movimento.
-	 *  - `Blast` → tutto `Shown`, `Max(Max(1, NumSequenceElements) x ASS, spinta)`. ⏱️ *Fino a #3549 era il
-	 *              `Max` fra i canali paralleli (colpi, muri da #2828, impronte da #3278); la sequenza per
-	 *              intento (D5) li svela uno dopo l'altro, quindi la fase dura quanto la SEQUENZA.* Le
+	 *  - `Blast` → tutto `Shown`, `Max(Max(1, NumSequenceElements) x ASS, spinta)`: la sequenza per intento (D5)
+	 *              svela colpi, muri e impronte uno dopo l'altro, quindi la fase dura quanto la SEQUENZA. Le
 	 *              attivazioni di Blast sono gia' elementi della sequenza: `NumActivations` qui non conta.
 	 *              ⚠️ Zero slack **di proposito** — vedi `FRTPhaseTime`.
-	 *  - `Cleanup` → come il `Dash` (#4059): prima le reazioni (`Lead`), poi le rotte, tutto `Shown`. ⏱️ *Fino a #4059
-	 *              era un beat di `Slack`.*
+	 *  - `Cleanup` → come il `Dash` (#4059): prima le reazioni (`Lead`), poi le rotte, tutto `Shown`.
 	 *  - ogni altra fase → tutto `Slack`.
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|Playback")
@@ -492,8 +475,8 @@ public:
 	 * 🔑 `ViewerTeamId`: un'attivazione con `!SourceVerdict.AllowsTeam(ViewerTeamId)` non entra (D6); le sue
 	 * impronte e i suoi colpi restano — il velo sul bersaglio e' di [D-223], non di questa funzione. ⚠️ **Ma da'
 	 * la chiave al suo gruppo** (review della PR #3561): ordinare per il suo indice non rivela nulla, perche'
-	 * l'attivazione non si mostra e impronte e colpi si mostrano comunque. ⏱️ *Prima il gruppo nascosto prendeva la
-	 * chiave dalla prima apparizione, e un muro in testa lo portava davanti a ogni atto visibile.*
+	 * l'attivazione non si mostra e impronte e colpi si mostrano comunque. Con la chiave della prima apparizione, un
+	 * muro in testa porterebbe il gruppo nascosto davanti a ogni atto visibile.
 	 * 🔑 `FrozenPrefix`: i primi N elementi di `Previous` si riproducono VERBATIM (D-355) e i loro eventi NON si
 	 * ripetono; il resto si ricostruisce da zero. La CHIAVE di un gruppo si legge dall'attivazione ovunque
 	 * stia in timeline, anche dentro il prefisso congelato: cosi' `Build(T, S, k) == S` per ogni `k` (idempotenza,
@@ -618,10 +601,9 @@ public:
 	 * il comprimibile, e la durata sfora»*. Non e' un fallimento da correggere accelerando: e' la decisione
 	 * del PO applicata al caso peggiore (`#1878`).
 	 *
-	 * ⚠️ **Sostituisce `SpeedMultiplierForCap`, rimossa il 2026-09-02, e la sostituisce per un difetto
-	 * misurato**: quella restituiva un fattore `>= 1` che `TickPlayback` moltiplicava dentro `Dt`, cioe'
-	 * dentro l'unico orologio che governa anche l'interpolazione del movimento. Il tetto accelerava i
-	 * cilindri, ed era esattamente cio' che il PO ha escluso.
+	 * ⚠️ **Agisce sullo slack e non sulla velocita'** (cee2d2a45): un fattore `>= 1` moltiplicato dentro il `Dt`
+	 * di `TickPlayback`, che governa anche l'interpolazione del movimento, farebbe accelerare i cilindri al
+	 * tetto, ed e' esattamente cio' che il PO ha escluso.
 	 *
 	 * ✅ **Non e' la SOSTITUZIONE scartata da CP 47.2** (`#955`, *«solo Viewer: il tetto smette di valere e
 	 * MaxPlaybackSeconds diventa un campo morto»*). Il tetto continua a valere e ha un consumatore vivo:
@@ -635,13 +617,12 @@ public:
 	 * Valori non positivi sono trattati come 1 — un campo azzerato (variabile Blueprint, `Memzero`) vale
 	 * «non scelto» e non ferma la riproduzione.
 	 *
-	 * ⚠️ **Aveva un secondo argomento — `CapSpeed` — e non ce l'ha piu' dal 2026-09-02** (`#1878`). Non e'
-	 * la SOSTITUZIONE che CP 47.2 (`#955`) aveva scartato: li' l'alternativa uccideva il tetto, qui il
-	 * tetto e' vivo e agisce su `SlackScaleForBudget`. Cade il secondo argomento perche' **non ha piu' un
-	 * produttore**: nessuno calcola piu' un fattore di velocita' dal tetto.
+	 * ⚠️ **Non ha un fattore del tetto** (`#1878`). Non e' la SOSTITUZIONE che CP 47.2 (`#955`) ha scartato:
+	 * li' l'alternativa uccideva il tetto, qui il tetto e' vivo e agisce su `SlackScaleForBudget`. Un secondo
+	 * argomento non avrebbe un produttore: nessuno calcola un fattore di velocita' dal tetto.
 	 *
 	 * Le altre due composizioni di `#955` restano scartate e restano registrate, perche' varrebbero di
-	 * nuovo se un secondo fattore di velocita' tornasse:
+	 * nuovo se un secondo fattore di velocita' comparisse:
 	 *  - PRODOTTO (Viewer*Cap): un round gia' accelerato 3x, visto a x4, va a 12x — illeggibile proprio nei
 	 *    round che piu' avrebbero bisogno di essere letti;
 	 *  - TETTO RIDEFINITO (x2 -> Max/2): sotto il tetto non si applicherebbe affatto, quindi su un round da
@@ -660,22 +641,21 @@ public:
 	 * del proprio percorso si trova, allo stesso rate, chi ne ha uno piu' corto. Il percorso piu' lungo
 	 * arriva a `1` esattamente quando la fase finisce: le due formule non possono divergere.
 	 *
-	 * ⚠️ **Sostituisce l'`Alpha` unico condiviso da tutte le anim della fase**, e lo sostituisce per un
-	 * difetto misurato: `Clamp(PhaseElapsed / PhaseDur, 0, 1)` normalizzava ogni percorso sulla durata
-	 * decisa dal **piu' lungo**, e poiche' `InterpolateAlongPath` distribuisce `Alpha` sull'intero
-	 * percorso, 2 celle e 10 celle finivano nello **stesso istante**. La velocita' visuale effettiva di
-	 * chi ne aveva `S` in una fase da `M` era `CellsPerSecond * S/M` — con i default, 2 celle accanto a 10
-	 * si percorrevano a `0,288` celle/s invece di `1,44`.
+	 * ⚠️ **Non e' un `Alpha` unico condiviso da tutte le anim della fase.** `Clamp(PhaseElapsed / PhaseDur, 0, 1)`
+	 * normalizzerebbe ogni percorso sulla durata decisa dal **piu' lungo**, e poiche' `InterpolateAlongPath`
+	 * distribuisce `Alpha` sull'intero percorso, 2 celle e 10 celle finirebbero nello **stesso istante**: chi ne
+	 * ha `S` in una fase da `M` andrebbe a `CellsPerSecond * S/M`, cioe' 2 celle accanto a 10 a un quinto del
+	 * rate base.
 	 *
-	 * 🔑 **E' la stessa invariante di `#1878` applicata a un secondo canale.** Li' era il tetto di durata a
-	 * decidere la velocita' visuale, verso l'alto; qui e' la durata di fase — decisa da un percorso altrui —
-	 * a deciderla verso il basso. `SlackScaleForBudget` garantisce che il movimento non scenda mai sotto
+	 * 🔑 **E' la stessa invariante di `#1878` applicata a un secondo canale.** Li' il tetto di durata
+	 * deciderebbe la velocita' visuale verso l'alto; qui la durata di fase — decisa da un percorso altrui — la
+	 * deciderebbe verso il basso. `SlackScaleForBudget` garantisce che il movimento non scenda mai sotto
 	 * `MaxSeg / CellsPerSecond`: vero per il percorso piu' lungo, e per nessun altro.
 	 *
 	 * ✅ **Allinea l'ingresso-cella al confine canonico.** `StepMicroStep` mette le barriere a
-	 * `k / CellsPerSecond` secondi (`AlphaTarget * Durata` con `Durata = MaxSeg / CellsPerSecond`): con
-	 * questa formula, al confine `k` ogni unita' e' esattamente sulla propria cella `k` — o e' arrivata.
-	 * Con l'`Alpha` condiviso era a `k/MaxSeg` del proprio percorso, cioe' in mezzo a un segmento.
+	 * `k / CellsPerSecond` secondi dall'inizio delle rotte (`Anticipo + AlphaTarget * DurataRotte`): con questa
+	 * formula, al confine `k` ogni unita' e' esattamente sulla propria cella `k` — o e' arrivata. Con un
+	 * `Alpha` condiviso sarebbe a `k/MaxSeg` del proprio percorso, cioe' in mezzo a un segmento.
 	 *
 	 * `RouteSegments <= 0` (percorso vuoto o di un solo waypoint) e `CellsPerSecond <= 0` (movimento
 	 * istantaneo) restituiscono `1`: non c'e' nulla da attraversare, e non e' una divisione per zero.
@@ -689,7 +669,7 @@ public:
 	 * 🔴 **Solo `Line` e `Cone`, e solo per chi non vedeva l'attaccante.** Le loro celle contengono l'origine: la prima
 	 * cella di una linea e' adiacente a chi spara, e la direzione dice da quale lato, quindi la traccia ricostruisce la
 	 * cella di un attaccante che chi guarda non aveva il diritto di sapere. Un'`Area` e' centrata sul bersaglio e un
-	 * `Single` e' la sola cella colpita: non contengono l'origine, e si disegnano per tutti come prima. La regola e'
+	 * `Single` e' la sola cella colpita: non contengono l'origine, e si disegnano per tutti. La regola e'
 	 * quella del tracer (`TracerStyleForIn`): niente, non una traccia accorciata, perche' una linea accorciata punta
 	 * ancora a chi spara.
 	 *
@@ -756,11 +736,11 @@ public:
 	 * scattare il confine a META' segmento, e chi legge la cella — il velo, la rivelazione delle unita' —
 	 * mostrerebbe un nemico mezza cella prima che l'unita' arrivi dove lo vede.
 	 *
-	 * 🔑 **Due lettori, ed esiste perche' la regola ne abbia uno solo**: `NextMicroStepBoundary` (da dove
-	 * parte uno `Step`) e l'indice di cella delle anim in `ARTTurnManager::TickPlayback` (su quale cella e'
-	 * l'unita'). Scritta in linea in entrambi, aveva gia' divergito: la seconda copia non aveva la
-	 * tolleranza, e `Step` fermava le unita' sul confine giusto mentre velo e rivelazione leggevano la cella
-	 * di un passo indietro.
+	 * 🔑 **Piu' lettori, ed esiste perche' la regola sia scritta una volta**: `NextMicroStepBoundary` (da dove
+	 * parte uno `Step`), l'indice di cella delle anim in `FRTPlaybackDirector::TickPlayback` (su quale cella e'
+	 * l'unita') e `StepYawAtAlpha` (su quale cella e' la mesh). Scritta in linea in ciascuno divergerebbe: una
+	 * copia senza la tolleranza farebbe fermare a `Step` le unita' sul confine giusto mentre velo e rivelazione
+	 * leggono la cella di un passo indietro.
 	 *
 	 * `Alpha` negativo vale `0`, e `StepCount <= 0` restituisce `0`. ⚠️ Il risultato NON e' limitato a
 	 * `StepCount`: con `Alpha = 1` vale `StepCount`, e chi indicizza un array lo limita da se'.
@@ -825,8 +805,8 @@ public:
 	 * `ERTResolvedEventType::StructureHit` un `NAME_None` **e'** un confine (`#3281`, [D-437]). Li' il
 	 * produttore nomina l'azione quando l'autore e' **uno** e tace **solo** sull'aggregato — un bordo
 	 * colpito da due azioni diverse nello stesso Blast — quindi il vuoto significa *«piu' di uno l'ha
-	 * fatto»*, non *«nessuno»*. ⚠️ La riga qui sopra era **falsa per questo tipo** da quando `StructureHit`
-	 * esiste: un muro che cade qualcuno l'ha fatto cadere, e l'evento porta chi.
+	 * fatto»*, non *«nessuno»*. ⚠️ La regola qui sopra **non vale per questo tipo**: un muro che cade qualcuno
+	 * l'ha fatto cadere, e l'evento porta chi.
 	 *
 	 * ⚠️ **La sosta non interrompe l'atto**: la scansione all'indietro continua a saltare i `None`, quindi
 	 * dopo il muro un colpo della stessa azione resta lo stesso atto.
@@ -835,18 +815,17 @@ public:
 	 * decisa (`#3280` la lascia fuori dallo scope), e trattarlo come confine qui sarebbe prendere quella
 	 * decisione di straforo.
 	 *
-	 * 🔴 **Il difetto che l'eccezione accetta, dichiarato.** Da ora, su `StructureHit`, un produttore che
+	 * 🔴 **Il difetto che l'eccezione accetta, dichiarato.** Su `StructureHit`, un produttore che
 	 * **dimentica** di popolare l'identita' non perde un confine: ne **inventa** uno. Un `Next Action` che
 	 * si ferma su un atto che non esiste e' meno leggibile di uno che ne salta uno — ed e' il motivo per cui
 	 * il caso a una azione sola ha un gate suo (`Playback.SingleActionStructureHitNamesItsAction`).
 	 *
-	 * ⚠️ **Piu' eventi con la stessa coppia `(sorgente, azione)` sono UN atto** (#3549; ⏱️ *prima «lo stesso
-	 * `ActionId`»*), ed e' voluto: un'area che colpisce piu' bersagli emette un `Attack` per vittima per un solo
-	 * intento, e fermarsi su ciascuno sarebbe il difetto che `AttackFootprint` documenta gia' («una voce per
-	 * INTENTO, non per vittima»).
+	 * ⚠️ **Piu' eventi con la stessa coppia `(sorgente, azione)` sono UN atto** (#3549), ed e' voluto: un'area
+	 * che colpisce piu' bersagli emette un `Attack` per vittima per un solo intento, e fermarsi su ciascuno
+	 * sarebbe il difetto che `AttackFootprint` documenta gia' («una voce per INTENTO, non per vittima»).
 	 *
-	 * ✅ **Il limite noto di #2855 e' chiuso** (#3549): due unita' con la stessa azione generica sono due atti,
-	 * perche' l'atto in corso e' la coppia `(SourceStableUnitId, ActionId)` dell'ultimo evento con un'azione.
+	 * ✅ **Due unita' con la stessa azione generica sono due atti** (#3549, il limite noto di #2855), perche'
+	 * l'atto in corso e' la coppia `(SourceStableUnitId, ActionId)` dell'ultimo evento con un'azione.
 	 * ⚠️ La sorgente dell'atto in corso si legge solo da eventi con sorgente `!= 0` e con la STESSA azione (review
 	 * della PR #3561): uno `0` non sostituisce la sorgente nota, e quella di un atto precedente non si presta.
 	 */
@@ -856,23 +835,18 @@ public:
 	/**
 	 * QUESTO evento apre un atto nuovo rispetto a `CurrentAction`? — `#3292`.
 	 *
-	 * 🔴 **E' la regola del confine d'atto, e da qui in poi esiste in UN SOLO posto.** Prima viveva due
-	 * volte: qui dentro `NextActionBoundary`, che nessuno chiamava in produzione, e **riscritta inline**
-	 * nel ciclo dei colpi di `ARTTurnManager::TickPlayback`, che era l'unico sito a valutarla davvero. Il
-	 * commento accanto a quella copia dichiarava *«la regola e' quella di `NextActionBoundary`, non una
-	 * seconda»*: diceva il vero sull'intenzione e il falso sul codice. Due copie divergono alla prima
-	 * modifica di una sola — e qui una delle due non era nemmeno eseguita.
+	 * 🔴 **E' la regola del confine d'atto, ed esiste in UN SOLO posto** (#3292). Due copie divergerebbero
+	 * alla prima modifica di una sola.
 	 *
-	 * ∴ ora `NextActionBoundary` **chiama questa**, e il playback pure: `ARTTurnManager::NotePlaybackActShown`,
-	 * per ogni fatto che rivela — attivazioni di Prep e Dash, elementi della sequenza di Blast (#3549). ⏱️ *Fino
-	 * a #3549 i chiamanti erano i tre canali paralleli del `Blast`.* Una modifica alla regola si scrive una volta.
+	 * ∴ `NextActionBoundary` **chiama questa**, e il playback pure: `FRTPlaybackDirector::NotePlaybackActShown`,
+	 * per ogni fatto che rivela — attivazioni di Prep e Dash, elementi della sequenza di Blast (#3549). Una
+	 * modifica alla regola si scrive una volta.
 	 *
 	 * 🔑 **Il criterio e' la coppia `(SourceStableUnitId, ActionId)`** (#3549, `Ruling` della spec «il
-	 * momento» §2.4). ⏱️ *Fino a #3549 era l'`ActionId` da solo, come #2855 lo scriveva.* Un evento e' un confine
-	 * quando porta un'azione diversa da quella in corso **o** la porta un'altra unita': due cure consecutive da
-	 * due unita' sono due atti. Piu' eventi con la stessa coppia sono **un** atto — impronta e colpi dello
-	 * stesso intento non fanno fermare due volte: nascono dallo stesso intento, quindi portano la stessa
-	 * coppia.
+	 * momento» §2.4). Un evento e' un confine quando porta un'azione diversa da quella in corso **o** la porta
+	 * un'altra unita': due cure consecutive da due unita' sono due atti. Piu' eventi con la stessa coppia sono
+	 * **un** atto — impronta e colpi dello stesso intento non fanno fermare due volte: nascono dallo stesso
+	 * intento, quindi portano la stessa coppia.
 	 *
 	 * ⚠️ **L'eccezione di `StructureHit`, decisa da `#3281`** ([D-437]): li' `NAME_None` non significa
 	 * *«nessuna azione dietro»* ma *«piu' di uno l'ha fatto»* — il produttore nomina l'azione quando
@@ -885,15 +859,16 @@ public:
 	 * ⚠️ **Non dice se l'atto in corso vada AGGIORNATO**: e' una domanda di chi chiama. `NextActionBoundary`
 	 * la risolve scandendo all'indietro; il playback tenendo l'ultima azione mostrata.
 	 *
-	 * ⚠️ **`CurrentSource` e' IN CODA e vale `INDEX_NONE` per default** (#3549): un nodo Blueprint scritto prima
-	 * di #3549 continua a compilare e ottiene il criterio storico, l'`ActionId` da solo. Ogni chiamante C++
-	 * passa la sorgente.
+	 * ⚠️ **`CurrentSource` e' IN CODA e vale `INDEX_NONE` per default** (#3549): un nodo Blueprint che non
+	 * passa la sorgente compila e ottiene il criterio dell'`ActionId` da solo. Ogni chiamante C++ passa la
+	 * sorgente.
 	 *
 	 * 🔴 **Una sorgente `0` non apre mai un confine** (review della PR #3561). `0` non e' un'unita' ([D-063]):
 	 * `StructureHit` e `AttackFootprint` la portano con l'azione nominata quando l'autore non e' attribuibile. Il
 	 * confronto sulla sorgente vale solo fra due sorgenti note: `Event.SourceStableUnitId != 0` e
 	 * `CurrentSource > 0` — con `CurrentSource == 0` l'atto in corso non ha ancora una sorgente, con `-1` vale il
-	 * criterio storico. ⏱️ *Prima `0 != S` apriva una seconda fermata dentro lo stesso intento.*
+	 * criterio dell'`ActionId` da solo. Senza questa guardia, `0 != S` aprirebbe una seconda fermata dentro lo
+	 * stesso intento.
 	 *
 	 * ⛔ Il default e' scritto `-1` e non `INDEX_NONE`: UHT non risolve la macro in un default di `UFUNCTION`
 	 * («Default parameter not parsed»). Sono lo stesso valore, e il corpo confronta con `INDEX_NONE`.

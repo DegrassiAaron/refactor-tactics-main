@@ -34,10 +34,10 @@ enum class ERTTraceComparison : uint8
 /**
  * Una voce del TurnLog resa leggibile, col suo soggetto e col verdetto congelato che porta da [D-223].
  *
- * 🔴 **Sostituisce un `TPair<FString, int32>`, e non e' cosmesi.** Quel `TPair` riciclava l'identita' in un
- * `int32` proprio sul canale che genera la maggior parte delle righe del combat log: `#1499` poteva
- * tipizzare tutti i call site sparsi e lasciare qui, dove le righe nascono davvero, un intero che il
- * compilatore non guarda.
+ * 🔴 **Una struct e non un `TPair<FString, int32>`, e non e' cosmesi.** Un `TPair` riciclerebbe l'identita'
+ * in un `int32` proprio sul canale che genera la maggior parte delle righe del combat log: tipizzare i call
+ * site sparsi (`#1499`) e lasciare qui, dove le righe nascono davvero, un intero che il compilatore non
+ * guarda chiuderebbe il difetto ovunque tranne dove conta.
  */
 USTRUCT()
 struct FRTDescribedLine
@@ -55,12 +55,12 @@ struct FRTDescribedLine
 	 * riga lo dice `Verdict`, congelato quando il fatto e' accaduto ([D-223]) — questo campo serve a
 	 * diagnosi, aggregazione e test.
 	 *
-	 * 🔴 **La distinzione ha una storia, ed e' il motivo per cui la riga esiste.** Prima di [D-223] il
-	 * soggetto ERA il filtro, e il suo sentinella `INDEX_NONE` significava «riga senza soggetto» = **la
-	 * leggono tutti**: un fail-open per omissione, cioe' il difetto che `#1499` ha aperto. Oggi il default
-	 * di `Verdict` e' l'opposto — una riga senza verdetto **non si legge** — e riattaccare una decisione di
-	 * privacy a questo `int32` la riporterebbe indietro **senza che il compilatore possa accorgersene**.
-	 * Resta un `int32` per decisione: tipizzarlo proteggerebbe un campo che non decide nulla.
+	 * 🔴 **Perche' il soggetto non e' il filtro** ([D-223]). Se lo fosse, il suo sentinella `INDEX_NONE`
+	 * significherebbe «riga senza soggetto» = **la leggono tutti**: un fail-open per omissione, cioe' il
+	 * difetto di `#1499`. Il default di `Verdict` e' l'opposto — una riga senza verdetto **non si legge** — e
+	 * riattaccare una decisione di privacy a questo `int32` riaprirebbe il fail-open **senza che il
+	 * compilatore possa accorgersene**. Resta un `int32` per decisione: tipizzarlo proteggerebbe un campo che
+	 * non decide nulla.
 	 */
 	UPROPERTY()
 	int32 SubjectStableUnitId = INDEX_NONE;
@@ -96,23 +96,23 @@ public:
 	 * Due voci sono la STESSA voce per il confronto di un golden: uguali secondo l'hash, non secondo
 	 * l'ordinamento.
 	 *
-	 * ⚠️ **Esposta il 2026-08-24 (CP 11.4, `#80`)**, e prima viveva in un namespace anonimo — mentre il
-	 * commento di `EntryLess` qui sopra vi rimandava gia' per nome. Chi lo leggeva cercava una funzione che
-	 * non poteva chiamare, e chi doveva sapere DOVE due tracce divergono finiva per riscriverne il
-	 * criterio: due definizioni di «stessa voce» che nessun test confronta fra loro.
+	 * ⚠️ **E' pubblica perche' il criterio sia uno solo** (CP 11.4, `#80`): il commento di `EntryLess` qui
+	 * sopra vi rimanda per nome, e chi deve sapere DOVE due tracce divergono, senza poterla chiamare, ne
+	 * riscriverebbe il criterio — due definizioni di «stessa voce» che nessun test confronta fra loro.
 	 */
 	static bool GoldenEntriesMatch(const FRTTurnLogEntry& A, const FRTTurnLogEntry& B);
 
 	/**
 	 * `UnitId` di questa voce porta CHI SUBISCE invece di chi ha agito?
 	 *
-	 * Le inversioni sono deliberate e documentate una per una in `FRTTurnLogEntry::UnitId`, ma finche' la
-	 * risposta viveva solo in prosa un consumatore doveva **ricordarsi** di averla letta — e chi non l'ha
-	 * letta ottiene un numero plausibile e sbagliato che nessun errore segnala. Stessa ragione per cui
+	 * Le inversioni sono deliberate e documentate una per una in `FRTTurnLogEntry::UnitId`, ma se la
+	 * risposta vivesse solo in prosa un consumatore dovrebbe **ricordarsi** di averla letta — e chi non l'ha
+	 * letta otterrebbe un numero plausibile e sbagliato che nessun errore segnala. Stessa ragione per cui
 	 * esiste `IsDamageInflictedByActor`: la tassonomia sta in un posto solo, e si CHIEDE.
 	 *
-	 * Copre il danno ambientale (`#625`, `#1067`) e le due voci di protezione scavalcata —
-	 * `Facing`/`RearHitBypassedCover` e `Facing`/`RearHitBypassedGuard` (`#1418`, separate da `#1430`).
+	 * Copre il danno ambientale (`#625`, `#1067`), le voci `Facing` di protezione scavalcata —
+	 * `RearHitBypassedCover` e `RearHitBypassedGuard` (`#1418`, separate da `#1430`) — e `HitCameFromSide`
+	 * (`#726`), e l'azione cancellata da un `Action.Interrupt` (`Fallback` col motivo `Interrupted`, `#1437`).
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|TurnLog")
 	static bool IsSubjectTheSufferer(const FRTTurnLogEntry& Entry);
@@ -120,7 +120,7 @@ public:
 	/**
 	 * Se questa causa fa NASCERE uno stato (`true`) o lo fa MORIRE (`false`).
 	 *
-	 * 🔴 **Esiste perché il verso non si deduca a occhio da dieci valori.** Nascite: `AppliedByAction`,
+	 * 🔴 **Esiste perché il verso non si deduca a occhio dai valori.** Nascite: `AppliedByAction`,
 	 * `AppliedByTerrain`, `AppliedWhileOnCell`, `AppliedInstantly`. Morti: `Revoked`, `Expired`,
 	 * `Extinguished`, `Cleansed`, `Spent`, `ShakenOff`. Chi consuma `ERTResolvedEventType::StatusChanged` chiede qui
 	 * invece di scriversi il proprio `switch` — che sarebbe una seconda tassonomia da tenere allineata.
@@ -135,8 +135,8 @@ public:
 	 * I valori di `ERTStatusOutcome` che `IsStatusBirth` non dichiara, come nomi leggibili.
 	 * **Vuoto significa copertura completa.**
 	 *
-	 * 🔑 **Itera l'enum VERO** (`StaticEnum<ERTStatusOutcome>()`), non una lista scritta a mano: un decimo
-	 * valore aggiunto domani è coperto **per costruzione**. È la stessa disciplina di
+	 * 🔑 **Itera l'enum VERO** (`StaticEnum<ERTStatusOutcome>()`), non una lista scritta a mano: un valore
+	 * aggiunto domani è coperto **per costruzione**. È la stessa disciplina di
 	 * `URTPresentationBindingLibrary::FindMissingBindings` e `URTIconLibrary::FindMissingRequiredIcons`,
 	 * con la stessa ragione — un contratto rotto si scopre in un test e non a schermo.
 	 *
@@ -151,11 +151,10 @@ public:
 	 * `Lethal`, `AppliedWhileOnCell` o `BlockedByUnit`. Questa e' quella corrispondenza resa eseguibile, ed
 	 * e' una proprieta' del TurnLog — non di chi lo legge.
 	 *
-	 * ⚠️ Stava in `URTScenarioLoader` fino al 2026-08-27 (`#1427`), e da li' non era raggiungibile: lo
-	 * `ScenarioHarness` dipende da `Turn`, non viceversa, quindi il report della divergenza golden non
-	 * poteva chiamarla e rendeva `Outcome` come intero nudo — mandando chi legge a cercare in `RTTurnLog.h`
-	 * quale enum intendesse. Ricopiarne lo switch avrebbe creato un secondo elenco delle dieci categorie,
-	 * cioe' la classe di difetto che `#1423` ha appena chiuso.
+	 * ⚠️ **Sta qui e non nello `ScenarioHarness`** (`#1427`): lo `ScenarioHarness` dipende da `Turn`, non
+	 * viceversa, quindi da li' il report della divergenza golden non potrebbe chiamarla e renderebbe `Outcome`
+	 * come intero nudo — mandando chi legge a cercare in `RTTurnLog.h` quale enum intenda. Ricopiarne lo
+	 * switch creerebbe un secondo elenco delle categorie, cioe' la classe di difetto che `#1423` chiude.
 	 *
 	 * ⚠️ Una categoria nuova senza il suo caso torna `nullptr`: chi la nomina riceve «esito sconosciuto»
 	 * invece di un confronto fra interi che passerebbe per caso.
@@ -205,7 +204,7 @@ public:
 	/**
 	 * Testo italiano di un motivo di invalidita'. UNA tabella sola: `DescribeEntry` la usa per le voci di
 	 * Fallback e il combat log la usa per il rifiuto al lock-in. Due tabelle divergerebbero al primo motivo
-	 * aggiunto — ed e' successo: la prima stesura del lock-in stampava l'identificatore C++ dell'enum.
+	 * aggiunto, e il lock-in stamperebbe l'identificatore C++ dell'enum.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "RefactorTactics|TurnLog")
 	static FString DescribeInvalidReason(ERTActionInvalidReason Reason);
@@ -233,11 +232,10 @@ public:
 	 * Le due cause di caduta, per intero: `Fall.Fall` per chi CADE, `Fall.Impact` per l'occupante che riceve
 	 * l'atterraggio (`spec-caduta-e-bordi.md` §5.1).
 	 *
-	 * 🔑 **Stanno qui perche' da `#3081` hanno un secondo lettore.** Fino ad allora i due suffissi erano
-	 * letterali del solo produttore (`ARTTurnManager::ApplyFallEffects`), e a nessuno serviva distinguerli:
-	 * `IsEnvironmentalDamage` guarda il prefisso. Il feed del giocatore ora nomina la causa — «Caduta» o
-	 * «Urto» — e due letterali uguali per abitudine, uno in chi scrive e uno in chi legge, sono la seconda
-	 * verita' che `D-098` vieta.
+	 * 🔑 **Stanno qui perche' hanno due lettori** (`#3081`): il produttore (`ARTTurnManager::ApplyFallEffects`)
+	 * e il feed del giocatore, che nomina la causa — «Caduta» o «Urto». `IsEnvironmentalDamage` guarda solo
+	 * il prefisso. Due letterali uguali per abitudine, uno in chi scrive e uno in chi legge, sarebbero la
+	 * seconda verita' che `D-098` vieta.
 	 *
 	 * ⚠️ **Sono id SERIALIZZATI**: finiscono nell'`ActionId` di una voce del TurnLog, quindi nell'hash.
 	 * Cambiarne uno e' un cambio di formato. Li pinna `RefactorTactics.Fall.CauseIdsAreStable`.
@@ -251,12 +249,12 @@ public:
 	 * Sono due, e la loro causa sta nell'`ActionId`: `Terrain.<Surface>` all'ingresso (`#1067`) e
 	 * `Status.Burning` nel Cleanup (`#625`). La seconda si CHIEDE a `TAG_Status_Burning`, non si riscrive.
 	 *
-	 * ⚠️ **L'elenco delle cause fallirebbe APERTO, e per questo non e' solo un elenco.** Una causa nuova —
-	 * `#1077` sta portando gli stati nel TurnLog — che nessuno aggiungesse qui verrebbe classificata come
-	 * danno INFLITTO, cioe' accreditata a chi la subisce: il verso pericoloso. La rete e' la forma della
-	 * voce, `SrcCell == TgtCell`, che un attacco non puo' avere. ⛔ Resta **secondaria** di proposito:
-	 * `AppendLogEntry` dichiara che `SrcCell` non identifica l'unita', e farne la regola sarebbe l'inferenza
-	 * che il formato ha smesso di sostenere quando `UnitId` e' nato (`D-063`).
+	 * ⚠️ **L'elenco delle cause fallirebbe APERTO, e per questo non e' solo un elenco.** Una causa nuova che
+	 * nessuno aggiungesse qui verrebbe classificata come danno INFLITTO, cioe' accreditata a chi la subisce:
+	 * il verso pericoloso. La rete e' la forma della voce, `SrcCell == TgtCell`, che un attacco non puo'
+	 * avere. ⛔ Resta **secondaria** di proposito: `AppendLogEntry` dichiara che `SrcCell` non identifica
+	 * l'unita', e farne la regola sarebbe un'inferenza che il formato non sostiene: l'unita' la identifica
+	 * `UnitId` (`D-063`).
 	 *
 	 * ⚠️ Falso positivo noto, e la sua direzione: un'area con fuoco amico che investa la cella di chi la
 	 * lancia viene contata come «subita». Sottostima il danno inflitto invece di gonfiarlo.
@@ -283,23 +281,20 @@ public:
 	 * `SrcCell`/`TgtCell` per i due capi, stesso `Amount` come integrita' residua, stessa `StructurePower`
 	 * in ingresso.
 	 *
-	 * ✅ **Ma un evento adesso ce l'hanno, e non e' questo**: [D-437] ha deciso che l'arco prende un valore
-	 * d'evento **proprio** (`ERTResolvedEventType::ArcHit`) con il suo predicato, `IsArcHit` qui sotto
-	 * (`#3280`). ⏱️ *Questa riga diceva che un ponte abbattuto «non ha un evento»: era vero, e non lo e'
-	 * piu'.*
+	 * ✅ **Ma un evento ce l'hanno, e non e' questo**: per [D-437] l'arco prende un valore d'evento
+	 * **proprio** (`ERTResolvedEventType::ArcHit`) con il suo predicato, `IsArcHit` qui sotto (`#3280`).
 	 *
 	 * 🔑 **Perche' restano DUE predicati invece di uno allargato.** Un arco **non e' un bordo esagonale**:
 	 * la cue delle coperture e' un segmento sul lato condiviso fra due celle adiacenti, e su un arco a
-	 * colonna quel segmento ha lunghezza zero. Allargare questo predicato avrebbe dato ai ponti un evento e
-	 * una cue pensate per un'altra geometria — e, peggio, il consumatore del tratto confronta
-	 * `CoverDestroyed`: un ponte crollato sarebbe stato disegnato col tratto del graffio.
-	 * ⏱️ *Una stesura precedente diceva «un arco attraversa due layer». Impreciso: `ERTHexTransitionKind`
-	 * ammette `Tunnel`, `Bridge` e `Jump` fra celle dello STESSO layer, e `AddTransition` non lo vieta. La
-	 * ragione della separazione non e' la quota: e' che la geometria di un arco non e' quella di un lato.*
+	 * colonna quel segmento ha lunghezza zero. Allargare questo predicato darebbe ai ponti un evento e una
+	 * cue pensate per un'altra geometria — e, peggio, il consumatore del tratto confronta `CoverDestroyed`:
+	 * un ponte crollato sarebbe disegnato col tratto del graffio. La ragione della separazione non e' la
+	 * quota: `ERTHexTransitionKind` ammette `Tunnel`, `Bridge` e `Jump` fra celle dello STESSO layer, e
+	 * `AddTransition` non lo vieta. E' che la geometria di un arco non e' quella di un lato.
 	 *
 	 * ⚠️ **Fallisce CHIUSO, all'opposto di `IsEnvironmentalDamage`**, e la differenza e' voluta. Li' una
-	 * causa nuova non elencata andava riconosciuta comunque, perche' il verso pericoloso era accreditare a
-	 * chi subisce; qui il verso pericoloso e' l'opposto — un outcome nuovo di copertura che entrasse da solo
+	 * causa nuova non elencata va riconosciuta comunque, perche' il verso pericoloso e' accreditare a chi
+	 * subisce; qui il verso pericoloso e' l'opposto — un outcome nuovo di copertura che entrasse da solo
 	 * produrrebbe un beat d'impatto per un fatto che impatto non e'. Chi aggiunge un terzo esito di *colpo*
 	 * lo aggiunga qui, e il test dei due canali glielo ricordera' restando verde solo se i conti tornano.
 	 */
@@ -315,8 +310,8 @@ public:
 	 * [D-098], la stessa ragione per cui il predicato delle coperture esiste.
 	 *
 	 * ⛔ **Il nome dice ARCO e non PONTE, mentre gli esiti dicono `Bridge`.** `URTHexArcLibrary::DamageArc`
-	 * non filtra per `ERTHexTransitionKind`: una scala che incassa scrive `BridgeDamaged` gia' oggi. Il
-	 * disallineamento e' nella tassonomia del TurnLog e **precede** questo predicato; qui si sceglie il nome
+	 * non filtra per `ERTHexTransitionKind`: una scala che incassa scrive `BridgeDamaged`. Il
+	 * disallineamento sta nella tassonomia del TurnLog, **non** in questo predicato; qui si sceglie il nome
 	 * vero invece di propagarlo.
 	 *
 	 * ⚠️ **Una voce per ARCO DIRETTO, quindi due per un ponte bidirezionale colpito.** Non e' un raddoppio da
@@ -334,10 +329,10 @@ public:
 	 * La voce e' **danno che `UnitId` ha inflitto a qualcun altro**: la domanda di chi aggrega il danno per
 	 * unita', e la ragione per cui `#1150` esiste.
 	 *
-	 * 🔴 **Il danno inflitto NON vive solo in `Combat`.** Overwatch lo scrive come `ReactionDecision`
-	 * (`FireChosen`, attore `WatchOwner`) e la previsione come `Predictive` (`TriggerMatched`, attore
-	 * `Shooter`). Filtrare la sola `Combat` restituiva **zero** per un `InterceptShot` andato a segno — lo
-	 * stesso numero plausibile e sbagliato che questa API esiste per impedire, nel verso opposto.
+	 * 🔴 **Il danno inflitto NON vive solo in `Combat`.** Overwatch lo scrive come `ReactionDecision` (una
+	 * risposta di fuoco, attore `WatchOwner`) e la previsione come `Predictive` (`TriggerMatched`, attore
+	 * `Shooter`). Filtrare la sola `Combat` restituirebbe **zero** per un `InterceptShot` andato a segno —
+	 * lo stesso numero plausibile e sbagliato che questa API esiste per impedire, nel verso opposto.
 	 *
 	 * ⚠️ **L'esito si legge per categoria, e `Amount` da solo non basta**: in `Fallback` quel campo porta un
 	 * `ERTActionInvalidReason`, non un danno. Un predicato «`Amount > 0`» sommerebbe codici di errore.
@@ -359,10 +354,10 @@ public:
 	/**
 	 * Il TurnLog intero in forma leggibile: una riga per voce, nell'ordine CANONICO.
 	 *
-	 * E' la meta' che mancava a `DescribeEntry`, ed e' la ragione per cui #79 chiede un log «coerente col
-	 * TurnLog serializzato: stesse informazioni, stesso ordine». Finche' le righe leggibili nascono sparse
-	 * durante la risoluzione e il TurnLog nasce altrove, i due sono due produttori indipendenti: coincidono
-	 * per abitudine, non per costruzione, e nessuno se ne accorge il giorno in cui smettono.
+	 * Completa `DescribeEntry`, ed e' cio' che #79 chiede: un log «coerente col TurnLog serializzato: stesse
+	 * informazioni, stesso ordine». Se le righe leggibili nascessero sparse durante la risoluzione e il
+	 * TurnLog altrove, i due sarebbero due produttori indipendenti: coinciderebbero per abitudine, non per
+	 * costruzione, e nessuno se ne accorgerebbe il giorno in cui smettessero.
 	 *
 	 * Ordina con `SortTurnLog` prima di descrivere, cosi' la sequenza non dipende dall'ordine di arrivo.
 	 * Pura: nessun Actor, nessuno stato.
@@ -392,12 +387,11 @@ public:
 	 * `DescribeTurnLog` e' un adattatore su questa: un solo produttore, quindi testo e ordine non possono
 	 * divergere fra le due forme.
 	 *
-	 * 🔴 **Le righe di MOVIMENTO nominano il soggetto anche nel TESTO** (`#1932`). Fino ad allora il soggetto
-	 * viaggiava solo in `SubjectStableUnitId` — serviva al filtro di conoscenza, e chi LEGGEVA la riga non
-	 * l'aveva. Costo misurato: [#1733](../../../docs/roadmap/plans/unita-sovrapposte-1733-spec-panel-2026-08-30.md)
-	 * e' stata aperta come bug di gameplay perche' due righe della **stessa** unita' — *«si muove (-1,-1) ->
-	 * (1,-1)»* nel Dash e *«resta (1,-1)»* nel Move — si leggevano come due unita' sulla stessa cella. Una
-	 * sovrapposizione che non e' mai avvenuta, e una revisione con panel per smontarla.
+	 * 🔴 **Le righe di MOVIMENTO nominano il soggetto anche nel TESTO** (`#1932`). Senza, il soggetto
+	 * viaggerebbe solo in `SubjectStableUnitId` — che serve al filtro di conoscenza — e chi LEGGE la riga non
+	 * l'avrebbe: due righe della **stessa** unita' — *«si muove (-1,-1) -> (1,-1)»* nel Dash e *«resta
+	 * (1,-1)»* nel Move — si leggerebbero come due unita' sulla stessa cella, una sovrapposizione mai
+	 * avvenuta ([#1733](../../../docs/roadmap/plans/unita-sovrapposte-1733-spec-panel-2026-08-30.md)).
 	 *
 	 * ⚠️ **Solo `ERTLogCategory::Move`, e non e' timidezza**: il prefisso funziona dove il soggetto e' anche
 	 * il soggetto GRAMMATICALE del predicato. Per il danno `UnitId` porta chi **subisce** (`#1150`), e
@@ -451,7 +445,7 @@ public:
 	 * prima di scrivere -> byte permutazione-invarianti, come l'hash). Header: magic + versione +
 	 * topologia (flags) + conteggio; poi ogni voce come interi little-endian espliciti (invariante #4).
 	 * Topology dichiara come vanno lette le celle (offset quadrate o assiali esagonali); il default Square
-	 * scrive flags = 0, quindi i byte restano identici a quelli prodotti prima di questa estensione.
+	 * scrive flags = 0, quindi i byte di una traccia quadrata non dipendono dal campo.
 	 */
 	static TArray<uint8> SerializeTurnLog(const TArray<FRTTurnLogEntry>& Entries,
 		ERTLogTopology Topology = ERTLogTopology::Square, FName FormatId = NAME_None);
@@ -485,8 +479,8 @@ public:
 	/**
 	 * Confronta due tracce serializzate verificando il CONTESTO prima del contenuto: formato, poi topologia,
 	 * poi le voci (per hash). L'hash non copre formato e topologia — per non invalidare gli hash golden gia'
-	 * registrati — quindi deve coprirli questa procedura, o il falso "nessuna divergenza" ricompare un piano
-	 * piu' su (issue #185, spec §16.3).
+	 * registrati — quindi deve coprirli questa procedura, o il falso "nessuna divergenza" ricomparirebbe un
+	 * piano piu' su (issue #185, spec §16.3).
 	 */
 	static ERTTraceComparison CompareSerializedTraces(const TArray<uint8>& A, const TArray<uint8>& B);
 

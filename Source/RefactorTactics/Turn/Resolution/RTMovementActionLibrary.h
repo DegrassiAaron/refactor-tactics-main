@@ -17,11 +17,10 @@ enum class ERTLinearStop : uint8
 	/**
 	 * Il bersaglio non ha una retta (la cella stessa, o un altro piano) o e' oltre la portata: l'azione non parte.
 	 *
-	 * ⌫ *Fino a [D-524] diceva «non e' su una delle sei direzioni».* Il nome e' rimasto — e con lui
-	 * `ERTActionInvalidReason::DashNotAligned`, che viaggia come intero nel TurnLog — ma il significato e' cambiato:
-	 * ogni cella dello stesso piano sta su una retta fra i centri, quindi l'allineamento non e' piu' un vincolo.
-	 * Per una carica oltre la portata e' anche l'esito che il resolver restituisce quando le due condizioni di
-	 * [D-516] (un nemico sulla cella, una retta libera) non reggono.
+	 * ⚠️ **Il nome non e' il significato** ([D-524]), come per `ERTActionInvalidReason::DashNotAligned`, che
+	 * viaggia come intero nel TurnLog: ogni cella dello stesso piano sta su una retta fra i centri, quindi
+	 * l'allineamento non e' un vincolo. Per una carica oltre la portata e' anche l'esito che il resolver
+	 * restituisce quando le due condizioni di [D-516] (un nemico sulla cella, una retta libera) non reggono.
 	 */
 	NotAligned,
 	/** Fermata davanti a un muro, a una cella che blocca il movimento o al bordo della mappa. */
@@ -32,10 +31,9 @@ enum class ERTLinearStop : uint8
 	 * Fermata sulla cella ADIACENTE al primo nemico incontrato, che viene colpito: e' l'impatto della
 	 * carica.
 	 *
-	 * ⚠️ **Non «sul» nemico**, che questa riga diceva fino a [D-296]: due unita' nella stessa cella non
-	 * sono rappresentabili. Il ciclo di `ResolveLinearMove` esce **senza** far avanzare `Current`, quindi
-	 * `Final` e' la cella precedente — e `HexMatch.ChargeStopsOnEnemyAndHits` lo pinna, asserendo
-	 * `(2,0,0)` con il bersaglio su `(3,0)`.
+	 * ⚠️ **Non «sul» nemico** ([D-296]): due unita' nella stessa cella non sono rappresentabili. Il ciclo di
+	 * `ResolveLinearMove` esce **senza** far avanzare `Current`, quindi `Final` e' la cella precedente — e
+	 * `HexMatch.ChargeStopsOnEnemyAndHits` lo pinna, asserendo `(2,0,0)` con il bersaglio su `(3,0)`.
 	 */
 	Impact,
 	/**
@@ -45,11 +43,10 @@ enum class ERTLinearStop : uint8
 	 * 🔑 **Ha un valore proprio e non riusa `BlockedByTerrain`**, che dice «muro, cella che blocca il
 	 * movimento o bordo della mappa» — cioe' tre cose che si possono solo aggirare. Questa se ne distingue
 	 * per la lezione che insegna: la via **esiste e si percorre**, ma non di corsa. Accorpandole, chi
-	 * rilegge il turno va a cercare un muro che non c'e' — ed e' il difetto misurato il 2026-09-08 sulla
-	 * seduta `U46`, dove la carica di `R_ROU` rifiutata dal rough di `(-2,-1)` arrivava al log come
-	 * `resta`, indistinguibile da otto unita' che non avevano pianificato nulla.
+	 * rilegge il turno andrebbe a cercare un muro che non c'e', e una carica rifiutata dal terreno
+	 * arriverebbe al log indistinguibile da un'unita' che non ha pianificato nulla (seduta `U46`).
 	 *
-	 * Valore aggiunto in CODA: le tracce gia' scritte conservano il proprio significato.
+	 * Sta in CODA: le tracce gia' scritte conservano il proprio significato.
 	 */
 	TerrainDeniesDash,
 	/**
@@ -60,7 +57,7 @@ enum class ERTLinearStop : uint8
 	 * 🔑 **Non e' un arrivo**: `Final` e' l'ultima cella della portata, non `Target`, e `IsLinearReachable`
 	 * risponde falso. La carica non colpisce nessuno che non stia sulla linea entro la portata.
 	 *
-	 * Valore aggiunto in CODA, come `TerrainDeniesDash`.
+	 * Sta in CODA, come `TerrainDeniesDash`.
 	 */
 	OutOfRange,
 	/**
@@ -71,7 +68,7 @@ enum class ERTLinearStop : uint8
 	 * la cella davanti e' libera, e chi rilegge il turno andrebbe a cercare un muro che non c'e'. Lo ferma
 	 * `Dash`, `Charge` e `Pass`; il `Leap` guarda solo l'atterraggio e non lo incontra mai.
 	 *
-	 * Valore aggiunto in CODA, come `TerrainDeniesDash` e `OutOfRange`.
+	 * Sta in CODA, come `TerrainDeniesDash` e `OutOfRange`.
 	 */
 	BlockedByEdge
 };
@@ -112,7 +109,7 @@ struct FRTLinearMoveResult
 	 *
 	 * 🔑 **`Stop` da solo non lo dice**: un nemico sulla retta entro la portata da' `Impact` sia verso un bersaglio in
 	 * portata sia durante la corsa verso uno lontano. Chi accetta un impatto come «la carica arriva» deve poterli
-	 * distinguere senza rifare la geometria (review della PR #3767).
+	 * distinguere senza rifare la geometria (PR #3767).
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|Movement")
 	bool bTargetBeyondRange = false;
@@ -250,10 +247,10 @@ public:
 	 * Vero se `To` sta su una delle sei direzioni esagonali a partire da `From` (stesso layer), con la
 	 * distanza in celle. Il salto obliquo di un cavallo degli scacchi non e' una direzione esagonale.
 	 *
-	 * ⚠️ **Dal 2026-10-18 ([D-524] (1)) NON e' piu' la regola del movimento**: `Dash`, `Charge`, `Leap` e `Pass` leggono
-	 * `MovementLine`, e ogni cella dello stesso piano sta su una retta. Questa resta degli ATTACCHI lineari
-	 * (`LineCells`, `ResolveLineAttack`, la soppressione) — che seguono le sei direzioni — ed e' anche `BlueprintPure`,
-	 * quindi non si cambia sul posto: i chiamanti Blueprint non sono contabili da qui.
+	 * ⚠️ **NON e' la regola del movimento** ([D-524] (1)): `Dash`, `Charge`, `Leap` e `Pass` leggono
+	 * `MovementLine`, e ogni cella dello stesso piano sta su una retta. Questa e' degli ATTACCHI lineari
+	 * (`LineCells`, `ResolveLineAttack`, la soppressione) — che seguono le sei direzioni — ed e' anche
+	 * `BlueprintPure`, quindi non si cambia sul posto: i chiamanti Blueprint non sono contabili da qui.
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|Movement")
 	static bool IsStraightLine(const FRTCellId& From, const FRTCellId& To, int32& OutDistance);
@@ -265,7 +262,7 @@ public:
 	 *
 	 * 🔑 **E' l'UNICA funzione che decide la retta del movimento**, e la leggono tutti: il giocatore (il click e il verso
 	 * pianificato), il resolver (`ResolveLinearMove`), l'anteprima (HUD e fantasma della timeline) e i bot. Una seconda
-	 * copia nel bot o nell'HUD sarebbe una seconda autorita'; l'hanno gia' pagata altri sottosistemi.
+	 * copia nel bot o nell'HUD sarebbe una seconda autorita'.
 	 *
 	 * Falso — e `OutLine` vuota — se `From == To` o se i due stanno su piani diversi: `HexLine` e' planare e ignora il
 	 * layer d'arrivo, quindi il vincolo di piano di `IsStraightLine` si tiene qui.
@@ -303,7 +300,7 @@ public:
 	 * Serve a chi PROPONE uno scatto (il bot genera le candidate col grafo, che non conosce la linearita')
 	 * per non offrire mosse che la risoluzione rifiuterebbe: un'abilita' spesa senza effetto e senza
 	 * spiegazione e' peggio di una mossa non fatta. E' un semplice predicato su `ResolveLinearMove`, non una
-	 * seconda implementazione — e' proprio la divergenza fra le due che la issue #140 ha chiuso.
+	 * seconda implementazione, che dalla prima divergerebbe (#140).
 	 *
 	 * `From == Target` e' vero: «resto dove sono» non e' uno scatto illegale, e chi filtra un insieme di
 	 * candidate non deve perdere quella di partenza.

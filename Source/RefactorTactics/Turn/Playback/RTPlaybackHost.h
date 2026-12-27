@@ -11,10 +11,10 @@ class UWorld;
 /**
  * Le manopole del playback, lette dall'orchestratore **a ogni uso** (#4057).
  *
- * 🔑 **Restano `UPROPERTY` su `ARTTurnManager`, e il director non ne tiene una copia.** Blueprint e due test le leggono
- * dal CDO e le scrivono a runtime; chiederle a ogni uso e' cio' che lascia vero, come prima dello spostamento, che un
- * valore scritto a playback in corso vale dal tick dopo (`ViewerPlaybackSpeed`). Una copia fatta in `BeginPlayback`
- * lo renderebbe falso senza che nessun test lo dica.
+ * 🔑 **Restano `UPROPERTY` su `ARTTurnManager`, e il director non ne tiene una copia.** Blueprint e i test le leggono
+ * dal CDO e le scrivono a runtime; chiederle a ogni uso e' cio' che rende vero che un valore scritto a playback in
+ * corso vale dal tick dopo (`ViewerPlaybackSpeed`). Una copia fatta in `BeginPlayback` lo renderebbe falso senza che
+ * nessun test lo dica.
  *
  * Il significato di ciascun campo sta sulla sua `UPROPERTY` in `RTTurnManager.h`: qui non si ripete.
  */
@@ -41,8 +41,9 @@ struct FRTPlaybackTuning
  * Cio' che il playback chiede all'orchestratore, e nient'altro (#4057).
  *
  * 🔑 **Il director non conosce `ARTTurnManager`**: parla con questa interfaccia, che il TurnManager implementa. E' il
- * criterio del piano di struttura del 2026-11-05 per ogni carico che esce dalla classe: il file nuovo non nomina i
- * membri dell'orchestratore, quindi cio' di cui ha bisogno sta scritto qui, in un posto solo.
+ * criterio di `docs/roadmap/plans/struttura-codice-spec-panel-2026-11-05.md` per ogni carico che esce dalla classe: il
+ * file del carico non nomina i membri dell'orchestratore, quindi cio' di cui ha bisogno sta scritto qui, in un posto
+ * solo.
  *
  * ⛔ **Nessun metodo qui decide un esito.** Il playback LEGGE la timeline e lo stato finale; l'unico atto di flusso che
  * compie e' chiudere il turno, e lo chiede (`ConcludeTurn`) invece di farlo.

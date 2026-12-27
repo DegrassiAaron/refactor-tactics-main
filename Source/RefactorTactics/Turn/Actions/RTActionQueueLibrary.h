@@ -50,13 +50,12 @@ struct FRTUnitOrderKey
 	 * *«enabled for the Editor and any Programs (such as UHT), but not the Runtime»* (`NameTypes.h:25-30`).
 	 * Senza preservazione del caso i due registrano sullo **stesso** `FNameEntry`, e `GetName()` restituisce la
 	 * stessa stringa a entrambi. ∴ il case-sensitive di questa chiave conta **in Editor**, dove gira
-	 * l'automation; in packaged e' la premessa dell'Outer unico a reggere tutto. Una stesura precedente
-	 * affermava che il case-sensitive chiudesse il buco *e basta*: falso fuori dall'Editor. Trovato in code
-	 * review, dopo il merge.
+	 * l'automation; in packaged e' la premessa dell'Outer unico a reggere tutto. ⛔ Il case-sensitive da solo
+	 * non chiude il buco fuori dall'Editor.
 	 *
 	 * ⛔ `operator<` resta comunque escluso: `FString::UEOpLessThan` e' `Stricmp(...) < 0`, quindi non e' un
-	 * ordine totale sui byte nemmeno dove il caso e' preservato. E' lo stesso difetto che
-	 * `URTTurnLogLibrary::EntryLess` ha gia' pagato sulla v10 del TurnLog.
+	 * ordine totale sui byte nemmeno dove il caso e' preservato. E' lo stesso difetto da cui
+	 * `URTTurnLogLibrary::EntryLess` si guarda sui campi del TurnLog (v10).
 	 *
 	 * 🔑 Il costo di `AActor::GetName()` — che passa da `FName::ToString()` e alloca — si paga **una volta
 	 * per unita'**, non a ogni confronto: `SortUnitsForResolution` costruisce le chiavi prima di ordinare.
@@ -74,8 +73,8 @@ struct FRTUnitOrderKey
  *
  * 🔑 **Una struct senza Actor**, come `FRTUnitOrderKey`: la riempie `ARTTurnManager::MainTurnsOf` in risoluzione e la
  * riempie il produttore della timeline del piano (`RTPlanningPreview`) in pianificazione, e la regola che le confronta
- * e' una sola, `URTActionQueueLibrary::MainVisitLess`. ⏱️ *Fino a HUD-AP.5b il confronto stava dentro `MainTurnsOf`*, che
- * e' protetta e legge gli Actor: la timeline non poteva chiedergli l'ordine.
+ * e' una sola, `URTActionQueueLibrary::MainVisitLess`. La regola non sta dentro `MainTurnsOf` perche' quella e'
+ * protetta e legge gli Actor: la timeline non potrebbe chiederle l'ordine (HUD-AP.5b).
  */
 struct FRTMainVisitKey
 {
@@ -106,10 +105,9 @@ struct FRTMainVisitKey
  * entrambi.
  *
  * ⚠️ **La regola e' pura; due funzioni di comodo no.** `MakeUnitOrderKey` e `SortUnitsForResolution`
- * prendono `ARTUnit`, e l'header lo dichiara in avanti invece di includerlo. Fino a #2922 questa classe
- * prometteva *«senza Actor»*: la promessa e' stata **ritirata**, non violata in silenzio. Cio' che resta
- * vero, ed e' la parte che conta, e' che `InstanceLess` e `UnitOrderLess` — le due regole — non toccano
- * nessun Actor e si provano senza un mondo.
+ * prendono `ARTUnit`, e l'header lo dichiara in avanti invece di includerlo: la classe NON e' *«senza
+ * Actor»* (#2922). Cio' che e' vero, ed e' la parte che conta, e' che `InstanceLess` e `UnitOrderLess` —
+ * le due regole — non toccano nessun Actor e si provano senza un mondo.
  *
  * Una sola sede per la regola d'ordine, come `URTTurnLogLibrary` lo e' per il TurnLog. Se la scelta di
  * "chi risolve prima" fosse sparsa fra le fasi, due punti del codice potrebbero divergere e l'esito di un
@@ -128,36 +126,35 @@ public:
 	 * intera crescente -> `ActionId` -> `SourceUnitId` -> `EventSequence` -> `TargetUnitId` -> `TargetCell`
 	 * (`URTHexLibrary::StableLess`) -> `bInterrupted`.
 	 *
-	 * ⚠️ **TOTALE sulle chiavi dichiarate, NON esaustivo su `FRTActionInstance`**, e la distinzione va tenuta
-	 * perche' due stesure precedenti hanno scritto qui la parola «totale» senza qualificarla. Di `Def` il
-	 * confronto guarda tre sottocampi — `ResolutionPhase`, `Priority`, `ActionId` — e non il resto: due
-	 * istanze che differiscono solo per `Def.Effects` o `Def.RangeCells` restano a pari merito. La premessa
-	 * che lo rende sufficiente, e il giorno in cui cade, stanno scritte in fondo a `InstanceLess`.
+	 * ⚠️ **TOTALE sulle chiavi dichiarate, NON esaustivo su `FRTActionInstance`**, e la distinzione va tenuta:
+	 * «totale» senza qualifica direbbe piu' del vero. Di `Def` il confronto guarda tre sottocampi —
+	 * `ResolutionPhase`, `Priority`, `ActionId` — e non il resto: due istanze che differiscono solo per
+	 * `Def.Effects` o `Def.RangeCells` restano a pari merito. La premessa che lo rende sufficiente, e il giorno
+	 * in cui cade, stanno scritte in fondo a `InstanceLess`.
 	 *
-	 * 🔴 **Fino a #2970 le chiavi erano cinque, e non erano un ordine totale.** `FRTActionInstance` ne porta
-	 * altri tre che DISTINGUONO due istanze — `TargetUnitId`, `TargetCell`, `bInterrupted` — e il confronto
-	 * non li guardava: due azioni della stessa unita', stessa `ActionId`, stessa fase, pari priorita' e
-	 * stesso `EventSequence` ma bersaglio diverso rispondevano `false` nei DUE versi. A deciderle restava
-	 * `TArray::Sort`, che inoltra ad `Algo::Sort` — introsort, NON stabile — cioe' l'ordine d'arrivo nel
-	 * container. E' la stessa classe di difetto che `EntryLess` ha gia' pagato due volte sui campi
-	 * serializzati del TurnLog.
+	 * 🔴 **Le prime cinque chiavi da sole non sono un ordine totale** (#2970). `FRTActionInstance` porta altri
+	 * tre campi che DISTINGUONO due istanze — `TargetUnitId`, `TargetCell`, `bInterrupted` — e senza di loro
+	 * due azioni della stessa unita', stessa `ActionId`, stessa fase, pari priorita' e stesso `EventSequence`
+	 * ma bersaglio diverso risponderebbero `false` nei DUE versi. A deciderle resterebbe `TArray::Sort`, che
+	 * inoltra ad `Algo::Sort` — introsort, NON stabile — cioe' l'ordine d'arrivo nel container. E' la stessa
+	 * classe di difetto che `TurnLog.CanonicalOrderCoversSerializedFields` ferma sui campi serializzati del
+	 * TurnLog.
 	 *
 	 * 🔑 **Le tre chiavi in coda sono spareggi TECNICI, non una priorita' di gioco**, e stanno DOPO fase e
-	 * priorita' apposta: dove il comparatore non pareggiava, l'ordine non si sposta di una posizione — ed e'
-	 * `Actions.GameplayKeysStillBeatTechnicalTieBreaks` a dirlo, non questo commento. Cio' che stabiliscono e'
-	 * soltanto che l'esito non dipenda dall'ordine d'inserimento (`CLAUDE.md` §11).
+	 * priorita' apposta: dove le chiavi di gioco non pareggiano, le tre in coda non spostano l'ordine di una
+	 * posizione — ed e' `Actions.GameplayKeysStillBeatTechnicalTieBreaks` a dirlo, non questo commento. Cio'
+	 * che stabiliscono e' soltanto che l'esito non dipenda dall'ordine d'inserimento (`CLAUDE.md` §11).
 	 *
-	 * ⚠️ **Il gate che impedisce il terzo giro e' `Actions.CanonicalOrderCoversInstanceFields`**, gemello di
+	 * ⚠️ **Il gate che tiene le chiavi complete e' `Actions.CanonicalOrderCoversInstanceFields`**, gemello di
 	 * `TurnLog.CanonicalOrderCoversSerializedFields`: un campo discriminante lasciato fuori lo fa cadere.
 	 *
 	 * La macro-fase viene PRIMA della priorita': un `Action.Move` a priorita' 50 risolve dopo un attacco a
-	 * priorita' 80, perche' il Move e' una fase successiva (ADR-0003 §1 — il catalogo v0.1 metteva invece il
-	 * movimento prima dell'attacco). La priorita' ordina DENTRO la fase, non fra le fasi.
+	 * priorita' 80, perche' il Move e' una fase successiva (ADR-0003 §1, che su questo punto corregge il
+	 * catalogo v0.1). La priorita' ordina DENTRO la fase, non fra le fasi.
 	 *
-	 * E' l'UNICO ordine di risoluzione del gioco. Questo commento diceva di «estendere la regola APNAP di
-	 * `piano-canonico-mvp.md §5.1`»: quella regola e' stata **ritirata** da D-293 (2026-08-31) perche'
-	 * presupponeva un'unita' attiva che un gioco a turni simultanei non ha. Non esiste un secondo ordine da
-	 * estendere, e non va costruito.
+	 * E' l'UNICO ordine di risoluzione del gioco. Non c'e' una regola APNAP da estendere: [D-293] ritira
+	 * quella di `piano-canonico-mvp.md` §5.1, perche' presuppone un'unita' attiva che un gioco a turni
+	 * simultanei non ha. Non esiste un secondo ordine da estendere, e non va costruito.
 	 *
 	 * Nessuna chiave e' un float; nessuna dipende dall'ordine di una `TMap`.
 	 */
@@ -207,39 +204,34 @@ public:
 	 *
 	 * Chiavi, in ordine: **cella** (`URTHexLibrary::StableLess`) -> **`StableUnitId`** -> **nome dell'Actor**.
 	 *
-	 * 🔴 **La cella da sola non e' un ordine totale, e per anni si e' creduto che lo fosse.** `#990` lo
-	 * scrisse esplicitamente — *«`StableLess` sulla cella e' un ordine totale sulle unita' vive, perche' due
-	 * unita' vive non condividono una cella»* — e `#1733`/`#1970` hanno misurato il contrario: la
-	 * sovrapposizione esiste, `URTHexSimLibrary::MakeSnapshot` la **registra** in `FRTHexSnapshot::Overlaps`
-	 * e `ARTTurnManager::ReportSnapshotOverlaps` la segnala a runtime. L'invariante e' un rilevatore di
-	 * difetto, non una garanzia, e un comparatore non puo' poggiarci sopra.
+	 * 🔴 **La cella da sola non e' un ordine totale**, benche' lo sembri: la premessa *«due unita' vive non
+	 * condividono una cella»* (`#990`) e' smentita da `#1733`/`#1970`. La sovrapposizione esiste,
+	 * `URTHexSimLibrary::MakeSnapshot` la **registra** in `FRTHexSnapshot::Overlaps` e
+	 * `ARTTurnManager::ReportSnapshotOverlaps` la segnala a runtime. L'invariante e' un rilevatore di difetto,
+	 * non una garanzia, e un comparatore non puo' poggiarci sopra.
 	 *
-	 * ⚠️ **Su un pareggio decideva `GetAllActorsOfClass`**: `TArray::Sort` inoltra ad `Algo::Sort` — introsort,
-	 * NON stabile — quindi l'ordine d'ingresso sopravvive. Cioe' esattamente l'input che `#990` aveva tolto
-	 * dalla decisione, rientrato da un anello piu' in la': l'indice in `CollectLivingUnits` **e'**
-	 * `FRTHexSimUnit::UnitId`, e `MakeSnapshot` tiene come occupante l'`UnitId` minore.
+	 * ⚠️ **Sulla sola cella, a un pareggio deciderebbe `GetAllActorsOfClass`**: `TArray::Sort` inoltra ad
+	 * `Algo::Sort` — introsort, NON stabile — quindi l'ordine d'ingresso sopravvive. Cioe' esattamente l'input
+	 * che `#990` toglie dalla decisione, rientrato da un anello piu' in la': l'indice in `CollectLivingUnits`
+	 * **e'** `FRTHexSimUnit::UnitId`, e `MakeSnapshot` tiene come occupante l'`UnitId` minore.
 	 *
-	 * 🔑 **La cella resta la PRIMA chiave**: dove le celle differiscono l'ordine non si sposta di una
-	 * posizione. Le due chiavi in coda sono spareggi TECNICI, non una priorita' di gioco: chi vince una
-	 * sovrapposizione resta l'errore strutturale che `ReportSnapshotOverlaps` segnala, e qui si stabilisce
-	 * soltanto che l'esito non dipenda dall'ordine di registrazione degli Actor (`CLAUDE.md` §11).
+	 * 🔑 **La cella e' la PRIMA chiave**: dove le celle differiscono decide solo lei. Le due chiavi in coda
+	 * sono spareggi TECNICI, non una priorita' di gioco: chi vince una sovrapposizione resta l'errore
+	 * strutturale che `ReportSnapshotOverlaps` segnala, e qui si stabilisce soltanto che l'esito non dipenda
+	 * dall'ordine di registrazione degli Actor (`CLAUDE.md` §11).
 	 *
-	 * ⚠️ **Dove le celle pareggiano, invece, l'ordine CAMBIA rispetto a prima** — da arbitrario a
-	 * deterministico. Il caso e' raggiungibile senza patologie: una vittima uccisa nel Blast resta nel mondo
-	 * fino a `DestroyDefeatedUnits`, e `MakeSnapshot` conta occupante solo chi e' VIVO, quindi nel Move
-	 * un'altra unita' puo' salire sulla sua cella. La prima stesura di questo commento diceva *«il corpus
-	 * golden non ha ragione di cambiare»*: la ragione formulata cosi' non regge, ed e' `GoldenCorpusMatches`
-	 * verde a dirlo — una misura, non una deduzione. Trovato in code review.
+	 * ⚠️ **Dove le celle pareggiano decidono le chiavi in coda**, e il caso e' raggiungibile senza
+	 * patologie: una vittima uccisa nel Blast resta nel mondo fino a `DestroyDefeatedUnits`, e `MakeSnapshot`
+	 * conta occupante solo chi e' VIVO, quindi nel Move un'altra unita' puo' salire sulla sua cella.
 	 *
 	 * `StableUnitId` e' il tie-break **gia' disponibile e gia' corretto** ([D-063]): lo assegna
 	 * `ARTTurnManager::EnsureMatchRoster()` una volta per partita, con `MatchRosterLess` che e' gia' un ordine
 	 * totale. Il nome dell'Actor chiude il caso in cui vale ancora `0`, ed e' **lo stesso ultimo confronto**
 	 * che `MatchRosterLess` usa gia' — `GetName().Compare(...)`, case-sensitive: i due restano allineati.
 	 *
-	 * ⚠️ **`EnsureMatchRoster` non garantisce che `StableUnitId` sia sempre assegnato**, e una stesura
-	 * precedente lo dava per fatto. Esce subito quando `bMatchRosterBuilt`, e il campo vale `0` di default:
-	 * ogni unita' che compare **dopo** il congelamento porta `0` nella risoluzione. ∴ il terzo confronto non
-	 * serve solo alle anteprime di pianificazione. Trovato in code review.
+	 * ⚠️ **`EnsureMatchRoster` non garantisce che `StableUnitId` sia sempre assegnato.** Esce subito quando
+	 * `bMatchRosterBuilt`, e il campo vale `0` di default: ogni unita' che compare **dopo** il congelamento
+	 * porta `0` nella risoluzione. ∴ il terzo confronto non serve solo alle anteprime di pianificazione.
 	 *
 	 * ⛔ **E il nome NON e' riproducibile fra processi diversi, dove decide.** Un'unita' spawnata senza nome
 	 * esplicito lo riceve da `MakeUniqueObjectName`, che appende un contatore per-classe vivo quanto il
@@ -263,18 +255,17 @@ public:
 	 *
 	 * Chiamanti, per nome invece che per conteggio (`AGENTS.md` §14): `ARTGameMode::AssignUnitControlGroups`,
 	 * `ARTTurnManager::ConcludeResolution`, `::ResolveEnvironment`, `::ResolvePrep`, `::CollectLivingUnits`,
-	 * `::GatherBlastUnits`. Prima di #2922 ognuno aveva la propria copia del comparatore.
+	 * `::GatherBlastUnits`. Nessuno ha una copia propria del comparatore (#2922).
 	 *
-	 * ⚠️ **Precondizione: nessun `nullptr` nell'array** — la stessa dei `Sort` scritti a mano che questa
-	 * funzione sostituisce (`TDereferenceWrapper` dereferenzia comunque). I chiamanti riempiono l'array da un
+	 * ⚠️ **Precondizione: nessun `nullptr` nell'array** — la stessa di un `Sort` scritto a mano su
+	 * `TArray<ARTUnit*>` (`TDereferenceWrapper` dereferenzia comunque). I chiamanti riempiono l'array da un
 	 * `Cast<ARTUnit>`, quindi la condizione e' vera per costruzione. Un ripiego silenzioso sarebbe peggio del
 	 * crash: una chiave di default ordinerebbe il `nullptr` **in mezzo** alle unita' vere, come se stesse
 	 * sulla cella `(0,0,0)`.
 	 *
-	 * ⛔ **Ordina IN PLACE, e non si riscrive l'array del chiamante.** Una stesura precedente decorava,
-	 * ordinava gli indici e faceva `Units = MoveTemp(Sorted)`: buttava via il buffer che `CollectLivingUnits`
-	 * riusa con `Reset()`+`Reserve()` — e che `FRTScenarioSession` tiene per tutta la partita — riallocandolo
-	 * a ogni turno. Trovato in code review.
+	 * ⛔ **Ordina IN PLACE, e non si riscrive l'array del chiamante.** Un `Units = MoveTemp(Sorted)` butterebbe
+	 * via il buffer che `CollectLivingUnits` riusa con `Reset()`+`Reserve()` — e che `FRTScenarioSession`
+	 * tiene per tutta la partita — riallocandolo a ogni turno.
 	 */
 	static void SortUnitsForResolution(TArray<ARTUnit*>& Units);
 };

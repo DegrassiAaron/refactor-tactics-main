@@ -21,9 +21,8 @@
 /**
  * L'esito di un passo di risoluzione del movimento (`#2679` fetta 1).
  *
- * ➕ **La fetta 2 aggiunge `Suspended` IN CODA**, mai in mezzo: chi legge questo enum lo fa con uno
- * `switch` senza `default` — la disciplina che `ERTReactionDecisionOutcome` gia' prescrive — e un valore
- * inserito prima cambierebbe significato ai confronti gia' scritti senza che nulla diventi rosso.
+ * ➕ **Un valore nuovo va IN CODA**, mai in mezzo (`Suspended`, fetta 2): e' la disciplina di
+ * `ERTReactionDecisionOutcome`, e tiene fermi i valori numerici di quelli che ci sono.
  */
 enum class ERTMovementAdvanceResult : uint8
 {
@@ -35,8 +34,7 @@ enum class ERTMovementAdvanceResult : uint8
 	 * Una finestra di reazione e' aperta e la risoluzione **attende**. Nessuna unita' avanza finche' non
 	 * si chiude — per risposta (`SubmitReactionResponse`) o per scadenza (`ExpireReactionWindow`).
 	 *
-	 * 🔴 **In coda e non in mezzo**, come il commento sopra prescriveva: `Advanced` e `Finished` valgono
-	 * ancora 0 e 1, e nessun confronto gia' scritto cambia significato.
+	 * 🔴 **In coda e non in mezzo**, come prescrive il commento sopra: `Advanced` e `Finished` restano 0 e 1.
 	 */
 	Suspended,
 };
@@ -68,9 +66,9 @@ class URTHexMapAsset;
  * perche' `ApplyForcedDisplacement` deve congelare i verdetti del percorso (`#3261`), e un
  * `const TArray<T>&` in una dichiarazione non richiede il tipo completo.
  *
- * ⛔ **Dentro il suo namespace, non accanto.** La prima stesura lo dichiarava globale: compilava, e
- * creava un **secondo tipo** con lo stesso nome — i `.cpp` che fanno `using namespace` vedevano quello
- * interno e la firma chiedeva l'altro. Un errore di conversione fra due tipi che si chiamano uguale.
+ * ⛔ **Dentro il suo namespace, non accanto.** Dichiarato globale compilerebbe, e creerebbe un **secondo
+ * tipo** con lo stesso nome — i `.cpp` che fanno `using namespace` vedrebbero quello interno e la firma
+ * chiederebbe l'altro. Un errore di conversione fra due tipi che si chiamano uguale.
  */
 namespace RTTurnManagerInternal { struct FRTRouteObserverTeam; }
 
@@ -227,8 +225,7 @@ struct FRTArmedOverwatch
 	 *
 	 * Separato da `bCharged` perche' contano cose diverse, e la differenza si vede subito: la charge limita i
 	 * `FIRE` — uno solo — mentre questo limita le DOMANDE, che un `HOLD` non consuma. Senza, un bersaglio che
-	 * percorre cinque celle dentro la zona verrebbe chiesto cinque volte con una sola Overwatch: e' il numero
-	 * che la misura di overhead di questo checkpoint ha registrato prima che il cap esistesse.
+	 * percorre cinque celle dentro la zona verrebbe chiesto cinque volte con una sola Overwatch.
 	 */
 	UPROPERTY()
 	int32 PromptsUsed = 0;
@@ -236,9 +233,9 @@ struct FRTArmedOverwatch
 	/**
 	 * [D-349] I motivi di silenzio gia' scritti nel TurnLog in questo turno, un bit per `ERTOverwatchSilenceReason`.
 	 *
-	 * La regola e' al piu' una voce per Overwatch e per motivo in un turno, la prima volta (precisazione d'autore del
-	 * 2026-10-15): la linea si rifa' a ogni micro-step in cui qualcuno si muove, e senza questo campo lo stesso fatto
-	 * si ripeterebbe a ogni passo. L'armamento vive un turno, e con lui il campo.
+	 * La regola e' al piu' una voce per Overwatch e per motivo in un turno, la prima volta (precisazione d'autore di
+	 * [D-349]): la linea si rifa' a ogni micro-step in cui qualcuno si muove, e senza questo campo lo stesso fatto si
+	 * ripeterebbe a ogni passo. L'armamento vive un turno, e con lui il campo.
 	 */
 	UPROPERTY()
 	uint8 ReportedSilenceReasons = 0;
@@ -269,22 +266,22 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FRTOnMatchEndedSignature, const FRT
 /**
  * Il piano e' stato committato: la pianificazione e' chiusa e la risoluzione sta per cominciare (`#2193`).
  *
- * ⚠️ **E' un annuncio, non un comando**, come `FRTOnMatchEndedSignature` otto righe sopra: la simulazione non
+ * ⚠️ **E' un annuncio, non un comando**, come `FRTOnMatchEndedSignature` qui sopra: la simulazione non
  * conosce la presentazione, e chi ascolta decide cosa farne. Serve a chi disegna un'anteprima di
  * pianificazione, che dopo il commit mostrerebbe una minaccia gia' decisa.
  *
  * 🔴 **Scatta su TUTTI i percorsi di commit**, ed e' la ragione per cui e' un delegate invece di una riga in
- * piu' nel controller. Prima di `#2193` solo `ARTPlayerController::OnLockIn` spegneva l'anteprima: un turno
- * chiuso dal **timeout** la lasciava accesa per tutta la risoluzione, perche' `OnPlanningTimeout` chiama
- * `LockInAndResolve` senza passare dal controller. Col countdown i percorsi diventano tre, e tre copie della
- * stessa riga sarebbero state due occasioni di dimenticarne una.
+ * piu' nel controller (`#2193`). Se a spegnere l'anteprima fosse solo `ARTPlayerController::OnLockIn`, un
+ * turno chiuso dal **timeout** la lascerebbe accesa per tutta la risoluzione, perche' `OnPlanningTimeout`
+ * chiama `LockInAndResolve` senza passare dal controller. Col countdown i percorsi sono tre, e tre copie della
+ * stessa riga sarebbero due occasioni di dimenticarne una.
  */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FRTLockInCommittedSignature);
 
 /**
  * OSSERVAZIONE di un confine di risoluzione: la macro-fase `Closed` si e' appena chiusa (`#2867`).
  *
- * 🔑 **Notifica, non sospensione, ed e' una decisione presa sui casi d'uso.** Tutti quelli che la chiedevano
+ * 🔑 **Notifica, non sospensione, ed e' una decisione presa sui casi d'uso.** Tutti quelli che la chiedono
  * — «dov'era l'unita' a fine `Blast`, prima che il `Move` la spostasse», «quanti HP dopo la reazione» —
  * vogliono LEGGERE uno stato a un confine. Nessuno vuole AGIRE li'. Un seam che sospendesse davvero
  * costerebbe la macchineria di `FRTReactionDeciderSignature` — contesto vivo, ripresa, `Phase` che resta
@@ -309,17 +306,17 @@ DECLARE_MULTICAST_DELEGATE_OneParam(FRTPhaseClosedSignature, ERTMatchPhase /* Cl
  * accadono DENTRO una fase, e `afterEvent` ci si aggancia con un selettore semantico.
  *
  * 🔑 **Un punto solo, perche' il TurnLog ne ha uno solo**: `AppendLogEntry(Entry, Subject)` e' l'unico
- * `TurnLog.Add` del file e ogni produttore ci passa. Un broadcast per sito sarebbe stato un elenco da
- * tenere allineato, cioe' la prossima voce dimenticata.
+ * `TurnLog.Add` del file e ogni produttore ci passa. Un broadcast per sito sarebbe un elenco da tenere
+ * allineato, cioe' la prossima voce dimenticata.
  *
  * ⛔ Stesse regole di sopra: nessun ritorno, nessuna attesa, non `DYNAMIC`. La voce arriva `const`.
  */
 DECLARE_MULTICAST_DELEGATE_OneParam(FRTLogEntryAppendedSignature, const FRTTurnLogEntry& /* Entry */);
 
-// `FRTLogSubject` e `FRTCombatLogLine` vivono in `Turn/Log/RTCombatLog.h` da `#1818`: chiunque volesse una
-// riga di log doveva includere QUESTO header per una struct di tre campi.
+// `FRTLogSubject` e `FRTCombatLogLine` vivono in `Turn/Log/RTCombatLog.h` (`#1818`): chi vuole una riga di
+// log non deve includere QUESTO header per una struct piccola.
 
-// `FRTMoveRoute` vive in `Turn/Resolution/RTMoveRoute.h` da `#1818`, col filtro `URTMoveRouteLibrary`.
+// `FRTMoveRoute` vive in `Turn/Resolution/RTMoveRoute.h` (`#1818`), col filtro `URTMoveRouteLibrary`.
 
 /**
  * Orchestratore del turno: tiene fase e numero di turno e, al lock-in, risolve il turno (logica sincrona,
@@ -376,17 +373,16 @@ public:
 	 *
 	 * 🔴 **Non e' un secondo `LockInAndResolve`, ed e' il punto dell'intera issue.** `LockInAndResolve` e' il
 	 * punto di CONFLUENZA di tre percorsi — questo, il timeout, e lo Scenario Harness che lo chiama diretto —
-	 * e mettere tre secondi di attesa li' dentro li avrebbe fatti aspettare tutti, cioe' avrebbe messo tempo
-	 * di parete in un percorso headless che oggi non ne ha. Il countdown sta **a monte**, e il punto comune
-	 * resta sincrono.
+	 * e tre secondi di attesa li' dentro li farebbero aspettare tutti, cioe' metterebbero tempo di parete in
+	 * un percorso headless che non ne ha. Il countdown sta **a monte**, e il punto comune resta sincrono.
 	 *
 	 * ⛔ **Non tocca lo snapshot.** Lo snapshot nasce dentro `LockInAndResolve`, cioe' DOPO che il countdown e'
 	 * finito: durante l'attesa l'autorita' non ha accettato niente, ed e' il vincolo che `#2193` pone. E' anche
-	 * la classificazione che la spec dava gia' a questo parametro — `ReadyCountdownSeconds` sta fra i **Tempi
-	 * UX**, *«tempo di parete: non devono mai raggiungere il TurnLog»*.
+	 * la classificazione che la spec da' a questo parametro — `ReadyCountdownSeconds` sta fra i **Tempi UX**,
+	 * *«tempo di parete: non devono mai raggiungere il TurnLog»*.
 	 *
-	 * ⚠️ **Con `ReadyCountdownSeconds <= 0` committa SUBITO**, come faceva il lock-in prima di questa issue:
-	 * e' la via che tiene i test headless e l'harness sul comportamento di sempre.
+	 * ⚠️ **Con `ReadyCountdownSeconds <= 0` committa SUBITO**, come un lock-in senza countdown: e' la via che
+	 * tiene i test headless e l'harness sul comportamento di sempre.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "RefactorTactics|Turn")
 	void RequestLockIn();
@@ -394,8 +390,8 @@ public:
 	/**
 	 * **Unready**: annulla il countdown e torna alla pianificazione. No-op se non e' armato (`#2193`).
 	 *
-	 * 🔴 **Il tetto NON si riarma**, e non e' una dimenticanza: `PlanningTimerHandle` non e' mai stato fermato
-	 * — continua da dov'era. Riarmarlo regalerebbe tempo a ogni Unready, e il criterio dice che il countdown
+	 * 🔴 **Il tetto NON si riarma**, e non e' una dimenticanza: `PlanningTimerHandle` non si ferma durante il
+	 * countdown — continua da dov'e'. Riarmarlo regalerebbe tempo a ogni Unready, e il criterio dice che il countdown
 	 * *«non sostituisce il timer massimo»*: se lo sostituisse in questo verso, premere Ready e disdire sarebbe
 	 * il modo di pianificare all'infinito.
 	 */
@@ -425,15 +421,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|Turn")
 	float GetReadyCountdownSeconds() const { return ReadyCountdownSeconds; }
 
-	// --- Ready per PARTECIPANTE e quorum (`#2193`, estensione 2026-09-07) -------------------------------
+	// --- Ready per PARTECIPANTE e quorum (estensione di `#2193`) ---------------------------------------
 
 	/**
 	 * Dichiara Ready il PARTECIPANTE — cioe' **chi comanda** — e non il Character selezionato.
 	 *
 	 * 🔑 **Il soggetto e' il controller, e la coppia `(TeamId, ControlGroup)` NON e' un identificatore
-	 * nuovo**: sono i due campi che `#1124` ha gia' consegnato, letti dal chiamante attraverso l'unica porta
-	 * che esiste — `ARTPlayerState::TeamIdOf` / `::ControlGroupOf`. Un secondo sistema di ownership del
-	 * Player e' esattamente cio' che l'estensione vieta.
+	 * nuovo**: sono i due campi di `#1124`, letti dal chiamante attraverso l'unica porta che esiste —
+	 * `ARTPlayerState::TeamIdOf` / `::ControlGroupOf`. Un secondo sistema di ownership del Player e'
+	 * esattamente cio' che l'estensione vieta.
 	 *
 	 * ⛔ **Non prende l'unita' selezionata, e la firma lo impone.** Il Ready arriva anche quando non e'
 	 * selezionato niente, e farlo dipendere dalla selezione riaprirebbe la domanda che questa estensione
@@ -475,9 +471,9 @@ public:
 	/**
 	 * 🔴 **La finestra fra il piano dei bot e la sua risoluzione, e serve solo a farlo VEDERE.**
 	 *
-	 * `E47` esiste perche' la partita si possa guardare, e in autobattle la parte in cui si capisce *cosa
-	 * sta per succedere* passava in un decimo di secondo (`MinUnattendedPlanningSeconds`): si vedeva solo
-	 * l'esito, mai l'intenzione. Un tattico a turni simultanei senza la lettura dell'intenzione e' un
+	 * `E47` esiste perche' la partita si possa guardare, e senza finestra in autobattle la parte in cui si
+	 * capisce *cosa sta per succedere* passerebbe in un decimo di secondo (`MinUnattendedPlanningSeconds`): si
+	 * vedrebbe solo l'esito, mai l'intenzione. Un tattico a turni simultanei senza la lettura dell'intenzione e' un
 	 * risultato, non una partita.
 	 *
 	 * 🔑 **Sta su `OnPlanningTimeout` e non dentro `LockInAndResolve`**, per la stessa ragione scritta per
@@ -491,9 +487,9 @@ public:
 	 * `ReadyCountdownSeconds` fra i **Tempi UX** di `spec-durata-partita-e-scala-mappe.md` §11: *«tempo di
 	 * parete: non devono mai raggiungere il TurnLog»*.
 	 *
-	 * ⚠️ **Con `PrepWindowSeconds <= 0` risolve SUBITO**, come faceva il timeout prima di questa issue: e'
-	 * la via che tiene i test headless sul comportamento di sempre, e la ragione per cui `#2386` non cambia
-	 * un solo TurnLog esistente.
+	 * ⚠️ **Con `PrepWindowSeconds <= 0` risolve SUBITO**, come un timeout senza finestra: e' la via che tiene
+	 * i test headless sul comportamento di sempre, e la ragione per cui `#2386` non cambia un solo TurnLog
+	 * esistente.
 	 *
 	 * ⚠️ **Solo in sessione non presidiata** (`bUnattendedSession`): in una partita con una mano umana il
 	 * ritmo e' quello del giocatore, e non si tocca.
@@ -599,10 +595,10 @@ public:
 	 * Hook per i test: quanti verdetti porta l'evento di movimento di questa unita' nella timeline risolta.
 	 *
 	 * 🔴 **Esiste perche' il predicato puro non basta a dimostrare il fix di `#1525`.**
-	 * `ObservedPrefixLength` e' coperto da cinque test, ma resterebbe verde anche se nessuno gli passasse
-	 * i verdetti: il difetto non era la regola — era che `FRTResolvedEvent` portava la rotta **senza** il
-	 * verdetto che la traccia aveva gia' congelato due righe sopra. Questo accessore rende osservabile
-	 * proprio quel collegamento, che e' la meta' del difetto che un test puro non puo' vedere.
+	 * I test di `ObservedPrefixLength` resterebbero verdi anche se nessuno gli passasse i verdetti: il fix
+	 * non sta nella regola, sta nel collegamento — `FRTResolvedEvent` porta la rotta **con** il verdetto che
+	 * la traccia congela. Questo accessore rende osservabile proprio quel collegamento, che e' la meta' del
+	 * fix che un test puro non puo' vedere.
 	 *
 	 * @return il numero di verdetti, o `INDEX_NONE` se l'unita' non ha un evento di movimento.
 	 */
@@ -644,7 +640,7 @@ public:
 	 *
 	 * ⚠️ Restituisce gli eventi INTERI e non un conteggio: cio' che va sorvegliato qui e' il **contenuto** —
 	 * quale tag, quale causa, quanti turni — e un numero non lo direbbe. Il precedente conta perche' li'
-	 * la domanda era *«ha reagito?»*; qui e' *«che cosa e' successo a quale stato, e perche'»*.
+	 * la domanda e' *«ha reagito?»*; qui e' *«che cosa e' successo a quale stato, e perche'»*.
 	 *
 	 * @return copia degli eventi `StatusChanged` nell'ordine di emissione, che e' quello delle voci di log.
 	 */
@@ -658,9 +654,9 @@ public:
 	 * differenza fra «emesso per il danno ambientale» ed «emesso per ogni colpo» non sarebbe osservabile.
 	 *
 	 * ⚠️ **E qui non c'e' un secondo canale che possa supplire.** `HazardDamage` e' dichiarato
-	 * `NoPresentation` finche' la cue di `#2455` non esiste: nessuna verifica a schermo puo' vederlo, quindi
-	 * questo accessore e' l'**unico** modo di sorvegliarlo. Un evento sbagliato resterebbe altrimenti
-	 * invisibile a entrambe le reti.
+	 * `PendingPresentation` (`RTPresentationBinding.cpp`, owner `#2505`): nessuna fase del playback lo
+	 * riproduce e nessuna verifica a schermo puo' vederlo, quindi questo accessore e' l'**unico** modo di
+	 * sorvegliarlo. Un evento sbagliato resterebbe altrimenti invisibile a entrambe le reti.
 	 *
 	 * ⚠️ Restituisce gli eventi INTERI: cio' che va sorvegliato e' il **contenuto** — quale fase, chi
 	 * subisce, quanto danno — e un conteggio non lo direbbe. Un'emissione che scrivesse sempre `Move` come
@@ -681,7 +677,7 @@ public:
 	 * per intero.
 	 *
 	 * ⚠️ **Gli eventi INTERI e non un conteggio, e TUTTI e non un tipo.** Filtrare qui rifarebbe l'errore
-	 * che `ResolvedEventCountOfTypeForTest` documenta poco sopra: chi cerca un `NAME_None` fra gli eventi
+	 * che `ResolvedEventCountOfTypeForTest` documenta qui sotto: chi cerca un `NAME_None` fra gli eventi
 	 * gia' selezionati su un tipo che l'azione ce l'ha risponde «nessuno» **per costruzione**.
 	 *
 	 * ⛔ **Non e' una porta di produzione.** La presentazione continua a passare dagli accessori tipizzati:
@@ -720,7 +716,7 @@ public:
 	const TArray<FRTHexAttackHit>& RecordedBlastHitsForTest() const { return RecordedBlastHits; }
 
 	/**
-	 * Le attivazioni di Prep e Dash le rivela SOLO la rete di fine fase (review della PR #3561). Solo test.
+	 * Le attivazioni di Prep e Dash le rivela SOLO la rete di fine fase (PR #3561). Solo test.
 	 * 🔑 La rete e' senza casi per aritmetica — `PhaseTime` dimensiona la fase su `N x AttackShowSeconds` e il ramo
 	 * per tick legge lo stesso valore nello stesso tick — quindi senza questo flag il suo comportamento in pausa non
 	 * si esercita. Simula una fase accorciata, che e' il caso per cui la rete esiste.
@@ -764,7 +760,7 @@ public:
 
 	/**
 	 * L'orologio TOTALE del playback (`PlaybackElapsedTotal`), quello della barra di avanzamento e di `Pacing.Close`.
-	 * ⚠️ **Non e' piu' l'orologio del fumetto** (#4025): quello e' `PlaybackSkillCalloutClockForTest`, perche' questo
+	 * ⚠️ **Non e' l'orologio del fumetto** (#4025): quello e' `PlaybackSkillCalloutClockForTest`, perche' questo
 	 * torna a zero in `ConcludeResolution` anche quando il playback RIPRENDE dopo una finestra di reazione. Solo test.
 	 */
 	float PlaybackElapsedTotalForTest() const { return Playback.GetElapsedTotal(); }
@@ -879,17 +875,14 @@ public:
 	/**
 	 * Ferma la riproduzione **al prossimo confine di micro-step**, mai a meta' (`#1879`).
 	 *
-	 * ⚠️ Ferma cio' che si VEDE, e cio' che si vede non e' piu' sempre un turno finito. Questa riga diceva
-	 * *«la risoluzione e' gia' avvenuta per intero quando il playback comincia: non esiste uno stato logico
-	 * a meta' barriera da proteggere»*, ed e' **falso dal 2026-09-08** (`#2679` fetta 3, [D-355]): con una
-	 * finestra di reazione aperta il playback scorre su un turno **risolto a meta'**, e lo stato logico a
-	 * meta' barriera esiste — vive in `PendingMovement`.
+	 * ⚠️ Ferma cio' che si VEDE, e cio' che si vede non e' sempre un turno finito: con una finestra di
+	 * reazione aperta il playback scorre su un turno **risolto a meta'** (`#2679` fetta 3, [D-355]), e lo
+	 * stato logico a meta' barriera esiste — vive in `PendingMovement`.
 	 *
-	 * 🔑 **Ma la conclusione operativa non cambia, e la ragione e' un'altra**: quello stato non lo protegge
-	 * questo metodo. Chi mette in pausa ferma `TickPlayback`, cioe' l'immagine; la simulazione sospesa e'
-	 * gia' ferma per conto suo — il ciclo non gira — e a tenerla ferma e' `bPlaybackHeldByWindow`, separato
-	 * da `bPlaybackPaused` apposta. Cio' che questa regola protegge resta l'immagine: nessun mondo mostrato
-	 * a meta' di una barriera.
+	 * 🔑 **Quello stato pero' non lo protegge questo metodo.** Chi mette in pausa ferma `TickPlayback`, cioe'
+	 * l'immagine; la simulazione sospesa e' gia' ferma per conto suo — il ciclo non gira — e a tenerla ferma e'
+	 * `bPlaybackHeldByWindow`, separato da `bPlaybackPaused` apposta. Cio' che questa regola protegge resta
+	 * l'immagine: nessun mondo mostrato a meta' di una barriera.
 	 *
 	 * Senza controlli abilitati non fa nulla. Idempotente.
 	 */
@@ -921,7 +914,7 @@ public:
 	 *
 	 * 🔑 **Non introduce un secondo orologio.** Il confine di fase il playback lo conosce gia' — lo tiene
 	 * `PlaybackPhaseIdx` e lo annuncia `OnPhasePlaybackStarted` — e quello di azione lo porta la timeline
-	 * da `#2857`. Qui non si calcola niente di nuovo: si dichiara **dove fermarsi** la prossima volta che
+	 * (`#2857`). Qui non si calcola niente di nuovo: si dichiara **dove fermarsi** la prossima volta che
 	 * uno di quei confini passa.
 	 *
 	 * ⚠️ **Si consuma, e non sopravvive al turno.** Armato durante l'ULTIMA fase riprodotta, il playback
@@ -935,9 +928,8 @@ public:
 	 * `GetPlaybackPhaseName()` nomina gia' quella.
 	 *
 	 * 🔴 **Il playback non decide niente.** Un predicato di pausa cambia **quando** l'immagine si ferma,
-	 * mai cosa e' stato risolto: `RunPhaseLoop` e i resolver non sono toccati. La prima stesura di `#2855`
-	 * proponeva di rendere richiedibile un'uscita dal resolver, e lo spec panel del 2026-09-10 l'ha
-	 * ritirato.
+	 * mai cosa e' stato risolto: `RunPhaseLoop` e i resolver non sono toccati. Un'uscita dal resolver
+	 * richiedibile da qui darebbe al playback una decisione, ed e' esclusa (`#2855`).
 	 *
 	 * Senza controlli abilitati e' inerte (fail-closed, come `#1879`).
 	 */
@@ -993,18 +985,13 @@ public:
 	 * ⚠️ **Non e' una `UFUNCTION`**: prende `FRTReactionOpportunity`, e per esporla ai Blueprint bisognerebbe
 	 * rendere `BlueprintType` l'opportunity autorevole. Il risultato invece lo e' per intero.
 	 *
-	 * ✅ **Ha un chiamante di produzione dal 2026-09-08** (`#2679` fetta 2, [D-355]): `PumpReactionTriggers`
-	 * lo invoca quando apre una finestra interattiva, e il DTO che ne esce e' cio' che la UI osserva.
-	 *
-	 * ⚠️ Questa riga diceva *«nessun chiamante di produzione, oggi … il chiamante nasce con il decisore umano
-	 * asincrono di DIR-A»*, e la previsione era esatta: il chiamante e' nato con quello. La si corregge invece
-	 * di cancellarla perche' la ragione che dava — la durata non deve avere una seconda sorgente — vale
-	 * ancora, ed e' il motivo per cui questo metodo esiste invece di lasciare che ogni chiamante componga
-	 * filtro e durata da se'.
+	 * ✅ **I chiamanti di produzione sono i siti che aprono una finestra interattiva**: `PumpReactionTriggers`
+	 * (`#2679` fetta 2, [D-355]) e la finestra del `Brace` in `ApplyDisplacements` (`#2692`). Il DTO che ne
+	 * esce e' cio' che la UI osserva, e la durata non ha una seconda sorgente.
 	 *
 	 * ➕ **`Names`** (`#3667`): i nomi che il sito ha risolto con `MakeReactionWindowNames`. Passano dal
 	 * filtro come tutto il resto, quindi un avversario non li riceve. Senza, la vista resta senza nomi e la
-	 * finestra dice «Reazione»: e' il comportamento di prima, e quello dei chiamanti che non hanno unita'.
+	 * finestra dice «Reazione», come per i chiamanti che non hanno unita'.
 	 */
 	FRTReactionWindowView MakeReactionWindowView(const FRTReactionOpportunity& Opportunity,
 		int32 OwnerTeamId, int32 ObserverTeamId,
@@ -1015,8 +1002,8 @@ public:
 	 *
 	 * 🔴 **`SnapshotUnits` e' lo spazio di id di `MakeCurrentSnapshot`, che scarta i morti — non un roster.**
 	 * `Key.OwnerId` e ogni `FIRE:<i>` sono indici in QUELL'array: risolti su un altro, dopo un KO nominano
-	 * l'unita' sbagliata. E' il difetto per cui il widget diceva «Reazione» e non un nome, e la ragione per
-	 * cui i nomi si scrivono qui, nell'istante in cui il sito ha quell'array in mano, e mai dopo.
+	 * l'unita' sbagliata. E' la ragione per cui i nomi si scrivono qui, nell'istante in cui il sito ha
+	 * quell'array in mano, e mai dopo.
 	 *
 	 * Che cosa risolve:
 	 * - `ReactorName`: l'unita' di `Key.OwnerId`;
@@ -1092,8 +1079,8 @@ public:
 
 	/**
 	 * Ultimi eventi (combat log), dal piu' vecchio al piu' recente. NON filtrati per squadra: e' la vista
-	 * completa, la stessa forma che aveva prima che RecentEvents portasse un soggetto. Chi disegna per un
-	 * giocatore deve chiamare `GetRecentEventsForTeam`, non questa.
+	 * completa, senza il soggetto che ogni riga porta. Chi disegna per un giocatore deve chiamare
+	 * `GetRecentEventsForTeam`, non questa.
 	 */
 	TArray<FString> GetRecentEvents() const;
 
@@ -1141,9 +1128,9 @@ public:
 	 * Registrazione del replay (`#469`). Per il replay il TurnManager **non scrive**: passa il TurnLog a
 	 * `URTReplayRecorderLibrary` e non tocca il disco.
 	 *
-	 * ⚠️ La frase vale per il replay e non per la classe: `AppendPacingRow` scrive gia' i CSV di pacing in
-	 * `Saved/RT/`, e lo fa da `ClosePacingSample`, **una riga sopra** la registrazione dentro `ConcludeTurn`.
-	 * Dirlo in assoluto sarebbe falso a una riga di distanza.
+	 * ⚠️ **Da `ConcludeTurn` il disco lo tocca anche il pacing**: i CSV di `Saved/RT/` li scrive
+	 * `FRTPacingRecorder::AppendRow`, che `Pacing.Close` raggiunge subito prima di `RecordTurnToReplay`. Anche
+	 * li' scrive un collaboratore (`#1818`), non questa classe.
 	 *
 	 * Non contraddice [ADR-0009](../../../docs/decisions/adr-0009-replay-logico-canonico.md) §3: quel confine
 	 * dice che chi **riproduce** non chiama il resolver. Qui e' il contrario — e' il resolver che consegna a
@@ -1164,10 +1151,10 @@ public:
 	 * Avvia la registrazione: genera il `MatchId` e fissa il formato. **Va chiamata da chi allestisce una
 	 * partita vera** — il GameMode — e non da `BeginPlay`.
 	 *
-	 * Due ragioni, entrambe misurate: `BeginPlay` gira anche per i 27 file di test e per lo
-	 * `ScenarioHarness` che spawnano un TurnManager, e registrare li' significherebbe far scrivere su disco
-	 * centinaia di test che non l'hanno chiesto; e il GameMode spawna il TurnManager **prima** di risolvere
-	 * il formato (`ApplyMatchFormat`), quindi a `BeginPlay` `MatchRules.FormatId` non e' ancora quello vero.
+	 * Due ragioni: `BeginPlay` gira anche per i test e per lo `ScenarioHarness` che spawnano un TurnManager,
+	 * e registrare li' farebbe scrivere su disco test che non l'hanno chiesto; e il GameMode spawna il
+	 * TurnManager **prima** di risolvere il formato (`ApplyMatchFormat`), quindi a `BeginPlay`
+	 * `MatchRules.FormatId` non e' ancora quello vero.
 	 *
 	 * Finche' non viene chiamata, `RecordTurnToReplay` e `CloseReplayArchive` non fanno nulla: la
 	 * registrazione e' spenta per assenza di identita', non per un flag da ricordarsi.
@@ -1242,12 +1229,11 @@ public:
 	 * `Live` vuoto e produce una conoscenza **vuota per ogni squadra**, che nessun altro rinfresca fino al
 	 * turno successivo.
 	 *
-	 * ⚠️ **Era gia' dichiarato e ritenuto innocuo**: il commento sopra lo spawn del TurnManager avverte che
-	 * li' non c'e' nessuna `ARTUnit` e che *«le due funzioni sono scritte per sopportarlo»*. «Sopportarlo»
-	 * significava non andare in crash — non produrre una conoscenza sensata. Quando il velo e' arrivato
-	 * ([D-242]) ha letto quella conoscenza vuota, ha marcato ogni cella come mai vista e, poiche' una cella
-	 * mai vista non si disegna ([D-225]), le ha tolto anche la **collisione**: al primo turno il click, che e'
-	 * un raycast, non colpiva piu' niente.
+	 * ⚠️ **«Sopportarlo» vuol dire non andare in crash, non produrre una conoscenza sensata**: il commento
+	 * sopra lo spawn del TurnManager avverte che li' non c'e' nessuna `ARTUnit` e che *«le due funzioni sono
+	 * scritte per sopportarlo»*. Senza questa chiamata il velo ([D-242]) leggerebbe quella conoscenza vuota,
+	 * marcherebbe ogni cella come mai vista e, poiche' una cella mai vista non si disegna ([D-225]), le
+	 * toglierebbe anche la **collisione**: al primo turno il click, che e' un raycast, non colpirebbe niente.
 	 *
 	 * ✅ Chiamarla dopo lo spawn del roster e' l'unica uscita che non muove l'architettura: non chiede alla
 	 * presentazione di ricalcolare lo stato (lo fa chi allestisce la partita, che e' il suo mestiere) e non
@@ -1270,7 +1256,8 @@ public:
 	 *
 	 * ⚠️ **Non e' filtrata per conoscenza**: porta le rotte di ENTRAMBE le squadre, e ogni consumatore che
 	 * la disegna o la stampa deve filtrarla per conto proprio. Il campo `StableUnitId` esiste perche' quel
-	 * filtro sia possibile (`#1497`); la regola con cui filtrare e' la domanda aperta di `#1496`.
+	 * filtro sia possibile (`#1497`); la regola con cui filtrare e' quella di [D-223] (`#1496`): un canale
+	 * che racconta il passato porta il verdetto calcolato quando il fatto e' accaduto.
 	 */
 	const TArray<FRTMoveRoute>& GetLastMoveRoutes() const { return LastMoveRoutes; }
 
@@ -1278,13 +1265,12 @@ public:
 	 * La conoscenza di UNA squadra, per la presentazione. Copia piccola: NON e' `MakeCurrentSnapshot`, che
 	 * fa `GetAllActorsOfClass` e due `Sort` ed e' proibitiva a ogni frame.
 	 *
-	 * 🔴 **NON e' una `UFUNCTION`, ed e' deliberato.** Una prima stesura la esponeva come `BlueprintPure`, e
-	 * sarebbe stata il PRIMO canale Blueprint verso la conoscenza NON filtrata di una squadra qualunque:
-	 * `MakeCurrentSnapshot` non e' esposta, quindi finora nessun Blueprint poteva ottenere un
-	 * `FRTTeamKnowledge`, e le `UFUNCTION` di `URTTeamKnowledgeLibrary` sono gia' li' per interrogarlo.
-	 * Un widget avrebbe potuto chiamare `KnowledgeForTeamPublic(1)` e leggere `VisibleCells` e `Contacts`
-	 * dell'avversario — aprire un canale non filtrato nello stesso commit che ne chiude uno.
-	 * Chi ha bisogno della conoscenza in Blueprint passa da `FRTKnowledgeView`, che e' la porta.
+	 * 🔴 **NON e' una `UFUNCTION`, ed e' deliberato.** Esposta come `BlueprintPure` sarebbe un canale
+	 * Blueprint verso la conoscenza NON filtrata di una squadra qualunque: `MakeCurrentSnapshot` non e'
+	 * esposta, e le `UFUNCTION` di `URTTeamKnowledgeLibrary` sono gia' li' per interrogare un
+	 * `FRTTeamKnowledge`. Un widget potrebbe chiamare `KnowledgeForTeamPublic(1)` e leggere `VisibleCells` e
+	 * `Contacts` dell'avversario. Chi ha bisogno della conoscenza in Blueprint passa da `FRTKnowledgeView`,
+	 * che e' la porta.
 	 */
 	FRTTeamKnowledge KnowledgeForTeamPublic(int32 TeamId) const { return KnowledgeForTeam(TeamId); }
 
@@ -1312,9 +1298,9 @@ public:
 	 * annuncia che le pose ANIMATE sono cambiate, cioe' che `PlaybackKnowledgeForTeam` risponde diverso.
 	 *
 	 * 🔴 **Senza, il velo non puo' seguire il movimento.** Fra i due refresh la fase `Move` scorre intera:
-	 * il velo resta congelato sulle posizioni pre-`Move` e cambia in un colpo solo a fine turno. E' il
-	 * difetto misurato in `#2873`, e l'attenuazione di `#2875` da sola non lo chiude — smussa un salto che
-	 * avviene comunque a movimento gia' finito.
+	 * il velo resterebbe congelato sulle posizioni pre-`Move` e cambierebbe in un colpo solo a fine turno
+	 * (`#2873`). L'attenuazione di `#2875` da sola non basta: smusserebbe un salto che avviene comunque a
+	 * movimento gia' finito.
 	 */
 	UPROPERTY(BlueprintAssignable, Category = "RefactorTactics|Perception")
 	FRTPlaybackStepSignature OnPlaybackStepAdvanced;
@@ -1346,8 +1332,7 @@ public:
 	 *
 	 * 🔑 **Pubblica, e la gemella sopra dice perche'** (`#3458`): `PlaybackKnowledgeForTeam` risponde
 	 * *cosa* la squadra sa durante il playback, questa risponde *dove* sono le unita' mentre lo sa. Chi
-	 * disegna le UNITA' ha bisogno di entrambe -- il velo delle celle no, e per questo fino al 2026-10-04
-	 * questa stava `protected` con un solo lettore interno (`AdvancePlaybackKnowledge`).
+	 * disegna le UNITA' ha bisogno di entrambe -- il velo delle celle no.
 	 *
 	 * ⚠️ **Risponde `false` fuori dal playback**, e il chiamante ripiega su `Unit->Cell`: non e' un caso
 	 * d'errore, e' la condizione normale per nove decimi del tempo di gioco.
@@ -1443,8 +1428,8 @@ public:
 	/**
 	 * Velocita' di scorrimento dei modelli nelle fasi che muovono (celle al secondo).
 	 *
-	 * 🔑 **`1.44` NON e' un gusto: e' la velocita' a cui il piede non scivola** (`#1878`, 2026-09-03), e la
-	 * si ricava da due valori che il repository gia' dichiarava:
+	 * 🔑 **`1.44` NON e' un gusto: e' la velocita' a cui il piede non scivola** (`#1878`), e la si ricava da
+	 * due valori che il repository gia' dichiara:
 	 *
 	 *     passo di una cella = HexSize * sqrt(3) = 150 * 1,732 = 259,8 cm      (`URTHexLibrary::AxialToWorld`)
 	 *     la clip di corsa dichiara                        = 375 cm/s          (`ARTUnit::VisualRunSpeed`)
@@ -1452,14 +1437,14 @@ public:
 	 *
 	 * A `1.44` il residuo e' **-0,2%**, sotto qualunque soglia percettiva.
 	 *
-	 * 📐 **Il pattinamento agli altri valori, per capire cosa si sta comprando**: `6.5` (il default fino al
-	 * 2026-09-02) traslava a 1688 cm/s contro i 375 dichiarati, cioe' **+350%** — i personaggi correvano
-	 * quattro volte e mezzo piu' della loro animazione, ed e' la causa vera della segnalazione *«sembrano
-	 * andare in fast-forward»*. `2.0` sarebbe **+39%**, `1.65` **+14%**.
+	 * 📐 **Il pattinamento agli altri valori, per capire cosa si sta comprando**: `6.5` traslerebbe a
+	 * 1688 cm/s contro i 375 dichiarati, cioe' **+350%** — i personaggi correrebbero quattro volte e mezzo
+	 * piu' della loro animazione, e sembrerebbero *«andare in fast-forward»*. `2.0` sarebbe **+39%**, `1.65`
+	 * **+14%**.
 	 *
-	 * ⚠️ **Il product owner aveva scelto `2.0` a schermo, e ha cambiato idea davanti a questo calcolo**: la
-	 * scelta percettiva e quella geometrica non coincidevano, e ha prevalso la seconda perche' `1.44` sta
-	 * fra i due valori giudicati «lenti» (`1.35` e `1.65`) — cioe' dentro un intervallo gia' esplorato.
+	 * ⚠️ **Fra la scelta percettiva e quella geometrica vale la seconda** (scelta del product owner, `#1878`):
+	 * `1.44` sta fra i due valori giudicati «lenti» (`1.35` e `1.65`), cioe' dentro un intervallo gia'
+	 * esplorato.
 	 *
 	 * 🔴 **Vale finche' `HexSize` vale 150.** Il numero senza scivolamento e' una funzione del passo, non
 	 * una costante: una mappa autorata con `HexSize` diverso rimette i piedi a pattinare, e nessun errore lo
@@ -1467,9 +1452,8 @@ public:
 	 * invece di ripetere il numero — se qualcuno cambia questo default, `VisualRunSpeed` o `HexSize`, cade.
 	 *
 	 * ⚠️ **Il numero scritto e' il numero che si osserva, a `ViewerPlaybackSpeed` = 1.** La manopola del
-	 * viewer (`x1/x2/x4`) moltiplica l'orologio del playback: a `x4` si vedono `5,8` celle/s. Cio' che non
-	 * accade piu' e' che il tetto di durata acceleri da se' — lo pinna
-	 * `RefactorTactics.Playback.BudgetDoesNotSpeedUpLocomotion`.
+	 * viewer (`x1/x2/x4`) moltiplica l'orologio del playback: a `x4` si vedono `5,8` celle/s. Il tetto di
+	 * durata invece non accelera da se' — lo pinna `RefactorTactics.Playback.BudgetDoesNotSpeedUpLocomotion`.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RefactorTactics|Playback")
 	float PlaybackCellsPerSecond = 1.44f;
@@ -1536,8 +1520,8 @@ public:
 	 *
 	 * ⛔ **Non e' una callback di animazione e non aspetta il montaggio**: e' una durata dichiarata, quindi
 	 * la risoluzione resta deterministica e un montaggio assente non blocca nulla. Il valore e' da tarare a
-	 * schermo (`PIE-AS4b` / `PIE-VIS-KO`); a `0` la coda e' disattivata e si torna al comportamento
-	 * precedente.
+	 * schermo (`PIE-AS4b` / `PIE-VIS-KO`); a `0` la coda e' disattivata e `FinishPlayback` segue subito
+	 * l'annuncio.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RefactorTactics|Playback")
 	float DefeatBeatSeconds = 0.80f;
@@ -1545,26 +1529,21 @@ public:
 	/**
 	 * Budget SOFT di durata del playback: oltre, si comprimono le ATTESE (0 = nessun budget).
 	 *
-	 * ⚠️ **Non accelera piu' la locomozione, e la parola «soft» e' quella differenza** (`#1878`,
-	 * 2026-09-02). Prima moltiplicava `Dt` — l'unico orologio, che governa anche l'interpolazione del
-	 * movimento — quindi il tetto faceva correre i cilindri per far stare il turno nel numero. Il product
-	 * owner ha escluso quel comportamento: *«la durata target della Resolution non deve determinare la
-	 * velocita' visuale base della locomozione»*. Ora entra in
+	 * ⚠️ **Non accelera la locomozione, e la parola «soft» e' quella differenza** (`#1878`). Entra in
 	 * `URTPlaybackLibrary::SlackScaleForBudget`, che comprime `FRTPhaseTime::Slack` e non tocca
-	 * `Locomotion`. Quando il comprimibile finisce, **la durata sfora**: e' la definizione di soft.
-	 *
-	 * 📐 Misurato il 2026-09-02 su 125.780 risoluzioni nei log: il tetto **non era mai intervenuto** —
-	 * durata raw massima 4,4 s contro 12. Il difetto era latente, e si sarebbe risvegliato appena abbassata
-	 * la velocita' base, annullando proprio la correzione che #1878 chiede.
+	 * `Locomotion`. Moltiplicare `Dt` — l'unico orologio, che governa anche l'interpolazione del movimento —
+	 * farebbe correre i cilindri per far stare il turno nel numero, e il product owner l'ha escluso: *«la
+	 * durata target della Resolution non deve determinare la velocita' visuale base della locomozione»*.
+	 * Quando il comprimibile finisce, **la durata sfora**: e' la definizione di soft.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RefactorTactics|Playback")
 	float MaxPlaybackSeconds = 12.f;
 
 	/**
 	 * Velocita' SCELTA da chi guarda: 1 / 2 / 4 (CP 47.2, #955). E' una preferenza di ritmo, ed e' l'UNICA
-	 * cosa che accelera la riproduzione: dal 2026-09-02 non si compone piu' con un fattore del tetto,
-	 * perche' il tetto non ne produce piu' uno (`#1878`). Scriverla a risoluzione in corso vale dal tick
-	 * successivo — `TickPlayback` la rilegge a ogni tick e non la congela in `BeginPlayback`.
+	 * cosa che accelera la riproduzione: non si compone con un fattore del tetto, perche' il tetto non ne
+	 * produce (`#1878`). Scriverla a risoluzione in corso vale dal tick successivo — `TickPlayback` la
+	 * rilegge a ogni tick e non la congela in `BeginPlayback`.
 	 *
 	 * ⚠️ Presentazione, mai decisione (invariante #1): non entra nel TurnLog, non ne tocca l'hash, non
 	 * cambia l'ordine di risoluzione. Il gate che lo verifica e' in
@@ -1581,7 +1560,7 @@ public:
 	 * 🔑 **La slow-motion non ha bisogno di una tecnica nuova, e questo campo lo dichiara.**
 	 * `SetGlobalTimeDilation` non serve e non va usata (`Frontend/RTFrontendNavigator.h`): il meccanismo e'
 	 * `ViewerPlaybackSpeed`, gia' dichiarato *«presentazione, mai decisione (invariante #1)»* poche righe piu'
-	 * su, con il proprio gate di determinismo. Un valore `< 1` e' gia' ammesso oggi —
+	 * su, con il proprio gate di determinismo. Un valore `< 1` e' gia' ammesso —
 	 * `URTPlaybackLibrary::EffectivePlaybackSpeed` legge `(v > 0.f) ? v : 1.f`, quindi `0.3` passa e **non**
 	 * si confonde con «non scelto», che e' lo zero.
 	 *
@@ -1610,14 +1589,12 @@ public:
 	 * Quanto il budget sta comprimendo le attese di questo round: `1` = nessuna compressione, `0` = tolto
 	 * tutto il comprimibile e la durata sfora comunque.
 	 *
-	 * ⚠️ **Non e' un fattore di velocita' e non va mostrato come tale.** Ha sostituito
-	 * `GetPlaybackCapSpeed()` il 2026-09-02 (`#1878`): quello esponeva un moltiplicatore `>= 1` che
-	 * accelerava la riproduzione, e l'etichetta della manopola lo componeva con la scelta del viewer per
-	 * dire la verita' su uno schermo che scorreva piu' in fretta. Ora lo schermo non scorre piu' in fretta
-	 * da se': l'etichetta mostra la sola scelta, ed e' vera perche' non c'e' un secondo fattore.
+	 * ⚠️ **Non e' un fattore di velocita' e non va mostrato come tale** (`#1878`): lo schermo non scorre in
+	 * fretta da se', e l'etichetta della manopola mostra la sola scelta del viewer — vera perche' non c'e' un
+	 * secondo fattore.
 	 *
-	 * Resta esposto come **telemetria di pacing** — dice se il budget ha morso, cosa che il criterio 2 di
-	 * CP 47.7 (`#1015`) chiedeva di non nascondere. ⚠️ Presentazione: fuori da `StateHash` e dal TurnLog.
+	 * E' esposto come **telemetria di pacing** — dice se il budget ha morso, cosa che il criterio 2 di
+	 * CP 47.7 (`#1015`) chiede di non nascondere. ⚠️ Presentazione: fuori da `StateHash` e dal TurnLog.
 	 */
 	float GetPlaybackSlackScale() const { return Playback.GetPlaybackSlackScale(); }
 
@@ -1642,8 +1619,8 @@ public:
 
 	/**
 	 * Penalita' proporzionale alla distanza: dal nemico per la MISCHIA, dalla propria portata per il
-	 * KITER (dentro la banda utile e' indifferente). ⚠️ Il tooltip diceva «(mischia)» e non era piu'
-	 * vero dal 2026-08-23: questo peso governa l'avvicinamento di ogni unita', kiter compresi.
+	 * KITER (dentro la banda utile e' indifferente). ⚠️ Non e' un peso della sola mischia: governa
+	 * l'avvicinamento di ogni unita', kiter compresi.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RefactorTactics|Bot")
 	int32 WApproach = FRTHexBotContext{}.WApproach;
@@ -1652,14 +1629,13 @@ public:
 	 * Bonus per la quota (`Layer`) della cella di destinazione: premia l'alta quota — tiro oltre coperture
 	 * basse, piu' danno (`URTHexBotLibrary::ScorePlan`).
 	 *
-	 * 🔴 **E' il termine in cui si e' formato lo stato assorbente di #1088**, perche' compete con
-	 * l'avvicinamento: restare in alto continua a incassarlo, quindi sopra una certa soglia batte muoversi.
-	 * ⛔ Renderlo relativo alla cella di partenza NON aiuta e non va riprovato — `Origin` e' fisso per
-	 * l'intera scelta, quindi sposta ogni candidata della stessa costante: scritto, misurato e tolto il
-	 * 2026-08-22.
+	 * 🔴 **E' il termine che forma lo stato assorbente di #1088**, perche' compete con l'avvicinamento:
+	 * restare in alto continua a incassarlo, quindi sopra una certa soglia batte muoversi.
+	 * ⛔ Renderlo relativo alla cella di partenza NON aiuta — `Origin` e' fisso per l'intera scelta, quindi
+	 * sposterebbe ogni candidata della stessa costante.
 	 *
 	 * **Vale 4 e non 5 perche' l'invariante si misura sul caso peggiore**: le arene generate usano due layer
-	 * (`MaxLayer` 1) e li' anche 5 reggeva, ma con tre layer `5 x 2 = 10` pareggia `WApproach` e il tie-break
+	 * (`MaxLayer` 1) e li' anche 5 reggerebbe, ma con tre layer `5 x 2 = 10` pareggia `WApproach` e il tie-break
 	 * «mossa minima» riapre il parcheggio. Misurato: `-40` contro `-40`, esattamente pari.
 	 *
 	 * ⚠️ **INVARIANTE: `WElevation * MaxLayer < WApproach`** — l'unica difesa reale, perche' nessuna forma
@@ -1702,9 +1678,9 @@ public:
 	/**
 	 * Quanto vale CONTROLLARE la cella obiettivo, cioe' terminare il piano sopra di essa (`#2269`).
 	 *
-	 * E' la categoria `Objective` di `spec-bot-tattico.md` §5, e prima di questa riga il punteggio del bot
-	 * non la nominava affatto: su `L_HexArena` — che un obiettivo ce l'ha, a `(0,-3,L0)` — una partita 2v2
-	 * si e' decisa `obiettivo 0-3` senza che nessuno dei due bot lo stesse giocando.
+	 * E' la categoria `Objective` di `spec-bot-tattico.md` §5. Senza, su `L_HexArena` — che un obiettivo ce
+	 * l'ha, a `(0,-3,L0)` — una partita 2v2 si deciderebbe sull'obiettivo senza che nessuno dei due bot lo
+	 * giochi.
 	 *
 	 * ⚠️ **Zero spegne il termine**, e sul roster spedito non c'e' nessun'altra manopola che lo faccia: e'
 	 * l'interruttore con cui la verifica di mutazione misura che il termine stia davvero decidendo qualcosa.
@@ -1757,15 +1733,16 @@ public:
 	 *
 	 * 🔑 **E' la stessa copia che `AttachPlanningMap` consegna a `FindPath`**: click, portata viola e percorso ricevono
 	 * la stessa vista, che e' cio' che [D-465] punto (3) chiede. ⛔ La Resolution, la validazione al lock-in e i bot non
-	 * la chiamano e restano sulla mappa autorevole — **salvo UN lettore nella Resolution**, ammesso dall'autore il
-	 * 2026-11-03 ([D-571], RIC-3): `ClickMapForPaymentClassification` classifica SOLO un pagamento di ricarica (un'azione che
-	 * il Fumo, uno scatto fermato o una carica riuscita hanno portato fuori portata, e che il click avrebbe accettato: il bersaglio-unita' fuori
-	 * portata e il tiro a cella, `R7` e `R9` per riflesso). Non tocca colpi, movimento ne' percorsi, che restano autorevoli.
+	 * la chiamano e restano sulla mappa autorevole — **salvo UN lettore nella Resolution**, ammesso dall'autore
+	 * ([D-572]; RIC-3, [D-571]): `ClickMapForPaymentClassification` classifica SOLO un pagamento di ricarica (un'azione
+	 * che il Fumo, uno scatto fermato o una carica riuscita hanno portato fuori portata, e che il click avrebbe accettato:
+	 * il bersaglio-unita' fuori portata e il tiro a cella, `R7` e `R9` per riflesso). Non tocca colpi, movimento ne'
+	 * percorsi, che restano autorevoli.
 	 * ✅ **E' un'eccezione STRETTA a [D-534] (2)**, decisa dall'autore («solo se il fumo non c'e' quando si spara»): un lettore,
 	 * un solo scopo. ⚠️ Un secondo lettore o un secondo scopo e' una nuova eccezione, e va deciso.
 	 *
-	 * ⚠️ **Dal 2026-11-04 ([D-574]) quel lettore NON chiama piu' questa funzione**: legge la conoscenza di squadra con cui il click ha
-	 * giudicato, congelata all'inizio della risoluzione (`ClickKnowledgeAtLockIn`), tramite l'overload interno `PlanningMapFrom`.
+	 * ⚠️ **Quel lettore NON chiama questa funzione** ([D-574]): legge la conoscenza di squadra con cui il click ha giudicato,
+	 * congelata all'inizio della risoluzione (`ClickKnowledgeAtLockIn`), tramite l'overload interno `PlanningMapFrom`.
 	 * Questa funzione legge `TeamKnowledgeState` VIVA, che il Blast rinfresca dopo gli scatti: dentro la Resolution darebbe la
 	 * conoscenza del Blast e non quella della pianificazione.
 	 */
@@ -1779,14 +1756,13 @@ public:
 	 * Lo stato di simulazione di UNA unita', con tutti i campi che lo snapshot le darebbe.
 	 *
 	 * Esiste perche' chi ha bisogno dello stato di un'unita' — `ValidatePlansAtLockIn` — non debba
-	 * costruirselo a mano: e' cosi' che e' nato un difetto trovato in code review, con `MoveCostModifier` e
-	 * `Facing` dimenticati. `MakeCurrentSnapshot` chiama questo stesso helper nel proprio loop, quindi i due
-	 * non possono divergere.
+	 * costruirselo a mano: una copia a mano puo' dimenticare un campo (`MoveCostModifier`, `Facing`).
+	 * `MakeCurrentSnapshot` chiama questo stesso helper nel proprio loop, quindi i due non possono divergere.
 	 *
 	 * ⚠️ `Index` e' l'identita' NELLO SNAPSHOT, non `StableUnitId`: due numerazioni diverse (si veda il
 	 * commento sui contatti in `MakeCurrentSnapshot`).
 	 *
-	 * 🔑 **Statica da E38 CP 38.11**: non legge niente del manager, e la stessa unita' deve arrivare al validatore nello
+	 * 🔑 **Statica** (E38 CP 38.11): non legge niente del manager, e la stessa unita' deve arrivare al validatore nello
 	 * stesso modo da snapshot, lock-in e HUD, budget compreso. L'HUD, che non ha un indice di snapshot, passa `INDEX_NONE`.
 	 */
 	static FRTHexSimUnit MakeSimUnit(int32 Index, const ARTUnit* Unit);
@@ -1796,26 +1772,23 @@ public:
 	 * — cella, poi `StableUnitId`, poi nome dell'Actor (#2922).
 	 *
 	 * E' la prima meta' di `MakeCurrentSnapshot`, estratta perche' chi ha bisogno delle unita' ma NON dello
-	 * snapshot non paghi la seconda: `ValidatePlansAtLockIn` iterava un `FRTHexSnapshot` completo — un
-	 * `GetAllActorsOfClass` sull'intero livello, un `FRTHexSimUnit` per unita', la vista di mappa e
-	 * occupazione, una copia di `TeamKnowledgeState` — per passarne un elemento a `URTPlanValidationLibrary`,
-	 * che dopo [D-190] non lo legge affatto.
+	 * snapshot non paghi la seconda — un `FRTHexSimUnit` per unita', la vista di mappa e occupazione, una
+	 * copia di `TeamKnowledgeState`. E' il caso di `ValidatePlansAtLockIn`: `URTPlanValidationLibrary`, dopo
+	 * [D-190], lo snapshot non lo legge affatto.
 	 *
 	 * 🔴 **Il `Sort` non e' una rifinitura**: senza, l'ordine di spawn decide la partita (#990), e cade
 	 * `Match.Autobattle.DeterminismSurvivesUnitPermutation` — verificato per mutazione.
 	 *
-	 * ⚠️ **Questo helper resta la sorgente unica per *chi vuole le unita' vive del livello*** — non per
-	 * l'ordine, che da #2922 e' consolidato altrove. Fin qui c'era scritto che `ResolveEnvironment`,
-	 * `ResolvePrep` e `GatherBlastUnits` tenevano copie proprie del comparatore e che *«cambiare il comparatore
-	 * qui non lo cambia la'»*: non e' piu' vero. Tutti passano da
-	 * `URTActionQueueLibrary::SortUnitsForResolution`, quindi toccare quella regola le muove **tutte** — ed
-	 * e' il punto, non un effetto collaterale. Trovato in code review.
+	 * ⚠️ **Questo helper e' la sorgente unica per *chi vuole le unita' vive del livello*** — non per
+	 * l'ordine, che sta in `URTActionQueueLibrary::SortUnitsForResolution` (#2922): `ResolveEnvironment`,
+	 * `ResolvePrep` e `GatherBlastUnits` passano tutti da li', quindi toccare quella regola le muove
+	 * **tutte** — ed e' il punto, non un effetto collaterale.
 	 */
 	void CollectLivingUnits(TArray<ARTUnit*>& OutUnits) const;
 
 	/**
 	 * I partecipanti che **possono** dichiarare Ready: le coppie `(TeamId, ControlGroup)` distinte fra le
-	 * unita' vive che **non** sono pianificate dal bot (`#2193`, estensione 2026-09-07).
+	 * unita' vive che **non** sono pianificate dal bot (estensione di `#2193`).
 	 *
 	 * 🔑 **Si deriva dalle unita' vive, non dai `PlayerState`**, e per due ragioni misurate: un gruppo le cui
 	 * unita' sono tutte a `bIsBotControlled` non ha nessuno che prema — ed e' il caso del compagno bot
@@ -1826,7 +1799,7 @@ public:
 	 * ⚠️ **L'ordine non conta e non deve contare**: l'esito e' un'appartenenza a insieme, quindi l'ordine di
 	 * `CollectLivingUnits` non puo' cambiare il quorum. Se un giorno contasse, sarebbe un difetto.
 	 *
-	 * ⛔ **Il bot alleato NON entra nel quorum oggi.** La sua readiness — finestra di coordinamento,
+	 * ⛔ **Il bot alleato NON entra nel quorum.** La sua readiness — finestra di coordinamento,
 	 * replanning sull'ultima revisione del piano alleato, revoca sopra soglia — e' di `#534` (`CP 26.4`,
 	 * post-v0.1). Anticiparla qui aprirebbe un secondo owner per la policy del bot.
 	 */
@@ -1845,14 +1818,13 @@ protected:
 	 * Fa avanzare la risoluzione del movimento finche' ha micro-step da risolvere, e restituisce come si e'
 	 * fermata (`#2856`).
 	 *
-	 * 🔑 **Esiste perche' i chiamanti erano DUE cicli scritti a mano** — `ResolveMovement` e
-	 * `ResumeSuspendedResolution` — con la stessa guardia, la stessa costante e nessuno che li tenesse
-	 * d'accordo. Il difetto che `#2856` misura nasce li': la guardia era una locale per ciclo, quindi
-	 * limitava una invocazione del pump e non la risoluzione, e l'`ensureMsgf` affermava la seconda cosa
-	 * misurando la prima. Con un ingresso solo il tetto ha un solo lettore e un solo messaggio.
+	 * 🔑 **Un ingresso solo per i due chiamanti** — `ResolveMovement` e `ResumeSuspendedResolution` — perche'
+	 * il tetto abbia un solo lettore e un solo messaggio. Con due cicli scritti a mano la guardia sarebbe una
+	 * locale per ciclo, quindi limiterebbe un'invocazione del pump e non la risoluzione, e l'`ensureMsgf`
+	 * affermerebbe la seconda cosa misurando la prima (`#2856`).
 	 *
-	 * ⛔ **NON e' l'avanzamento RICHIESTO di un singolo micro-step**, che e' la parte (b) di `#2856` e resta
-	 * sospesa per assenza di richiedenti: questo pump esaurisce, e la sua unica ragione di uscire prima e'
+	 * ⛔ **NON e' l'avanzamento RICHIESTO di un singolo micro-step**, che e' la parte (b) di `#2856` e non ha
+	 * richiedenti: questo pump esaurisce, e la sua unica ragione di uscire prima e'
 	 * una finestra di reazione. Chi un giorno vorra' fermarsi dopo uno chiamera' `AdvanceMovementResolution`,
 	 * che e' gia' pubblica.
 	 *
@@ -1864,17 +1836,14 @@ protected:
 	/**
 	 * La risoluzione del movimento in tre momenti invece che in uno (`#2679` fetta 1, [D-355]).
 	 *
-	 * 🔑 **`ResolveMovement` resta, e non per compatibilita'**: e' la composizione delle tre, ed e' il GATE
-	 * che tiene il comportamento invariante. Finche' esiste ed e' l'unico chiamante di produzione, lo split
-	 * non puo' aver cambiato un esito senza che la suite se ne accorga.
+	 * 🔑 **`ResolveMovement` resta, e non per compatibilita'**: e' la composizione delle tre, come
+	 * `ResumeSuspendedResolution` per una risoluzione sospesa.
 	 *
-	 * ⛔ **Nessuna delle tre sospende ancora nulla.** `Advance` gira il ciclo fino in fondo, come il `while`
-	 * che sostituisce. Il punto di sospensione arriva con la fetta 2 di `#2679`.
+	 * ⚠️ **`Advance` puo' SOSPENDERE** (fetta 2 di `#2679`): restituisce `Suspended` quando si apre una
+	 * finestra di reazione, e la risoluzione riprende da `ResumeSuspendedResolution`.
 	 *
-	 * ⚠️ **`public` e non `protected`, ed e' una scelta e non una comodita' di test**: con la fetta 3
-	 * ([D-355]) a guidare questi tre momenti non e' piu' il manager da solo — la risoluzione si interlaccia
-	 * col playback, e chi la fa avanzare sta fuori. Esporli ora evita che la fetta 3 debba allargare la
-	 * visibilita' insieme a tutto il resto, quando sarebbe indistinguibile da un allargamento per comodita'.
+	 * ⚠️ **`public` e non `protected`**: in produzione li guidano `ResolveMovement` e
+	 * `ResumeSuspendedResolution`, e da fuori della classe li chiamano solo i test.
 	 */
 public:
 	/**
@@ -1896,8 +1865,8 @@ public:
 	 * (`#2856`).
 	 *
 	 * 🔑 **Serve perche' il budget e' l'unica cosa di `FRTMovementResolutionContext` che debba essere
-	 * OSSERVABILE da fuori.** La correzione di `#2856` sposta il contatore dallo stack dei pump al contesto
-	 * perche' sopravviva a una sospensione, e senza un lettore quell'affermazione non e' falsificabile: un
+	 * OSSERVABILE da fuori.** Il contatore sta nel contesto e non sullo stack dei pump perche' sopravviva a
+	 * una sospensione (`#2856`), e senza un lettore quell'affermazione non e' falsificabile: un
 	 * contatore che riparte da zero e uno che prosegue producono lo stesso esito di turno, lo stesso TurnLog
 	 * e lo stesso digest. Cio' che li distingue e' solo il numero — `Movement.MicroStepBudgetSurvivesSuspension`.
 	 *
@@ -1967,7 +1936,7 @@ protected:
 	/**
 	 * Congela, all'inizio della risoluzione, cio' con cui il click ha giudicato: la conoscenza di squadra
 	 * (`ClickKnowledgeAtLockIn`, [D-574]) e l'origine della mira di ogni unita' con un'azione pianificata
-	 * (`ClickAimOriginsAtLockIn`, [D-575] (a)). Registrate in #3981: i numeri valgono al merge.
+	 * (`ClickAimOriginsAtLockIn`, [D-575] (a)), #3981.
 	 *
 	 * 🔑 **E' una COPIA TRANSITORIA, ricalcolata a ogni lock-in dallo stato che il lock-in trova**: `LockInAndResolve` la chiama
 	 * dopo `EnsureMatchRoster` (serve `StableUnitId`) e prima di `ValidatePlansAtLockIn` e della prima fase. Ne' la
@@ -1992,7 +1961,7 @@ protected:
 	 *
 	 * 🔴 **E' l'UNICO lettore della mappa del click dentro la Resolution, e ha UN solo scopo**: decidere se un'azione partita
 	 * senza colpo e' stata fermata dalla portata (il Fumo che la squadra NON vedeva, uno scatto fermato o una carica riuscita) e il click, sulla
-	 * propria mappa ottimistica, l'avrebbe accettata (si paga), oppure no (gratis). Decisione d'autore del 2026-11-03,
+	 * propria mappa ottimistica, l'avrebbe accettata (si paga), oppure no (gratis). Decisione d'autore ([D-572]),
 	 * **eccezione scritta a [D-534] (2)** («Resolution resta onnisciente»): colpi, movimento e percorsi restano sulla mappa
 	 * autorevole, e questa funzione non li serve. Lo chiamano `CollectAttackIntents` (via `FuoriPortataMaIlClickAccettava`) per il
 	 * bersaglio-unita' e `ModifyArc`, e `ClassifyRangeLostPayment` per il tiro a cella.
@@ -2001,7 +1970,7 @@ protected:
 	 * scatti, e conterrebbe un Fumo che il click non vedeva. Per questo NON passa da `PlanningMapFor` (che legge la viva) ma
 	 * dall'overload interno `PlanningMapFrom`, che prende le liste da leggere: un overload, giustificato qui, che sta dietro
 	 * questo unico punto d'ingresso. Con la squadra assente dalla copia, o con le due liste vuote, ritorna la mappa autorevole,
-	 * come faceva il click.
+	 * come fa il click.
 	 *
 	 * ⚠️ **Un altro lettore, o un altro scopo, e' una nuova eccezione a D-534 (2) e va deciso**: non si aggiunge una
 	 * chiamata a `PlanningMapFor` o `PlanningMapFrom` nella Resolution senza che l'autore l'abbia ammessa.
@@ -2027,7 +1996,7 @@ protected:
 	 * Per ogni tiro a CELLA che la portata ha fermato — cappato dal Fumo (`Plan.TerrainCappedIntents`) o oltre la portata dichiarata
 	 * da dove chi tira si trova (`Plan.OutOfDeclaredRangeIntents`) — dice se il click della squadra di chi tira, dall'origine con
 	 * cui ha giudicato e sulla conoscenza con cui ha pianificato, lo avrebbe accettato, e riempie `Ctx.RangeLostPayingIntents` con
-	 * quelli che si PAGANO (`R7`, decisione d'autore del 2026-11-03; `R9` per riflesso dello scatto fermato, [D-575] (a)).
+	 * quelli che si PAGANO (`R7`, [D-572]; `R9` per riflesso dello scatto fermato, [D-575] (a)).
 	 * Chiamata subito dopo `CollectHexAttacks`, e prima di `ApplyInterrupts`: il predicato di pagamento
 	 * (`IntentoPartitoSenzaColpo`) deve vedere il tiro anche quando un Interrupt lo annulla.
 	 *
@@ -2077,7 +2046,7 @@ protected:
 	/**
 	 * Aggiunge come intenti gli impatti delle cariche risolte nella fase Dash, e svuota la coda.
 	 * Il movimento e' avvenuto prima, il colpo risolve qui per priorita': applicarlo dentro il Dash lo
-	 * avrebbe messo fuori dall'ordine del catalogo.
+	 * metterebbe fuori dall'ordine del catalogo.
 	 */
 	void AppendChargeImpactIntents(FRTBlastContext& Ctx);
 
@@ -2130,17 +2099,15 @@ protected:
 	void ApplyDisplacements(FRTBlastContext& Ctx);
 
 	/**
-	 * Decide QUALI attaccanti pagano — i sopravvissuti che hanno lasciato un colpo e, dal 2026-10-31 ([D-563]), quelli la
-	 * cui azione e' PARTITA senza lasciarne uno (`IntentoPartitoSenzaColpo`, in `RTTurnManager_Blast.cpp`).
+	 * Decide QUALI attaccanti pagano — i sopravvissuti che hanno lasciato un colpo e ([D-563]) quelli la cui azione
+	 * e' PARTITA senza lasciarne uno (`IntentoPartitoSenzaColpo`, in `RTTurnManager_Blast.cpp`).
 	 *
-	 * Assegnava anche energia, o in alternativa la voce di log `Ultimate!` quando l'abilita' aveva un costo.
-	 * [D-324](../../../docs/decisions/RT_PDR_00_Decision_Log.md) ha tolto `Energy` dal gameplay, e con essa
-	 * il criterio che sceglieva fra i due rami: qui resta la sola annotazione.
+	 * Non assegna energia: [D-324](../../../docs/decisions/RT_PDR_00_Decision_Log.md) ha tolto `Energy` dal
+	 * gameplay, e qui resta la sola annotazione.
 	 *
 	 * ⚠️ Il cooldown NON lo scrive: annota con `MarkAbilitySpent`, e a pagare e' `SpendStartedAbilities`
-	 * (`#1451` punto 3). Si chiamava `ConsumeAttackerAbilities`, e il nome e' stato cambiato perche' dopo
-	 * quel refactor non consumava piu' niente: chi cercasse `Consume` per capire dove nasce un cooldown
-	 * sarebbe atterrato qui senza trovare nessuna scrittura.
+	 * (`#1451` punto 3). Il nome dice «annota», non «consuma»: chi cerca dove nasce un cooldown lo trova in
+	 * `SpendStartedAbilities`.
 	 */
 	void MarkAttackerAbilitiesSpent(FRTBlastContext& Ctx);
 
@@ -2176,8 +2143,8 @@ protected:
 	 * regola del `ModifyArc` fuori portata (spec §2.2, §6).
 	 *
 	 * ➕ **Un intento per chiamata, e l'ORDINE lo decide il chiamante** (`#3582`): l'ordine canonico del Blast
-	 * (ADR-0003 §3), con l'impronta dello stesso intento subito dopo. Era un ciclo sugli intenti nel loro indice, e
-	 * il playback, che ordina gli atti sulle attivazioni, raccontava il Blast per chi era nato prima.
+	 * (ADR-0003 §3), con l'impronta dello stesso intento subito dopo. Con un ciclo sugli intenti nel loro indice il
+	 * playback, che ordina gli atti sulle attivazioni, racconterebbe il Blast per chi e' nato prima.
 	 */
 	void EmitAttackIntentActivation(const FRTBlastContext& Ctx, int32 k);
 
@@ -2191,8 +2158,8 @@ protected:
 
 	/**
 	 * Azioni AMBIENTALI pianificate (fase `Environment`, codice 50 del catalogo): risolvono nel **Cleanup**,
-	 * dopo il Move, cosi' colpiscono anche chi e' appena entrato nella cella. Oggi: la propagazione elettrica
-	 * di `Action.Electrify` (CP 8.3).
+	 * dopo il Move, cosi' colpiscono anche chi e' appena entrato nella cella. Fra queste, `Action.Ignite` e
+	 * la propagazione elettrica di `Action.Electrify` (CP 8.3).
 	 *
 	 * Precede il danno di `Status.Burning` nell'ordine del Cleanup: la scarica e' un evento istantaneo
 	 * dell'ambiente, il bruciore e' un danno a tempo che matura a fine turno. L'ordine e' osservabile — chi
@@ -2261,9 +2228,9 @@ protected:
 	/**
 	 * Il contesto della fase Blast, sull'heap perche' la fase deve poter uscire e rientrare (`#2692`).
 	 *
-	 * Vivo solo durante `ResolveCombat`: nasce in testa e muore in coda, come quando stava sullo stack.
-	 * Cio' che cambia e' che sia raggiungibile da fuori — senza, una sospensione non avrebbe niente da
-	 * riprendere. Stessa forma di `PendingMovement`, e per la stessa ragione.
+	 * Vivo solo durante `ResolveCombat`: nasce in testa e muore in coda, come un valore sullo stack, ma e'
+	 * raggiungibile da fuori — senza, una sospensione non avrebbe niente da riprendere. Stessa forma di
+	 * `PendingMovement`, e per la stessa ragione.
 	 */
 	TUniquePtr<FRTBlastContext> PendingBlast;
 
@@ -2295,9 +2262,8 @@ protected:
 	/**
 	 * Consuma i trigger che `ResolveReactionBoundary` ha appaiato, dal punto in cui era rimasto (`#2679`).
 	 *
-	 * 🔑 **E' il ciclo che stava dentro il boundary, spostato dove potra' FERMARSI.** Oggi non si ferma mai
-	 * — nessuno apre una finestra che duri — e l'esito e' identico a prima. Il punto di sospensione della
-	 * fetta 2 si innesta qui, e in nessun altro posto.
+	 * 🔑 **E' il ciclo che si FERMA**: quando apre una finestra interattiva restituisce `Suspended`, e la
+	 * sospensione della fetta 2 si innesta qui, in nessun altro posto.
 	 */
 	ERTMovementAdvanceResult PumpReactionTriggers(const URTHexMapAsset* Map, const TArray<ARTUnit*>& Units,
 		FRTMovementResolutionState& State);
@@ -2334,7 +2300,7 @@ protected:
 	 * Applica l'esito di una finestra: `FIRE` su un bersaglio in piedi colpisce, spende la charge e TRONCA il
 	 * movimento residuo del bersaglio; `HOLD` non fa nulla e lascia la reaction armata (CP 14.5).
 	 *
-	 * Un `FIRE` su un bersaglio gia' abbattuto non dovrebbe arrivare qui: da [D-518] il pompaggio non lo offre. Se
+	 * Un `FIRE` su un bersaglio gia' abbattuto non dovrebbe arrivare qui: il pompaggio non lo offre ([D-518]). Se
 	 * arriva, si registra come il collasso che il filtro avrebbe scritto (`CollapsedTargetDown`, risposta sicura),
 	 * la charge resta, e un `ensure` lo segnala.
 	 *
@@ -2348,9 +2314,9 @@ protected:
 	 * Vero se il bersaglio di un `FIRE` e' ancora in piedi: esiste, e' valido e vive (#1158).
 	 *
 	 * 🔑 **Una domanda, due lettori** ([D-518], `#3745`): `PumpReactionTriggers` toglie il `FIRE` su chi e' gia' a
-	 * terra prima di chiedere — dentro `URTReactionOpportunityLibrary::RebuildFireResponses`, che da [D-522] rifa'
-	 * anche la condizione dichiarata —, `ApplyReactionDecision` non colpisce chi non c'e'. ⚠️ `IsValid` da solo resta vero
-	 * su un'unita' a 0 PV: `ARTUnit::ApplyCombatState` differisce la distruzione dell'Actor.
+	 * terra prima di chiedere — dentro `URTReactionOpportunityLibrary::RebuildFireResponses`, che rifa' anche
+	 * la condizione dichiarata ([D-522]) —, `ApplyReactionDecision` non colpisce chi non c'e'. ⚠️ `IsValid` da
+	 * solo resta vero su un'unita' a 0 PV: `ARTUnit::ApplyCombatState` differisce la distruzione dell'Actor.
 	 */
 	static bool IsReactionTargetStanding(const TArray<ARTUnit*>& Units, int32 TargetIdx);
 
@@ -2382,21 +2348,21 @@ public:
 	/**
 	 * Notifica che una finestra di reazione si e' APERTA e che la resolution attende (`#2679` fetta 2).
 	 *
-	 * ➕ **Da `#3666` arriva alla PRESENTAZIONE, non alla sospensione**: quando il playback parziale si trattiene sul
-	 * confine, cioe' quando lo schermo ha mostrato l'ingresso. A playback spento arriva subito, come prima. Vedi
-	 * `IsReactionWindowPresented` e l'emendamento del 2026-10-11 a [D-355].
+	 * ➕ **Arriva alla PRESENTAZIONE, non alla sospensione** (`#3666`): quando il playback parziale si trattiene sul
+	 * confine, cioe' quando lo schermo ha mostrato l'ingresso. A playback spento arriva subito. Vedi
+	 * `IsReactionWindowPresented` e l'emendamento a [D-355].
 	 *
 	 * 🔑 **Legarlo e' cio' che rende la finestra interattiva.** Senza, `AskReactionDecision` resta l'unica
 	 * strada e la resolution non si ferma mai: e' il modo in cui **bot, test e Verifier** conservano il
 	 * modello sincrono per intero, senza un ramo che li distingua. Non e' una configurazione da ricordarsi
 	 * — e' l'assenza di una UI, che e' il caso normale fuori da una partita presidiata.
 	 *
-	 * ✅ **Ha un binding di produzione dal 2026-09-09** (`#2723`): `URTReactionWindowViewModel::Hook`, legato
-	 * da `ARTGameMode::HookReactionWindow` **solo quando un `ARTPlayerController` esiste**. Prima di allora
-	 * le sole tre occorrenze stavano nei test che lo legavano apposta, e in partita il ramo non si prendeva
-	 * mai: `#2679`, `#2692` e `#2717` erano costruite fino al confine della UI e irraggiungibili.
+	 * ✅ **Il primo binding di produzione e' `URTReactionWindowViewModel::Hook`** (`#2723`), legato da
+	 * `ARTGameMode::HookReactionWindow` **solo quando un `ARTPlayerController` esiste**. Senza, in partita il
+	 * ramo non si prenderebbe mai: `#2679`, `#2692` e `#2717` resterebbero costruite fino al confine della UI e
+	 * irraggiungibili.
 	 *
-	 * ➕ **Il secondo binder, dal 2026-10-11** (`#3634`): `FRTScenarioSession::ApplyPlayerReactionWindows`, per gli
+	 * ➕ **Il secondo binder** (`#3634`): `FRTScenarioSession::ApplyPlayerReactionWindows`, per gli
 	 * scenari che dichiarano `playerReactionWindows` — l'auto-run esce dal `BeginPlay` del GameMode prima di
 	 * `HookReactionWindow`. Stessa condizione: lega solo dove un `ARTPlayerController` esiste.
 	 *
@@ -2467,9 +2433,8 @@ public:
 	/**
 	 * Secondi che restano alla finestra aperta. **Negativo** quando nessuna attende (`#2723`).
 	 *
-	 * 🔑 **E' il primo lettore del residuo, e per questo nasce adesso.** `#2717` ha costruito l'orologio —
-	 * `OpenWindowElapsed` scorre e fa scadere — ma quel campo e' privato e non esisteva un modo di
-	 * chiedergli *quanto manca*: il countdown a schermo avrebbe dovuto contarselo da solo, cioe' tenere una
+	 * 🔑 **E' la porta del residuo.** L'orologio e' `OpenWindowElapsed` (`#2717`) — scorre e fa scadere — ed
+	 * e' privato: senza questa porta il countdown a schermo dovrebbe contarselo da solo, cioe' tenere una
 	 * seconda verita' sul tempo. Un countdown contato dal client e' un client che decide quando scade.
 	 *
 	 * ⚠️ **Negativo, non zero, quando la domanda non si applica**: e' la convenzione gia' motivata da
@@ -2487,15 +2452,14 @@ public:
 	/**
 	 * Vero se la finestra aperta e' stata PRESENTATA a chi decide (`#3666`).
 	 *
-	 * 🔑 **Sospesa e presentata sono due fatti, e fino a `#3666` avevano un segnale solo.** Il resolver sospende
-	 * quando tocca il confine, dentro `LockInAndResolve`, e il playback parziale parte DOPO: la finestra si apriva
-	 * su uno schermo che non aveva ancora mostrato l'ingresso — misurato in PIE (`U74`, raffica `r13`: header su
-	 * PREP, il nemico nella cella di partenza). [D-355] chiede il contrario, per la ragione che scrive: non si
-	 * chiede FIRE/HOLD su un movimento che lo schermo non ha mostrato. Ora la finestra si presenta quando il
+	 * 🔑 **Sospesa e presentata sono due fatti, con due segnali.** Il resolver sospende quando tocca il confine,
+	 * dentro `LockInAndResolve`, e il playback parziale parte DOPO: aperta alla sospensione, la finestra comparirebbe
+	 * su uno schermo che non ha ancora mostrato l'ingresso. [D-355] chiede il contrario, per la ragione che scrive:
+	 * non si chiede FIRE/HOLD su un movimento che lo schermo non ha mostrato. La finestra si presenta quando il
 	 * playback si trattiene sul confine (`FinishPlayback`), e il countdown comincia da li'.
 	 *
-	 * ⚠️ Senza playback — spento, o con niente da mostrare — la presentazione e' immediata, come prima: e' il caso
-	 * headless, dove nessuno guarda.
+	 * ⚠️ Senza playback — spento, o con niente da mostrare — la presentazione e' immediata: e' il caso headless,
+	 * dove nessuno guarda.
 	 */
 	bool IsReactionWindowPresented() const { return bReactionWindowPresented; }
 
@@ -2505,15 +2469,15 @@ public:
 	/**
 	 * Arma il manager con le decisioni di reazione GIA' PRESE, lette da una traccia (`#886`).
 	 *
-	 * E' la meta' che mancava al DoD di CP 14.5: *«la decisione entra nel TurnLog e il replay la riproduce
+	 * E' la meta' del DoD di CP 14.5 che dice: *«la decisione entra nel TurnLog e il replay la riproduce
 	 * senza reinterrogare nessuno»*. Da qui in poi `AskReactionDecision` consulta questa mappa **al posto**
 	 * dei rami «bot» e «decisore legato» — non prima del gate di cardinalita', che resta calcolato ([D-109]).
 	 *
 	 * Chiama chi **ri-simula** (il Verifier: test, corpus golden, diagnosi), mai il gioco. Con la mappa vuota
-	 * — cioe' sempre, in partita — il comportamento e' identico a quello di prima: il costo per il percorso
-	 * normale e' un `Num() == 0`.
+	 * — cioe' sempre, in partita — il comportamento non cambia: il costo per il percorso normale e' un
+	 * `Num() == 0`.
 	 *
-	 * ⚠️ Le voci dei **collassi** — `Immediate`, `CollapsedByCondition` e, da [D-518], `CollapsedTargetDown` — **si
+	 * ⚠️ Le voci dei **collassi** — `Immediate`, `CollapsedByCondition` e `CollapsedTargetDown` ([D-518]) — **si
 	 * scartano** invece di essere caricate. Quelle finestre non vengono mai consultate (le precede il gate di
 	 * cardinalita', o il pompaggio), quindi tenerle qui le farebbe risultare **orfane a fine corsa su una
 	 * ri-simulazione perfettamente riuscita** — un falso positivo sistematico — e le renderebbe applicabili per
@@ -2529,7 +2493,7 @@ public:
 	 *
 	 * Vuoto = la ri-simulazione ha reclamato ogni risposta registrata e nessuna finestra e' rimasta scoperta.
 	 * **Non e' un canale di gioco**: un fatto della partita entra nella traccia, un giudizio sulla verifica
-	 * no — e un esito nuovo su `ERTReactionDecisionOutcome` avrebbe fatto differire la traccia ri-simulata
+	 * no — e un esito nuovo su `ERTReactionDecisionOutcome` farebbe differire la traccia ri-simulata
 	 * dall'originale proprio quando il confronto degli hash deve dire qualcosa.
 	 *
 	 * ⚠️ Non sostituisce `DescribeFirstDivergence`, che confronta due tracce **a valle**: questo nasce
@@ -2595,7 +2559,7 @@ protected:
 	 * `Steps` e' quante celle sono state attraversate — la lunghezza della linea meno la partenza — e finisce
 	 * in `Amount`, dove le voci di movimento portano gia' quel numero.
 	 *
-	 * `Outcome` ha un default perche' i chiamanti storici scrivono tutti `Displaced`: lo passa esplicito
+	 * `Outcome` ha un default perche' gli altri chiamanti scrivono tutti `Displaced`: lo passa esplicito
 	 * solo la CADUTA (#2402), dove `Displaced` direbbe *«raggiunta la destinazione della spinta»* su
 	 * un'unita' finita altrove.
 	 */
@@ -2613,12 +2577,11 @@ protected:
 	 * (`#307`), evento di playback, cella nuova, facing verso la sorgente (CP 16.1), posizione visiva, hazard
 	 * di **ogni** cella attraversata (`#308`), e il piano che segue l'unita' invece di riportarla indietro.
 	 *
-	 * ⚠️ **Esisteva gia' due volte**, per `Push` e per `Pull`, riga per riga uguale tranne il verbo del log,
-	 * la mappa delle cause e la sorgente del facing. La terza copia sarebbe arrivata con `SelfReposition`
-	 * (D-093), e la terza e' quella che trasforma una duplicazione in un pattern da imitare: chi aggiunge il
-	 * quarto produttore di spostamento copia da una delle tre, e prima o poi ne copia una a cui manca un
-	 * passo. Ogni passo omesso e' un difetto gia' pagato — `#307` la causa, `#308` gli hazard, il piano che
-	 * non segue riporta l'unita' indietro nel Move.
+	 * ⚠️ **Un posto solo per spinta, trazione e fuga** (`Push`, `Pull`, `SelfReposition` di D-093): copie
+	 * riga per riga uguali tranne il verbo del log, la mappa delle cause e la sorgente del facing
+	 * diventerebbero un pattern da imitare, e chi aggiunge un produttore di spostamento prima o poi ne
+	 * copierebbe una a cui manca un passo. Ogni passo omesso e' un difetto noto — `#307` la causa, `#308`
+	 * gli hazard, e un piano che non segue riporta l'unita' indietro nel Move.
 	 *
 	 * `FacingSource` e' la cella **verso cui** l'unita' si gira: chi spinge per la spinta, chi tira per la
 	 * trazione, chi ha innescato per una fuga ([D-104](../../../docs/decisions/RT_PDR_00_Decision_Log.md)).
@@ -2627,22 +2590,22 @@ protected:
 	 * diverse — spinta e trazione nel `Blast`, fuga in `Dash` o in `Cleanup` — e il danno da terreno che ne
 	 * consegue deve dichiarare **quella**, non una fissa (`#1067`).
 	 *
-	 * `Outcome` esiste per la CADUTA (#2402) e ha il default storico: chi cade percorre gli stessi dieci
+	 * `Outcome` esiste per la CADUTA (#2402) e ha come default `Displaced`: chi cade percorre gli stessi dieci
 	 * passi — traccia, playback, cella, facing, hazard — ma la sua voce non puo' dire `Displaced`.
 	 *
 	 * `bChosenByTheUnit` dice che lo spostamento l'ha SCELTO chi lo subisce, con una reazione: lo scarto del `Brace`, la
-	 * fuga di `EmergencyDash` e quella di `HazardEscape`. Non disarma l'Overwatch ([D-366], decisione d'autore del
-	 * 2026-10-15): la decisione parla di spostamento forzato, e una reazione riuscita non si punisce, come lo scarto che
+	 * fuga di `EmergencyDash` e quella di `HazardEscape`. Non disarma l'Overwatch ([D-366], decisione
+	 * d'autore): la decisione parla di spostamento forzato, e una reazione riuscita non si punisce, come lo scarto che
 	 * non fa cadere. ⚠️ **Il default e' falso**: un produttore nuovo che lo dimentica disarma, che e' la regola.
 	 */
 	/**
-	 * ⚠️ **`ObserverTeams` non e' opzionale, e il default che manca e' la correzione** (`#3261`).
+	 * ⚠️ **`ObserverTeams` non e' opzionale, e il default che manca e' la regola** (`#3261`).
 	 *
-	 * 🔴 L'evento di playback della spinta nasceva **senza `CellVerdicts`**, e `ObservedPrefixLength` e'
-	 * fail-closed sul disallineamento (`CellVerdicts.Num() != Cells.Num()` -> `0`): ∴ `BuildPlayback` lo
-	 * scartava per **qualunque** squadra, e a schermo il bersaglio era gia' arrivato quando chi lo spingeva
-	 * cominciava a muoversi. Un parametro con un default vuoto avrebbe riportato quel difetto in silenzio
-	 * sul primo sito che se lo dimenticasse: qui la firma non lascia dimenticarlo.
+	 * 🔴 `ObservedPrefixLength` e' fail-closed sul disallineamento (`CellVerdicts.Num() != Cells.Num()` ->
+	 * `0`): un evento di playback della spinta **senza `CellVerdicts`** `BuildPlayback` lo scarterebbe per
+	 * **qualunque** squadra, e a schermo il bersaglio arriverebbe prima che chi lo spinge cominci a muoversi.
+	 * Un parametro con un default vuoto riporterebbe quel difetto in silenzio sul primo sito che se lo
+	 * dimenticasse: qui la firma non lascia dimenticarlo.
 	 *
 	 * 🔑 **Catturati PRIMA del placement**, come per Dash e Move: le celle da cui si guarda sono quelle di
 	 * inizio fase ([D-223]).
@@ -2661,11 +2624,11 @@ protected:
 	 * Le celle sono entrambe quella dell'unita': non si e' spostata, e la voce lo dice invece di lasciarlo
 	 * dedurre. Il PERCHE' viaggia in `Amount` come `ERTDisplacementBlockReason` — vedi il commento dell'enum.
 	 *
-	 * Chiamata da cinque punti del ciclo di knockback, che sono i cinque modi RAGGIUNGIBILI di non muoversi.
-	 * Il sesto (`PushResistance`) e' dormiente per D-075 e non ha produttore: aggiungerlo darebbe un valore di
-	 * enum che nessun test puo' coprire.
+	 * Chiamata dai cicli di spinta e trazione in ogni ramo che ferma l'unita'; il motivo viaggia in `Amount`.
+	 * `PushResistance` e' dormiente per D-075 e non ha produttore: aggiungerlo darebbe un valore di enum che
+	 * nessun test puo' coprire.
 	 *
-	 * `CauseByTarget` e' un PUNTATORE e non un riferimento perche' un call site su cinque non ha una causa
+	 * `CauseByTarget` e' un PUNTATORE e non un riferimento perche' il sito di `OpposingForces` non ha una causa
 	 * sola da nominare: con `OpposingForces` gli attaccanti sono due o piu', e la mappa ne conserva uno solo —
 	 * l'ultimo scritto. Scriverlo direbbe a un replay che a fermare l'unita' e' stata QUELLA azione, che e'
 	 * falso. `nullptr` lascia `ActionId` vuoto, che e' la verita' disponibile.
@@ -2798,28 +2761,24 @@ protected:
 	 * Fotografa le unita' del mondo nei quattro interi che il pacing osserva.
 	 *
 	 * E' l'UNICO punto in cui la sonda guarda gli Actor: da qui in poi le regole di conteggio sono funzioni
-	 * pure di `URTPacingLibrary`, provate headless (#1818). Prima esistevano due `GetAllActorsOfClass` in
-	 * punti diversi, con due filtri **volutamente diversi** fra loro e la differenza spiegata solo da un
-	 * commento accanto a ciascuno.
+	 * pure di `URTPacingLibrary`, provate headless (#1818).
 	 */
 	TArray<FRTPacingUnitFacts> CollectPacingUnitFacts() const;
 
 	/**
-	 * La telemetria di pacing, uscita da questa classe con l'ottava fetta di `#1818`.
+	 * La telemetria di pacing, fuori da questa classe (`#1818`).
 	 *
-	 * 🔑 Qui restava **stato** — dieci membri — per una cosa che nessuna regola legge. Ora l'orchestratore
-	 * possiede il registratore e gli passa i fatti; la sequenza e i tempi vivono in `FRTPacingRecorder`, che
-	 * si esercita **senza un mondo**.
+	 * 🔑 E' stato che nessuna regola legge: l'orchestratore possiede il registratore e gli passa i fatti; la
+	 * sequenza e i tempi vivono in `FRTPacingRecorder`, che si esercita **senza un mondo**.
 	 */
 	FRTPacingRecorder Pacing;
 
 	/**
 	 * Vero quando nessun umano sta pianificando: lo dichiara chi allestisce la sessione.
 	 *
-	 * ⚠️ **Non e' stato di pacing**, benche' il pacing sia l'unico a leggerlo: e' un fatto della SESSIONE, e i
-	 * due accessori pubblici qui sopra lo espongono. E' rimasto qui quando il registratore e' uscito, e la
-	 * prima stesura di quella fetta se l'era portato via — il compilatore l'ha detto subito, ed e' la ragione
-	 * per cui un taglio si verifica compilando invece che rileggendo.
+	 * ⚠️ **Non e' stato di pacing**, benche' il pacing sia l'unico a leggerlo: e' un fatto della SESSIONE, e lo
+	 * espongono i due accessori pubblici `SetUnattendedSession` e `IsUnattendedSession`. Per questo sta qui e
+	 * non in `FRTPacingRecorder`.
 	 */
 	bool bUnattendedSession = false;
 
@@ -2828,20 +2787,20 @@ protected:
 	 * combat log della HUD col suo SOGGETTO.
 	 *
 	 * 🔴 **Il soggetto e' OBBLIGATORIO, e non c'e' un valore che significhi «non ci ho pensato»** (`#1499`).
-	 * Fino al 2026-08-28 il parametro era un `int32` con default `INDEX_NONE`, fail-open: un sito nuovo che
-	 * nominava un nemico passava il filtro di conoscenza per omissione, e l'omissione non faceva rumore.
-	 * Ora il tipo non converte da `int32`, quindi il compilatore enumera chi dimentica.
+	 * Il tipo non converte da `int32` e non ha default, quindi il compilatore enumera chi dimentica. Con un
+	 * `int32` e un default `INDEX_NONE`, fail-open, un sito nuovo che nominasse un nemico passerebbe il filtro
+	 * di conoscenza per omissione, e l'omissione non farebbe rumore.
 	 *
 	 * Le due forme sono entrambe una dichiarazione, e si leggono:
 	 * - `FRTLogSubject::Unit(U)` — la riga parla di quell'unita', e il verdetto di [D-223] si congela qui;
 	 * - `FRTLogSubject::World()` — la riga riguarda tutti, e lo dice.
 	 *
-	 * ⚠️ **`World()` non e' il vecchio default con un nome nuovo**: il default diceva soltanto che nessuno
-	 * aveva deciso, e copriva per sbaglio anche righe che nominavano un'unita'.
+	 * ⚠️ **`World()` non e' un default con un nome**: un default direbbe soltanto che nessuno ha deciso, e
+	 * coprirebbe per sbaglio anche righe che nominano un'unita'.
 	 *
-	 * Il caso che rende la distinzione concreta sono le **righe di morte**: prima passavano per omissione,
-	 * adesso portano `World()` perche' [D-223] ha deciso che un'eliminazione e' pubblica. Stesso esito a
-	 * schermo, ragione opposta — e la ragione e' cio' che il prossimo autore puo' cambiare sapendo cosa fa.
+	 * Il caso che rende la distinzione concreta sono le **righe di morte**: portano `World()` perche' [D-223]
+	 * ha deciso che un'eliminazione e' pubblica, non per omissione — e la ragione e' cio' che il prossimo
+	 * autore puo' cambiare sapendo cosa fa.
 	 *
 	 * Il censimento — quanti siti, su quali file — si rimisura sul branch: un numero letterale in un
 	 * commento invecchia al primo sito aggiunto e nessuno lo rilegge.
@@ -2864,7 +2823,6 @@ protected:
 	 * ⚠️ Un `ActionId` `NAME_None` **non emette, senza `ensure`**: e' il caso legacy che il gioco ammette (intenti
 	 * d'attacco di `EnsureDefaultAbilities`, scatto legacy, istanze e coperture senza nome), e D1 attiva solo gli
 	 * intenti CON un `ActionId` — quello che il sotto-progetto 3 consuma. La guardia e' qui, una per tutti i siti.
-	 * ⏱️ *Fino alla review della PR #3561 scriveva un `ensureMsgf`, che lo scatto legacy raggiungeva.*
 	 */
 	void EmitAbilityActivated(ARTUnit* Source, ERTMatchPhase InPhase, FName ActionId, FName BaseActionId,
 		int32 TargetStableUnitId, const FRTCellId& AimCell, ERTAbilityShape Shape,
@@ -2907,13 +2865,13 @@ protected:
 	 * · il ciclo delle fasi in `LockInAndResolve` esce **quando `Phase == Planning`**, e la Cleanup gira
 	 *   dopo — quindi durante tutta la Cleanup il membro vale `Planning`, che e' una fase che il replay non
 	 *   osserva mai. E' il motivo per cui ogni voce di quella fase la scrive letteralmente;
-	 * · questa funzione e' chiamata da **quattro** siti in **tre** fasi diverse — `ResolveDash` (`Dash`),
+	 * · i percorsi che arrivano qui sono **quattro** in **tre** fasi diverse — `ResolveDash` (`Dash`),
 	 *   `ResolveMovement` (`Move`), `ResolveEnvironment` (`Cleanup`) e `ApplyForcedDisplacement`, che a sua
 	 *   volta arriva da tre punti in fasi diverse. Nessun valore fisso sarebbe giusto per tutti.
 	 *
-	 * ⏱️ **Da `#2885` NON e' piu' chiamata direttamente da quei quattro siti**: la chiama `ApplyOnEnter`, che
-	 * e' diventata l'imbuto. Resta `private` e resta l'owner degli effetti del terreno — cio' che e' cambiato
-	 * e' che non e' piu' l'unica cosa che accade per aver attraversato una cella.
+	 * 🔑 **Quei quattro siti non la chiamano direttamente**: passano da `ApplyOnEnter`, l'imbuto (`#2885`).
+	 * Questa resta `private` e owner degli effetti del terreno, che non sono l'unica cosa che accade per aver
+	 * attraversato una cella.
 	 */
 	void ApplyTerrainOnEnterEffects(const URTHexMapAsset* Map, ARTUnit* Unit, const TArray<FRTCellId>& Entered,
 		ERTMatchPhase InPhase);
@@ -2924,15 +2882,15 @@ protected:
 	 *
 	 * 🔴 **Esiste per essere UN punto derivato, non due righe da tenere allineate a mano.** I percorsi che
 	 * attraversano celle sono quattro — `ResolveMovement`, `ResolveDash`, `ApplyForcedDisplacement` (che a sua
-	 * volta serve knockback, pull, fuga e **caduta**) e il pass ambiente del Cleanup — e prima di `#2885`
-	 * chiamavano tutti `ApplyTerrainOnEnterEffects`. Aggiungere l'accumulo di conoscenza **accanto** a ognuna
-	 * di quelle quattro chiamate sarebbe stato quattro occasioni di dimenticarne una, e un percorso aggiunto
-	 * domani sarebbe nato scoperto. E' la stessa lezione gia' registrata in questo file per l'emissione della
-	 * `ResolvedTimeline`: *«da qui un percorso aggiunto domani e' coperto per costruzione»*.
+	 * volta serve knockback, pull, fuga e **caduta**) e il pass ambiente del Cleanup. Aggiungere l'accumulo di
+	 * conoscenza **accanto** a ognuna di quelle chiamate di `ApplyTerrainOnEnterEffects` darebbe un'occasione
+	 * per sito di dimenticarne una, e un percorso aggiunto domani nascerebbe scoperto. E' la stessa lezione che
+	 * `AppendLogEntry` (`RTTurnManager.cpp`) registra per l'emissione della `ResolvedTimeline`: *«un percorso
+	 * aggiunto domani e' coperto per costruzione»*.
 	 *
 	 * 🔴 **L'ORDINE fra i due passi non e' indifferente, ed e' il motivo per cui la conoscenza viene PRIMA.**
-	 * `ApplyTerrainOnEnterEffects` **puo' uccidere l'unita'** — `Fire` fa 10 danni all'ingresso e il commento
-	 * di `ResolveDash` lo dichiara. Un'unita' che muore sull'ultima cella di un corridoio l'ha comunque
+	 * `ApplyTerrainOnEnterEffects` **puo' uccidere l'unita'** — `Fire` fa danno all'ingresso (`OnEnterEffects`
+	 * del catalogo terreni). Un'unita' che muore sull'ultima cella di un corridoio l'ha comunque
 	 * **attraversata**, e la sua squadra l'ha vista: accumulare dopo perderebbe in silenzio proprio il
 	 * percorso piu' informativo, e nessun test lo direbbe senza il caso apposta.
 	 *
@@ -2946,13 +2904,13 @@ protected:
 	 * Versa in `FRTTeamKnowledge::ExploredCells` cio' che la squadra ha visto **mentre attraversava**
 	 * ([D-227] applicata agli istanti che i due refresh saltano — decisione di `#2873`, ramo **(a)**).
 	 *
-	 * 🔴 **Il difetto che chiude sopravvive al turno.** La conoscenza si rinfresca in due soli punti —
+	 * 🔴 **Il difetto che evita sopravviverebbe al turno.** La conoscenza si rinfresca in due soli punti —
 	 * `RefreshTeamKnowledgeForPlanning` e `RefreshTeamKnowledgeForBlast` — e l'ordine delle fasi e'
 	 * `Planning → Prep → Dash → Blast → Move → Cleanup`: la fase `Move` scorre **intera** fra l'uno e
-	 * l'altro. ∴ una cella vista **solo** attraversandola — un corridoio non visibile ne' dalla partenza ne'
-	 * dall'arrivo — restava `Hidden` **per sempre**, e non e' solo grafica: `URTTurnLogLibrary` legge
-	 * `VisibleCells ∪ ExploredCells` fail-closed per decidere quale cella il combat log puo' **nominare**
-	 * come causa di un tiro fermato, e taceva su un muro che il giocatore aveva costeggiato.
+	 * l'altro. ∴ senza questa funzione una cella vista **solo** attraversandola — un corridoio non visibile
+	 * ne' dalla partenza ne' dall'arrivo — resterebbe `Hidden` **per sempre**, e non e' solo grafica:
+	 * `URTTurnLogLibrary` legge `VisibleCells ∪ ExploredCells` fail-closed per decidere quale cella il combat
+	 * log puo' **nominare** come causa di un tiro fermato, e tacerebbe su un muro che il giocatore ha costeggiato.
 	 *
 	 * ⛔ **`Contacts` NON cresce qui, e l'asimmetria e' argomentata.** E' lo stesso argomento di [D-227],
 	 * applicato una seconda volta: **il terreno non si muove**, quindi ricordarlo a un istante qualunque e'
@@ -2973,10 +2931,10 @@ protected:
 	 *
 	 * 🔴 **Se la squadra non ha ancora una voce in `TeamKnowledgeState`, la voce si CREA** — vuota e di
 	 * versione corrente, esattamente come fa `KnowledgeForTeam` per il caso simmetrico e per la ragione che
-	 * ha gia' scritto accanto a se'. Una prima stesura saltava, ragionando che *«`PlanBots` rinfresca prima
-	 * della prima risoluzione»*: vero **solo** con un `ARTGameMode`, che chiama `RefreshTeamKnowledgeNow()`
-	 * in `SetupHexMatch`. Un mondo headless che spawna il `TurnManager` da solo arriva al `Move` del primo
-	 * turno con lo stato **vuoto**, e l'accumulo spariva senza dire niente.
+	 * ha scritto accanto a se'. Saltare, ragionando che *«`PlanBots` rinfresca prima della prima risoluzione»*,
+	 * sarebbe giusto **solo** con un `ARTGameMode`, che chiama `RefreshTeamKnowledgeNow()` in `SetupHexMatch`.
+	 * Un mondo headless che spawna il `TurnManager` da solo arriva al `Move` del primo turno con lo stato
+	 * **vuoto**, e l'accumulo sparirebbe senza dire niente.
 	 *
 	 * ⚠️ Una `Version` diversa da quella corrente, invece, **non** si tocca: `Observe` la scarterebbe come
 	 * illeggibile, e scriverci dentro darebbe una memoria plausibile e sbagliata.
@@ -3008,7 +2966,7 @@ protected:
 	TArray<FRTTeamKnowledge> BlastKnowledgeForAudit;
 
 	/**
-	 * Le SCELTE dei bot del turno, catturate a pianificazione chiusa ([D-313], emendamento del 2026-09-02).
+	 * Le SCELTE dei bot del turno, catturate a pianificazione chiusa ([D-313], emendamento dei quattro record).
 	 *
 	 * 🔴 **E' il quarto record, e senza di lui l'equita' non e' verificabile da nessun archivio**: la scelta
 	 * del bot non sopravvive alla pianificazione, e gli EFFETTI non la contengono — `TgtCell` su una voce di
@@ -3047,13 +3005,12 @@ protected:
 	/** TurnLog dell'ultimo turno risolto (osservabilita' autoritativa; ordinato in LockInAndResolve). */
 	TArray<FRTTurnLogEntry> TurnLog;
 
-	/** Stato della registrazione in corso: id, hash per turno, chiusura. Lo tiene il manifest stesso. */
 	/**
-	 * L'archivio replay in scrittura, uscito da questa classe con la nona fetta di `#2286`.
+	 * L'archivio replay in scrittura, fuori da questa classe (`#2286`).
 	 *
-	 * 🔑 Qui restavano il manifest e due timestamp per un carico **inerte all'esito**: registra cio' che
-	 * il resolver ha gia' deciso, e nessuna regola lo rilegge. L'orchestratore raccoglie i fatti e li passa;
-	 * la sequenza e lo stato vivono in `FRTReplayRecording`, che non conosce ne' il mondo ne' il TurnLog.
+	 * 🔑 E' un carico **inerte all'esito**: registra cio' che il resolver ha gia' deciso, e nessuna regola lo
+	 * rilegge. L'orchestratore raccoglie i fatti e li passa; la sequenza e lo stato — il manifest e i due
+	 * istanti d'inizio — vivono in `FRTReplayRecording`, che non conosce ne' il mondo ne' il TurnLog.
 	 */
 	FRTReplayRecording ReplayRecording;
 
@@ -3074,27 +3031,18 @@ protected:
 	/** L'ultimo checksum catturato, usato alla chiusura. `0` = mai calcolato. */
 	int64 PendingFinalStateHash = 0;
 
-	/** La radice effettiva: l'override se c'e', altrimenti `Saved/Replays`. */
-
-	/**
-	 * Istante reale d'inizio registrazione, per la durata nel manifest. E' l'UNICO tempo reale che tocca
-	 * l'archivio, e finisce in un campo che non entra in nessun hash.
-	 */
-
-	/** Istante d'inizio in UTC, per la riga dell'indice (`#416`). Il manifest porta una durata, non un inizio. */
-
 	/** Rotte percorse da ogni unita' che si e' mossa nell'ultima risoluzione, ciascuna col proprio soggetto. */
 	TArray<FRTMoveRoute> LastMoveRoutes;
 
 	/**
 	 * Quante righe di log il manager conserva.
 	 *
-	 * ⚠️ **Sei non bastano da CP 11.3 (#79)**, e il numero non e' estetico: da quando il log leggibile si
-	 * DERIVA dal TurnLog (`ConcludeTurn`), un turno solo ne produce quante sono le sue voci — movimenti,
-	 * colpi, reazioni, effetti d'ambiente. Con la finestra a sei, le righe del turno appena risolto
-	 * spingevano fuori quelle emesse durante la risoluzione, e il DoD di #79 — «ogni esito deve essere
-	 * spiegabile leggendo il log» — diventava insoddisfacibile per costruzione. Trovato da un test che
-	 * cercava «Status.Wet da terreno» e non lo trovava piu' (`Terrain.Status.LogMatchesState`).
+	 * ⚠️ **Il numero non e' estetico** (CP 11.3, #79): il log leggibile si DERIVA dal TurnLog (`ConcludeTurn`),
+	 * e un turno solo ne produce quante sono le sue voci — movimenti, colpi, reazioni, effetti d'ambiente. Con
+	 * una finestra di sei righe quelle del turno appena risolto spingerebbero fuori quelle emesse durante la
+	 * risoluzione, e il DoD di #79 — «ogni esito deve essere spiegabile leggendo il log» — diventerebbe
+	 * insoddisfacibile per costruzione. Lo osserva `Terrain.Status.LogMatchesState`, che cerca «Status.Wet da
+	 * terreno».
 	 *
 	 * Questa e' la memoria del MANAGER, non quanto ne mostra il widget: quante righe stanno a schermo lo
 	 * decide l'HUD (CP 11.1), che puo' mostrarne meno senza che il log le perda.
@@ -3115,14 +3063,14 @@ protected:
 	 * deterministico ([`spec-pacing-turno.md`](../../../docs/gameplay/spec-pacing-turno.md) **D3**).
 	 *
 	 * ⚠️ **`0` non e' «countdown istantaneo»: e' «nessun countdown».** `RequestLockIn()` committa nello stesso
-	 * frame, che e' il comportamento di prima di `#2193` ed e' quello su cui girano l'harness e i test.
+	 * frame, come un lock-in senza Ready (`#2193`), ed e' il comportamento su cui girano l'harness e i test.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RefactorTactics|Turn")
 	float ReadyCountdownSeconds = 3.f;
 
 	/**
 	 * I partecipanti che hanno dichiarato Ready in QUESTO turno, come coppie `(TeamId, ControlGroup)`
-	 * (`#2193`, estensione 2026-09-07).
+	 * (estensione di `#2193`).
 	 *
 	 * 🔑 **`FIntPoint` e non una struct nuova**, ed e' la stessa ragione per cui non c'e' un `ReadyOwner`: la
 	 * chiave non e' un'identita' nuova da mantenere, e' la coppia di campi che `ARTPlayerState` e `ARTUnit`
@@ -3146,7 +3094,7 @@ protected:
 	 * mostrerebbe tre secondi di schermata **vuota**, perche' i piani non esistono ancora.
 	 *
 	 * ⚠️ **`0` non e' «finestra istantanea»: e' «nessuna finestra»**, e il timeout risolve nello stesso
-	 * frame come prima di questa issue.
+	 * frame.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RefactorTactics|Turn")
 	float PrepWindowSeconds = 3.f;
@@ -3158,14 +3106,11 @@ protected:
 	 * non un parametro di regola da cui l'esito dipende. L'esito allo scadere e' `SafeResponse` — mai `FIRE`
 	 * — e non cambia con la durata: quello che cambia e' quanto si ha per decidere.
 	 *
-	 * ⚠️ **Nasce con un lettore, ed e' il motivo per cui nasce adesso.** CP 14.5 rinvio' questo valore
-	 * proprio perche' nessuno lo leggeva (`roadmap-v0.1.md`: *«spostata a CP 14.6: qui non aveva un
-	 * lettore»*), e fino a oggi `FastReactionDuration` esisteva solo dentro due commenti. Il lettore e'
-	 * `MakeReactionWindowView`, che lo consegna alla presentazione come countdown del DTO.
+	 * ⚠️ **I lettori** (CP 14.6): `MakeReactionWindowView` legge il campo e lo consegna alla presentazione come
+	 * countdown del DTO; l'orologio della finestra (`TickReactionWindow`, `GetOpenReactionWindowRemainingSeconds`)
+	 * e il carico di decisione del pacing (`RTPacingConsole.cpp`) passano da `GetFastReactionDuration`.
 	 *
-	 * 🔴 **La prima stesura diceva che il lettore era `FilterWindowForTeam`, e non era vero**: quella
-	 * funzione riceve la durata come PARAMETRO e non ha mai letto questo campo. Il commento affermava un
-	 * cablaggio inesistente — cioe' esattamente il difetto che descriveva — e lo ha trovato una code review.
+	 * 🔴 **`FilterWindowForTeam` non lo legge**: riceve la durata come PARAMETRO.
 	 *
 	 * `ClampMin` sulla FONTE e non solo nel consumatore: un valore negativo qui produrrebbe un timer che non
 	 * scatta mai per ogni lettore futuro, e un clamp che vive solo a valle protegge una copia sola.
@@ -3204,11 +3149,11 @@ protected:
 	 * `FRTHexSnapshot::PlanningMap` e' un puntatore grezzo: senza un riferimento forte il GC la raccoglie fra due
 	 * interazioni. Non entra in nessuno stato canonico, snapshot serializzato, replay o hash.
 	 *
-	 * ⚠️ **La copia non entra in nessuno stato canonico, ma dal 2026-11-03 il suo RISULTATO si': un lettore nella
-	 * Resolution (`ClickMapForPaymentClassification`, [D-571] e decisione d'autore del 2026-11-03) la usa per decidere se
-	 * una ricarica si paga, e la ricarica entra in `FRTUnitStateDigest`.** Cio' che e' deterministico e' la chiave (mappa,
-	 * revisione, squadra e conoscenza di squadra), non il puntatore: il contenuto della cache non cambia l'esito, e lo
-	 * scambio di squadra fra due chiamate (la cache e' a slot singolo) costa solo una ricostruzione.
+	 * ⚠️ **La copia non entra in nessuno stato canonico, ma il suo RISULTATO si': un lettore nella Resolution
+	 * (`ClickMapForPaymentClassification`, [D-572]; RIC-3, [D-571]) la usa per decidere se una ricarica si paga, e la
+	 * ricarica entra in `FRTUnitStateDigest`.** Cio' che e' deterministico e' la chiave (mappa, revisione, squadra e
+	 * conoscenza di squadra), non il puntatore: il contenuto della cache non cambia l'esito, e lo scambio di squadra fra
+	 * due chiamate (la cache e' a slot singolo) costa solo una ricostruzione.
 	 */
 	UPROPERTY(Transient)
 	TObjectPtr<URTHexMapAsset> PlanningMapCache;
@@ -3217,8 +3162,8 @@ protected:
 	uint32 PlanningMapKey = 0;
 
 	/**
-	 * La conoscenza di squadra con cui il **click** ha giudicato, congelata all'inizio della risoluzione ([D-574], registrata in
-	 * #3981: il numero vale al merge). Per ogni squadra di `TeamKnowledgeState` al lock-in, SOLO `TeamId`, `VisibleCells` ed
+	 * La conoscenza di squadra con cui il **click** ha giudicato, congelata all'inizio della risoluzione ([D-574],
+	 * #3981). Per ogni squadra di `TeamKnowledgeState` al lock-in, SOLO `TeamId`, `VisibleCells` ed
 	 * `ExploredCells`: sono le uniche letture di `MakeOptimisticPlanningMap`, e non c'e' un contatto in piu' da custodire. Ordinata
 	 * per `TeamId`.
 	 *
@@ -3351,7 +3296,8 @@ protected:
 	/**
 	 * La voce principale che un pass del Blast o del Cleanup sta visitando (E38 CP 38.14). A differenza del contesto qui
 	 * sopra non vale per ogni voce: serve solo dove l'`ActionId` non basta, cioe' fra due copie della stessa azione della
-	 * stessa unita'. Una voce che l'`ActionId` gia' riconosce resta com'era in CP 38.13, e il corpus golden non cambia.
+	 * stessa unita'. Una voce che l'`ActionId` gia' riconosce resta nella forma di CP 38.13, e il corpus golden non ne
+	 * dipende.
 	 */
 	FRTDeclaredEntry CurrentCopyEntry;
 
@@ -3422,10 +3368,10 @@ protected:
 	 * Registra un cambio d'orientamento e ne appende le voci **passando da `AppendLogEntry`**.
 	 *
 	 * ⚠️ `URTFacingLibrary` lavora su `FRTHexSimUnit`, che porta l'INDICE della simulazione e non
-	 * `StableUnitId`: la libreria non puo' riempire da sola i tre campi di contesto, e finche' i chiamanti le
-	 * passavano `TurnLog` per riferimento ogni voce `Facing` derivata nasceva con **turno 0, revisione 0 e
-	 * nessuna unita'** (`#1429`). Il commento di `AppendLogEntry` prometteva che ogni emissione passasse di
-	 * li'; era vero *del file*, non del TurnLog.
+	 * `StableUnitId`: la libreria non puo' riempire da sola i tre campi di contesto, e passarle `TurnLog` per
+	 * riferimento farebbe nascere ogni voce `Facing` derivata con **turno 0, revisione 0 e nessuna unita'**
+	 * (`#1429`). La promessa di `AppendLogEntry` — ogni emissione passa di li' — vale per il TurnLog, non solo
+	 * per questo file, perche' anche la libreria scrive da qui.
 	 *
 	 * L'attore arriva come parametro per la stessa ragione per cui ce l'ha `AppendLogEntry`: dalla voce non si
 	 * deduce, e dedurlo dall'indice della simulazione legherebbe la traccia a una corrispondenza
@@ -3451,10 +3397,9 @@ protected:
 	 * budget, e il replay dice perche' l'unita' non ha agito. Per il giocatore c'e' sempre un'uscita: un'azione in
 	 * ricarica non si arma, e un piano oltre il budget si accorcia col Back.
 	 *
-	 * ⏱️ *Fino a E38 CP 38.16 `SlotOccupied` restava registrato e non bloccato*: un piano illegale per slot nasceva quasi sempre
-	 * da uno scatto piu' un movimento, e uno scatto pianificato non era annullabile. Da CP 38.16 gli slot non decidono, scatto +
-	 * movimento e' legale, e `SlotOccupied` non ha produttori. ⚠️ Il secondo scatto, che svuota, nessun gesto del giocatore lo
-	 * compone: lo scrivono solo l'harness e i test, quindi il giocatore non resta chiuso in un turno senza uscita.
+	 * ⚠️ **Gli slot non decidono** (E38 CP 38.16): scatto + movimento e' legale, e `SlotOccupied` non ha produttori. Il
+	 * secondo scatto, che svuota, nessun gesto del giocatore lo compone: lo scrivono solo l'harness e i test, quindi il
+	 * giocatore non resta chiuso in un turno senza uscita.
 	 *
 	 * La riga di COMBAT LOG resta per ogni motivo, col verdetto `OwnerTeam` ([D-349]): racconta un piano.
 	 */
@@ -3492,7 +3437,7 @@ protected:
 	 *
 	 * 🔑 **La charge si spende come nel disarmo di `Prone`** (`bCharged = false`, [D-319]): l'armamento resta nella lista
 	 * e il registro dei silenzi lo vede. Se poi un nemico rilevato entra nella linea, arriva anche «la carica era gia'
-	 * spesa» (decisione d'autore del 2026-10-15). Le predittive e lo slot reazione non si toccano: D-366 parla del solo
+	 * spesa» (decisione d'autore in [D-366]). Le predittive e lo slot reazione non si toccano: D-366 parla del solo
 	 * Overwatch.
 	 *
 	 * Chiamata da `ApplyForcedDisplacement` e da nessun altro, quindi vale per ogni sorgente che sposta di forza. Non la
@@ -3520,14 +3465,15 @@ protected:
 	 * **Prep** (Overwatch e predittive si ARMANO li'; e le strutture di bordo di `ResolveCoverStructures`, [D-565]), nel
 	 * **Blast** (`CollectAttackIntents`, e prima di lui `ResolveCleanseActions` e `CollectHealActions`, che azzerano il
 	 * piano), nel **Cleanup** (`ResolveEnvironment`) e nel **Dash** (`ResolveDash`, per ogni mobilita', [D-569]). Scrivere il
-	 * rifiuto una volta sola e' cio' che impedisce il difetto misurato la prima volta che questo lavoro ha
-	 * girato la suite: il rifiuto stava nel solo Blast, e un'unita' stordita armava l'Overwatch lo stesso. Il
-	 * pagamento della ricarica ([D-563]) resta al chiamante: la sede della scrittura cambia da sito a sito.
+	 * rifiuto una volta sola impedisce che un sito ne resti senza: col rifiuto nel solo Blast, un'unita' stordita
+	 * armerebbe l'Overwatch lo stesso. Il pagamento della ricarica ([D-563]) resta al chiamante: la sede della
+	 * scrittura cambia da sito a sito.
 	 *
-	 * ⚠️ **Da [D-569] (`#3973`) rifiuta anche il MOVIMENTO volontario**, che [D-416] (1) lasciava a `Root`: le mobilita'
-	 * rapide (`ResolveDash`, qualunque slot occupino) e il camminare (`BeginMovementResolution`, in fase `Move`, dove non c'e'
-	 * niente da pagare: il camminare ha ricarica zero). Il nome della funzione e' rimasto quello dell'azione principale; la
-	 * voce e' la stessa per ogni sito. Il movimento FORZATO (spinte, trazioni) non e' volontario e non passa da qui.
+	 * ⚠️ **Rifiuta anche il MOVIMENTO volontario** ([D-569], `#3973`, che per il movimento ribalta [D-416] (1)):
+	 * le mobilita' rapide (`ResolveDash`, qualunque slot occupino) e il camminare (`BeginMovementResolution`, in
+	 * fase `Move`, dove non c'e' niente da pagare: il camminare ha ricarica zero). Il nome della funzione dice
+	 * l'azione principale, ma la voce e' la stessa per ogni sito. Il movimento FORZATO (spinte, trazioni) non e'
+	 * volontario e non passa da qui.
 	 */
 	bool RefuseMainActionIfStunned(ARTUnit* Unit, const FRTActionDef& Def, ERTMatchPhase InPhase,
 		const FRTCellId& TargetCell);
@@ -3556,29 +3502,27 @@ protected:
 	/**
 	 * Le due voci di ciclo di vita di uno stato (#1077), costruite in UN posto solo.
 	 *
-	 * 🔴 **Erano copiate in cinque siti, e i cinque sono derivati esattamente nei campi che non
-	 * condividevano** — la fase, la cella e la regola del sentinella. Trovato in code review, ed e' la
-	 * causa comune di tre rilievi distinti: un helper qui non e' eleganza, e' il punto in cui quelle regole
-	 * stanno scritte una volta.
+	 * 🔴 **Copie sparse nei siti deriverebbero esattamente nei campi che non condividono** — la fase, la cella
+	 * e la regola del sentinella: un helper qui non e' eleganza, e' il punto in cui quelle regole stanno
+	 * scritte una volta.
 	 *
 	 * ⚠️ **Statiche e dichiarate qui** perche' servono anche a `RTTurnManager_Blast.cpp`, che e' un'altra
 	 * unita' di traduzione dello stesso `ARTTurnManager`: un helper in un namespace anonimo del `.cpp` non
-	 * ci arriverebbe, ed e' il motivo per cui una delle nascite era rimasta senza voce.
+	 * ci arriverebbe, e la nascita di uno stato scritta li' resterebbe senza voce.
 	 */
 	static FRTTurnLogEntry MakeStatusBirthEntry(ERTMatchPhase InPhase, FGameplayTag Tag, const FRTCellId& Cell,
 		int32 RequestedTurns, bool bFromTerrain);
 	/**
-	 * ⚠️ **`InPhase` ha un default e non e' pigrizia: e' il minimo diff su un campo serializzato.** Fino a
-	 * `#2253` la fase era scritta `Cleanup` **costante** dentro la funzione, con il commento *«sempre nel
-	 * Cleanup»*. Vero per revoca e scadenza, che il tick produce; **falso** per le morti causate da un
-	 * effetto, che accadono dove l'effetto accade — e infatti la voce `Spent` di `Status.Marked`
+	 * ⚠️ **`InPhase` ha un default e non e' pigrizia: e' il minimo diff su un campo serializzato** (`#2253`).
+	 * Il default `Cleanup` e' vero per revoca e scadenza, che il tick produce; **falso** per le morti causate
+	 * da un effetto, che accadono dove l'effetto accade — e infatti la voce `Spent` di `Status.Marked`
 	 * (`RTTurnManager.cpp`, Blast) e quella `Cleansed` di `Action.Cleanse` (`RTTurnManager_Blast.cpp`)
 	 * dichiarano `Cleanup` stando nel **Blast**.
 	 *
-	 * ⛔ **Le due voci sbagliate NON sono corrette qui**, e la ragione e' che la fase e' un campo
-	 * serializzato: raddrizzarle cambia l'hash di ogni turno in cui uno stato viene incassato o purificato,
-	 * cioe' impone una rigenerazione del corpus golden per un difetto che questa issue non ha introdotto.
-	 * Registrato come tale, non sanato di straforo. I siti **nuovi** passano la fase vera.
+	 * ⛔ **Le due voci sbagliate restano come sono**, e la ragione e' che la fase e' un campo serializzato:
+	 * raddrizzarle cambia l'hash di ogni turno in cui uno stato viene incassato o purificato, cioe' impone una
+	 * rigenerazione del corpus golden. E' un difetto dichiarato, non sanato di straforo. I siti **nuovi**
+	 * passano la fase vera.
 	 */
 	static FRTTurnLogEntry MakeStatusDeathEntry(FGameplayTag Tag, const FRTCellId& Cell,
 		ERTStatusOutcome Outcome, ERTMatchPhase InPhase = ERTMatchPhase::Cleanup, int32 Amount = 0);
@@ -3589,7 +3533,7 @@ protected:
 	 *
 	 * 🔴 **Terza funzione e non un terzo ramo di `MakeStatusBirthEntry`, deliberatamente.** Quella mappa una
 	 * DURATA su un esito, e la sua sentinella e' `PersistentWhileOnCell`. Inferire l'istantaneita' da
-	 * `RequestedTurns == 0` la renderebbe raggiungibile da **tutti e cinque** i suoi chiamanti: chiunque
+	 * `RequestedTurns == 0` la renderebbe raggiungibile da **tutti** i suoi chiamanti: chiunque
 	 * passasse una durata nulla per un'altra ragione scriverebbe `AppliedInstantly` senza averlo chiesto, e
 	 * `0` e' un valore che si ottiene per errore molto piu' facilmente di `-1`. Qui l'istantaneita' e' nel
 	 * NOME della funzione, quindi non ci si finisce per sbaglio.
@@ -3605,9 +3549,9 @@ protected:
 	/**
 	 * Assegna a ogni unita' la sua identita' STABILE di partita, una volta sola (#405, [D-063]).
 	 *
-	 * Il progetto conosceva l'unita' solo come indice in `MakeCurrentSnapshot`: quello filtra i vivi e si
-	 * ricostruisce a ogni fase, quindi scala appena qualcuno muore — e `DestroyDefeatedUnits` distrugge pure
-	 * l'Actor, cosi' nemmeno il pointer sopravvive. Per una traccia che si rilegge a partita finita serve un
+	 * L'indice in `MakeCurrentSnapshot` non basta: filtra i vivi e si ricostruisce a ogni fase, quindi scala
+	 * appena qualcuno muore — e `DestroyDefeatedUnits` distrugge pure l'Actor, cosi' nemmeno il pointer
+	 * sopravvive. Per una traccia che si rilegge a partita finita serve un
 	 * intero che non si muova: `ARTUnit::StableUnitId`, assegnato qui e mai piu' toccato.
 	 *
 	 * Idempotente: la seconda chiamata non fa niente. Un roster VUOTO non conta come costruito — congelarlo
@@ -3623,8 +3567,8 @@ protected:
 	 *
 	 * 🔑 **Non e' una seconda sorgente di identita'**: l'identita' resta `ARTUnit::StableUnitId`, e questo
 	 * array e' solo l'indice inverso — l'unico modo di tornare all'Actor partendo da un fatto che ne porta
-	 * il solo id. Lo riempie `EnsureMatchRoster` con la lista che gia' ordinava e poi buttava via, quindi
-	 * **non costa un secondo `GetAllActorsOfClass`**: era gia' li'.
+	 * il solo id. Lo riempie `EnsureMatchRoster` con la lista che ordina gia' per assegnare gli id, quindi
+	 * **non costa un secondo `GetAllActorsOfClass`**.
 	 *
 	 * ⚠️ **Weak, e deve restarlo**: `DestroyDefeatedUnits` distrugge gli Actor delle unita' eliminate mentre
 	 * il roster resta congelato per tutta la partita. Una entry scaduta e' la risposta giusta — «quell'unita'
@@ -3642,7 +3586,7 @@ protected:
 	 *
 	 * Risponde `nullptr` per tre cause, e tutte e tre significano «nessun Actor da animare»: id `0`
 	 * ([D-063], nessuna unita' dichiarata), id fuori dal roster congelato (unita' spawnata dopo), unita'
-	 * gia' distrutta. E' lo stesso `nullptr` che rispondeva `TWeakObjectPtr::Get()` prima di questa fetta.
+	 * gia' distrutta. E' lo stesso `nullptr` di `TWeakObjectPtr::Get()`.
 	 */
 	ARTUnit* UnitByStableId(int32 StableUnitId) const override;
 
@@ -3692,7 +3636,7 @@ public:
 	 *
 	 * `static` e senza stato **per poterla provare senza un mondo** (#1818): le due regole che porta — lo
 	 * `0` non e' un id ([D-063]) e un id oltre il roster e' di un'unita' arrivata dopo il congelamento —
-	 * erano verificabili solo spawnando degli Actor.
+	 * altrimenti si verificherebbero solo spawnando degli Actor.
 	 */
 	static int32 RosterIndexForStableId(int32 StableUnitId, int32 RosterNum);
 
@@ -3760,10 +3704,12 @@ protected:
 	TArray<FRTChargeImpact> PendingChargeImpacts;
 
 	/**
-	 * Unita' a cui, in QUESTO turno, un'altra azione gia' risolta ha negato la reazione (`Action.Sprint`:
-	 * `FRTActionDef::bAllowsReaction = false`). Popolato da `ResolveDash` (l'unica fase, oggi, con un'azione
-	 * del genere) e riletto da `ResolveCombat` — la reazione risolve nel Blast, DOPO il Dash, quindi il divieto
-	 * deve sopravvivere al cambio di fase. Svuotato a inizio `ResolveDash`: e' sempre fresco per il turno.
+	 * Unita' a cui, in QUESTO turno, la reazione e' negata: da un'azione pianificata o risolta che la nega
+	 * (`FRTActionDef::bAllowsReaction = false`; lo Sprint conta dal piano) — la registrano `ResolveDash` e, per
+	 * un'azione principale, `CollectAttackIntents` — o da uno stato (`Prone` e `Stunned` in `ResolveDash`,
+	 * `DisarmPreparedReactions`). Lo rileggono `RunReactionPass` e `ResolveInterceptions`: la reazione risolve
+	 * nel Blast, DOPO il Dash, quindi il divieto deve sopravvivere al cambio di fase. Svuotato a inizio
+	 * `ResolveDash`: e' sempre fresco per il turno.
 	 */
 	TSet<TWeakObjectPtr<ARTUnit>> ReactionBlockedThisTurn;
 

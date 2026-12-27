@@ -49,7 +49,7 @@ FRTPacingSummary URTPacingLibrary::SummarizeSamples(const TArray<FRTPacingSample
 		// campione: vale anche quando i tempi di PIANIFICAZIONE non sono stati misurati. Per lo stesso
 		// motivo `bPlaybackSkipped` si conta qui, prima di ogni esclusione: un playback saltato e' un fatto
 		// osservato, e contarlo solo per i campioni cronometrati direbbe «saltati 0» su una sessione che ne
-		// aveva.
+		// ha.
 		Playback.Add(S.MsPlayback);
 		if (S.bPlaybackSkipped)
 		{
@@ -183,8 +183,8 @@ int32 URTPacingLibrary::CountOpenedReactionWindows(const TArray<FRTTurnLogEntry>
 
 		// 🔴 **ELENCO POSITIVO, non «tutto tranne».** Un `default` che conta gonfierebbe la baseline al primo
 		// esito aggiunto all'enum — e `ERTReactionDecisionOutcome` **prescrive** che i valori nuovi si
-		// aggiungano in coda, quindi non e' un'ipotesi: `ResponseChosen` e `HoldCollapsedByCondition` sono
-		// arrivati esattamente cosi'. Un secondo motivo di collasso, o una opportunity annullata, cadrebbero
+		// aggiungano in coda, quindi non e' un'ipotesi: `CollapsedByCondition` e `CollapsedTargetDown` stanno
+		// in coda per questa ragione. Un motivo di collasso nuovo, o una opportunity annullata, cadrebbero
 		// nel ramo che conta senza che nessun test diventi rosso. Qui il caso nuovo non conta **finche'
 		// qualcuno non lo dichiara**, e lo `switch` senza `default` lo fa dire al compilatore.
 		//
@@ -201,23 +201,20 @@ int32 URTPacingLibrary::CountOpenedReactionWindows(const TArray<FRTTurnLogEntry>
 			// finestra ha occupato il suo tempo. `Rejected` incluso — la risposta e' arrivata, e il fatto
 			// che fosse illegale non restituisce i secondi spesi a deciderla.
 			//
-			// ⚠️ **Erano CINQUE rami e ora sono tre** (`#1118`), e non e' una regola che cambia: `FireChosen`,
-			// `HoldChosen` e `ResponseChosen` erano la stessa ragione — *ha deciso* — su tre risposte
-			// diverse, e il tempo speso a decidere non dipende da cosa si e' scelto. Il conteggio e'
-			// identico, la ridondanza no.
+			// ⚠️ **Un solo `Chosen`, e non uno per risposta** (`#1118`): la ragione e' la stessa — *ha
+			// deciso* — su qualunque risposta, e il tempo speso a decidere non dipende da cosa si e' scelto.
 			bOccupiedSomeone = true;
 			break;
 
 		case ERTReactionDecisionOutcome::NoDecider:
 			// 🔴 **Esiste la finestra, non l'attesa.** `AskReactionDecision` restituisce questo esito per
-			// *«un'unita' umana senza UI: la finestra esiste e nessuno puo' rispondere»* — e la UI **e'**
-			// CP 14.6, cioe' oggi non c'e'. Contarlo scriverebbe `3,0 s` di attesa per ogni finestra di una
-			// persona che non e' mai stata interpellata: la stessa inflazione per cui `Immediate` e'
-			// escluso, applicata all'esito che la rende sistematica invece che occasionale.
+			// *«un'unita' umana senza UI: la finestra esiste e nessuno puo' rispondere»*. Contarlo scriverebbe
+			// `3,0 s` di attesa per ogni finestra di una persona che non e' mai stata interpellata: la stessa
+			// inflazione per cui `Immediate` e' escluso, applicata all'esito che la rende sistematica invece
+			// che occasionale.
 			//
-			// ➕ **Rientrera' da solo** quando la UI di DIR-A atterrera': quelle finestre diventeranno
-			// `Chosen` o `Timeout`, che stanno nel ramo sopra. Nessuno dovra' ricordarsi di aggiornare
-			// questa funzione.
+			// ➕ Una finestra che la UI presenta (`OnReactionWindowOpened`) si chiude con uno degli esiti del
+			// ramo sopra, quindi questa funzione non ha un caso da aggiungere per lei.
 			break;
 
 		case ERTReactionDecisionOutcome::Immediate:

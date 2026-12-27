@@ -53,9 +53,8 @@ enum class ERTHexProbeExclusion : uint8
  * movement budget e collisioni simultanee. Nessun Actor, nessun DeltaTime, nessuna dipendenza dall'ordine di
  * iterazione di TMap/TSet (i risultati sono ordinati con URTHexLibrary::StableLess).
  *
- * E' l'UNICO strato di risoluzione del movimento: il turn loop quadrato (Grid/ + URTMovementResolver) e'
- * stato rimosso al CP 7.2, dopo che M6 ha portato la partita su esagoni. Il punto di ritorno resta il tag
- * git `pre-hex-only`. Vedi docs/technical/systems/h6-hex-sim-spec.md.
+ * Non ha un gemello su griglia quadrata (CP 7.2): il punto di ritorno al turn loop quadrato (Grid/ +
+ * URTMovementResolver) e' il tag git `pre-hex-only`. Vedi docs/technical/systems/h6-hex-sim-spec.md.
  */
 UCLASS()
 class REFACTORTACTICS_API URTHexSimLibrary : public UBlueprintFunctionLibrary
@@ -75,10 +74,10 @@ public:
 	 * **nomina la propria posizione** — `RTObserver::Omniscient` per la Resolution e per chi ha autorita',
 	 * un `TeamId` per chi pianifica.
 	 *
-	 * ⚠️ **E la conoscenza entra come INGRESSO, non come campo assegnato dopo.** Fino a [D-371] la si
-	 * attaccava allo snapshot gia' costruito, il che rendeva possibile una fotografia a meta': occupazione
-	 * decisa senza sapere chi guardava. Ora le due cose nascono insieme, che e' l'unico modo in cui il
-	 * filtro possa essere parte della costruzione invece che una passata successiva.
+	 * ⚠️ **E la conoscenza entra come INGRESSO, non come campo assegnato dopo** ([D-371]). Attaccarla a uno
+	 * snapshot gia' costruito renderebbe possibile una fotografia a meta': occupazione decisa senza sapere
+	 * chi guardava. Le due cose nascono insieme, che e' l'unico modo in cui il filtro possa essere parte
+	 * della costruzione invece che una passata successiva.
 	 */
 	static FRTHexSnapshot MakeSnapshot(const URTHexMapAsset* Map, const TArray<FRTHexSimUnit>& Units,
 		const TArray<FRTTeamKnowledge>& TeamKnowledge, int32 ObserverTeamId);
@@ -106,7 +105,7 @@ public:
 	 *
 	 * 🔑 **Serve dove una sola raccolta deve servire piu' osservatori**, e l'unico caso in produzione e' il
 	 * pianificatore dei bot: `PlanTurn` tiene gia' *«uno snapshot per squadra che ha almeno un bot»* perche'
-	 * i compagni si prenotano le celle a vicenda, e da [D-371] quello stesso snapshot deve anche **filtrare**.
+	 * i compagni si prenotano le celle a vicenda, e per [D-371] quello stesso snapshot deve anche **filtrare**.
 	 *
 	 * ⚠️ **Non e' l'uscita *(c)* che `BLIND-2` esclude.** Quella e' *«costruire la vista non autorizzata e
 	 * poi nasconderla»* — filtrare il RISULTATO di una query. Qui si ricostruisce l'**ingresso** prima che
@@ -145,8 +144,8 @@ public:
 	 * cella ricordata si riflette nel percorso. E' un canale dichiarato, a termine, della natura di [D-465].
 	 *
 	 * Restituisce `nullptr` quando `Knowledge` non ha celle (nessun refresh ancora, o sessione senza `ARTGameMode`):
-	 * il chiamante pianifica su `Map`, come prima. La copia vive in `Outer` (o nel pacchetto transitorio): **chi la
-	 * chiede la tiene viva**.
+	 * il chiamante pianifica su `Map`, senza svuotamento. La copia vive in `Outer` (o nel pacchetto transitorio): **chi
+	 * la chiede la tiene viva**.
 	 */
 	static URTHexMapAsset* MakeOptimisticPlanningMap(UObject* Outer, const URTHexMapAsset* Map,
 		const FRTTeamKnowledge& Knowledge);
@@ -231,7 +230,7 @@ public:
 	 *
 	 * Non duplica la regola dei bordi: CHIEDE AL GRAFO — un passo sopravvive solo se la destinazione compare
 	 * fra i `GraphNeighbors` della cella corrente. Con una sola domanda copre porte, muri, celle bloccate e
-	 * celle sparite, e restera' corretta quando gli archi cambieranno (CP 9.4).
+	 * celle sparite, e resta corretta quando gli archi cambiano stato (CP 9.4).
 	 *
 	 * Path con meno di 2 celle -> invariato. Mappa assente -> Path invariato (fail-open sul dato non
 	 * verificabile: il chiamante ha gia' un piano, qui si puo' solo accorciarlo).
@@ -252,8 +251,8 @@ public:
 	 *
 	 * 🔴 **E' il criterio portante di #711.** Una sonda che chiamasse `FindPathForUnit` per ogni cella
 	 * sorvolata farebbe un A* per movimento del mouse, e il giorno in cui le due divergessero mostrerebbe un
-	 * percorso che l'unita' non fara'. `FRTHexReachableCell::FromCell` esiste gia' — e' arrivato col facing
-	 * (CP 13.5) — e contiene la risposta che il Dijkstra ha gia' calcolato.
+	 * percorso che l'unita' non fara'. `FRTHexReachableCell::FromCell`, che serve al facing (CP 13.5),
+	 * contiene la risposta che il Dijkstra ha gia' calcolato.
 	 *
 	 * Uscita ordinata dalla cella di partenza a `Goal`, incluse: la stessa forma di `FRTHexPathResult::Path`,
 	 * e il test lo pinna contro quell'oracolo. `Goal` fuori dal set -> vuoto: meglio niente che un percorso
@@ -283,18 +282,19 @@ public:
 	 *
 	 * «Percorribile» sono DUE domande, e le fa entrambe (#2284): che il grafo offra l'arco — il che copre la
 	 * cella assente, `bBlocksMovement` e i muri o le porte sul BORDO — e che la cella d'arrivo si ATTRAVERSI
-	 * dalla direzione d'ingresso a quella d'uscita (geometria interna, #2100). Prima di #2284 guardava solo
-	 * `FindCell` e `bBlocksMovement`, e uno scivolamento poteva attraversare un muro: dentro `ResolveMovement`
-	 * il taglio a valle lo mascherava, ma questa funzione e' pura e i chiamanti diretti ricevevano il
-	 * percorso sbagliato. Path.Num() < 2, o l'ultimo passo non e' un vicino
-	 * diretto sullo stesso layer (es. arrivo via transizione), -> Path invariato.
+	 * dalla direzione d'ingresso a quella d'uscita (geometria interna, #2100). Con la sola cella (`FindCell` e
+	 * `bBlocksMovement`) uno scivolamento attraverserebbe un muro: dentro la risoluzione il taglio a valle
+	 * (`TruncatePathToTopology`) lo maschererebbe, ma questa funzione e' pura e i chiamanti diretti
+	 * riceverebbero il percorso sbagliato. Path.Num() < 2, o l'ultimo passo non e' un vicino diretto sullo
+	 * stesso layer (es. arrivo via transizione), -> Path invariato.
 	 *
 	 * La cella aggiunta NON e' verificata per occupazione: il path esteso entra nel microstep di
 	 * ResolveHexPaths, che gestisce occupazione/collisione come qualunque altro passo pianificato — quindi
 	 * due unita' che scivolano verso la stessa cella libera sono gestite dal resolver esistente, non da
-	 * questa funzione. Va chiamata SOLO sul path del movimento normale, MAI su una mobilita' lineare
-	 * (`URTMovementActionLibrary::ResolveLinearMove`): lo Scatto non passa dal microstep condiviso, quindi
-	 * non avrebbe la stessa garanzia sotto collisione simultanea — vedi docs/gameplay/spec-terreni-e8.md §5.2.
+	 * questa funzione. Va chiamata SOLO sul path del movimento normale, MAI su una mobilita' lineare:
+	 * `URTMovementActionLibrary::ResolveLinearMove` valuta gli ostacoli contro l'occupazione congelata a inizio
+	 * fase, quindi un'estensione li' non avrebbe la stessa garanzia sotto collisione simultanea — vedi
+	 * docs/gameplay/spec-terreni-e8.md §5.2.
 	 *
 	 * ⚠️ **Restituisce anche se il terreno lo abbia CHIESTO** (`FRTIceSlideResult::bSlideRequested`, `#2314`),
 	 * e non e' un dettaglio: il percorso invariato e' la risposta di sei uscite diverse, e chi chiama non
@@ -307,9 +307,9 @@ public:
 	/**
 	 * Movimento simultaneo lungo path esagonali gia' troncati al budget (ogni path e' From..To, From = indice 0),
 	 * con MICROSTEP sincroni: a ogni passo tutte le unita' avanzano di una cella e si risolvono le collisioni
-	 * (destinazione contesa -> contendenti fermi da li'; cella di un'unita' ferma -> bloccata; scambio diretto
-	 * -> consentito), finche' nessuno avanza. Punto fisso monotono: il risultato NON dipende dall'ordine
-	 * delle richieste. Eredita la semantica del resolver quadrato che ha sostituito (rimosso al CP 7.2).
+	 * (destinazione contesa -> contendenti fermi da li'; cella di un'unita' ferma -> scavalcata se oltre c'e'
+	 * una cella libera del percorso, altrimenti bloccata, [D-445]; scambio diretto -> consentito), finche'
+	 * nessuno avanza. Punto fisso monotono: il risultato NON dipende dall'ordine delle richieste.
 	 */
 	static TArray<FRTHexMoveResult> ResolveHexPaths(const TArray<TArray<FRTCellId>>& Paths);
 
@@ -328,11 +328,13 @@ public:
 	 *   lineari resta consentito, come nella variante base.
 	 *
 	 * `bPassThrough` marca chi ATTRAVERSA le unita' ferme lungo la traiettoria (`ERTMovementStyle::LinearPass`,
-	 * la lama di Ivrin): per costoro un'unita' che resta su una cella INTERMEDIA non blocca il passo.
+	 * la lama di Ivrin), ma in questo resolver non ha un consumatore ([D-445]): qui un'unita' che resta su una
+	 * cella INTERMEDIA non blocca il passo di nessuno. Lo stile e' vivo nella mobilita' lineare,
+	 * `URTMovementActionLibrary::ResolveLinearMove` ([D-452]).
 	 *
-	 * Resta un vincolo sulla cella FINALE: si passa in mezzo a qualcuno, non ci si ferma dentro. E resta
-	 * invariata la contesa fra due unita' in MOVIMENTO verso la stessa cella — attraversare chi sta fermo e
-	 * incrociare chi si muove sono due problemi diversi, e qui e' risolto solo il primo.
+	 * Resta un vincolo sulla cella FINALE: si passa in mezzo a qualcuno, non ci si ferma dentro. E resta la
+	 * contesa fra due unita' in MOVIMENTO verso la STESSA cella: attraversare qualcuno non e' contendergli la
+	 * destinazione.
 	 *
 	 * `Priorities`/`bLinearMovers`/`bPassThrough` vuoti o piu' corti di `Paths` -> priorita' 0 (parita' con
 	 * tutti), non-lineare e non-attraversante per le unita' mancanti: con tutti vuoti il risultato e'
@@ -356,13 +358,14 @@ public:
 	 *
 	 * `Planned` dichiara quanto di ogni percorso il GIOCATORE aveva chiesto, contro quanto vi ha aggiunto il
 	 * terreno (`#2314`). Vuoto, piu' corto di `Paths`, o con `PlannedLength` a `0` -> «tutto pianificato,
-	 * nessuno scivolamento» per le unita' mancanti: con l'array vuoto la classificazione e' quella di sempre.
-	 * Lo compila `ARTTurnManager::ResolveMovement`, che e' il solo punto in cui i due pezzi sono distinguibili.
+	 * nessuno scivolamento» per le unita' mancanti: con l'array vuoto nessun esito e' `Slid` o `SlideBlocked`.
+	 * Lo compila `ARTTurnManager::BeginMovementResolution`, che e' il solo punto in cui i due pezzi sono
+	 * distinguibili.
 	 *
 	 * `Cadences` dichiara, per unita', in quali sotto-passi del tick puo' avanzare ([D-428], che chiude
 	 * `SKB-2`). Vuoto o piu' corto di `Paths` -> **cadenza neutra** per chi manca, cioe' un passo per tick:
-	 * con l'array vuoto la sequenza di micro-step emessi e' identica a prima del calendario. Lo compila
-	 * `ARTTurnManager::ResolveMovement`, dove il profilo di movimento e' visibile e il resolver no.
+	 * con l'array vuoto la sequenza di micro-step emessi e' quella senza calendario. Lo compila
+	 * `ARTTurnManager::BeginMovementResolution`, dove il profilo di movimento e' visibile e il resolver no.
 	 */
 	static FRTMovementResolutionState BeginHexMovement(const TArray<TArray<FRTCellId>>& Paths,
 		const TArray<int32>& Priorities = TArray<int32>(), const TArray<bool>& bLinearMovers = TArray<bool>(),
@@ -384,10 +387,9 @@ public:
 	 * [D-117](../../../docs/decisions/RT_PDR_00_Decision_Log.md) separa il budget in passi e asperita' e
 	 * porta il costo per cella a `max(0, MoveCost - 1 + MoveCostModifier)`, cioe' **zero** sul terreno
 	 * normale. Una durata letta dagli MP renderebbe istantaneo l'attraversamento del `Floor`.
-	 * `FRTHexCellData::TotalMoveCost()` vale invece almeno `1` su ogni cella del catalogo, prima e dopo
-	 * quella separazione.
+	 * `FRTHexCellData::TotalMoveCost()` vale invece almeno `1` su ogni cella del catalogo.
 	 *
-	 * Cella o unita' sconosciute -> `1`: si degrada al comportamento precedente, non si inventa una durata.
+	 * Cella o unita' sconosciute -> `1`, la durata minima: non si inventa una durata.
 	 */
 	static int32 TraversalDurationTicks(const FRTHexSnapshot& Snapshot, int32 UnitId, const FRTCellId& Cell);
 
@@ -416,12 +418,12 @@ public:
 	/**
 	 * Ferma `UnitId` dove si trova: il resto del suo percorso non verra' percorso (CP 14.5).
 	 *
-	 * E' la meta' mancante di CP 14.2. Quel checkpoint ha reso il ciclo **sospendibile** — si puo' fermare il
-	 * mondo fra un passo e l'altro — ma non ha dato modo di fermare **una** unita': senza, un `FIRE` che
-	 * tronca il movimento del bersaglio non ha come dirlo al resolver, e l'unico modo sarebbe correggere i
-	 * `Results` a movimento concluso, cioe' dopo che i micro-step successivi hanno gia' calcolato collisioni e
-	 * occupazioni con un'unita' che non doveva essere li'. E' precisamente cio' che il DoD chiede di evitare:
-	 * *«le collisioni dei micro-step successivi cambiano di conseguenza»*.
+	 * E' l'altra meta' della sospensione di CP 14.2: quella ferma il **mondo** fra un passo e l'altro, questa
+	 * ferma **una** unita'. Senza, un `FIRE` che tronca il movimento del bersaglio non avrebbe come dirlo al
+	 * resolver, e l'unico modo sarebbe correggere i `Results` a movimento concluso, cioe' dopo che i
+	 * micro-step successivi hanno gia' calcolato collisioni e occupazioni con un'unita' che non doveva essere
+	 * li'. E' precisamente cio' che il DoD chiede di evitare: *«le collisioni dei micro-step successivi
+	 * cambiano di conseguenza»*.
 	 *
 	 * Chiamarla fra un `ResolveNextHexMicroStep` e il successivo. Idempotente, e innocua su un'unita' gia'
 	 * ferma o su un indice non valido.
@@ -443,7 +445,7 @@ public:
 	 * `CauseActionId` dichiara **perche'** l'unita' si e' spostata (#307): `Action.Move` per il movimento
 	 * volontario, l'ActionId dello scatto o dell'azione che spinge negli altri casi. Viaggia nel campo
 	 * `ActionId`, che esiste gia' nella voce, e' gia' serializzato e gia' entra nell'hash — quindi la causa
-	 * non costa una migrazione di formato. Omesso, la voce resta identica a prima.
+	 * non costa una migrazione di formato. Omesso, `ActionId` resta `NAME_None`: la voce non dichiara una causa.
 	 *
 	 * `CausePriority` e' la priorita' intra-fase della stessa azione (CP 11.3, formato **v7**): con quale
 	 * precedenza quel movimento ha risolto rispetto agli altri della fase. Viene dal catalogo e non e'

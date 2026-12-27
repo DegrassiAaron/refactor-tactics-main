@@ -106,11 +106,6 @@ TArray<FString> URTMatchFormatLibrary::ValidateFormat(const URTMatchFormatData* 
 
 	TArray<FString> Errors = ValidateRules(Rules);
 
-	// ⚠️ Qui c'era il controllo su `FormatVersion <= 0`, rimosso con il campo (**D-141**, #844). Era una
-	// guardia quasi impossibile da far scattare: il default e' 1, `FindShippedFormat` non lo tocca, e un
-	// asset che non modifica il campo non lo porta nemmeno nei byte — restava il solo caso di un designer
-	// che scrivesse `0` a mano nell'editor. Proteggeva dall'unico valore che nessuno avrebbe messo.
-
 	// Solo con un limite valido il confronto ha senso: sommarlo a un RoundLimit gia' rifiutato direbbe due
 	// volte lo stesso difetto.
 	if (Format->RoundLimit > 0 && Format->ExpectedRounds > Format->RoundLimit)
@@ -168,34 +163,24 @@ URTMatchFormatData* URTMatchFormatLibrary::FindShippedFormat(FName FormatId)
 	URTMatchFormatData* Format = NewObject<URTMatchFormatData>();
 	Format->FormatId = Skirmish2v2FormatId;
 	// RoundLimit 12 — allineato a **D-010**, che consolida `RoundLimit` **10-14 in 2v2** (16-20 in 3v3): 12 e'
-	// il centro dell'intervallo del formato che questo catalogo descrive. Portato qui da 5 il 2026-08-10.
-	//
-	// Il 5 precedente era un valore da test, e si dichiarava «una scelta di ritmo, non un ripiego»: era una
-	// motivazione scritta senza confrontarla con D-010, che diceva gia' il contrario. A falsificarla e' stato
-	// il primo playtest al PIE — partita 2v2 su `GeneratedTestArena` finita
-	// `Pareggio - allo scadere dei round (round 5/5)` con una squadra in vantaggio **2 contro 1** e il bot
-	// che gia' puntava l'ultimo superstite. Con 5 la via NORMALE di chiusura era il pareggio a vantaggio
-	// netto: un esito che nessuno vuole dichiarare come regola.
+	// il centro dell'intervallo del formato che questo catalogo descrive. Un limite sotto l'intervallo, come
+	// un 5 da test, renderebbe il pareggio a vantaggio netto la via NORMALE di chiusura (playtest di
+	// `585ec2844`): un esito che nessuno vuole dichiarare come regola.
 	//
 	// ⚠️ `RoundLimit` non e' solo la fine della partita: **D-056** ne deriva `InitialBank`
 	// (`RoundLimit x (MaxWindow - Grace)`), quindi questo numero muove anche il time bank. La formula si tara
-	// a CP 14.6 e li' va riletta con 12, non con 5.
+	// a CP 14.6 (#166) e li' va riletta con questo valore.
 	Format->RoundLimit = 12;
 	// `ExpectedRounds` non lo legge nessun codice di gioco: e' un target di design, e il suo unico lettore
 	// e' il validator, che rifiuta un formato in cui i round attesi superano il limite.
 	//
-	// Vale **10**, e la scelta e' l'inversa di quella che c'era con RoundLimit 5. Li' i round attesi erano
-	// il limite stesso, perche' il limite ERA la fine attesa; con 12 la fine attesa torna a essere
-	// l'**eliminazione**, e il limite la rete di sicurezza dietro di essa. Il 10 e' il dato misurato
-	// headless il 2026-08-06 (bot contro bot: la partita si decide al turno 10), non un numero scelto a
-	// tavolino — ed e' lo stesso valore che `PIE-HEXPLAY-10` porta come dato di riferimento.
-	// Tenerlo uguale a 12 avrebbe dichiarato di nuovo che ci si aspetta di arrivare allo scadere.
+	// Vale **10**, sotto il limite: la fine attesa e' l'**eliminazione**, e il limite la rete di sicurezza
+	// dietro di essa. Il 10 viene da una misura headless (bot contro bot: la partita si decide al turno 10),
+	// non da un numero scelto a tavolino — ed e' lo stesso valore che `PIE-HEXPLAY-10` porta come dato di
+	// riferimento. Uguale a 12 dichiarerebbe che ci si aspetta di arrivare allo scadere.
 	//
-	// 🔴 **Il 10 e' una misura del 2026-08-06, e la realta' di oggi e' 21.** Dopo la correzione del deadlock
-	// di #1088 (PR #1213), una partita reale sulla configurazione spedita si decide al round **21**
-	// (`Vince il team 0 (blu) - per eliminazione (round 21/40)`, registrata in #149). Con `RoundLimit` 12 la
-	// via normale di chiusura e' quindi tornata a essere il **pareggio allo scadere** — l'esito che il
-	// passaggio da 5 a 12 aveva tolto di mezzo, ricomparso da un'altra porta.
+	// 🔴 **Il 10 e' una misura scaduta** (**D-184**): sulla configurazione spedita una partita si decide al
+	// round **21**, quindi con `RoundLimit` 12 la via normale di chiusura e' il **pareggio allo scadere**.
 	//
 	// ⚠️ **Il 21 NON si scrive qui, e non e' pigrizia.** Primo: renderebbe il formato **invalido**, perche'
 	// `ValidateFormat` rifiuta `ExpectedRounds > RoundLimit` — e la regola avrebbe ragione, dato che il
@@ -207,16 +192,14 @@ URTMatchFormatData* URTMatchFormatLibrary::FindShippedFormat(FName FormatId)
 	// un numero su un dato inammissibile. Il `10` resta il target di design; il `21` resta qui accanto
 	// perche' chi arriva dopo non debba ri-misurarlo — ed e' anche la ragione per cui il gate di
 	// `ValidateFormat` oggi tace: e' cieco su una misura scaduta, non su una regola sbagliata.
-	// ✅ **La soglia obiettivo e' CINQUE dal 2026-08-30** ([D-247]), e per mesi e' stata zero: *«nessuno
-	// assegna punti […] diventa un numero il giorno in cui un obiettivo chiama `AddTeamScore`»*. Quel giorno
-	// e' arrivato con CP 10.2 (`#75`, [D-241]): il Cleanup assegna **un punto per turno controllato**, e
-	// `DA_HexMap_Arena` dichiara la propria cella obiettivo.
+	// ✅ **La soglia obiettivo e' CINQUE** ([D-247]): il Cleanup assegna **un punto per turno controllato**
+	// (CP 10.2, `#75`, [D-241]), e `DA_HexMap_Arena` dichiara la propria cella obiettivo.
 	//
 	// **Da dove viene il cinque**, perche' un numero di bilanciamento senza derivazione e' un numero
 	// inventato — e [D-102] vieta di derivarlo da partite bot-contro-bot:
 	//
 	//   (a) l'obiettivo dell'arena e' la porta NORD `(0,-3,0)`, che dista **4 celle dallo spawn ovest e 7
-	//       da quello est**: non e' equidistante, e non poteva esserlo — l'unica cella equidistante della
+	//       da quello est**: non e' equidistante, e non puo' esserlo — l'unica cella equidistante della
 	//       barriera e' il centro `(0,0)`, che e' muro. Chi parte a ovest arriva **un turno prima**, cioe'
 	//       comincia con **un punto di vantaggio strutturale**;
 	//   (b) la soglia deve rendere quel punto **minoritario**: a cinque vale il 20%, conta senza decidere.
@@ -225,7 +208,7 @@ URTMatchFormatData* URTMatchFormatLibrary::FindShippedFormat(FName FormatId)
 	//       dei punteggi allo scadere, che esiste gia'. A cinque chiude al turno 5-6 nel caso di controllo
 	//       ininterrotto, e restano ~7 turni perche' la contesa possa ribaltarla;
 	//   (d) resta sotto la meta' della partita, quindi la via si esercita davvero — una soglia che non si
-	//       raggiunge mai e' il difetto opposto a quello che lo zero evitava, non la sua correzione.
+	//       raggiunge mai e' una via disattivata sotto un altro nome.
 	//
 	// ⚠️ **Non e' tarato su una partita misurata**, e va detto: e' derivato dalla GEOMETRIA della mappa e dai
 	// due limiti del formato. Il playtest puo' falsificarlo, ed e' il suo mestiere.

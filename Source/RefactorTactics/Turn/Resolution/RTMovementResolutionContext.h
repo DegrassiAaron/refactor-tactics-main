@@ -10,11 +10,12 @@ class ARTUnit;
 /**
  * Un trigger dell'Overwatch gia' appaiato al suo armamento, in attesa di essere risolto (`#2679` fetta 2).
  *
- * 🔑 **Perche' l'`ArmedIndex` viaggia con l'opportunity invece di essere ricercato al momento.** Il lookup
- * originale confronta l'opportunity con la lista dei `Watchers`, che e' costruita dallo stato **corrente**.
- * Fra un trigger e il successivo la resolution puo' sospendersi per una finestra, e al rientro quella lista
- * sarebbe diversa — una charge spesa, un'unita' ferma. Appaiare una volta sola, prima di cominciare a
- * consumare, e' cio' che tiene l'ordine totale di ADR-0004 §4 uguale a se stesso attraverso una sospensione.
+ * 🔑 **Perche' l'`ArmedIndex` viaggia con l'opportunity invece di essere ricercato al momento.** Un lookup
+ * al momento confronterebbe l'opportunity con la lista dei `Watchers`, che e' costruita dallo stato
+ * **corrente**. Fra un trigger e il successivo la resolution puo' sospendersi per una finestra, e al rientro
+ * quella lista sarebbe diversa — una charge spesa, un'unita' ferma. Appaiare una volta sola, prima di
+ * cominciare a consumare, e' cio' che tiene l'ordine totale di ADR-0004 §4 uguale a se stesso attraverso una
+ * sospensione.
  */
 struct FRTPendingReactionTrigger
 {
@@ -37,23 +38,21 @@ struct FRTPendingReactionTrigger
 /**
  * Il contesto di una risoluzione di movimento che puo' SOSPENDERSI fra due micro-step (`#2679`, [D-355]).
  *
- * 🔑 **Non introduce la sospendibilita': la rende RAGGIUNGIBILE.** `FRTMovementResolutionState`
- * (`Turn/Resolution/RTHexSim.h:201`) e' sospendibile dal CP 14.2 e lo dichiara nel proprio docstring — *«gli input sono
+ * 🔑 **Non introduce la sospendibilita': la rende RAGGIUNGIBILE.** `FRTMovementResolutionState` (in
+ * `Turn/Resolution/RTHexSim.h`) e' sospendibile e lo dichiara nel proprio docstring — *«gli input sono
  * COPIATI, non referenziati … un resolver che restituisce il controllo non puo' dipendere dalla vita di
  * variabili locali del chiamante, che fra un microstep e il successivo puo' essere uscito dal proprio scope —
- * o aver aperto una finestra di reazione durata un turno di orologio»*. Il livello difficile era gia'
- * costruito: cio' che mancava era che `ARTTurnManager::ResolveMovement` smettesse di tenere quello stato sul
- * proprio stack, insieme alle altre locali che il ciclo attraversa.
+ * o aver aperto una finestra di reazione durata un turno di orologio»*. Questa struct tiene quello stato
+ * fuori dallo stack della risoluzione, insieme alle altre locali che il ciclo attraversa.
  *
- * 🔴 **I campi sono MISURATI, non scelti.** Sono esattamente le locali di `ResolveMovement` che il codice
- * dopo il ciclo rilegge, contate su `RTTurnManager.cpp:7137-7660`. Due locali di quella funzione NON sono
- * qui, e l'assenza e' un fatto verificato invece che una dimenticanza: `PlannedMoves` e' consumata da
+ * 🔴 **Un campo sta qui perche' la risoluzione lo rilegge dopo essere uscita e rientrata, non per
+ * comodita'.** `PlannedMoves` non e' qui, e l'assenza non e' una dimenticanza: e' consumata da
  * `BeginHexMovement` e mai riletta, e il ciclo non la tocca.
  *
- * ⚠️ **`Units` sono `TWeakObjectPtr` e non puntatori nudi.** Fra due micro-step passa, in prospettiva, una
- * finestra di reazione: un'unita' distrutta nel frattempo lascerebbe un dangling che il compilatore non vede
- * e che si manifesterebbe come un crash a valle, lontano dalla causa. Col modello sincrono di oggi non puo'
- * accadere — ed e' precisamente per il modello in cui potra' accadere che questa struct esiste.
+ * ⚠️ **`Units` sono `TWeakObjectPtr` e non puntatori nudi.** Fra due micro-step puo' passare una finestra di
+ * reazione che attende una persona (la risoluzione si sospende quando `OnReactionWindowOpened` e' legato): un
+ * puntatore nudo a un'unita' distrutta nel frattempo lascerebbe un dangling che il compilatore non vede e che
+ * si manifesterebbe come un crash a valle, lontano dalla causa.
  *
  * ⛔ **Non e' una USTRUCT**, per la stessa ragione di `FRTMovementResolutionState`: `TArray<TArray<>>` non e'
  * esponibile a UPROPERTY, e questo e' stato interno di un calcolo — non un dato di gioco che qualcuno debba
@@ -122,8 +121,8 @@ struct FRTMovementResolutionContext
 	 * Quante celle ogni unita' aveva gia' percorso al micro-step precedente.
 	 *
 	 * 🔑 E' cio' che distingue **«ha fatto un passo»** da **«era ferma»**: l'Overwatch scatta su chi ENTRA
-	 * nella cella controllata, non su chi ci sta. Vive qui e non nel ciclo perche' il ciclo, da `#2679` in
-	 * poi, puo' uscire e rientrare.
+	 * nella cella controllata, non su chi ci sta. Vive qui e non nel ciclo perche' il ciclo puo' uscire e
+	 * rientrare (`#2679`).
 	 */
 	TArray<int32> EnteredBefore;
 
@@ -145,32 +144,21 @@ struct FRTMovementResolutionContext
 	 * Quanti micro-step questa risoluzione ha gia' consumato, e il tetto oltre il quale si dichiara non
 	 * terminata (`#2856`).
 	 *
-	 * 🔴 **Il contatore stava sullo stack dei pump, e li' non limitava cio' che dichiarava di limitare.**
-	 * `ResolveMovement` e `ResumeSuspendedResolution` avevano ognuna una locale `Guard`: una risoluzione che
-	 * si sospende e riprende ripartiva da `0`, e l'`ensureMsgf` diceva *«risoluzione del movimento non
-	 * terminata in 256 micro-step»* mentre cio' che scattava era *«questo pump non e' terminato in 256»*. Non
-	 * e' pignoleria di wording: un resolver che non converge ma si sospende regolarmente attraversava
-	 * l'asserzione indefinitamente — il fallimento che la guardia esiste per prevenire e' precisamente quello
-	 * che sopravviveva all'azzeramento.
+	 * 🔴 **Il contatore vive nel contesto e non sullo stack dei pump.** Con una locale `Guard` in
+	 * `ResolveMovement` e una in `ResumeSuspendedResolution`, una risoluzione che si sospende e riprende
+	 * ripartirebbe da `0`, e l'`ensureMsgf` misurerebbe il singolo pump invece della risoluzione: un resolver
+	 * che non converge ma si sospende regolarmente attraverserebbe l'asserzione indefinitamente, cioe'
+	 * proprio il fallimento che la guardia esiste per prevenire.
 	 *
 	 * 🔑 **Vive qui perche' cio' che deve limitare e' la vita di `PendingMovement`**, e quello stato ha gia'
 	 * una sede: nasce con il contesto e muore quando `FinishMovementResolution` lo rilascia, cioe' esattamente
 	 * quando finisce la risoluzione che misura. Il costo e' un `int32` in una struct che ne ha gia'.
 	 *
-	 * ⚠️ **La taratura del tetto ha una premessa, e `#2902` la rilegge.** Il numero regge finche' un arco
-	 * dura un micro-step — *«un micro-step non supera la lunghezza del percorso piu' lungo, e `256` sta due
-	 * ordini di grandezza sopra qualunque percorso di una mappa 2v2»*. Se la durata di un attraversamento
-	 * diventa il costo d'ingresso della cella, il conteggio di un turno non e' piu' la lunghezza del percorso
-	 * ma la somma dei costi, e la giustificazione va misurata sul corpus invece che stimata.
-	 *
-	 * 🔴 **E dal 2026-09-20 la premessa e' caduta del tutto, non solo per le durate** ([D-428]). I
-	 * micro-step emessi di un percorso valgono ormai, alla peggio,
-	 * `celle x durata x SubStepsPerTick x TickPeriod`, piu' un giro di calendario di sotto-passi inerti per
-	 * ogni unita' che non raggiunge `Done`. Uno `Sneak` su terreno a durata 2 con uno `Sprint` vivo spende
-	 * **otto** micro-step emessi per cella: un percorso da 20 celle ne vale 160, che non e' piu' «due
-	 * ordini di grandezza» sotto `256`. La cifra resta un cap anti-blocco e non una taratura, ma chi
-	 * dimensionera' lavoro futuro contro questa riga la trovava sottostimata di circa **otto volte**.
-	 * Trovato in code review.
+	 * 🔴 **`256` e' un cap anti-blocco, non una taratura** ([D-381], [D-428]). I micro-step emessi di un
+	 * percorso valgono, alla peggio, `celle x durata x SubStepsPerTick x TickPeriod`, piu' un giro di
+	 * calendario di sotto-passi inerti per ogni unita' che non raggiunge `Done`. Uno `Sneak` su terreno a
+	 * durata 2 con uno `Sprint` vivo spende **otto** micro-step emessi per cella: un percorso da 20 celle ne
+	 * vale 160, vicino al tetto. Chi dimensiona lavoro futuro contro questa riga non la legga come un margine.
 	 *
 	 * ⛔ **Non e' un budget di gioco**: e' il cap che impedisce a un difetto del resolver di appendere
 	 * l'Editor invece di far fallire un test. Nessuna regola competitiva lo legge.

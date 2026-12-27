@@ -65,7 +65,7 @@ public:
 	 * Esagono pieno di raggio 4 sul layer 0 con, in aggiunta:
 	 * - celle che **bloccano il movimento** (ostacoli),
 	 * - celle che **bloccano la vista** allineate fra le due meta' del campo (copertura/LOS),
-	 * - una fascia di terreno **costoso** (Mud, costo 3) per vedere il budget mordere,
+	 * - una fascia di terreno **costoso** (`Rough`, `MoveCost` 3 sulla cella) per vedere il budget mordere,
 	 * - una **piattaforma sul layer 1** raggiungibile SOLO tramite un'unica transizione.
 	 *
 	 * Esiste in codice e non come `.uasset` per una ragione precisa: `Content/**` e' gitignorato, quindi una
@@ -79,18 +79,15 @@ public:
 	 * **Arena PIATTA** di raggio `Radius` attorno a `Center`: un esagono pieno su un layer, pavimento a
 	 * costo 1, niente ostacoli, niente coperture, niente terreni. Le celle escono gia' ordinate.
 	 *
-	 * E' il banco di prova piu' usato del progetto, ed era **duplicato in 49 punti** sotto quattordici nomi
-	 * diversi (`SpawnMap`, `MakeFlatMap`, `SpawnHexMap`, `SpawnCleanInteractionMap`, ...).
+	 * E' il banco di prova piu' usato del progetto: una definizione sola invece di una copia locale per test
+	 * sotto nomi diversi (`SpawnMap`, `MakeFlatMap`, `SpawnHexMap`, `SpawnCleanInteractionMap`, ...).
 	 *
-	 * ✅ **Muove `Revision` UNA volta** ([D-196], 2026-08-26). Ogni copia che sostituisce ne faceva una per
-	 * cella — 127 per un raggio 6 — e quel numero entra in `GraphRevision`, quindi nell'identita' delle
-	 * tracce archiviate: la correzione e' stata rimandata due volte proprio perche' fa cadere il corpus
-	 * golden, e alla fine e' stata fatta con la rigenerazione dichiarata nella stessa PR.
+	 * ✅ **Muove `Revision` UNA volta** ([D-196]). Una per cella — 127 per un raggio 6 — entrerebbe in
+	 * `GraphRevision`, quindi nell'identita' delle tracce archiviate: cambiare quel numero fa cadere il
+	 * corpus golden, e la rigenerazione si dichiara nella stessa PR.
 	 *
-	 * ⚠️ **Vale per QUESTO builder, non per il file**: gli altri di `RTMatchSetupLibrary.cpp` — `MakeTestArena`
-	 * e le arene di showcase — chiamano ancora `AddOrUpdateCell` per cella, quindi consegnano a
-	 * `CurrentGraphRevision()` un numero a forma di conteggio celle. Generalizzarlo e' un lavoro suo
-	 * (`#1435`), non un effetto di questa riga.
+	 * La regola vale per ogni builder di `RTMatchSetupLibrary.cpp`, che costruiscono tutti in memoria e
+	 * consegnano all'asset in una revisione (`#1435`, [D-201]).
 	 *
 	 * `Center` esiste perche' non tutte le arene stanno sull'origine — `HexMap.CenterCell` ne costruisce una
 	 * su `(5,-2,0)` proprio per provare che il centro segue la mappa.
@@ -106,8 +103,8 @@ public:
 	/**
 	 * **Arena della showcase «Il Relè» — versione Lite** (CP 15.2): la fixture d'integrazione riproducibile.
 	 *
-	 * Esagono pieno di raggio 5 sul layer 0 (91 celle), con le sole superfici gia' atterrate e nessuna
-	 * regola nuova: acqua al centro, conduttivo a contatto, `Rough`, `Ice`, `Fire`, `Smoke`. Il layout e'
+	 * Esagono pieno di raggio 5 sul layer 0 (91 celle), con sole superfici del catalogo terreni e nessuna
+	 * regola propria: acqua al centro, conduttivo a contatto, `Rough`, `Ice`, `Fire`, `Smoke`. Il layout e'
 	 * **simmetrico rispetto al centro** — la superficie di `(q,r)` e quella di `(-q,-r)` coincidono — cosi'
 	 * un esito non e' mai spiegabile con «quella meta' campo era piu' comoda».
 	 *
@@ -117,7 +114,7 @@ public:
 	 */
 	static URTHexMapAsset* MakeShowcaseRelayLiteArena(UObject* Outer);
 
-	/** Posizioni di partenza canoniche della showcase: Gadget + Phase (team 0) contro Riktor + Ivrin (team 1). */
+	/** Posizioni di partenza canoniche della showcase: Gadget + Muiren (team 0) contro Riktor + Ivrin (team 1). */
 	static TArray<FRTShowcaseSpawn> GetShowcaseRelayLiteSpawns();
 
 	/**
@@ -143,7 +140,7 @@ public:
 	 */
 	static URTHexMapAsset* MakeShowcaseRelayBasinArena(UObject* Outer);
 
-	/** Spawn canonici del Relay Basin: Gadget `(-4,0)` + Phase `(-4,1)` contro Riktor `(4,0)` + Ivrin `(4,1)`. */
+	/** Spawn canonici del Relay Basin: Gadget `(-4,0)` + Muiren `(-4,1)` contro Riktor `(4,0)` + Ivrin `(4,1)`. */
 	static TArray<FRTShowcaseSpawn> GetShowcaseRelayBasinSpawns();
 
 	/**
@@ -175,10 +172,10 @@ public:
 	 * superfici, perche' un terreno che cambia colore darebbe una seconda spiegazione a «quella cella si legge
 	 * diversa» e la voce chiede della FORMA.
 	 *
-	 * ⚠️ **Esiste perche' il caso solo-movimento non c'era in nessuna delle otto fixture precedenti**, ed era
-	 * sempre lui a mancare: `ArenaV01` e `GrayKitYard` hanno solo-vista ed entrambi, `CoverYard` non ha celle
-	 * bloccanti. Chi eseguiva la voce doveva dipingerne una a mano, e fermarsi prima lasciava il confronto a
-	 * due.
+	 * ⚠️ **Esiste perche' nessun'altra fixture affianca i tre casi**: `ArenaV01` ha solo-vista ed entrambi,
+	 * `TestArena` solo-movimento e solo-vista, `CoverYard` e `GrayKitYard` nessuna cella bloccante. Senza,
+	 * chi esegue la voce dovrebbe dipingere a mano il caso che manca, e fermarsi prima lascerebbe il
+	 * confronto a due.
 	 *
 	 * ⚠️ **Non e' una scena di gameplay e non va usata come tale**: tre celle bloccanti in fila sulla riga
 	 * centrale non descrivono un percorso, una copertura o un trade-off. Per quelli ci sono `GrayKitYard` e
@@ -206,8 +203,8 @@ public:
 	 * ⚠️ **Porta il DATO, non le mesh del kit.** `SM_Graybox_*` sono asset da posare in scena, e nessuna
 	 * fixture li posa: `PIE-GBX-COVER`, `-DOOR` e `-SURFACE` guardano **il kit**, quindi restano manuali per
 	 * quella meta'. Cio' che questa fixture toglie e' l'allestimento del dato — incluso lo `Cells[i].Doors`
-	 * scritto a mano nel Details e il ridisegno da forzare, che e' la trappola che faceva sembrare fallita
-	 * una voce solo non allestita.
+	 * scritto a mano nel Details e il ridisegno da forzare, che e' la trappola che fa sembrare fallita una
+	 * voce solo non allestita.
 	 */
 	static URTHexMapAsset* MakeGrayKitYardArena(UObject* Outer);
 
@@ -225,7 +222,7 @@ public:
 	 *
 	 * Non sostituisce `MakeTestArena`, che resta il banco della parita' hex: quella esercita le regole, questa
 	 * e' il contenuto della v0.1. `MakeTestArena` infatti soddisfa **uno** dei tre criteri, e non e' un
-	 * difetto — non era stata costruita per questo.
+	 * difetto — non e' costruita per questo.
 	 *
 	 * `Outer` nullo -> nullptr.
 	 */
@@ -237,22 +234,22 @@ public:
 	 *
 	 * 🔴 **Esiste per due difetti misurati, non per completezza** ([#1738]). Le arene di raggio **4**
 	 * (`MakeTestArena`, `MakeArenaV01`) hanno un raggio piu' corto del `VisionRange` piu' corto del roster
-	 * (**5**, Phase e Riktor; Ivrin 6, Gadget 7): una squadra vede quasi tutto al primo turno. E poiche'
+	 * (**5**, Muiren e Riktor; Ivrin 6, Gadget 7): una squadra vede quasi tutto al primo turno. E poiche'
 	 * `ExploredCells` **non scade** ([D-227]), cio' che resta si esaurisce comunque: misurato, le celle mai
 	 * viste vanno a **zero al turno 2**. ∴ su quelle arene i tre stati del velo non si distinguono a schermo,
 	 * e un confine della visibilita' coincide col bordo della mappa.
 	 *
 	 * Esagono pieno di **raggio 8** sul layer 0 — piu' largo del `VisionRange` massimo, quindi resta terreno
 	 * mai visto anche dopo diversi turni — con in aggiunta:
-	 * - un **muro che blocca vista e passo** lungo `r = 1`, da `q = -8` a `q = 0`: divide la meta' occidentale
-	 *   in due camere. Le celle di partenza del team 0 sono le prime due percorribili in ordine `(q, r)`
-	 *   (`PickStartCells`), cioe' `(-8, 0)` a nord del muro e `(-8, 2)` a sud — quindi i due compagni nascono
-	 *   in camere diverse e la loro vista di squadra e' **disgiunta dal turno 1**, senza dipendere da come
-	 *   si muovono;
+	 * - un **muro che blocca vista e passo** sulle tre file da `r = 1` a `r = 3`, da `q = -8` a `q = 0`:
+	 *   divide la meta' occidentale in due camere. Le celle di partenza del team 0 sono le prime due
+	 *   percorribili in ordine `(q, r)` (`PickStartCells`), cioe' `(-8, 0)` a nord del muro e `(-8, 4)` a sud
+	 *   — quindi i due compagni nascono in camere diverse e la loro vista di squadra e' **disgiunta dal
+	 *   turno 1**, senza dipendere da come si muovono;
 	 * - due **nicchie** che rendono il perimetro visibile **concavo** invece che a ventaglio;
-	 * - ⛔ **nessuna piattaforma**: ce n'era una a `L1` senza transizioni, quindi irraggiungibile in gioco e
-	 *   contata da `rt.Arena.Check` fra le celle non raggiungibili. Rimossa il 2026-09-04; per il caso
-	 *   multilivello ci sono `MakeTestArena` e `MatchArenaPlatformClimb`, che una transizione ce l'hanno.
+	 * - ⛔ **nessuna piattaforma**: una a `L1` senza transizioni sarebbe irraggiungibile in gioco, e
+	 *   `rt.Arena.Check` la conterebbe fra le celle non raggiungibili. Per il caso multilivello ci sono
+	 *   `MakeTestArena` e `MatchArenaPlatformClimb`, che una transizione ce l'hanno.
 	 *
 	 * ⚠️ **Non sostituisce `MakeTestArena` ne' `MakeArenaV01`**, e non ne cambia una riga: quelle sono
 	 * tarate su criteri di movimento e copertura (`URTArenaCriteriaLibrary`, `done_when` di `U1`) e allargarle
@@ -273,11 +270,9 @@ public:
 	 * | cella che blocca | i sei vicini di `(3,0)` | `BlocksMovement` |
 	 * | zona isolata | `(3,0)`, murata dai suoi sei | `NoRoute` |
 	 *
-	 * 🔴 **Perche' esiste, misurato invece che supposto.** Il 2026-08-31 la mappa aperta in `L_DevSandbox`
-	 * (`DA_HexMap_Scratch_Basin`) e' stata interrogata cella per cella attraverso il ponte MCP con lo stesso
-	 * A* che la sonda usa: `Reachable 57 · BlocksMovement 3 · OutOfBudget 1 · **NoRoute 0**`. Su una mappa
-	 * senza zone isolate la seduta non puo' distinguere «ti manca movimento» da «non c'e' strada» — cioe'
-	 * proprio la distinzione per cui #711 e' stata fatta.
+	 * 🔴 **Perche' esiste.** Su una mappa senza zone isolate la seduta non puo' distinguere «ti manca
+	 * movimento» da «non c'e' strada» — cioe' proprio la distinzione per cui c'e' la sonda (#711) — e la mappa
+	 * di sandbox non garantisce di averne: la misura su `DA_HexMap_Scratch_Basin` sta in `a7c2b20e0`.
 	 *
 	 * ⚠️ **La camera e' murata da CELLE, non da bordi chiusi.** Un varco negato da un arco sarebbe una
 	 * topologia diversa e la sonda direbbe lo stesso `NoRoute`, ma il designer in seduta non vedrebbe
@@ -348,7 +343,7 @@ public:
 
 	/**
 	 * **Fixture di mappa per nome.** I nomi validi li dice `KnownFixtureIds()`, che li deriva dalla stessa
-	 * tabella che li dispaccia: elencarli qui a mano e' cio' che ha prodotto `#1459`.
+	 * tabella che li dispaccia: elencati qui a mano divergerebbero dal codice (`#1459`).
 	 *
 	 * E' il punto d'ingresso che permette a uno scenario di **riferire** una geometria invece di duplicarla.
 	 * Deliberatamente una funzione con un elenco chiuso e non un registry generico: le fixture sono poche,
@@ -363,13 +358,12 @@ public:
 	/**
 	 * I nomi che `MakeFixtureArena` accetta, **derivati dalla stessa tabella che li dispaccia**.
 	 *
-	 * ⚠️ Esiste perche' l'elenco era scritto a mano in tre posti e nessuno dei tre coincideva col codice
-	 * (`#1459`): la doc di `MakeFixtureArena` e il messaggio d'errore di `GenerateFixtureIntoAsset`
-	 * nominavano `DemoArena`, che non ha un ramo, e la doc ometteva `ArenaV01`, che ce l'ha. Chi chiedeva
-	 * `DemoArena` riceveva «fixture sconosciuta» seguito da un elenco che la conteneva.
+	 * ⚠️ Esiste perche' un elenco scritto a mano in piu' posti diverge dal codice (`#1459`): un nome che la
+	 * doc o un messaggio d'errore elenca e il dispaccio non conosce produce «fixture sconosciuta» seguito da
+	 * un elenco che la contiene.
 	 *
 	 * Chi mostra i nomi all'utente chiede QUI. L'elenco chiuso resta una scelta dichiarata nel commento di
-	 * `MakeFixtureArena` — cambia solo che ora e' chiuso in **un** posto.
+	 * `MakeFixtureArena`, ed e' chiuso in **un** posto.
 	 */
 	static TArray<FString> KnownFixtureIds();
 

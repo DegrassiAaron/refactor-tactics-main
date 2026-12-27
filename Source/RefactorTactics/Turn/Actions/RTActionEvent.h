@@ -39,29 +39,29 @@ enum class ERTActionEffect : uint8
 	 * calcolato — la differenza si vede quando il colpo e' piu' debole della riduzione (lo scudo resterebbe,
 	 * la riduzione no) e nel TurnLog, dove un colpo assorbito e un colpo attenuato non sono lo stesso esito.
 	 *
-	 * Fino a CP 5.5 il -20 di Deflect era un `if (ActionId == "Action.Deflect")` nel `TurnManager`: renderlo un
-	 * effetto DICHIARATO e' cio' che permette a una reazione d'eroe di riusarne la semantica con numeri propri
-	 * senza aggiungere un ramo. Chi lo consuma e' il pass delle reazioni di `ARTTurnManager::ResolveCombat`,
-	 * che lo raccoglie prima di risolvere i colpi; nelle altre fasi non ha significato (una riduzione senza un
-	 * colpo in arrivo non riduce nulla) ed e' ignorata, come gli altri effetti fuori posto.
+	 * Un effetto DICHIARATO, e non un `if (ActionId == "Action.Deflect")` nel `TurnManager`, e' cio' che
+	 * permette a una reazione d'eroe di riusarne la semantica con numeri propri senza aggiungere un ramo. Chi
+	 * lo consuma e' il pass delle reazioni di `ARTTurnManager::ResolveCombat`, che lo raccoglie prima di
+	 * risolvere i colpi; nelle altre fasi non ha significato (una riduzione senza un colpo in arrivo non riduce
+	 * nulla) ed e' ignorata, come gli altri effetti fuori posto.
 	 *
-	 * Aggiunto in CODA all'enum: i valori precedenti non si rinumerano, quindi i data asset gia' salvati
+	 * In CODA all'enum, mai in mezzo: i valori precedenti non si rinumerano, quindi i data asset gia' salvati
 	 * continuano a significare la stessa cosa.
 	 */
 	DamageReduction,
 	/**
-	 * Danno alle STRUTTURE (coperture, e da CP 9.3/9.4 porte e ponti): una scala DIVERSA da `Damage` —
-	 * `Action.HeavyAttack` vale 35 contro un'unita' e 20 contro un muro, `Gadget.BreachCharge` 35 contro un
+	 * Danno alle STRUTTURE (coperture, porte e ponti — CP 9.3/9.4): una scala DIVERSA da `Damage` —
+	 * `Action.HeavyAttack` vale 350 contro un'unita' e 20 contro un muro, `Gadget.BreachCharge` 35 contro un
 	 * muro (catalogo v0.1, #61).
 	 *
 	 * Effetto separato e non un secondo campo su `Damage` perche' il catalogo deve dire ESPLICITAMENTE chi
-	 * puo' sfondare: con un campo, le ~28 azioni che non sfondano porterebbero uno zero che non significa
-	 * nulla. Chi lo consuma e' la raccolta del Blast (`URTHexCombatLibrary::CollectHexAttacks`), che lo porta
-	 * sul primo bordo coperto attraversato dal colpo; l'applicazione e' a fase conclusa
+	 * puo' sfondare: con un campo, le azioni che non sfondano porterebbero uno zero che non significa nulla.
+	 * Chi lo consuma e' la raccolta del Blast (`URTHexCombatLibrary::CollectHexAttacks`), che lo porta sul
+	 * primo bordo coperto attraversato dal colpo; l'applicazione e' a fase conclusa
 	 * (`URTHexCoverLibrary::ApplyStructureDamage`), cosi' l'ordine dei colpi non cambia l'esito.
 	 *
-	 * Aggiunto in CODA all'enum, come `DamageReduction`: i valori precedenti non si rinumerano e i data asset
-	 * gia' salvati continuano a significare la stessa cosa.
+	 * In CODA all'enum, mai in mezzo, come `DamageReduction`: i valori precedenti non si rinumerano e i data
+	 * asset gia' salvati continuano a significare la stessa cosa.
 	 */
 	DamageStructure,
 	/**
@@ -73,10 +73,9 @@ enum class ERTActionEffect : uint8
 	 * colpo (`URTHexCombatLibrary::CollectHexAttacks`) e lo applica a fase conclusa
 	 * (`URTHexDoorLibrary::ApplyDoorOps`), cosi' l'ordine degli ordini non cambia l'esito.
 	 *
-	 * Non e' un'azione di catalogo: l'azione che apre e chiude porte e' CP 10.1 (`Action.Interact`).
-	 * Diceva `Action.Activate` fino a `#199`, che l'ha ritirata: [D-014] la dichiarava «assorbita
-	 * semanticamente da `Interact`» e [D-025] lo ha confermato. Con [D-134] quell'ID non esiste piu' in
-	 * nessuna forma — nemmeno come voce di redirect.
+	 * Non e' un'azione di catalogo: l'azione che apre e chiude porte e' CP 10.1 (`Action.Interact`), che
+	 * assorbe `Action.Activate` ([D-014], [D-025]); quell'ID non esiste in nessuna forma, nemmeno come voce di
+	 * redirect ([D-134]).
 	 */
 	SetDoorState,
 
@@ -84,9 +83,9 @@ enum class ERTActionEffect : uint8
 	 * Sposta **chi agisce**, non il bersaglio: la sorgente arretra di `Amount` celle allontanandosi da chi
 	 * l'ha innescata (D-093, CP 7.5).
 	 *
-	 * Esiste perche' `Push` e `Pull` muovono il `TargetUnitId` e **nessun effetto muoveva la sorgente** — una
-	 * invariante di fatto del registry, mai decisa, che teneva fuori dal gioco `Reaction.EmergencyDash` e
-	 * `Reaction.HazardEscape`, i cui esiti sono entrambi «chi reagisce si sposta».
+	 * Esiste perche' `Push` e `Pull` muovono il `TargetUnitId`: senza un effetto che muova la **sorgente**,
+	 * `Reaction.EmergencyDash` e `Reaction.HazardEscape`, i cui esiti sono entrambi «chi reagisce si sposta»,
+	 * resterebbero fuori dal gioco.
 	 *
 	 * ⚠️ **In coda all'enum, mai in mezzo**: i valori entrano nel TurnLog serializzato, e inserirlo prima di
 	 * `SetDoorState` rinumererebbe una traccia gia' scritta.
@@ -153,8 +152,8 @@ enum class ERTActionEffect : uint8
 	 *
 	 * ⚠️ Solo `Open` e `Closed` hanno un opposto: `Locked` e `Destroyed` sono RIFIUTI con reason code
 	 * (`ERTActionInvalidReason::DoorLocked` / `DoorDestroyed`), non casi non definiti. E' cosi' che il buco
-	 * `Locked -> Closed` che [D-151] aveva chiuso limitando l'azione ad `Open` resta chiuso **senza toccare
-	 * `CanTransition`** — la stessa tecnica, applicata al verso nuovo.
+	 * `Locked -> Closed` resta chiuso **senza toccare `CanTransition`** ([D-331] (1)) — la stessa tecnica di
+	 * [D-151], applicata al verso nuovo.
 	 *
 	 * ⚠️ In coda all'enum, mai in mezzo: i valori entrano nel TurnLog serializzato.
 	 */

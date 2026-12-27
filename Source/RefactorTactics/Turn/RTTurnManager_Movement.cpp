@@ -1,19 +1,10 @@
 // Risoluzione del MOVIMENTO: i momenti che la rendono riprendibile (`#2679`, [D-355]).
 //
-// 🔑 **Perche' un file.** [#1818] misura `ARTTurnManager` a dodici responsabilita', e la DoD di `#2679`
-// vincola `RTTurnManager.cpp` + `.h` a **11.000 righe**: dopo la fetta 1 il margine era di **44**, che la
-// fetta 2 mangia per intero. Spostare qui e' la scelta che quella DoD chiedeva di dichiarare, e va fatta
-// PRIMA di aggiungere la finestra — o smette di essere una scelta e diventa debito scoperto.
+// 🔑 **Perche' un file.** [#1818] misura `ARTTurnManager` a dodici responsabilita': il movimento ha un file
+// suo per alleggerire `RTTurnManager.cpp`, come la DoD di `#2679` chiedeva di dichiarare.
 //
-// ⛔ **`FinishMovementResolution` e `ResolveReactionBoundary` NON sono qui, ed e' misurato e non una
-// svista**: dipendono da helper del namespace anonimo di `RTTurnManager.cpp` che TRE fasi condividono —
-// `BuildRouteObserverTeams` e `FreezeRouteVerdicts` (anche `ResolveDash`, `:4586` e `:4608`),
-// `BoundaryFacing` (anche `:6274` e `:6871`). Portarli via richiederebbe un header interno che espone
-// helper di fasi che questa issue non tocca: un cantiere che non le appartiene. Restano li' finche'
-// qualcuno non lo apra per la ragione giusta.
-//
-// ⛔ **Nessuna riga e' cambiata nello spostamento.** Il commit che introduce comportamento e' un altro:
-// tenerli insieme renderebbe impossibile leggere l'uno senza rileggere l'altro.
+// Gli helper che questo file condivide con le altre fasi (`BuildRouteObserverTeams`, `FreezeRouteVerdicts`,
+// `BoundaryFacing`) stanno in `RTTurnManagerInternal.h`.
 
 #include "Turn/RTTurnManager.h"
 #include "Turn/RTTurnManagerInternal.h" // gli helper che piu' fasi condividono (#2679)
@@ -69,7 +60,7 @@ namespace
 	/**
 	 * La causa del movimento VOLONTARIO della fase Move (`#307`), in un posto solo (`#2857`).
 	 *
-	 * 🔑 **Esiste perche' ora la dichiarano in DUE canali.** La legge `BuildMoveLog` per la voce di TurnLog
+	 * 🔑 **Esiste perche' la dichiarano DUE canali.** La legge `BuildMoveLog` per la voce di TurnLog
 	 * ed `EmitMoveEvents` per l'evento di playback: con due letterali, il primo rename ne cambierebbe uno e
 	 * lascerebbe l'altro — e il difetto sarebbe muto, perche' `NAME_None` e un nome vecchio sono entrambi
 	 * valori legittimi. E' lo stesso argomento con cui `IsEnvironmentalDamage` rifiuta il letterale di
@@ -82,17 +73,15 @@ namespace
 }
 
 /**
- * La risoluzione del movimento in tre momenti (`#2679` fetta 1, [D-355]).
+ * La risoluzione del movimento in tre momenti (`#2679`, [D-355]).
  *
- * 🔑 **Il taglio non introduce comportamento: lo SPOSTA.** Le nove locali che il ciclo dei micro-step
- * attraversa vivevano sullo stack di `ResolveMovement` e ora vivono in `PendingMovement`, che sopravvive
- * al ritorno della funzione. `FRTMovementResolutionState` era gia' sospendibile dal CP 14.2 e lo dichiara;
- * cio' che mancava era solo un posto dove tenerla fra una chiamata e l'altra.
+ * 🔑 **Lo stato del ciclo dei micro-step vive in `PendingMovement`, non sullo stack**, perche' deve
+ * sopravvivere al ritorno della funzione: `FRTMovementResolutionState` e' sospendibile (CP 14.2), e fra una
+ * chiamata e l'altra gli serve un posto dove stare.
  *
- * ⛔ **Nessuna di queste tre sospende ancora nulla.** Il punto di sospensione — `Suspended` in coda a
- * `ERTMovementAdvanceResult` — arriva con la fetta 2. Qui `ResolveMovement` resta, come composizione delle
- * tre, ed e' il GATE che tiene il comportamento invariante: finche' esiste ed e' l'unico chiamante di
- * produzione, lo split non puo' aver cambiato un esito senza che la suite se ne accorga.
+ * 🔑 **`ResolveMovement` e' la composizione dei tre momenti**: comincia, pompa, e conclude solo se il pompaggio
+ * e' finito. Se un boundary apre una finestra il pompaggio rende `Suspended`, il contesto resta vivo, e la
+ * risoluzione la porta a termine `ResumeSuspendedResolution`.
  */
 void ARTTurnManager::BeginMovementResolution()
 {
@@ -140,7 +129,7 @@ void ARTTurnManager::BeginMovementResolution()
 	// (`#2314`). E' l'informazione che il resolver non puo' ricostruire — riceve un percorso gia' esteso e
 	// non sa che l'ultima cella non era pianificata — e che solo questo ciclo possiede, perche' e' qui che
 	// lo scivolamento viene applicato. Gliela si passa invece di correggere il suo esito a valle: la
-	// correzione nel chiamante era l'approccio di `#2290`, e ne sono usciti tre difetti di correttezza.
+	// correzione nel chiamante e' l'approccio di `#2290`, che produce difetti di correttezza.
 	TArray<FRTPlannedMovement> PlannedMoves;
 	PlannedMoves.Init(FRTPlannedMovement(), Units.Num());
 
@@ -156,9 +145,8 @@ void ARTTurnManager::BeginMovementResolution()
 	// soli numeri che il calendario legge.
 	//
 	// ⚠️ **Si prendono dal record che `ProfileForPlan` ha gia' restituito**, non rileggendo il catalogo per
-	// id: `FindProfile` ricostruisce l'intero catalogo a ogni chiamata — cinque struct con i loro `FName` —
-	// e farlo una volta per unita', dopo che il record completo era gia' passato di qui, era spreco puro.
-	// Trovato in code review.
+	// id: `FindProfile` ricostruisce l'intero catalogo a ogni chiamata, e farlo una volta per unita', quando il
+	// record completo e' gia' passato di qui, sarebbe spreco puro.
 	TArray<FRTMovementCadence> Cadences;
 	Cadences.SetNum(Units.Num());
 	for (int32 i = 0; i < Units.Num(); ++i)
@@ -181,10 +169,9 @@ void ARTTurnManager::BeginMovementResolution()
 		}
 
 		// 🔴 **Una stordita NON CAMMINA** ([D-569], `#3973`): ne' il passo normale ne' la corsa (lo Sprint e' una banda del Move).
-		// [D-416] (1) lasciava il movimento a `Root`, e l'autore l'ha ribaltato il 2026-11-02; il 2026-11-03 ha deciso che lo
-		// stato si legge ALLA FASE in cui l'azione risolve. Il Move risolve DOPO il Blast, quindi uno stun nato nel Blast di T
-		// nega il Move di T (e non il Dash di T, gia' risolto): e' la lettura di `Root`, che `GetEffectiveMoveRange` legge dal
-		// vivo — misurata da `Status.StunnedMovement.TheMoveIsDeniedByARootBornInTheBlastToo`.
+		// Lo stato si legge ALLA FASE in cui l'azione risolve ([D-569]). Il Move risolve DOPO il Blast, quindi uno stun nato nel
+		// Blast di T nega il Move di T (e non il Dash di T, gia' risolto): e' la lettura di `Root`, che `GetEffectiveMoveRange`
+		// legge dal vivo — misurata da `Status.StunnedMovement.TheMoveIsDeniedByARootBornInTheBlastToo`.
 		//
 		// 🔑 **Il click accetta ancora il piano di una stordita e lo nega la risoluzione** ([D-565] (2), `#3134`): per questo la
 		// guardia sta qui e non nel budget. La condizione e' `ARTUnit::PlannedNormalMoveDeniedByStun()`, la stessa che anteprima e
@@ -198,14 +185,14 @@ void ARTTurnManager::BeginMovementResolution()
 		// c'e' niente da pagare; lo Sprint paga `Exposed` e perde la reazione per il PIANO, in fondo a questa funzione e in
 		// `ResolveDash`, e quindi anche da fermo ([D-116] (3): «si paga l'impegno dichiarato»).
 		//
-		// 🔑 **Stordita + sbilanciata con una corsa pianificata: UNA voce, questa** (l'autore ha risposto il 2026-11-03, in sintesi, che
-		// dev'essere una sola). Vince lo stordimento come nel Dash: `ResolveDash` non scrive la voce `Unbalanced` per la corsa negata
-		// ([D-319]) a chi e' stordito a INIZIO TURNO (`ARTUnit::PlannedNormalMoveDeniedByStun()`, la domanda che pone anche questa
-		// guardia, ma letta prima del Blast), e resta la voce `Stunned`. Nomina `Action.Move`: la banda congelata sopra e' gia' quella
-		// senza corsa, perche' l'unita' e' sbilanciata, quindi si perde la traccia che era stata dichiarata una corsa. Fissato da
+		// 🔑 **Stordita + sbilanciata con una corsa pianificata: UNA voce, questa** ([D-573]). Vince lo stordimento come nel Dash:
+		// `ResolveDash` non scrive la voce `Unbalanced` per la corsa negata ([D-319]) a chi e' stordito a INIZIO TURNO
+		// (`ARTUnit::PlannedNormalMoveDeniedByStun()`, la domanda che pone anche questa guardia, ma letta prima del Blast), e resta
+		// la voce `Stunned`. Nomina `Action.Move`: la banda congelata sopra e' gia' quella senza corsa, perche' l'unita' e'
+		// sbilanciata, quindi si perde la traccia che era stata dichiarata una corsa. Fissato da
 		// `Status.StunnedMovement.StunnedAndUnbalancedSprintWritesOnlyTheStunnedRefusal`.
 		//
-		// ⚠️ **Lo stun nato nel Blast di T ha DUE voci, ed e' deciso** ([D-573] (2bis), 2026-11-04): la voce `Unbalanced` si scrive
+		// ⚠️ **Lo stun nato nel Blast di T ha DUE voci, ed e' deciso** ([D-573] (2bis)): la voce `Unbalanced` si scrive
 		// prima del Blast, quando l'unita' e' sbilanciata e non ancora stordita, e questa guardia (dopo il Blast) scrive `Stunned`
 		// perche' ora e' stordita. Sono due fatti veri a due istanti diversi; «una voce» vale quando valgono nello stesso istante,
 		// cioe' per chi e' stordita da prima del turno. Si riapre quando `#3965` da' un produttore a `Stunned`. Fissato da
@@ -229,10 +216,10 @@ void ARTTurnManager::BeginMovementResolution()
 			// ⚠️ **La cadenza di chi e' negato torna NEUTRA.** `BeginHexMovement` deriva i sotto-passi del tick come il MASSIMO
 			// `StepsPerTick` fra tutte le unita' della risoluzione, anche quelle con un percorso di una cella: una stordita con uno Sprint
 			// pianificato porterebbe `{2,1}` (congelata sopra, dalla banda del piano) nel calendario di tutti, senza muoversi. Misurato da
-			// `Status.StunnedMovement.ADeniedSprintKeepsTheMicroStepNumbering`: la decisione di un Overwatch passava dal micro-step 2 al 4,
-			// e con lei ogni `MicroStepIndex` del TurnLog e le chiavi delle opportunita' di reazione ([D-428] punto 3). Il percorso di chi e'
-			// negato e' la sola cella di partenza, quindi la sua cadenza non ha niente da governare; la voce `Move` continua a nominare la
-			// banda dichiarata (`Ctx.MovementProfiles` non cambia).
+			// `Status.StunnedMovement.ADeniedSprintKeepsTheMicroStepNumbering`: senza questa riga la decisione di un Overwatch passerebbe
+			// dal micro-step 2 al 4, e con lei ogni `MicroStepIndex` del TurnLog e le chiavi delle opportunita' di reazione ([D-428]
+			// punto 3). Il percorso di chi e' negato e' la sola cella di partenza, quindi la sua cadenza non ha niente da governare; la
+			// voce `Move` continua a nominare la banda dichiarata (`Ctx.MovementProfiles` non cambia).
 			Cadences[i] = FRTMovementCadence();
 		}
 
@@ -267,20 +254,17 @@ void ARTTurnManager::BeginMovementResolution()
 		// rispettava lo snapshot fresco, quindi qui e' un no-op per costruzione.
 		Path = URTHexSimLibrary::TruncatePathToBudget(Ctx.Snapshot, /*UnitId=*/ i, Path);
 
-		// 🔴 **LA RILEVAZIONE DEL DINIEGO STA FUORI DAL RAMO «NESSUN PERCORSO»** ([D-446], 2026-10-01).
-		// Ci stava dentro, e per cinque settimane e' stato corretto: una destinazione occupata faceva fallire
-		// `FindPathForUnit`, quindi «dichiarata e negata» coincideva con «nessun percorso».
+		// 🔴 **LA RILEVAZIONE DEL DINIEGO STA FUORI DAL RAMO «NESSUN PERCORSO»** ([D-446]).
+		// Dentro, sarebbe corretta solo se una destinazione occupata facesse fallire `FindPathForUnit`, cioe' se
+		// «dichiarata e negata» coincidesse con «nessun percorso».
 		//
-		// ⚠️ **[D-446] ha separato le due cose, e lasciandola dentro il difetto di `#79` sarebbe tornato
-		// in forma nuova.** Oggi il percorso verso una cella occupata **esiste** — e' una scommessa — quindi
-		// `Path.Num() >= 2`, il ramo non si apre, `bDeniedByOccupant` resta falso, e la voce finisce con
-		// `TgtCell == SrcCell`: una rotta lunga zero al posto di quella negata. **Misurato**, non previsto:
-		// `HexMove.DeclaredDestinationDeniedByOccupantDeclaresIt` e' andato rosso con *«TgtCell e' la
-		// destinazione richiesta e negata: the two values are not equal»*.
+		// ⚠️ **[D-446] separa le due cose, e lasciandola dentro il difetto di `#79` tornerebbe in forma nuova.**
+		// Il percorso verso una cella occupata **esiste** — e' una scommessa — quindi `Path.Num() >= 2`, il ramo
+		// non si apre, `bDeniedByOccupant` resterebbe falso, e la voce finirebbe con `TgtCell == SrcCell`: una
+		// rotta lunga zero al posto di quella negata. Lo misura `HexMove.DeclaredDestinationDeniedByOccupantDeclaresIt`.
 		//
-		// 🔑 **La domanda non e' cambiata — «aveva dichiarato una destinazione occupata?» — ed e' sempre
-		// stata indipendente dall'esito del pathfinding.** Stava li' dentro per un'implicazione che reggeva,
-		// non per una ragione. Fuori, risponde con lo stesso vocabolario (`ClassifyWaypointCell`) e vale per
+		// 🔑 **La domanda — «aveva dichiarato una destinazione occupata?» — e' indipendente dall'esito del
+		// pathfinding.** Fuori dal ramo, risponde con lo stesso vocabolario (`ClassifyWaypointCell`) e vale per
 		// tutti e tre i produttori — player, harness e bot — che da [D-446] arrivano qui nello stesso stato.
 		//
 		// Chi decide se la voce PARLA resta il guardiano in coda a `FinalizeHexMovementOutcomes`: qui si
@@ -343,8 +327,8 @@ void ARTTurnManager::BeginMovementResolution()
 		// (#2253). La cella di slide non e' pianificata dal giocatore: se la topologia toglie SOLO quella —
 		// basta un bordo non attraversabile accanto al ghiaccio, e `ApplyIceSliding` guarda `bBlocksMovement`
 		// della cella, non la percorribilita' del passo — l'unita' arriva esattamente dove aveva chiesto, e
-		// dirle «fermo: varco chiuso» sarebbe falso. Con il vecchio confronto lo diceva, e non serviva nemmeno
-		// un cambio di topologia a meta' turno perche' accadesse.
+		// dirle «fermo: varco chiuso» sarebbe falso. Il confronto con `Path.Num()` lo direbbe, anche senza un
+		// cambio di topologia a meta' turno.
 		const TArray<FRTCellId> PathBeforeTopology = Path;
 		Path = URTHexSimLibrary::TruncatePathToTopology(Ctx.Snapshot, Path);
 		Ctx.bStoppedByTopology[i] = Path.Num() < LengthBeforeSlide;
@@ -390,16 +374,17 @@ void ARTTurnManager::BeginMovementResolution()
 			PlannedMoves[i].PlannedLength));
 	}
 
-	// RISOLUZIONE SEGMENTATA (CP 14.5). Fino a qui questa riga era `ResolveHexPaths(Ctx.Paths)`, cioe' un colpo
-	// solo. Non lo e' piu' perche' una finestra di reazione deve poter aprirsi **dentro** il calcolo: se si
-	// aprisse a movimento concluso, i micro-step successivi sarebbero gia' stati risolti con un'unita' nelle
-	// celle che il colpo le ha appena impedito di raggiungere, e il prompt mostrerebbe una scelta che non
-	// cambia piu' niente. E' il motivo per cui `FRTMovementResolutionState` esiste (CP 14.2), scritto nel suo
-	// stesso commento: «un Overwatch interattivo deve poter fermare il movimento dentro il calcolo».
+	// RISOLUZIONE SEGMENTATA (CP 14.5): non `ResolveHexPaths(Ctx.Paths)` in un colpo solo, perche' una finestra
+	// di reazione deve poter aprirsi **dentro** il calcolo: se si aprisse a movimento concluso, i micro-step
+	// successivi sarebbero gia' stati risolti con un'unita' nelle celle che il colpo le ha appena impedito di
+	// raggiungere, e il prompt mostrerebbe una scelta che non cambia piu' niente. E' il motivo per cui
+	// `FRTMovementResolutionState` esiste (CP 14.2), scritto nel suo stesso commento: «un Overwatch interattivo
+	// deve poter fermare il movimento dentro il calcolo».
 	//
 	// La via a passi e quella in blocco sono LO STESSO codice — `ResolveHexPaths` e' esattamente questo ciclo
-	// — quindi il comportamento senza Overwatch armati e' invariato per costruzione, non per verifica.
-	// La squadra, parallela a `Ctx.Paths` (`#2984`, [D-396]): decide chi si puo' attraversare.
+	// — quindi senza Overwatch armati danno lo stesso esito per costruzione, non per verifica.
+	// La squadra, parallela a `Ctx.Paths` (`#2984`, [D-396]): decide il sollievo della contesa ([D-443]); il transito non
+	// dipende dalla squadra ([D-445]).
 	// `INDEX_NONE` per chi non ce l'ha, cosi' l'assenza di dato non concede niente.
 	TArray<int32> Teams;
 	Teams.Init(INDEX_NONE, Units.Num());
@@ -416,20 +401,20 @@ void ARTTurnManager::BeginMovementResolution()
 	// due soli numeri che il calendario legge.
 	//
 	// ⚠️ Chi non ha un profilo risolto prende la cadenza NEUTRA: un dato mancante non concede una velocita'
-	// che nessuno ha dichiarato, e `{1, 1}` e' esattamente il comportamento di prima del calendario.
+	// che nessuno ha dichiarato, e `{1, 1}` e' un passo a ogni tick.
 	Ctx.State = URTHexSimLibrary::BeginHexMovement(Ctx.Paths, TArray<int32>(),
 		TArray<bool>(), TArray<bool>(), PlannedMoves, StepDurations, Teams, Cadences);
 
-	// Le unita' passano nel contesto come riferimenti DEBOLI: fra due micro-step, in prospettiva, passa una
-	// finestra di reazione. Gli indici di `Ctx.State` sono indici di QUESTO array.
+	// Le unita' passano nel contesto come riferimenti DEBOLI: fra due micro-step puo' passare una finestra di
+	// reazione. Gli indici di `Ctx.State` sono indici di QUESTO array.
 	Ctx.Units.Reserve(Units.Num());
 	for (ARTUnit* Unit : Units)
 	{
 		Ctx.Units.Add(Unit);
 	}
 
-	// Nasce qui e non nel ciclo: da `#2679` in poi il ciclo puo' uscire e rientrare, e un contatore
-	// dichiarato la' dentro ripartirebbe da zero a ogni rientro.
+	// Nasce qui e non nel ciclo: il ciclo puo' uscire e rientrare (`#2679`), e un contatore dichiarato la'
+	// dentro ripartirebbe da zero a ogni rientro.
 	Ctx.EnteredBefore.Init(0, Ctx.Paths.Num());
 }
 
@@ -450,9 +435,9 @@ ERTMovementAdvanceResult ARTTurnManager::AdvanceMovementResolution()
 		Units.Add(WeakUnit.Get());
 	}
 
-	// 🔑 **Si semina dallo STATO, non da zero.** Oggi le due cose coincidono perche' questa funzione gira
-	// una volta sola; con la fetta 2 non coincideranno piu', e ripartire da zero rinumererebbe i boundary —
-	// cioe' le chiavi di `FRTReactionOpportunityKey`, che e' il difetto che rompe il replay.
+	// 🔑 **Si semina dallo STATO, non da zero**: questa funzione gira una volta per micro-step, e una
+	// risoluzione sospesa vi rientra. Ripartire da zero rinumererebbe i boundary — cioe' le chiavi di
+	// `FRTReactionOpportunityKey`, che e' il difetto che rompe il replay.
 	CurrentMicroStepIndex = Ctx.State.MicroStepIndex;
 	ON_SCOPE_EXIT{ CurrentMicroStepIndex = INDEX_NONE; };
 
@@ -462,9 +447,9 @@ ERTMovementAdvanceResult ARTTurnManager::AdvanceMovementResolution()
 	// trigger: l'Overwatch scatta su chi ENTRA nella cella controllata, non su chi ci sta.
 
 	// ⚠️ Il contatore e' UNO SOLO e vive sul manager (`#2260`): `AppendLogEntry` lo legge per stampare il
-	// boundary sulle voci che nascono qui dentro. Una copia locale — com'era prima — tornerebbe a essere
-	// invisibile da li', e l'unico modo di riallinearle sarebbe un secondo contatore da tenere d'accordo
-	// col primo. Lo stesso valore alimenta la voce del log e `FRTReactionOpportunityKey`.
+	// boundary sulle voci che nascono qui dentro. Una copia locale sarebbe invisibile da li', e l'unico modo
+	// di riallinearle sarebbe un secondo contatore da tenere d'accordo col primo. Lo stesso valore alimenta la
+	// voce del log e `FRTReactionOpportunityKey`.
 	// Il ripristino e' STRUTTURALE, non affidato alla disciplina: senza, ogni voce emessa dopo la
 	// risoluzione del movimento erediterebbe l'indice dell'ultima barriera e direbbe di appartenere a un
 	// ciclo gia' finito. Un `break` uscirebbe comunque di qui; un `return` futuro, no.
@@ -473,8 +458,8 @@ ERTMovementAdvanceResult ARTTurnManager::AdvanceMovementResolution()
 		return ERTMovementAdvanceResult::Finished;
 	}
 
-	// 🔑 **Il budget si consuma QUI, dove un micro-step viene davvero risolto** (`#2856`, spec panel del
-	// 2026-09-10). Non nel pump: contarlo la' significherebbe che un avanzamento **richiesto** non consuma
+	// 🔑 **Il budget si consuma QUI, dove un micro-step viene davvero risolto** (`#2856`). Non nel pump:
+	// contarlo la' significherebbe che un avanzamento **richiesto** non consuma
 	// nulla, e la domanda aperta *«azzerare o accumulare»* rinascerebbe alla prima chiamata da fuori. Contato
 	// qui, un avanzamento richiesto e uno pompato incrementano lo stesso contatore, e la domanda si dissolve.
 	//
@@ -502,8 +487,7 @@ ERTMovementAdvanceResult ARTTurnManager::AdvanceMovementResolution()
 		// 🔑 **Il boundary puo' non tornare.** Se ha aperto una finestra, la resolution attende:
 		// nessuna unita' avanza finche' non si chiude, e non perche' qualcuno le fermi — perche'
 		// questa funzione ritorna senza risolvere il micro-step successivo. E' la sospensione globale
-		// di ADR-0004 §5, che la fetta 1 aveva gratis dalla chiamata sincrona e che qui va conservata
-		// di proposito.
+		// di ADR-0004 §5, che qui si conserva di proposito.
 		if (ResolveReactionBoundary(Ctx.Snapshot.Map, Units, Ctx.State, MovedUnitIds,
 			CurrentMicroStepIndex) == ERTMovementAdvanceResult::Suspended)
 		{
@@ -534,10 +518,10 @@ ERTMovementAdvanceResult ARTTurnManager::PumpMovementToCompletion()
 	// lungo, e `256` sta due ordini di grandezza sopra qualunque percorso di una mappa 2v2.
 	//
 	// 🔴 **Il contatore vive nel CONTESTO e lo incrementa `AdvanceMovementResolution`, non questo ciclo**
-	// (`#2856`). Da locale limitava una invocazione del pump: una risoluzione che si sospendeva e riprendeva
-	// ripartiva da `0`, e un resolver che non converge ma si sospende regolarmente attraversava l'asserzione
-	// indefinitamente. Ora accumula per l'intera vita di `PendingMovement`, cioe' esattamente cio' che
-	// l'`ensureMsgf` dichiara di misurare.
+	// (`#2856`). Locale, limiterebbe una invocazione del pump: una risoluzione che si sospende e riprende
+	// ripartirebbe da `0`, e un resolver che non converge ma si sospende regolarmente attraverserebbe
+	// l'asserzione indefinitamente. Nel contesto accumula per l'intera vita di `PendingMovement`, cioe'
+	// esattamente cio' che l'`ensureMsgf` dichiara di misurare.
 	ERTMovementAdvanceResult Step = ERTMovementAdvanceResult::Advanced;
 	while (Step == ERTMovementAdvanceResult::Advanced
 		&& Ctx->MicroStepsSpent < FRTMovementResolutionContext::MicroStepBudget)
@@ -561,15 +545,14 @@ void ARTTurnManager::ResolveMovement()
 
 	const ERTMovementAdvanceResult Step = PumpMovementToCompletion();
 
-	// ⛔ **Questa e' la via SINCRONA, e una sospensione qui non puo' arrivare**: si sospende solo con
-	// `OnReactionWindowOpened` legato, cioe' con una UI che attende — e chi ha una UI non chiama
-	// `ResolveMovement`, guida i tre momenti. Se accadesse, concludere applicherebbe una risoluzione a
-	// meta': meglio dirlo forte che scoprirlo dal TurnLog.
+	// ⚠️ **Una sospensione arriva anche qui**: la risoluzione si ferma con `OnReactionWindowOpened` legato,
+	// cioe' con una UI che attende, e la fase Move del turno passa da questa funzione. Concludere
+	// applicherebbe una risoluzione a meta'.
 	if (Step == ERTMovementAdvanceResult::Suspended)
 	{
 		// 🔑 **Si esce SENZA concludere, e il contesto resta vivo.** E' la sospensione: chi chiude la
-		// finestra trova la risoluzione dove l'abbiamo lasciata e la porta a termine. Chiamare `Finish`
-		// qui rilascerebbe il contesto e la finestra aperta non avrebbe piu' a cosa tornare.
+		// finestra trova la risoluzione dove e' rimasta e la porta a termine (`ResumeSuspendedResolution`).
+		// Chiamare `Finish` qui rilascerebbe il contesto e la finestra aperta non avrebbe piu' a cosa tornare.
 		return;
 	}
 
@@ -623,7 +606,7 @@ ERTMovementAdvanceResult ARTTurnManager::ResolveReactionBoundary(const URTHexMap
 		// spesa non ne apre altre. Chi e' caduto nel Blast non spara, come per la predittiva. Il cap dei prompt
 		// (ADR-0004 §8) toglie la reaction da quelle che il resolver valuta.
 		//
-		// 🔑 **Da [D-349] non spariscono in silenzio.** Il watcher si costruisce lo stesso — la linea dalla cella
+		// 🔑 **Non spariscono in silenzio** ([D-349]). Il watcher si costruisce lo stesso — la linea dalla cella
 		// attuale e la conoscenza di squadra — e finisce fra i `SilentWatchers` col motivo, non fra i `Watchers`:
 		// nessun trigger nasce da lui, ma se un nemico rilevato entra nella sua linea il registro lo dice. Il
 		// lavoro in piu' si fa solo a un micro-step in cui qualcuno si muove, e resta fuori dal cronometro della
@@ -643,7 +626,7 @@ ERTMovementAdvanceResult ARTTurnManager::ResolveReactionBoundary(const URTHexMap
 			StateReason = ERTOverwatchSilenceReason::PromptCapReached;
 		}
 		// Un watcher che non puo' rispondere ha un motivo solo da dire, e se lo ha gia' detto in questo turno non resta
-		// niente da costruire: niente linea, niente conoscenza di squadra, per il resto del Move (review della PR #3778).
+		// niente da costruire: niente linea, niente conoscenza di squadra, per il resto del Move (PR #3778).
 		if (StateReason != ERTOverwatchSilenceReason::None
 			&& (Armed.ReportedSilenceReasons & URTReactionOpportunityLibrary::SilenceReasonBit(StateReason)) != 0)
 		{
@@ -690,9 +673,9 @@ ERTMovementAdvanceResult ARTTurnManager::ResolveReactionBoundary(const URTHexMap
 			FRTPerceiver P;
 			P.Cell = State.Pos.IsValidIndex(u) ? State.Pos[u] : Units[u]->Cell;
 			// **ADR-0008 §2**: un osservatore che sta camminando guarda dove ha appena messo il piede, non
-			// dove guardava a inizio fase. La cella era gia' quella del micro-step; il facing no, e i due
-			// insieme sono l'arco frontale da cui `TeamAwarenessOfCell` decide se il bersaglio e' `Detected`
-			// — cioe' la seconda condizione di trigger di ADR-0004 §6.
+			// dove guardava a inizio fase. Cella e facing sono entrambi quelli del micro-step, e i due insieme
+			// sono l'arco frontale da cui `TeamAwarenessOfCell` decide se il bersaglio e' `Detected` — cioe' la
+			// seconda condizione di trigger di ADR-0004 §6.
 			P.Facing = BoundaryFacing(State, u, Units[u]->Facing);
 			P.VisionRange = Units[u]->VisionRange;
 			Observers.Add(P);
@@ -742,8 +725,8 @@ ERTMovementAdvanceResult ARTTurnManager::ResolveReactionBoundary(const URTHexMap
 	// --- [D-349] I SILENZI: un Overwatch armato che non spara lascia traccia, col motivo ---------------------
 	//
 	// Il motivo lo dice `URTReactionOpportunityLibrary::ClassifyOverwatchSilences`, che legge le stesse condizioni
-	// del trigger. Qui si registra, con le due regole che la funzione pura non conosce (precisazione d'autore del
-	// 2026-10-15):
+	// del trigger. Qui si registra, con le due regole che la funzione pura non conosce (precisazione d'autore di
+	// [D-349]):
 	// - **al piu' una voce per Overwatch e per motivo in un turno**, la prima volta — `ReportedSilenceReasons`;
 	// - **chi la legge**: la squadra del watcher, e nessun altro. La voce racconta un piano, non un fatto visto nel
 	//   mondo, e il nemico non deve sapere che quell'unita' aveva un Overwatch armato. `NotPerceived` non la legge
@@ -757,7 +740,7 @@ ERTMovementAdvanceResult ARTTurnManager::ResolveReactionBoundary(const URTHexMap
 		FRTArmedOverwatch& Armed = ArmedOverwatches[Candidate.ArmedIndex];
 
 		// Un watcher armato che ha gia' detto tutto cio' che la sua linea puo' dire in questo turno non si riclassifica:
-		// la stessa linea di vista la ricalcolerebbe `BuildOverwatchTriggers` qui sotto (review della PR #3778).
+		// la stessa linea di vista la ricalcolerebbe `BuildOverwatchTriggers` qui sotto (PR #3778).
 		const uint8 GiaDetti = Armed.ReportedSilenceReasons;
 		const auto Detto = [GiaDetti](ERTOverwatchSilenceReason R)
 		{
@@ -831,7 +814,7 @@ ERTMovementAdvanceResult ARTTurnManager::ResolveReactionBoundary(const URTHexMap
 	}
 
 	// --- 3. Per ogni opportunity: finestra, decisione, commit ----------------------------------------------
-	// 🔑 **Appaiare prima, consumare poi** (`#2679` fetta 2). Il ciclo qui sotto non risolve piu' nulla:
+	// 🔑 **Appaiare prima, consumare poi** (`#2679`). Il ciclo qui sotto non risolve nulla:
 	// costruisce le coppie `(opportunity, armamento)` e le deposita nel contesto. A risolverle e'
 	// `PumpReactionTriggers`, che puo' fermarsi in mezzo — ed e' il motivo per cui l'appaiamento avviene
 	// **tutto adesso**: la lista dei `Watchers` e' costruita dallo stato corrente, e dopo una sospensione
@@ -852,15 +835,16 @@ ERTMovementAdvanceResult ARTTurnManager::ResolveReactionBoundary(const URTHexMap
 		//
 		// ⚠️ Il confronto NON distingue due Overwatch della stessa unita', e va detto invece che promesso:
 		// `ReactionDefId` e' `Action.Overwatch` per entrambi, e `FRTReactionOpportunityKey` non porta
-		// l'istanza (i suoi sei campi sono turno, macro-fase, micro-step, proprietario, reaction e `Seq`). Il
+		// l'istanza (i suoi campi sono turno, macro-fase, micro-step, proprietario, reaction e `Seq`). Il
 		// secondo armamento ricadrebbe sull'indice del primo e verrebbe saltato in silenzio alla riga sotto,
 		// trovando `bCharged` gia' falso.
-		// ⚠️ Da [D-411] l'indice sbagliato deciderebbe anche QUALE armamento ricorda i nemici chiesti: il secondo
-		// Overwatch chiederebbe di nuovo, a ogni passo, dei nemici gia' chiesti dal primo (review della PR #3787).
-		// Oggi il caso NON si produce — un'unita' pianifica una sola abilita' per turno, quindi
-		// `ArmedOverwatches` non ne contiene due dello stesso proprietario. Quando servira', a disambiguare
-		// non basta un confronto in piu': serve che `FRTOverwatchTrigger` porti l'indice del watcher da cui
-		// nasce, che oggi non ha (i suoi campi sono `Opportunity` e `TargetUnitIds`).
+		// ⚠️ Per [D-411] l'indice sbagliato deciderebbe anche QUALE armamento ricorda i nemici chiesti: il secondo
+		// Overwatch chiederebbe di nuovo, a ogni passo, dei nemici gia' chiesti dal primo (PR #3787).
+		// Il caso NON si produce: `Action.Overwatch` ha una ricarica nel catalogo, e due copie nello stesso piano
+		// le rifiuta il validatore (`RepeatedWithCooldown`, [D-614]), quindi `ArmedOverwatches` non ne contiene
+		// due dello stesso proprietario. Se servisse, a disambiguare non basterebbe un confronto in piu': servirebbe
+		// che `FRTOverwatchTrigger` portasse l'indice del watcher da cui nasce, che non ha (i suoi campi sono
+		// `Opportunity` e `TargetUnitIds`).
 		int32 ArmedIndex = INDEX_NONE;
 		for (int32 w = 0; w < Watchers.Num(); ++w)
 		{
@@ -871,7 +855,7 @@ ERTMovementAdvanceResult ARTTurnManager::ResolveReactionBoundary(const URTHexMap
 				break;
 			}
 		}
-		// ⚠️ **La charge NON si controlla qui, e non piu' da `#2679`.** La verifica sta nel pump, cioe' al
+		// ⚠️ **La charge NON si controlla qui** (`#2679`). La verifica sta nel pump, cioe' al
 		// momento del consumo: fra l'appaiamento e il turno di questo trigger puo' essersi aperta e chiusa
 		// una finestra che ha speso la charge, e un controllo fatto adesso direbbe di uno stato che non e'
 		// piu' quello in cui la decisione verra' presa. L'esito e' identico finche' nessuno sospende, ed e'
@@ -902,9 +886,9 @@ ERTMovementAdvanceResult ARTTurnManager::ResolveReactionBoundary(const URTHexMap
 /**
  * Consuma i trigger appaiati da `ResolveReactionBoundary`, uno alla volta, dal punto in cui era rimasto.
  *
- * 🔑 **Esiste perche' il consumo possa FERMARSI.** Oggi non si ferma mai — nessuno apre una finestra che
- * duri — e questa funzione e' il ciclo che stava dentro `ResolveReactionBoundary`, spostato dove potra'
- * uscire e rientrare. Il punto di sospensione si innesta qui, e in nessun altro posto.
+ * 🔑 **Esiste perche' il consumo possa FERMARSI**: quando un trigger apre una finestra la funzione esce, e alla
+ * chiusura il consumo riprende da dove si era fermato. Il punto di sospensione del movimento sta qui, e in
+ * nessun altro posto.
  *
  * ⚠️ **La charge si verifica QUI**, non all'appaiamento: piu' watcher possono scattare nello stesso
  * micro-step, e l'ordine totale di ADR-0004 §4 dice quale arriva prima. Il secondo non trova piu' la
@@ -915,10 +899,9 @@ FString ARTTurnManager::GetOpenReactionWindowId() const
 	// 🔑 **Due siti, come ogni altro accessore della finestra** (`#2692`): il `Brace` per primo, nello
 	// stesso ordine di `SubmitReactionResponse` e `TickReactionWindow`.
 	//
-	// 🔴 **Questa funzione era rimasta indietro**, ed e' l'unica del gruppo che lo era: `#2692` aveva esteso
-	// `IsResolutionSuspended`, `SubmitReactionResponse` ed `ExpireReactionWindow` al Blast e non lei. Con una
-	// finestra del `Brace` aperta rispondeva **stringa vuota**, cioe' «nessuna finestra attende» — e chi la
-	// interroga per sapere a quale finestra rispondere non avrebbe avuto l'identita' da nominare.
+	// 🔴 **Senza il ramo del `Brace`**, con una finestra del `Brace` aperta risponderebbe **stringa vuota**,
+	// cioe' «nessuna finestra attende» — e chi la interroga per sapere a quale finestra rispondere non avrebbe
+	// l'identita' da nominare.
 	if (const FRTBlastContext* Blast = PendingBlast.Get())
 	{
 		if (Blast->bSuspended && !Blast->Displacement.OpenWindowOpportunityId.IsEmpty())
@@ -1024,7 +1007,7 @@ void ARTTurnManager::ExpireReactionWindow()
 	}
 
 	// Vuota = «non ho risposto». Cosa valga allo scadere lo dice una funzione pura, non questa: il ramo
-	// e' lo stesso che `AskReactionDecision` prende da sempre per il decisore che tace.
+	// e' lo stesso che `AskReactionDecision` prende per il decisore che tace.
 	CloseReactionWindow(FString());
 }
 
@@ -1035,9 +1018,9 @@ void ARTTurnManager::ExpireReactionWindow()
  * decisore per la durata di questa chiamata — perche' la legalita' di una risposta si decide in **un**
  * posto: una seconda politica qui applicherebbe risposte che quella rifiuta.
  *
- * ⛔ **Riprende il MICRO-STEP, non la risoluzione.** I trigger rimasti in questo boundary vengono
- * consumati; far avanzare i micro-step successivi e' di chi chiama `AdvanceMovementResolution`, ed e' la
- * fetta 3. Qui la resolution torna disponibile, non riparte da sola.
+ * 🔑 **Prima i trigger rimasti in questo boundary, poi la risoluzione.** Se uno dei trigger rimasti apre
+ * un'altra finestra si torna ad attendere; altrimenti `ResumeSuspendedResolution` fa avanzare i micro-step
+ * successivi e porta a termine il turno.
  */
 void ARTTurnManager::CloseReactionWindow(const FString& Response)
 {
@@ -1154,9 +1137,9 @@ void ARTTurnManager::ResumeBlastResolution()
 }
 
 /**
- * Porta a termine una risoluzione che si era fermata su una finestra, ora chiusa (`#2679` fetta 3, [D-355]).
+ * Porta a termine una risoluzione che si era fermata su una finestra, ora chiusa (`#2679`, [D-355]).
  *
- * 🔑 **E' il secondo chiamante di `ConcludeResolution`, e la ragione per cui quella coda e' stata estratta.**
+ * 🔑 **E' il secondo chiamante di `ConcludeResolution`, e la ragione per cui quella coda e' una funzione.**
  * `LockInAndResolve` esce senza concludere quando il movimento si sospende; da li' in poi il turno esiste a
  * meta' e qualcuno deve finirlo. Quel qualcuno e' chi chiude la finestra, ed e' qui.
  *
@@ -1167,9 +1150,9 @@ void ARTTurnManager::ResumeBlastResolution()
  * 🔎 **La prova che esiste, e fin dove arriva** (`#3082`). Il fatto e' esercitato da
  * `RefactorTactics.Movement.MicroStepBudgetSurvivesSuspension` (`Tests/Turn/Resolution/RTMovementResumeTests.cpp`): due
  * watcher su un ingresso, e la seconda finestra si apre **dentro** il pump di ripresa. ⛔ Ma quel test usa
- * la doppia sospensione come **mezzo** per misurare il budget di micro-step, non come proprio oracolo.
- * Nessun test possiede oggi la sospensione ripetuta per suo conto — se quell'oracolo cambiasse, la
- * copertura sparirebbe senza che nessuno se ne accorga.
+ * la doppia sospensione come **mezzo** per misurare il budget di micro-step, non come proprio oracolo, e
+ * cosi' `RefactorTactics.Reactions.ADownedTargetIsNotOfferedToTheSecondWatcher`, che la usa per [D-518]: se
+ * quegli oracoli cambiassero, la copertura sparirebbe senza che nessuno se ne accorga.
  */
 void ARTTurnManager::ResumeSuspendedResolution()
 {
@@ -1178,8 +1161,8 @@ void ARTTurnManager::ResumeSuspendedResolution()
 		return;
 	}
 
-	// 🔑 **Che cosa e' sospeso** (`#2692`): finche' il sito era uno solo questa funzione poteva essere
-	// cablata sul movimento. Da quando il `Brace` sospende, la prima domanda e' quale contesto riprendere.
+	// 🔑 **Che cosa e' sospeso** (`#2692`): i siti sono due, il movimento e il `Brace` nel Blast, quindi la
+	// prima domanda e' quale contesto riprendere.
 	if (PendingBlast.IsValid() && PendingBlast->bSuspended)
 	{
 		ResumeBlastResolution();
@@ -1193,8 +1176,8 @@ void ARTTurnManager::ResumeSuspendedResolution()
 	else
 	{
 		// 🔑 **Lo STESSO pump della via sincrona** (`#2856`): il tetto lo legge dal contesto, quindi una
-		// ripresa non ricomincia a contare da zero. Era il difetto — due cicli scritti a mano, due locali, e
-		// una risoluzione che si sospende abbastanza volte da non essere mai limitata da nessuna delle due.
+		// ripresa non ricomincia a contare da zero. Con due cicli scritti a mano e due locali, una risoluzione
+		// che si sospende abbastanza volte non sarebbe mai limitata da nessuna delle due.
 		const ERTMovementAdvanceResult Step = PumpMovementToCompletion();
 
 		if (Step == ERTMovementAdvanceResult::Suspended)
@@ -1210,9 +1193,8 @@ void ARTTurnManager::ResumeSuspendedResolution()
 	// chiamata `ConcludeResolution` chiuderebbe un turno a cui mancano le fasi successive.
 	//
 	// ⛔ **Non riesegue la fase gia' risolta**: il ciclo comincia con `NextPhase(Phase)`, quindi da `Move`
-	// riparte da `Cleanup`. Oggi il solo sito di sospensione e' il movimento e dopo di lui non resta
-	// lavoro, ma la riga vale gia' adesso — ed e' cio' che rende il `Brace` (`#2692`) un'estensione invece
-	// di un secondo meccanismo.
+	// riparte da `Cleanup`, e da un `Brace` del Blast riparte dal `Move`. E' cio' che rende il `Brace`
+	// (`#2692`) un'estensione invece di un secondo meccanismo.
 	RunPhaseLoop();
 
 	// Una fase successiva puo' sospendersi a sua volta: si torna ad attendere, come sopra.
@@ -1241,9 +1223,9 @@ ERTMovementAdvanceResult ARTTurnManager::PumpReactionTriggers(const URTHexMapAss
 	// cronometro da apertura a chiusura la misurerebbe. Il Decision Time umano e' playtest per decisione
 	// della issue, e questo campo non deve diventare un suo surrogato silenzioso.
 	//
-	// 🔑 **`ON_SCOPE_EXIT` e non due righe sulle due uscite**: le uscite oggi sono due, ma la terza
-	// che qualcuno aggiungera' salterebbe un accumulo scritto a mano, e il campione si accorcerebbe
-	// senza che niente diventi rosso. Il guard copre anche le uscite che non esistono ancora.
+	// 🔑 **`ON_SCOPE_EXIT` e non una riga per ogni uscita**: un'uscita aggiunta dopo salterebbe un accumulo
+	// scritto a mano, e il campione si accorcerebbe senza che niente diventi rosso. Il guard copre ogni
+	// uscita, anche quelle che non esistono ancora.
 	//
 	// ⚠️ **Il predicato si cattura all'INGRESSO.** In coda `PendingTriggers.Reset()` lo azzera, quindi
 	// leggerlo all'uscita direbbe sempre zero. Ed e' lo **stesso** predicato con cui l'appaiamento ha
@@ -1275,15 +1257,15 @@ ERTMovementAdvanceResult ARTTurnManager::PumpReactionTriggers(const URTHexMapAss
 		// ⚠️ **La condizione e' quella dell'ARMAMENTO**, letta dall'indice che il trigger porta: e' la stessa che
 		// `BuildOverwatchTriggers` ha ricevuto nel `Watcher`, quindi con le vitals dell'ingresso la ricostruzione ridà
 		// le stesse risposte. Un indice che non vale non ha condizione da applicare, e il giro qui sotto lo salta.
-		// L'appaiamento dell'indice ha un limite dichiarato sopra (due Overwatch della stessa unita'), e da [D-522]
-		// vale anche per la condizione: oggi il caso non si produce.
+		// L'appaiamento dell'indice ha un limite dichiarato sopra (due Overwatch della stessa unita'), e per [D-522]
+		// vale anche per la condizione: il caso non si produce.
 		//
 		// ⚠️ **Si rifanno solo «in piedi» e la condizione.** Gli altri fatti del trigger — la zona, la rilevazione,
 		// la linea di vista — restano quelli dell'ingresso, come per ogni `FIRE` che c'era gia' (ADR-0004 §6: il
 		// trigger e' l'ingresso). Fra due giri dello stesso passo un `FIRE` fa danno e tronca il movimento che
 		// resta, ma non sposta nessuno: zona e linea di vista non cambiano. La rilevazione potrebbe, se un
 		// osservatore della squadra cade nello stesso passo; rifarla sarebbe una regola nuova, e toglierebbe anche
-		// `FIRE` che oggi restano.
+		// `FIRE` che restano.
 		FRTPendingReactionTrigger& Salvato = Ctx->PendingTriggers[Ctx->NextTrigger];
 		const FRTDeclaredCondition Condizione = ArmedOverwatches.IsValidIndex(Salvato.ArmedIndex)
 			? ArmedOverwatches[Salvato.ArmedIndex].Condition
@@ -1300,8 +1282,8 @@ ERTMovementAdvanceResult ARTTurnManager::PumpReactionTriggers(const URTHexMapAss
 			Salvato.Opportunity, Salvato.TriggerUnitIds, Condizione, VitalsAdesso,
 			[&Units](int32 TargetIdx) { return IsReactionTargetStanding(Units, TargetIdx); });
 
-		// Copiato e non referenziato: `ApplyReactionDecision` puo' toccare lo stato, e da `#2679` in poi
-		// fra due giri di questo ciclo puo' passare un frame intero.
+		// Copiato e non referenziato: `ApplyReactionDecision` puo' toccare lo stato, e fra due giri di questo
+		// ciclo puo' passare un frame intero (`#2679`).
 		const FRTPendingReactionTrigger Pending = Ctx->PendingTriggers[Ctx->NextTrigger];
 		++Ctx->NextTrigger;
 
@@ -1333,7 +1315,7 @@ ERTMovementAdvanceResult ARTTurnManager::PumpReactionTriggers(const URTHexMapAss
 		const ARTUnit* DecidingOwner = ArmedOverwatches[ArmedIndex].Owner.Get();
 		const bool bOwnerIsBot = IsValid(DecidingOwner) && DecidingOwner->bIsBotControlled;
 
-		// --- IL PUNTO DI SOSPENSIONE (`#2679` fetta 2, [D-355]) -----------------------------------------
+		// --- IL PUNTO DI SOSPENSIONE (`#2679`, [D-355]) -------------------------------------------------
 		//
 		// 🔑 **Quattro condizioni, e nessuna e' una politica**: sono i fatti che rendono una finestra
 		// interattiva possibile. Manca una qualsiasi e si prende la strada sincrona, che resta identica a
@@ -1356,8 +1338,7 @@ ERTMovementAdvanceResult ARTTurnManager::PumpReactionTriggers(const URTHexMapAss
 			// del `Brace`. `BeginPlayback` puo' non essere mai chiamato, e allora nessuno farebbe scadere.
 			SetActorTickEnabled(true);
 
-			// Il DTO e' sanitizzato per la squadra di chi decide: `MakeReactionWindowView` acquista qui il
-			// chiamante di produzione che `RTTurnManager.h:627` dichiarava mancante.
+			// Il DTO e' sanitizzato per la squadra di chi decide: lo costruisce `MakeReactionWindowView`.
 			//
 			// 🔑 **Costruito QUI, consegnato DOPO** (`#3666`): la vista legge lo snapshot di questo istante, ma il
 			// giocatore la riceve quando il playback ha mostrato l'ingresso. Vedi `SuspendReactionWindowForPresentation`.
@@ -1395,10 +1376,9 @@ ERTMovementAdvanceResult ARTTurnManager::PumpReactionTriggers(const URTHexMapAss
 bool ARTTurnManager::IsResolutionSuspended() const
 {
 	// 🔑 **Due siti, non uno** ([D-355]): l'Overwatch nel movimento e il `Brace` nel Blast (`#2692`).
-	// Il nome dice «resolution» e da qui in poi il corpo lo mantiene: finche' leggeva il solo
-	// `PendingMovement`, una sospensione del Blast avrebbe lasciato `ConcludeResolution` raggiungibile su
-	// un turno a meta' — e `ResumeSuspendedResolution` sarebbe uscita subito, lasciando il turno fermo
-	// per sempre.
+	// Il nome dice «resolution» e il corpo lo mantiene: leggendo il solo `PendingMovement`, una sospensione
+	// del Blast lascerebbe `ConcludeResolution` raggiungibile su un turno a meta' — e
+	// `ResumeSuspendedResolution` uscirebbe subito, lasciando il turno fermo per sempre.
 	if (const FRTBlastContext* Blast = PendingBlast.Get())
 	{
 		if (Blast->bSuspended)
@@ -1412,11 +1392,11 @@ bool ARTTurnManager::IsResolutionSuspended() const
 }
 
 /**
- * Avvia il playback su cio' che la resolution ha risolto **finora**, mentre e' sospesa (`#2679` fetta 3).
+ * Avvia il playback su cio' che la resolution ha risolto **finora**, mentre e' sospesa (`#2679`).
  *
- * 🔑 **E' la meta' che mancava a [D-355].** La decisione dice che la finestra si apre *durante* il playback;
- * senza questa funzione la resolution si fermava PRIMA che `BeginPlayback` fosse mai chiamato, e il
- * giocatore avrebbe deciso su uno schermo che non aveva mostrato il nemico entrare nella zona.
+ * 🔑 **E' l'altra meta' di [D-355].** La decisione dice che la finestra si apre *durante* il playback;
+ * senza questa funzione la resolution si fermerebbe PRIMA che `BeginPlayback` sia mai chiamato, e il
+ * giocatore deciderebbe su uno schermo che non ha mostrato il nemico entrare nella zona.
  *
  * ⚠️ **I percorsi sono quelli PERCORSI, non quelli pianificati**: `Ctx.State.Results[i].Entered` contiene
  * le celle davvero attraversate fino al micro-step corrente. Mostrare il percorso pianificato rivelerebbe
@@ -1475,11 +1455,11 @@ void ARTTurnManager::EmitPartialMoveEvents()
 }
 
 /**
- * Emette gli eventi `Move` della timeline dai risultati che le sono passati (`#2679` fetta 3, [D-355]).
+ * Emette gli eventi `Move` della timeline dai risultati che le sono passati (`#2679`, [D-355]).
  *
  * 🔑 **Prende i risultati come ARGOMENTO, ed e' tutta la ragione per cui esiste come funzione.** Chiamata
- * con l'uscita di `FinishHexMovement` produce i percorsi definitivi, come faceva in linea dentro
- * `FinishMovementResolution`. Chiamata con `Ctx.State.Results` a risoluzione **sospesa** produce i percorsi
+ * con l'uscita di `FinishHexMovement`, da `FinishMovementResolution`, produce i percorsi definitivi.
+ * Chiamata con `Ctx.State.Results` a risoluzione **sospesa** produce i percorsi
  * PERCORSI FINORA — cio' che il playback deve poter mostrare **prima** che il giocatore decida.
  *
  * ⚠️ **`LastMoveRoutes` si azzera a ogni chiamata**, e chi la chiama due volte nello stesso turno deve
@@ -1595,21 +1575,21 @@ void ARTTurnManager::FinishMovementResolution()
 	// TurnLog dagli esiti: la chiave e' la cella di PARTENZA (Ctx.Paths[i][0]), stabile perche' Cell cambia
 	// dopo PlaceOnCell. BuildMoveLog produce una voce per unita' nell'ordine dell'input.
 	// Causa dichiarata (#307): questo e' il movimento VOLONTARIO della fase Move. Scatto e spostamento
-	// forzato hanno altri produttori e dichiareranno la propria.
-	// ⚠️ **`Priority` si legge dall'azione BASE, e dopo `#1410` la distinzione conta** (`DEC-A`). La voce
-	// puo' ora portare un `ActionId` che e' un profilo (`MovementProfile.Sprint`), e `FindCoreAction` su
+	// forzato hanno altri produttori e dichiarano la propria.
+	// ⚠️ **`Priority` si legge dall'azione BASE, e la distinzione conta** (`#1410`, `DEC-A`). La voce
+	// puo' portare un `ActionId` che e' un profilo (`MovementProfile.Sprint`), e `FindCoreAction` su
 	// quella chiave non troverebbe niente: il numero deve venire da `MoveCauseActionId`, che e'
-	// `Action.Move`, cioe' il `BaseActionId` della voce. Il valore non cambia — la chiave si'.
+	// `Action.Move`, cioe' il `BaseActionId` della voce.
 	TArray<FRTTurnLogEntry> MoveLog = URTHexSimLibrary::BuildMoveLog(Ctx.Paths, Resolved, MoveCauseActionId,
 		URTCatalogLibrary::FindCoreAction(MoveCauseActionId).Priority);
 
 	// 🔑 **Chi e' SCIVOLATO DAVVERO, e non chi lo ha solo chiesto** (`#2253`). Il predicato non e'
 	// `bSlideRequested[i]`: fra la richiesta e la fine del Move l'unita' puo' essere fermata dal microstep,
 	// perdere la cella contesa per priorita', o essere interrotta da `StoppedByOverwatch` /
-	// `StoppedByPrediction`. E' esattamente la distinzione che `#2258` ha gia' dovuto fare per l'esito del
-	// log, e le due cose devono restare la STESSA cosa — da cui la LETTURA dell'esito finale qui sotto,
-	// invece di una seconda condizione scritta a mano che divergerebbe alla prima modifica. Da `#2314` chi
-	// decide e' `FinalizeHexMovementOutcomes`, e questo predicato ne e' un lettore, non un secondo giudice.
+	// `StoppedByPrediction`. E' la stessa distinzione dell'esito del log (`#2258`), e le due cose devono
+	// restare la STESSA cosa — da cui la LETTURA dell'esito finale qui sotto, invece di una seconda
+	// condizione scritta a mano che divergerebbe alla prima modifica. Chi decide e'
+	// `FinalizeHexMovementOutcomes` (`#2314`), e questo predicato ne e' un lettore, non un secondo giudice.
 	//
 	// L'invariante che ne discende e' falsificabile e pinnata da `Status.UnbalancedIffSlid`:
 	// *«`Status.Unbalanced` c'e' se e solo se il TurnLog di quel movimento dice `Slid`»*.
@@ -1643,7 +1623,7 @@ void ARTTurnManager::FinishMovementResolution()
 		// pianificazione parla solo quando il turno non ha nient'altro da dire.
 		// Ramo indipendente e non un `else`: la guardia `Stayed` lo rende gia' disgiunto da quello della
 		// topologia, che chiede `Moved`, e i due si leggono uno per volta invece che come una catena.
-		// 🔴 **E oggi l'esito del diniego non e' piu' solo `Stayed`** ([D-446]). Il resolver percorre
+		// 🔴 **E l'esito del diniego non e' solo `Stayed`** ([D-446]). Il resolver percorre
 		// il piano, trova l'occupante **sulla destinazione** e scrive `BlockedByUnit` da se': la voce ha gia'
 		// l'esito giusto e le manca la **destinazione**, che `BuildMoveLog` ha riempito con la cella finale.
 		// Si accoglie quel caso, e solo quando non e' stata percorsa nessuna cella — `Amount > 0` vuol dire
@@ -1665,13 +1645,13 @@ void ARTTurnManager::FinishMovementResolution()
 			// stata percorsa, non perche' il campo non si applichi. `ActionId` e `Priority` sono gia' quelli
 			// del catalogo, letti da `BuildMoveLog`: nessun valore cablato entra in questo ramo.
 		}
-		// ⛔ **Il GHIACCIO non ha piu' un ramo qui, ed e' il punto di `#2314`.** C'era, e riscriveva `Moved`
-		// in `Slid` confrontando `Resolved[i].Final` con la cella di scivolamento: una guardia POSIZIONALE,
-		// che un percorso capace di rivisitare una cella (`{A, B, C, B}`) soddisfa anche a un terzo di
-		// strada. E soprattutto non poteva vedere il caso opposto — arrivata e NON scivolata — perche' li'
-		// `Resolved[i].Outcome` non e' `Moved` ma il reason del blocco, e la riscrittura non scattava.
+		// ⛔ **Il GHIACCIO non ha un ramo qui, ed e' il punto di `#2314`.** Un ramo che riscrivesse `Moved` in
+		// `Slid` confrontando `Resolved[i].Final` con la cella di scivolamento sarebbe una guardia POSIZIONALE,
+		// che un percorso capace di rivisitare una cella (`{A, B, C, B}`) soddisfa anche a un terzo di strada.
+		// E soprattutto non vedrebbe il caso opposto — arrivata e NON scivolata — perche' li'
+		// `Resolved[i].Outcome` non e' `Moved` ma il reason del blocco, e la riscrittura non scatterebbe.
 		//
-		// Ora `Slid` e `SlideBlocked` li scrive `FinalizeHexMovementOutcomes` sul progresso reale dentro
+		// `Slid` e `SlideBlocked` li scrive `FinalizeHexMovementOutcomes` sul progresso reale dentro
 		// `FRTPlannedMovement::PlannedLength`, che e' il solo posto dove l'informazione e' completa. La
 		// precedenza fra topologia e scivolamento resta dichiarata e va alla topologia: `bSlideRequested`
 		// sopra e' gia' spento quando il taglio ha accorciato il piano.
@@ -1680,15 +1660,14 @@ void ARTTurnManager::FinishMovementResolution()
 		// `Status.UnbalancedIffSlid` dice *«c'e' se e solo se il TurnLog di quel movimento dice `Slid`»*:
 		// leggerlo qui — dopo la riscrittura della topologia, sull'esito che verra' davvero scritto — rende
 		// la condizione la STESSA cosa che il replay racconta, invece di una seconda condizione da tenere
-		// d'accordo con la prima. Prima di `#2314` era il ramo del ghiaccio a fissarlo, e quel ramo non
-		// esiste piu'.
+		// d'accordo con la prima.
 		bSlidThisMove[i] = static_cast<ERTMoveOutcome>(MoveLog[i].Outcome) == ERTMoveOutcome::Slid;
 	}
 
 	// ➕ **CHI TI HA FERMATO, LO HAI TROVATO** (`#2793`, [D-371]).
 	//
 	// 🔴 **E' il fratello di [D-380]** — *«chi hai colpito, lo hai trovato»* — e nasce dalla stessa lacuna,
-	// un turno piu' in la'. Da [D-371] l'anteprima non porta piu' i corpi che l'osservatore non conosce:
+	// un turno piu' in la'. Per [D-371] l'anteprima non porta i corpi che l'osservatore non conosce:
 	// chi pianifica attraverso una cella che crede vuota e' una condotta LEGITTIMA di informazione parziale,
 	// e il diniego e' il suo esito corretto. Ma senza questa riga il diniego non insegna **niente**, e il
 	// turno dopo il piano e' identico: misurato sulla mappa d'autore come *«0 colpi inflitti in 12 turni»* e
@@ -1749,11 +1728,11 @@ void ARTTurnManager::FinishMovementResolution()
 	for (int32 i = 0; i < MoveLog.Num(); ++i)
 	{
 		// ⚠️ **Anche questa gira prima di `PlaceOnCell`, e il suo verdetto si congela sulla cella di
-		// PARTENZA** — ma qui, al contrario dei tre siti corretti da `#2142`, non e' evidente che sia
-		// sbagliato: `SrcCell` di una voce `Move` **e'** per dichiarazione la cella di partenza, quindi
-		// soggetto e voce si accordano. «Chi puo' leggere che quest'unita' si e' mossa» ammette due risposte
-		// difendibili e nessuna decisione la sceglie; la traccia della rotta ne ha una terza ancora, un
-		// verdetto **per cella** (`FreezeRouteVerdicts`). Aperta in `#2148` invece che risolta qui.
+		// PARTENZA** — ma qui, al contrario dei siti di `#2142`, non e' evidente che sia sbagliato:
+		// `SrcCell` di una voce `Move` **e'** per dichiarazione la cella di partenza, quindi soggetto e voce
+		// si accordano. «Chi puo' leggere che quest'unita' si e' mossa» ammette due risposte difendibili e
+		// nessuna decisione la sceglie; la traccia della rotta ne ha una terza ancora, un verdetto **per
+		// cella** (`FreezeRouteVerdicts`). La domanda e' aperta in `#2148`, non risolta qui.
 		// 🔑 **La coppia `azione base · profilo`** (`#1410` `AC-2`, `DEC-A`, [D-033]).
 		//
 		// `BaseActionId` e' l'azione generica — `Action.Move` — e `ActionId` il PROFILO con cui e' stata
@@ -1763,16 +1742,16 @@ void ARTTurnManager::FinishMovementResolution()
 		//
 		// ⚠️ **Per il profilo NEUTRO i due coincidono, e non e' un caso degenere**: `DescribeAction` rende
 		// `BaseActionId == ActionId` con un nome solo — *«un'azione generica usata direttamente e' il
-		// profilo di se stessa»* — quindi la riga resta `Action.Move` esattamente come prima di `#1410`.
+		// profilo di se stessa»* — quindi la riga dice `Action.Move`.
 		// ⛔ E l'**hash non si muove** per chi non sceglie: `BaseActionId` sta fuori dall'hash (e' una
-		// funzione di `ActionId`), e l'`ActionId` del neutro resta quello di sempre. Chi sprinta scrive un
-		// `ActionId` diverso e cambia il proprio digest — ma e' un comportamento che prima non esisteva,
-		// non una traccia esistente che cambia significato. Nessun bump di `ERTTurnLogFormatVersion`.
+		// funzione di `ActionId`), e l'`ActionId` del neutro e' `Action.Move`. Chi sprinta scrive un
+		// `ActionId` diverso e il suo digest lo distingue: non e' una traccia neutra che cambia significato,
+		// quindi `ERTTurnLogFormatVersion` non si alza per questo.
 		if (Units.IsValidIndex(i) && IsValid(Units[i]))
 		{
-			// ⏱️ *Fino al 2026-09-15 si leggeva `PlannedMovementProfileId`, il profilo DICHIARATO.* Con
-			// [D-425] il profilo si **deriva**, e la derivazione e' congelata in `Ctx.MovementProfiles` da
-			// `BeginMovementResolution` — dove il piano era ancora intatto.
+			// Il profilo si **deriva** ([D-425]), non si legge da `PlannedMovementProfileId`, che e' il tetto
+			// dichiarato: la derivazione e' congelata in `Ctx.MovementProfiles` da `BeginMovementResolution`,
+			// dove il piano e' ancora intatto.
 			const FName Band = Ctx.MovementProfiles.IsValidIndex(i)
 				? Ctx.MovementProfiles[i]
 				: NAME_None;
@@ -1792,11 +1771,10 @@ void ARTTurnManager::FinishMovementResolution()
 
 	// 🔴 **Gli effetti DICHIARATI dall'azione di movimento** (`#641`, [D-116]).
 	//
-	// Finche' `Action.Sprint` risolveva in `FastMovement`, il suo `Status.Exposed` lo applicava
-	// `ResolveDash`, insieme agli effetti di ogni altra mobilita' rapida. Con lo scatto spostato **dopo il
-	// Blast** quel codice non gira piu' per lui: senza questo blocco la migrazione renderebbe `Exposed`
-	// non «inerte» — che e' il difetto che [D-116] voce 4 previene alzandolo a 2 turni — ma
-	// **inesistente**, e lo Sprint perderebbe in silenzio due dei tre prezzi che paga.
+	// `Action.Sprint` risolve nel Move, **dopo il Blast**, e gli effetti che `ResolveDash` applica alle
+	// mobilita' rapide non lo toccano: senza questo blocco `Exposed` non sarebbe «inerte» — che e' il
+	// difetto che [D-116] voce 4 previene alzandolo a 2 turni — ma **inesistente**, e lo Sprint perderebbe in
+	// silenzio uno dei prezzi che [D-116] gli fa pagare.
 	//
 	// 🔑 **Stesso registry di Prep, Blast e Dash**: `ProduceEvents` traduce il `Def`, e l'orchestratore non
 	// sa quale stato sia ne' perche'. Un'azione di movimento che domani dichiarasse un altro effetto e'
@@ -1848,20 +1826,18 @@ void ARTTurnManager::FinishMovementResolution()
 			}
 		}
 	}
-	// ⛔ **Niente `AddLogEvent` per le mosse bloccate**, e la riga che c'era qui non era di troppo fin
-	// dall'inizio: e' diventata un duplicato con `#1932`.
+	// ⛔ **Niente `AddLogEvent` per le mosse bloccate**: sarebbe un duplicato (`#1932`).
 	//
 	// L'intento — *«il combat log mostra il REASON CODE del TurnLog, con le coordinate assiali, cosi'
-	// quel che il giocatore legge e quel che il replay registra sono la stessa cosa»* — resta, e ora lo
-	// realizza la derivazione: `ConcludeTurn` rende una riga per voce, e da `#1932` le voci `Move`
-	// portano **anche il soggetto**, perche' `Move` e' l'unica categoria in cui `UnitId` e' pure il
-	// soggetto grammaticale.
+	// quel che il giocatore legge e quel che il replay registra sono la stessa cosa»* — lo realizza la
+	// derivazione: `ConcludeTurn` rende una riga per voce, e le voci `Move` portano **anche il soggetto**
+	// (`#1932`), perche' `Move` e' l'unica categoria in cui `UnitId` e' pure il soggetto grammaticale.
 	//
-	// 🔴 **E le due copie non erano nemmeno identiche**: questa nominava l'unita' con
+	// 🔴 **E le due copie non sarebbero nemmeno identiche**: una riga scritta qui nominerebbe l'unita' con
 	// `Units[i]->GetName()` — l'Actor, cioe' `RTUnit_0` — mentre la derivata usa il nome risolto da
-	// `SubjectNamesForLog()`, cioe' `Ivrin`. Lo stesso evento arrivava al giocatore due volte,
-	// attribuito a due entita' che sembravano diverse. Misurato da
-	// `RefactorTactics.UI.BlockedMoveLineIsNotRepeated`, che senza questa rimozione conta `2` (`#1412`).
+	// `SubjectNamesForLog()`, cioe' `Ivrin`. Lo stesso evento arriverebbe al giocatore due volte,
+	// attribuito a due entita' che sembrano diverse. Lo misura `RefactorTactics.UI.BlockedMoveLineIsNotRepeated`,
+	// che con una riga qui conterebbe `2` (`#1412`).
 
 	// Traccia post-lock: rotte effettivamente percorse (viz del percorso risolto). Catturate PRIMA
 	// del placement, cosi' includono la cella di partenza reale.
@@ -1910,12 +1886,11 @@ void ARTTurnManager::FinishMovementResolution()
 		FRTHexSimUnit Moved(i, Units[i]->Cell, /*InMoveBudget=*/ 0);
 		Moved.Facing = Units[i]->Facing;
 
-		// 🔑 **Il canale `Environmental`, che finora era un tipo senza produttore** (`#2253`).
-		// `ERTDisplacementCause::Environmental` esisteva da `#726` con il commento che lo motiva — *«una
-		// spinta ha una sorgente verso cui girarsi, uno scivolamento no»* — e compariva **solo nei test**:
-		// l'unico produttore vivo (`ApplyForcedDisplacement`) scrive `Forced` costante. Lo stesso vale per
-		// il suo gemello nel log, `ERTFacingOutcome::KeptOnEnvironmentalDisplacement`, dichiarato e senza
-		// un solo sito che lo scrivesse.
+		// 🔑 **Questo sito e' il produttore del canale `Environmental`** (`#2253`, `#726`).
+		// `ERTDisplacementCause::Environmental` porta il commento che lo motiva — *«una spinta ha una
+		// sorgente verso cui girarsi, uno scivolamento no»* — e lo spostamento forzato
+		// (`ApplyForcedDisplacement`) scrive `Forced` costante. Lo stesso vale per il suo gemello nel log,
+		// `ERTFacingOutcome::KeptOnEnvironmentalDisplacement`: fuori dai test lo scrive solo questo sito.
 		//
 		// ⛔ **Perche' l'ultimo passo non puo' derivare l'orientamento.** `FacingFromPath` risponde alla
 		// domanda *«dove stavo andando?»*, e per una cella di scivolamento quella domanda non ha soggetto:
@@ -1925,7 +1900,7 @@ void ARTTurnManager::FinishMovementResolution()
 		//
 		// Le due celle coincidono di proposito: `FacingAfterDisplacement` con causa ambientale ignora la
 		// sorgente e lascia l'orientamento invariato — pinnato da
-		// `RefactorTactics.Facing.EnvironmentalDisplacementKeepsFacing`, che esisteva prima di questo sito.
+		// `RefactorTactics.Facing.EnvironmentalDisplacementKeepsFacing`.
 		const bool bScivolato = bSlidThisMove.IsValidIndex(i) && bSlidThisMove[i];
 		const ERTHexDirection Derived = bScivolato
 			? URTFacingLibrary::FacingAfterDisplacement(Units[i]->Cell, Units[i]->Cell,
@@ -1982,7 +1957,7 @@ void ARTTurnManager::FinishMovementResolution()
 	// `Environmental` due righe piu' su: se qui si scrivesse `AppliedByAction`, il replay direbbe due cose
 	// opposte sullo stesso evento.
 	//
-	// ⏱️ **Durata `2` e non `1`, ed e' misurato**: `TickStatuses()` decrementa nel Cleanup e questo e' il
+	// 🔑 **Durata `2` e non `1`**: `TickStatuses()` decrementa nel Cleanup e questo e' il
 	// Move, la fase immediatamente precedente. Con `1` lo stato nascerebbe e morirebbe senza che nessuna
 	// fase interposta possa leggerlo — vedi il commento del tag.
 	for (int32 i = 0; i < Units.Num(); ++i)
@@ -2000,7 +1975,7 @@ void ARTTurnManager::FinishMovementResolution()
 	// Rotazione DICHIARATA in pianificazione (D-020, #291). Ultimo passo del round, DOPO l'orientamento
 	// derivato: e' quello il `Current` su cui si misura la legalita' — «una accanto» vuol dire accanto a dove
 	// si e' arrivati, non a dove si era partiti. Chi non si e' mosso ha stile `None` e ruota libero: e' il caso
-	// «resto fermo e mi giro», che prima di questo passaggio non era esprimibile.
+	// «resto fermo e mi giro».
 	//
 	// Una dichiarazione ILLEGALE viene rifiutata, non corretta verso la legale piu' vicina: in una fase
 	// simultanea il giocatore non potrebbe accorgersi della correzione, e si ritroverebbe a subire un
@@ -2042,11 +2017,11 @@ void ARTTurnManager::FinishMovementResolution()
 		Unit->ClearDeclaredFacing();
 	}
 
-	// NOTA (CP 8.1): il cross-damage delle celle attraversate esiste di nuovo, ma solo per i terreni che
-	// DICHIARANO effetti nel catalogo v0.1 — oggi Fire (10 danni + Burning), ShallowWater (Wet) e Smoke
-	// (Obscured). Gli altri cinque non hanno OnEnterEffects: attraversarli non fa nulla, per scelta del
-	// catalogo e non per un buco del resolver. Gli hazard di FINE turno (danno periodico a chi sosta) restano
-	// fuori: li porta il CP 8.x dedicato, non questo.
+	// NOTA (CP 8.1): il cross-damage delle celle attraversate vale solo per i terreni che DICHIARANO effetti
+	// nel catalogo v0.1 — Fire (danno e `Burning`), ShallowWater (`Wet`) e Smoke (`Obscured`). Gli altri non
+	// hanno `OnEnterEffects`: attraversarli non fa nulla, per scelta del catalogo e non per un buco del
+	// resolver. Gli hazard di FINE turno (danno periodico a chi sosta) restano fuori: li porta il CP 8.x
+	// dedicato, non questo.
 
 	UE_LOG(LogRT, Log, TEXT("[RT] Fase Move: risolte %d unita'"), Units.Num());
 

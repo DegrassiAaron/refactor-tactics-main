@@ -40,10 +40,10 @@ TArray<FRTIntentView> URTIntentPrivacyLibrary::FilterForTeam(int32 ObserverTeamI
 
 		const bool bIsAlly = (Intent.TeamId == ObserverTeamId);
 
-		// La regola di visibilita' sta in UN posto solo (#507). Prima era riscritta qui inline — identica, ma
-		// separata dalla funzione che il test copre: `IntentVisibleToAlliesAlwaysEnemiesOnlyIfRevealed` era
-		// verde su una `IsIntentVisibleTo` che nessuno chiamava, quindi non avrebbe visto una regressione
-		// proprio di questa riga, che e' il percorso vero (la HUD passa di qui).
+		// La regola di visibilita' sta in UN posto solo (#507), la funzione che il test copre. Riscritta qui
+		// inline, anche identica, `IntentVisibleToAlliesAlwaysEnemiesOnlyIfRevealed` resterebbe verde su una
+		// `IsIntentVisibleTo` che nessuno chiama, e non vedrebbe una regressione proprio di questa riga, che e'
+		// il percorso vero (la HUD passa di qui).
 		if (!URTCombatLibrary::IsIntentVisibleTo(ObserverTeamId, Intent.TeamId, Intent.bRevealed))
 		{
 			continue; // avversario non rivelato: nessuna voce, non una voce vuota
@@ -81,7 +81,7 @@ TArray<FRTIntentView> URTIntentPrivacyLibrary::FilterForTeam(int32 ObserverTeamI
 		//
 		// 🔒 **E38 CP 38.13: per un avversario si classifica la voce che VEDE**, non il piano intero. Con Guard + ImpactShot
 		// vede la Guard, senza bersaglio: classificare l'intento intero gli direbbe «c'e' un bersaglio» attraverso il livello,
-		// e distinguerebbe il piano da una Guard sola. Trovato dalla revisione di sicurezza del commit.
+		// e distinguerebbe il piano da una Guard sola.
 		FRTPlannedIntent Proiettato = Intent;
 		if (!bIsAlly && Intent.bHasRevealedAction)
 		{
@@ -105,8 +105,8 @@ TArray<FRTIntentView> URTIntentPrivacyLibrary::FilterForTeam(int32 ObserverTeamI
 			View.DashRunCells = Intent.DashRunCells;
 			View.bDashMissesTarget = Intent.bDashMissesTarget;
 
-			// Il livello della reazione non si copia: `ReactionCertainty` e' uscito dal DTO il 2026-08-16 —
-			// la ragione sta sulla struttura, dove la cerca chi consuma.
+			// Il livello della reazione non si copia: il DTO non ha un `ReactionCertainty`, e la ragione sta
+			// sulla struttura, dove la cerca chi consuma.
 		}
 
 		Views.Add(View);

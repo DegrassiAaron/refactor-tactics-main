@@ -11,16 +11,15 @@ class URTHexMapAsset;
 /**
  * Chi guarda una fotografia del turno, come **posizione nominata** invece che come convenzione da ricordare.
  *
- * ⚠️ **Non e' un tipo nuovo: e' la stessa posizione che l'harness nomina da sempre.**
+ * ⚠️ **Non e' un tipo nuovo: e' la stessa posizione che l'harness nomina.**
  * `RTScenarioKnowledge::OmniscientTeamId` la documenta come *«un valore nominato invece di una convenzione
  * da ricordare: un `TeamId` valido non lo eguaglia mai, quindi il selettore puo' portarlo come una posizione
  * qualunque senza un booleano parallelo che dica "questa e' speciale"»*. Qui vive alla portata della
  * simulazione, che non puo' includere `ScenarioHarness/`.
  *
- * 🔴 **`Omniscient` e' `INDEX_NONE` e NON `0`, e la differenza e' un difetto gia' occorso**: `0` e' la
- * squadra 0, e [D-242]/`#1730` ha centralizzato quattro filtri di privacy che avevano copie divergenti, fra
- * cui un letterale `PlayerTeamId = 0`. Un osservatore *«non specificato»* che valesse `0` darebbe la vista
- * della squadra 0 a chiunque dimenticasse di dichiararsi.
+ * 🔴 **`Omniscient` e' `INDEX_NONE` e NON `0`** ([D-242], `#1730`): `0` e' la squadra 0, e un osservatore
+ * *«non specificato»* che valesse `0` darebbe la vista della squadra 0 a chiunque dimenticasse di
+ * dichiararsi.
  */
 namespace RTObserver
 {
@@ -54,8 +53,7 @@ struct FRTHexSimUnit
 	 * `UnitId == StableUnitId` non se ne accorgerebbe: in partita non coincidono mai per caso.
 	 *
 	 * ⛔ **Fuori da ogni hash, come `TeamId` qui sotto e per la stessa ragione**: e' una copia transitoria di
-	 * un dato che esisteva gia' su `ARTUnit`, e `FRTHexSnapshot` *«non va conservata oltre la fase che la
-	 * produce»*.
+	 * un dato che vive su `ARTUnit`, e `FRTHexSnapshot` *«non va conservata oltre la fase che la produce»*.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RefactorTactics|HexSim")
 	int32 StableUnitId = INDEX_NONE;
@@ -75,16 +73,17 @@ struct FRTHexSimUnit
 	/**
 	 * **Passi**: quante celle si possono attraversare nel turno, una per cella ([D-117] voce 1, `#653`).
 	 *
-	 * ⚠️ **Oggi vale sempre quanto `MoveBudget`, e nessun consumatore lo legge ancora.** Le due misure —
-	 * quanto lontano arrivi, quanta asperita' assorbi — coincidono finche' ogni cella costa `1`, ed e' cio'
-	 * che il pathfinding fa in questo istante. A separarle e' la funzione di costo di [D-117] voce 2
-	 * (`max(0, MoveCost - 1 + MoveCostModifier)`), che e' [#666] e dipende da questo checkpoint.
+	 * ⚠️ **Vale quanto `MoveBudget`, e la pianificazione lo legge**: `ARTPlayerController::TruncateWaypointsToBudget`
+	 * scarta i waypoint che lo superano. I due budget hanno lo stesso valore perche' [D-412] li scala con la
+	 * stessa percentuale del profilo; le due misure — quanto lontano arrivi, quanta asperita' assorbi — le
+	 * separa cio' che consumano, le celle o il loro costo. A separare anche i VALORI e' la funzione di costo di
+	 * [D-117] voce 2 (`max(0, MoveCost - 1 + MoveCostModifier)`), che e' [#666], aperta.
 	 *
 	 * 🔑 **Il default lo popola il costruttore col valore di `MoveBudget`, e non e' una comodita'.** Un
 	 * default `0` renderebbe immobile ogni unita' costruita da un chiamante che non conosce questo campo —
-	 * test, harness, bot — nel momento stesso in cui [#666] gli dara' un lettore. Il valore che conserva il
-	 * comportamento e' «le due misure coincidono», non «zero passi». Stessa disciplina con cui `TeamId`
-	 * vale `INDEX_NONE` e non `0` qui sotto.
+	 * test, harness, bot —, perche' un budget di passi a zero non regge nessun waypoint. Il valore che
+	 * conserva il comportamento e' «le due misure coincidono», non «zero passi». Stessa disciplina con cui
+	 * `TeamId` vale `INDEX_NONE` e non `0` qui sotto.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RefactorTactics|HexSim")
 	int32 StepBudget = 0;
@@ -125,13 +124,15 @@ struct FRTHexSimUnit
 	ERTHexDirection Facing = ERTHexDirection::E;
 
 	/**
-	 * LA SQUADRA, e serve a una domanda sola: chi si puo' attraversare — `#2984`, [D-396].
+	 * LA SQUADRA — `#2984`, [D-396]. Non decide chi si attraversa: con [D-445] nessuna unita' blocca il
+	 * transito. La legge `MakeSnapshot`, per il filtro dell'osservatore ([D-371]) e per nascondere il budget AP
+	 * di chi non e' della sua squadra.
 	 *
 	 * 🔑 **Lo zero e' `INDEX_NONE` e non `0`, e la differenza e' il comportamento di chi non lo
-	 * compila.** Con `0` come default ogni unita' costruita prima di questo campo diventerebbe compagna
-	 * di tutte le altre, e l'attraversamento si aprirebbe ovunque in silenzio — nei test, negli harness,
-	 * in ogni chiamante che non sa di doverlo dichiarare. Con `INDEX_NONE` nessuna coppia e' alleata
-	 * finche' qualcuno non lo dice, quindi il comportamento resta **identico** a prima.
+	 * compila.** Con `0` come default, per un osservatore della squadra 0 ogni unita' costruita senza questo
+	 * campo passerebbe il filtro e il mascheramento come compagna — nei test, negli harness, in ogni
+	 * chiamante che non sa di doverlo dichiarare. Con `INDEX_NONE` un'unita' non e' di nessuna squadra finche'
+	 * qualcuno non lo dice.
 	 *
 	 * ⚠️ **E' un NUMERO, non una fazione**, per la stessa disciplina di `MoveCostModifier` e
 	 * `ExtraSlideCells` qui sopra: lo strato esagonale non conosce `ARTUnit`, e la traduzione avviene
@@ -140,9 +141,9 @@ struct FRTHexSimUnit
 	 * ⛔ **NON entra in nessun hash, e non e' fortuna: e' il tipo.** `URTMatchStateHashLibrary::HashMatchState`
 	 * legge `FRTUnitStateDigest`, che `BuildUnitDigests` costruisce da `ARTUnit` — questo struct non lo
 	 * attraversa mai. E `FRTHexSnapshot` dichiara di se' che *«NON va conservata oltre la fase che la
-	 * produce»*. 🔑 Il valore qui e' una COPIA transitoria di `ARTUnit::TeamId`, che esisteva gia': questo
-	 * campo non aggiunge stato competitivo, quindi replay e `StateHash` non si muovono. Stessa disciplina
-	 * con cui `FRTHexCover::bGenerated` dichiara di restare fuori dall'hash.
+	 * produce»*. 🔑 Il valore qui e' una COPIA transitoria di `ARTUnit::TeamId`: questo campo non aggiunge
+	 * stato competitivo, quindi replay e `StateHash` non lo vedono. Stessa disciplina con cui
+	 * `FRTHexCover::bGenerated` dichiara di restare fuori dall'hash.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RefactorTactics|HexSim")
 	int32 TeamId = INDEX_NONE;
@@ -151,8 +152,8 @@ struct FRTHexSimUnit
 	 * Il budget di Action Point dell'unita' per il turno ([D-613] (1); E38 CP 38.11, #4112): una copia di
 	 * `ARTUnit::GetActionPointBudget`, che `URTPlanValidationLibrary::ValidatePlan` confronta con la somma dei costi.
 	 *
-	 * 🔑 **Il default e' 6 e non 0**: un `FRTHexSimUnit()` costruito a mano giudica come prima di questo campo, mentre con
-	 * 0 ogni piano non vuoto uscirebbe `OverBudget`. In uno snapshot d'osservatore le unita' di un'altra squadra portano
+	 * 🔑 **Il default e' 6 e non 0**: un `FRTHexSimUnit()` costruito a mano porta il budget di default, mentre con 0
+	 * ogni piano non vuoto uscirebbe `OverBudget`. In uno snapshot d'osservatore le unita' di un'altra squadra portano
 	 * `INDEX_NONE` (`URTHexSimLibrary::MakeSnapshot`): il budget di un avversario non e' dell'osservatore, e un piano
 	 * validato per errore contro quel valore esce sempre `OverBudget`, quindi lo sbaglio si vede.
 	 */
@@ -183,7 +184,7 @@ struct FRTHexReachableCell
 	 *
 	 * Esiste per il FACING (CP 13.5): l'orientamento deriva dall'ultimo passo, e chi valuta una destinazione
 	 * deve poter sapere da che parte ci arrivera' senza rifare il pathfinding per ogni candidata. La ricerca
-	 * che produce queste celle il predecessore lo conosce gia' mentre espande — qui si smette di buttarlo via.
+	 * che produce queste celle il predecessore lo conosce gia' mentre espande, e qui lo conserva.
 	 *
 	 * ⚠️ E' il predecessore del percorso che la ricerca ha scelto, non «un» percorso qualsiasi: se un giorno
 	 * la ricerca cambiasse criterio a parita' di costo, questo campo cambierebbe con lei. E' voluto — il facing
@@ -218,23 +219,21 @@ struct FRTHexReachableCell
  * sarebbe un'occasione di scriverne uno solo — la stessa classe di difetto che `FRTCounterAttack` e
  * `FRTDisplacementCause` esistono per togliere di mezzo.
  *
- * ⚠️ **`StepsPerTick = 0` significa «non avanza mai»**, ed e' rappresentabile ma **nessun profilo lo
- * dichiara**: l'immobilita' di `MovementProfile.Still` viene dal non avere un percorso, non dalla cadenza.
- * Darglielo congelava un'unita' che il percorso ce l'ha — `ProfileForPlan` ripiega su `Still` quando il
- * catalogo non contiene il profilo nominato, e quel ripiego e' permissivo di proposito. Trovato in code
- * review.
+ * ⚠️ **Nessuna cadenza dice «non avanza mai»**: la risoluzione porta `StepsPerTick` almeno a `1`
+ * (`CadenceOf`), e l'immobilita' di `MovementProfile.Still` viene dal non avere un percorso, non dalla
+ * cadenza. Una cadenza nulla congelerebbe un'unita' che il percorso ce l'ha — `ProfileForPlan` ripiega su
+ * `Still` quando il catalogo non contiene il profilo nominato, e quel ripiego e' permissivo di proposito.
  */
 struct FRTMovementCadence
 {
 	/**
 	 * In quanti sotto-passi del tick il profilo puo' avanzare. `Sprint` **2**, `Move` **1**.
 	 *
-	 * ⛔ **Il minimo e' `1`, e lo `0` NON e' rappresentabile.** Era ammesso — «non avanza mai» — e produceva
-	 * un difetto: un'unita' con un percorso vero non diventava mai eleggibile, non raggiungeva mai `Done`,
-	 * e usciva col `BlockReason` di default, cioe' *«cella occupata»* per un'unita' che nessuna cella aveva
-	 * bloccato. Teneva inoltre `AnyLive` vero per sempre e impediva a chi la seguiva di fissare il proprio
+	 * ⛔ **Il minimo e' `1`, e lo `0` NON e' rappresentabile.** Ammesso — «non avanza mai» — produrrebbe un
+	 * difetto: un'unita' con un percorso vero non diventerebbe mai eleggibile, non raggiungerebbe mai `Done`,
+	 * e uscirebbe col `BlockReason` di default, cioe' *«cella occupata»* per un'unita' che nessuna cella ha
+	 * bloccato. Terrebbe inoltre `AnyLive` vero per sempre e impedirebbe a chi la segue di fissare il proprio
 	 * motivo. L'immobilita' si esprime **non avendo un percorso**, non con una cadenza nulla.
-	 * Trovato in code review.
 	 */
 	int32 StepsPerTick = 1;
 
@@ -247,7 +246,7 @@ struct FRTMovementCadence
 	 * ⛔ **Sta QUI e non sul profilo di movimento**, perche' il resolver non conosce i profili e non deve
 	 * includerne l'header: e' l'intera ragione per cui `Cadences` porta numeri invece di `FRTMovementProfile`.
 	 * Il gemello di catalogo e' `FRTMovementProfile::MaxStepsPerTick`, e vincola cosa un profilo puo'
-	 * DICHIARARE; questo vincola cosa la risoluzione ONORA. Trovato in code review.
+	 * DICHIARARE; questo vincola cosa la risoluzione ONORA.
 	 */
 	static constexpr int32 MaxStepsPerTick = 2;
 
@@ -259,8 +258,8 @@ struct FRTMovementCadence
 	 * completo prima di dichiarare finita la risoluzione ne consumerebbe 2310 — oltre il budget di
 	 * micro-step del chiamante. Con periodi grandi e coprimi il prodotto **trabocca** e il periodo diventa
 	 * negativo, cioe' la risoluzione si dichiara finita al primo sotto-passo inerte e tronca ogni percorso
-	 * a meta'. Il commento che diceva *«i periodi sono pochi e piccoli»* era un'assunzione che niente
-	 * faceva rispettare. Trovato in code review.
+	 * a meta'. *«I periodi sono pochi e piccoli»* sarebbe un'assunzione che niente fa rispettare: il tetto
+	 * la rende un vincolo.
 	 */
 	static constexpr int32 MaxTickPeriod = 4;
 };
@@ -268,15 +267,16 @@ struct FRTMovementCadence
 /**
  * Cosa il GIOCATORE aveva chiesto, separato da cio' che il TERRENO ha aggiunto al percorso (`#2314`).
  *
- * 🔑 **E' la distinzione che il resolver non poteva fare.** Riceve un `Paths[i]` gia' esteso dallo
- * scivolamento e ne considera l'ultima cella la destinazione: se quell'ultima cella non viene raggiunta
- * scrive un `BlockReason`, cioe' *«fermo: cella occupata»* a un'unita' arrivata **esattamente dove il
- * giocatore l'aveva mandata**. I due campi qui sotto sono l'informazione mancante, e stanno insieme perche'
- * rispondono insieme: separati sarebbero un intero e un booleano scollegati, e nessuno dei due basta.
+ * 🔑 **E' la distinzione che il resolver da solo non puo' fare.** Riceve un `Paths[i]` gia' esteso dallo
+ * scivolamento e ne considera l'ultima cella la destinazione: senza questi campi, se quell'ultima cella non
+ * viene raggiunta scriverebbe un `BlockReason`, cioe' *«fermo: cella occupata»* a un'unita' arrivata
+ * **esattamente dove il giocatore l'aveva mandata**. I due campi qui sotto sono l'informazione che gli
+ * manca, e stanno insieme perche' rispondono insieme: separati sarebbero un intero e un booleano scollegati,
+ * e nessuno dei due basta.
  *
  * ⚠️ **Dato PER UNITA', come `Paths`.** `FinalizeHexMovementOutcomes` dichiara che l'esito non dipende
  * dall'ordine di iterazione; un dato per-unita' nello stato non viola quel contratto, uno globale mutabile
- * si'. Misurato da `HexSim.PlannedLengthOutcomesAreOrderIndependent`.
+ * si'. Lo misura `Movement.PlannedLengthOutcomesAreOrderIndependent`.
  */
 struct FRTPlannedMovement
 {
@@ -303,12 +303,11 @@ struct FRTPlannedMovement
 /**
  * Cosa `ApplyIceSliding` ha fatto al percorso, e cosa il terreno aveva CHIESTO (`#2314`).
  *
- * 🔴 **Esiste perche' le uscite negative erano indistinguibili.** La funzione restituiva il `Path` immutato
- * in sei casi diversi, e dall'esterno erano lo stesso valore: chi chiamava non poteva sapere se il terreno
- * non avesse chiesto nulla — nessun `SlideCells`, budget sotto soglia, nessuna direzione da cui scivolare —
- * oppure avesse chiesto uno scivolamento **impedito da un muro**. I due fatti hanno esiti diversi nel
- * TurnLog, e la differenza non e' ricostruibile a valle: `#2290` ci ha provato e ha raccolto tre difetti di
- * correttezza dalla stessa radice.
+ * 🔴 **Esiste perche', col solo `Path`, le uscite negative sarebbero indistinguibili.** La funzione
+ * restituisce il `Path` immutato in casi diversi, e dall'esterno sono lo stesso valore: chi chiama non
+ * saprebbe se il terreno non abbia chiesto nulla — nessun `SlideCells`, budget sotto soglia, nessuna
+ * direzione da cui scivolare — oppure abbia chiesto uno scivolamento **impedito da un muro**. I due fatti
+ * hanno esiti diversi nel TurnLog, e la differenza non e' ricostruibile a valle (`#2290`).
  */
 struct FRTIceSlideResult
 {
@@ -369,7 +368,7 @@ struct FRTMovementResolutionState
 	 */
 	TArray<FRTPlannedMovement> Planned;
 
-	/** Precedenza sulla cella contesa (CP 4.8). Vuoto = tutti a parita', com'era prima delle priorita'. */
+	/** Precedenza sulla cella contesa (CP 4.8). Vuoto = tutti a parita'. */
 	TArray<int32> Priorities;
 
 	/** Chi si muove in linea (`Action.Charge` e affini): due lineari non si attraversano, si scontrano. */
@@ -380,7 +379,8 @@ struct FRTMovementResolutionState
 
 	/**
 	 * La squadra di ogni unita', parallela a `Paths` — `#2984`, [D-396]. Vuoto o `INDEX_NONE` = non
-	 * dichiarata, e chi non la dichiara non attraversa nessuno: il comportamento di prima.
+	 * dichiarata: nessuna alleanza, quindi niente sollievo della contesa ([D-443]). L'attraversamento non
+	 * dipende dalla squadra ([D-445]).
 	 *
 	 * ⚠️ **Un array parallelo e non le unita'**, come `Priorities` e `bPassThrough`: questo resolver
 	 * riceve percorsi e dati per indice, mai `FRTHexSimUnit`. Passargli le unita' per un solo campo
@@ -410,8 +410,8 @@ struct FRTMovementResolutionState
 	 * viaggia qui gia' calcolata. Passare lo snapshot al resolver renderebbe rosso
 	 * `Movement.BlockedPath_DoesNotAutoReroute`, che esiste per impedirlo.
 	 *
-	 * Vuoto, piu' corto di `Paths`, o con valori `<= 0` -> **un microstep per arco**, cioe' il comportamento
-	 * che il resolver aveva prima di `#2914`: con l'array vuoto l'esito e' identico per costruzione.
+	 * Vuoto, piu' corto di `Paths`, o con valori `<= 0` -> **un microstep per arco** (`#2914`): con l'array
+	 * vuoto ogni arco si completa nel microstep in cui si apre, per costruzione.
 	 */
 	TArray<TArray<int32>> StepDurations;
 
@@ -441,22 +441,18 @@ struct FRTMovementResolutionState
 	 * qui gia' tradotta in numeri. E' la stessa disciplina di `StepDurations`, e per la stessa ragione.
 	 *
 	 * Vuoto, piu' corto di `Paths`, o con valori `<= 0` -> **cadenza neutra**, cioe' `{1, 1}`: un passo per
-	 * tick, che e' il comportamento di prima di `SKB-2`. Con l'array vuoto la sequenza di micro-step emessi
-	 * e' identica **per costruzione**.
+	 * tick. Con l'array vuoto il calendario non cambia la sequenza di micro-step emessi, **per costruzione**.
 	 */
 	TArray<FRTMovementCadence> Cadences;
 
 	/**
 	 * L'indice del **CALENDARIO**: avanza sempre, e decide chi e' eleggibile in questo sotto-passo.
 	 *
-	 * 🔴 **E' distinto da `MicroStepIndex`, e la distinzione e' l'intera ragione per cui il corpus golden
-	 * non si muove.** Il calendario scorre anche sui sotto-passi in cui nessuno puo' avanzare; quelli **non
-	 * si eseguono e non emettono** un micro-step. In una partita in cui tutti hanno cadenza neutra, il
-	 * secondo sotto-passo di ogni tick non si materializza mai, e la sequenza di `MicroStepIndex` — che e'
-	 * cio' che il TurnLog porta — resta quella di sempre.
-	 *
-	 * ⚠️ Se i due contatori tornassero a essere uno solo, ogni voce di movimento del corpus cambierebbe
-	 * `MicroStepIndex` per il solo fatto che il calendario esiste.
+	 * 🔴 **Avanza insieme a `MicroStepIndex`, anche sui sotto-passi inerti**: quelli si EMETTONO
+	 * ([D-428] (3), vedi `IdleSubSteps`). Il corpus golden resta fermo per un'altra ragione: con sole
+	 * cadenze neutre `SubStepsPerTick` vale `1` e ogni unita' e' eleggibile a ogni sotto-passo, quindi
+	 * sotto-passi inerti non ne esistono, e la sequenza di `MicroStepIndex` — che e' cio' che il TurnLog
+	 * porta — cambia solo nelle partite con cadenze non neutre.
 	 */
 	int32 CalendarIndex = 0;
 
@@ -465,26 +461,26 @@ struct FRTMovementResolutionState
 	 *
 	 * 🔑 **E' derivato dai partecipanti, non una costante**: vale il massimo `StepsPerTick` fra le cadenze
 	 * dichiarate, e almeno `1`. Con soli profili neutri vale **1**, quindi `s` e' sempre `0`, tutti sono
-	 * eleggibili a ogni micro-step e la risoluzione e' identica a prima del calendario — per costruzione.
+	 * eleggibili a ogni micro-step e il calendario non cambia la risoluzione — per costruzione.
 	 *
-	 * ⚠️ **Una costante globale sarebbe stata sbagliata, ed e' stato misurato**: fissandolo a `2` il `Move`
-	 * poteva aprire un arco solo nei sotto-passi pari, e il suo percorso costava il doppio dei micro-step
-	 * appena un'altra unita' teneva vivo un sotto-passo dispari.
+	 * ⚠️ **Una costante globale sarebbe sbagliata**: fissandolo a `2` il `Move` potrebbe aprire un arco solo
+	 * nei sotto-passi pari, e il suo percorso costerebbe il doppio dei micro-step appena un'altra unita'
+	 * tenesse vivo un sotto-passo dispari.
 	 */
 	int32 SubStepsPerTick = 1;
 
 	/**
 	 * Sotto-passi consecutivi in cui **nessuno** ha progredito ([D-428]).
 	 *
-	 * 🔑 **Serve perche' «nessuno si e' mosso» ha smesso di significare «e' finita».** Con una cadenza non
-	 * neutra esistono sotto-passi legittimamente inerti — quello in cui uno `Sneak` salta il proprio turno —
-	 * e dichiarare finita la risoluzione al primo di essi troncherebbe il movimento a meta'.
+	 * 🔑 **Serve perche', con le cadenze, «nessuno si e' mosso» non significa «e' finita».** Con una cadenza
+	 * non neutra esistono sotto-passi legittimamente inerti — quello in cui uno `Sneak` salta il proprio
+	 * turno — e dichiarare finita la risoluzione al primo di essi troncherebbe il movimento a meta'.
 	 *
 	 * ⚠️ **E quei sotto-passi si EMETTONO**, non si saltano: i confini di reazione e
 	 * `FRTTurnLogEntry::MicroStepIndex` sono chiavati sui micro-step emessi, quindi saltarli renderebbe la
 	 * cadenza inosservabile — uno `Sneak` da solo avanzerebbe a ogni micro-step come un `Move`, e l'indice
-	 * d'ingresso in una zona sorvegliata cambierebbe quando un'unita' ESTRANEA finisce il proprio percorso.
-	 * `SKB-2` nominava proprio quell'esito come competitivo. Trovato in code review.
+	 * d'ingresso in una zona sorvegliata cambierebbe quando un'unita' ESTRANEA finisce il proprio percorso,
+	 * cioe' un esito competitivo.
 	 *
 	 * La risoluzione finisce quando questo contatore raggiunge un giro completo di calendario.
 	 */
@@ -494,8 +490,8 @@ struct FRTMovementResolutionState
 	 * Il periodo del calendario, calcolato **una volta** in `BeginHexMovement`.
 	 *
 	 * ⚠️ E' interamente determinato da `Cadences` e `SubStepsPerTick`, che il ciclo non tocca. Ricalcolarlo
-	 * a ogni micro-step costava una passata su tutte le unita' con un massimo comune divisore ciascuna, per
-	 * riottenere una costante. Trovato in code review.
+	 * a ogni micro-step costerebbe una passata su tutte le unita' con un massimo comune divisore ciascuna, per
+	 * riottenere una costante.
 	 */
 	int32 CalendarPeriodCached = 1;
 
@@ -531,19 +527,13 @@ struct FRTMovementResolutionState
 	TArray<FRTHexMoveResult> Results;
 
 	/**
-	 * Quanti microstep sono stati **eseguiti**. Diagnostico: nessuna regola lo legge.
+	 * Quanti microstep sono stati **emessi**, inerti compresi ([D-428] (3)).
 	 *
-	 * 🔴 **E la riga qui sopra E' GIA' FALSA, da prima di [D-428].** `RTReactionOpportunityTypes.h` lo
-	 * dichiara per esteso: *«e' oggi documentato come "diagnostico: nessuna regola lo legge". Entrando qui
-	 * smette di esserlo: diventa parte di un identificatore che finisce nell'hash»*. E
-	 * `ARTTurnManager::AdvanceMovementResolution` lo travasa in `CurrentMicroStepIndex`, che chiava ogni
-	 * confine di reazione e ogni voce di TurnLog — rinumerarlo **rompe il replay**.
-	 *
-	 * ⚠️ **La prima stesura di [D-428] ci aveva aggiunto un «✅ e resta vero», che era falso due volte**:
-	 * la riga non era vera nemmeno prima, e la decisione stessa dichiara al punto (3) che questo campo *«e'
-	 * quello che il TurnLog porta»*. Trovato in code review. Cio' che [D-428] garantisce e' un'altra cosa,
-	 * piu' stretta e utile: il calendario ha un contatore PROPRIO (`CalendarIndex`), quindi **non tocca**
-	 * la numerazione che replay e reazioni leggono.
+	 * 🔴 **Non e' diagnostico: chiava il replay.** `ARTTurnManager::AdvanceMovementResolution` lo travasa in
+	 * `CurrentMicroStepIndex`, che chiava ogni confine di reazione e ogni voce di TurnLog, e
+	 * `FRTReactionOpportunityKey::MicroStepIndex` lo porta in un identificatore che finisce nell'hash:
+	 * rinumerarlo **rompe il replay**. Con sole cadenze neutre il calendario non lo sposta, per costruzione:
+	 * `SubStepsPerTick` vale `1` e sotto-passi inerti non ne esistono (vedi `CalendarIndex`).
 	 */
 	int32 MicroStepIndex = 0;
 
@@ -556,10 +546,9 @@ struct FRTMovementResolutionState
 /**
  * Due unita' VIVE trovate sulla stessa cella costruendo l'occupancy (`#1970`).
  *
- * 🔴 **E' un errore strutturale, e fino al 2026-08-31 accadeva in silenzio.** `MakeSnapshot` dichiarava
- * *«le sovrapposizioni sono un errore strutturale, segnalato da `ValidateSnapshot`»* — e `ValidateSnapshot`
- * in partita non lo chiama nessuno: cinque test e un report di debug su richiesta esplicita. L'invariante
- * era dichiarata e non la guardava nessuno.
+ * 🔴 **E' un errore strutturale, e questo dato impedisce che accada in silenzio.** `ValidateSnapshot` lo
+ * segnala, ma in partita non lo chiama nessuno — lo chiamano i test e un report di debug su richiesta
+ * esplicita —: senza `Overlaps` l'invariante sarebbe dichiarata e non la guarderebbe nessuno.
  *
  * ⚠️ **Il fatto sta nel DATO e non in un log, e la ragione e' misurata**: `MakeSnapshot` sta anche sotto
  * `ARTPlayerController`, che ricostruisce lo snapshot a ogni interazione di pianificazione. Un `UE_LOG` qui
@@ -623,7 +612,7 @@ struct FRTHexSnapshot
 	/**
 	 * Cella -> UnitId dell'occupante (solo unita' vive **che l'osservatore di questa fotografia conosce**).
 	 *
-	 * 🔴 **Da [D-371] questa mappa non e' piu' la verita' del mondo: e' la verita' DI CHI GUARDA.** Con
+	 * 🔴 **Questa mappa non e' la verita' del mondo: e' la verita' DI CHI GUARDA** ([D-371]). Con
 	 * `ObserverTeamId == RTObserver::Omniscient` le due coincidono, ed e' la lettura della Resolution.
 	 */
 	TMap<FRTCellId, int32> Occupancy;
@@ -632,15 +621,15 @@ struct FRTHexSnapshot
 	 * Chi guarda questa fotografia, come **posizione nominata**: `RTObserver::Omniscient` oppure un `TeamId`.
 	 *
 	 * 🔑 **E' il parametro che [D-371] impone** — *«l'osservatore dev'essere un parametro»* — e la ragione
-	 * per cui non poteva essere un filtro incondizionato dentro `BlockedCellsFor`:
-	 * `ARTTurnManager::ResolveMovement` chiama `FindPathForUnit` nella **Resolution**, dove la validazione
+	 * per cui non puo' essere un filtro incondizionato dentro `BlockedCellsFor`:
+	 * `ARTTurnManager::BeginMovementResolution` chiama `FindPathForUnit` nella **Resolution**, dove la validazione
 	 * e' autorevole, e un filtro cieco li' renderebbe **cieco il resolver**.
 	 *
-	 * ⛔ **Non decide `OBS-1`, e non ne inventa la risposta.** Riusa la posizione nominata che esisteva gia'
+	 * ⛔ **Non decide `OBS-1`, e non ne inventa la risposta.** Riusa la posizione nominata dell'harness
 	 * (`RTScenarioKnowledge::OmniscientTeamId`, *«un valore nominato invece di una convenzione da
 	 * ricordare»*): se `OBS-1` promuovera' l'osservatore a un tipo proprio, i siti di chiamata **nominano
 	 * gia' la posizione** e la promozione e' meccanica. Inventarne uno qui sarebbe la seconda risposta alla
-	 * stessa domanda, cioe' il debito che [D-242] ha gia' chiuso una volta.
+	 * stessa domanda, cioe' il debito che [D-242] chiude.
 	 */
 	int32 ObserverTeamId = RTObserver::Omniscient;
 
@@ -653,8 +642,8 @@ struct FRTHexSnapshot
 	 * dell'intento. `FRTHexSnapshot` non e' serializzato (nessun `operator<<`), quindi il campo e' inerte
 	 * per replay e determinismo.
 	 *
-	 * ⛔ **L'esito NON cambia**: a parita' di cella vince l'`UnitId` minore, esattamente come prima. Questo
-	 * campo rende la condizione visibile, non la risolve diversamente.
+	 * ⛔ **L'esito NON dipende da questo campo**: a parita' di cella vince l'`UnitId` minore. Questo campo
+	 * rende la condizione visibile, non la risolve diversamente.
 	 */
 	TArray<FRTHexOverlap> Overlaps;
 
@@ -662,7 +651,7 @@ struct FRTHexSnapshot
 	 * Cosa sa ogni squadra (CP 13.2), ordinata per `TeamId` — un array e non una `TMap` perche' i consumatori
 	 * la ITERANO, e l'ordine di una TMap non e' garantito (invariante #3).
 	 *
-	 * Sta nello snapshot e non in un servizio a parte perche' e' **stato del turno**: il bot che deciderà su
+	 * Sta nello snapshot e non in un servizio a parte perche' e' **stato del turno**: il bot che decide su
 	 * conoscenza parziale (CP 13.5) e il resolver che rifiuta un bersaglio ignoto devono leggere la STESSA
 	 * fotografia, altrimenti la partita si decide su due verita' diverse.
 	 */

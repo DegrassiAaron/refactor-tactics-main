@@ -8,8 +8,8 @@ FRTReactionWindowView URTReactionWindowLibrary::FilterWindowForTeam(int32 Observ
 	FRTReactionWindowView View;
 
 	// 🔴 Fail-closed sulle squadre non risolte, PRIMA della regola. `INDEX_NONE` e' il default dei team id in
-	// tutto il progetto, e senza questa guardia due «non lo so» sarebbero risultati UGUALI: un osservatore
-	// ignoto avrebbe ricevuto la finestra di un proprietario ignoto. Il filtro degli intenti non ha questo
+	// tutto il progetto, e senza questa guardia due «non lo so» risulterebbero UGUALI: un osservatore
+	// ignoto riceverebbe la finestra di un proprietario ignoto. Il filtro degli intenti non ha questo
 	// buco perche' legge il team DAL DATO (`Intent.TeamId`); qui i due arrivano dal chiamante, quindi la
 	// guardia va scritta.
 	if (ObserverTeamId == INDEX_NONE || OwnerTeamId == INDEX_NONE)
@@ -19,7 +19,7 @@ FRTReactionWindowView URTReactionWindowLibrary::FilterWindowForTeam(int32 Observ
 
 	// 🔴 La regola di visibilita' per squadra sta in UN posto solo (#507), e non si riscrive qui: un
 	// `ObserverTeamId != OwnerTeamId` inline sarebbe identico oggi e separato dalla funzione che i test
-	// coprono — e' il difetto che `RTIntentPrivacyLibrary` ha gia' rimosso da se'.
+	// coprono. `RTIntentPrivacyLibrary` chiama la stessa funzione, per la stessa ragione.
 	//
 	// `bOwnerRevealed = false` e' DICHIARATO e non un default subito: `Status.Reveal` mostra cosa un'unita'
 	// sta per FARE, mai cosa e' pronta a PARARE. La DoD di CP 5.4 dice che la reazione non e' visibile ai

@@ -47,18 +47,18 @@
 // =================================================================================================
 // I pass della fase BLAST di `ARTTurnManager`.
 //
-// Vivono in un'unita' di traduzione propria e non in `RTTurnManager.cpp` per una ragione misurata: la
-// fase Blast e' la piu' grande del turno, e tenerla nello stesso file del resto dell'orchestrazione
-// rendeva `ResolveCombat` una funzione da millesettecento righe dentro un file da seimila. Sono la
-// STESSA classe — `ARTTurnManager` — e nessuna firma pubblica cambia: cambia dove il codice sta.
+// Vivono in un'unita' di traduzione propria e non in `RTTurnManager.cpp` perche' la fase Blast e' la
+// piu' grande del turno: nello stesso file del resto dell'orchestrazione, `ResolveCombat` sarebbe una
+// funzione lunghissima dentro un file gia' lungo. Sono la STESSA classe — `ARTTurnManager` — e nessuna
+// firma pubblica dipende da dove il codice sta.
 //
 // L'ordine delle definizioni qui sotto e' quello in cui `ResolveCombat` le chiama, e non e' cosmetico:
 // il catalogo assegna alle azioni un codice (20 movimento, 30 controllo, 40 attacco, 70 supporto) e la
 // sequenza lo rispetta. Chi legge questo file dall'alto legge la fase nell'ordine in cui accade.
 //
 // Lo stato che i pass si passano sta in `FRTBlastContext` (`Turn/Resolution/RTBlastContext.h`), dichiarato invece
-// che implicito: prima erano cinquantotto variabili locali di una funzione sola, e nessuno poteva sapere
-// quali un pass leggesse senza leggerli tutti.
+// che implicito: come variabili locali di una funzione sola, nessuno potrebbe sapere quali un pass legga
+// senza leggerli tutti.
 // =================================================================================================
 
 namespace
@@ -188,7 +188,7 @@ namespace
 		//    effetti non dipendono dalla disponibilita' della cella finale (`spec` §5) — e chi cade termina
 		//    su `LastStableCell`. L'occupante resta dov'e'.
 		//
-		// ⚠️ **Stessa CELLA di `FellWithoutLanding`, esito DIVERSO** (#2403): li' sotto non c'era niente, qui
+		// ⚠️ **Stessa CELLA di `FellWithoutLanding`, esito DIVERSO** (#2403): li' sotto non c'e' niente, qui
 		// un primario esiste ed e' occupato. La posizione non li distingue — solo l'esito lo fa, ed e' la
 		// ragione per cui `spec` §4 ⚠️ chiama il quarto caso «una caduta senza atterraggio» invece che «una
 		// caduta con un atterraggio brutto».
@@ -204,19 +204,17 @@ namespace
 	 * la provenienza in `DerivedFromActionId` ([D-195]); le abilita' d'eroe costruite da un'azione core
 	 * fanno lo stesso. Chi confronta il solo `ActionId` letterale non riconosce ne' l'una ne' l'altra.
 	 *
-	 * L'effetto misurato: `Gadget.Medkit` — che il catalogo dichiara «la versione portatile di
-	 * `Action.Heal`» — non passava dal percorso delle cure.
+	 * Senza la derivazione `Gadget.Medkit` — che il catalogo dichiara «la versione portatile di
+	 * `Action.Heal`» — non passerebbe dal percorso delle cure: finirebbe fra gli intenti d'attacco,
+	 * `ValidateInstance` risponderebbe `TargetFriendly` sull'alleato e il fallback lo annullerebbe. **Il
+	 * medkit curerebbe zero**, e la riga di log darebbe la colpa al bersaglio.
 	 *
-	 * ⚠️ **Non e' nel loadout di default**, contro quanto diceva la prima stesura di questo commento:
-	 * `DefaultGadgetFor` assegna Insulator, Sprinkler, PortableCover e Sensor, e il medkit non e' fra
-	 * quelli. Ci arriva uno scenario che lo dichiara. L'impatto e' quindi piu' piccolo di come l'avevo
-	 * scritto — ma un gadget spedito che non fa cio' che dichiara resta un difetto, non una svista di
-	 * priorita'. Finiva fra gli intenti d'attacco, `ValidateInstance` rispondeva `TargetFriendly`
-	 * sull'alleato e il fallback lo annullava: **il medkit curava zero**, e la riga di log dava la colpa al
-	 * bersaglio.
+	 * ⚠️ **Non e' nel loadout di default**: `DefaultGadgetFor` non lo assegna, e ci arriva uno scenario che
+	 * lo dichiara. Un gadget spedito che non facesse cio' che dichiara sarebbe comunque un difetto, non una
+	 * questione di priorita'.
 	 *
-	 * ⚠️ Si guarda la derivazione, NON `BaseActionId`: quello dice di quale delle SETTE generiche un'azione
-	 * e' il profilo ([D-033]), e `Heal`/`Cleanse`/`Interrupt` fra le sette non ci sono.
+	 * ⚠️ Si guarda la derivazione, NON `BaseActionId`: quello dice di quale delle azioni generiche un'azione
+	 * e' il profilo ([D-033]), e `Heal`/`Cleanse`/`Interrupt` fra le generiche non ci sono.
 	 */
 	bool IsCoreAction(const FRTActionDef& Def, const FName& Core)
 	{
@@ -234,9 +232,9 @@ namespace
 	/**
 	 * La voce `Fallback` di un'azione di supporto che non avviene: cambia solo il MOTIVO.
 	 *
-	 * Un builder invece di tre copie da nove campi: questo file porta gia' diversi costruttori quasi
-	 * identici della stessa famiglia, e un campo aggiunto domani andrebbe ricordato in tutti. Stessa
-	 * ragione per cui `#1415` ha collassato 49 builder di arena in uno.
+	 * Un builder invece di una copia per motivo: questo file porta gia' diversi costruttori quasi
+	 * identici della stessa famiglia, e un campo aggiunto domani andrebbe ricordato in tutti. E' la
+	 * stessa ragione dei builder di arena di `#1415`.
 	 */
 	FRTTurnLogEntry MakeSupportFallback(const ARTUnit* Autore, const ARTUnit* Bersaglio,
 		const FRTActionDef& Def, ERTActionInvalidReason Motivo)
@@ -255,8 +253,8 @@ namespace
 	}
 
 	/**
-	 * 🔴 **LA TABELLA DELLE CAUSE di «se si usa una abilita' si paga»** — decisione d'autore del 2026-10-31 su
-	 * [D-414] (`#3134`): dice se il MOTIVO con cui un'azione e' nata e' gia' una causa di PAGAMENTO.
+	 * 🔴 **LA TABELLA DELLE CAUSE di «se si usa una abilita' si paga»** — [D-563], su [D-414] (`#3134`): dice
+	 * se il MOTIVO con cui un'azione e' nata e' gia' una causa di PAGAMENTO.
 	 * ⚠️ **Non e' l'unica sede della regola, e togliere una causa NON e' sempre togliere una riga da qui**: per un
 	 * intento gia' nato, che sia partito senza lasciare un colpo lo dice `IntentoPartitoSenzaColpo`, con una clausola per
 	 * canale (`OtherLayerIntents`, `BlockedIntents`, `TerrainCappedIntents`, `Footprints`), e `R8` e l'Interrupt come
@@ -277,29 +275,27 @@ namespace
 	 * `R6` bersaglio-unita' gia' morto, `R7` tiro a cella cappato dal Fumo non osservato, `R8` azione in portata
 	 * annullata da `Action.Interrupt` senza colpi; restano GRATIS `R9` tiro a cella oltre la portata dichiarata o
 	 * sotto la distanza minima, `R10` chi attacca muore prima del Blast o nel Blast. `R1` e `R2` sono dell'autore;
-	 * `R3`..`R8` sono conseguenze che l'assistente ha ricavato dal principio e l'autore ha CONFERMATO il 2026-11-01
-	 * ([D-563], clausola (2)). ⚠️ `R2` vale anche per la cura e la purificazione negate ([D-564]): la NEGAZIONE e'
-	 * dell'autore; il PAGAMENTO di queste due e' `R2` applicata dall'assistente e CONFERMATA dall'autore il 2026-11-01
-	 * (risposta cumulativa, lettura «si» dell'assistente).
+	 * `R3`..`R8` sono conseguenze che l'assistente ha ricavato dal principio, CONFERMATE dall'autore ([D-563],
+	 * clausola (2)). ⚠️ `R2` vale anche per la cura e la purificazione negate ([D-564]): la NEGAZIONE e' dell'autore;
+	 * il PAGAMENTO di queste due e' `R2` applicata dall'assistente e CONFERMATA dall'autore (risposta cumulativa,
+	 * lettura «si» dell'assistente).
 	 *
-	 * ✅ **`R7` e' fedele al suo testo dal 2026-11-03** (decisione d'autore su `RIC-3`). Il testo di [D-563] (2), confermato
+	 * ✅ **`R7` e' fedele al suo testo** ([D-572], decisione d'autore su `RIC-3`). Il testo di [D-563] (2), confermato
 	 * dall'autore, dice «cappato dal Fumo **non osservato**». `TerrainCappedIntents` si riempie in
 	 * `URTHexCombatLibrary::CollectHexAttacks` con `HexDistance <= Intent.RangeCells` sulla mappa AUTOREVOLE, senza
 	 * conoscenza di squadra, ed e' la voce di TurnLog per OGNI tiro cappato; il PAGAMENTO invece lo decide
 	 * `ClassifyRangeLostPayment`, che tiene solo i tiri che il click a cella (`HandleTargetCell`, la stessa `PlayerAimMap`
 	 * del click su un'unita') avrebbe accettato: con il Fumo su una cella OSSERVATA il click vede il cap e rifiuta, e il
 	 * tiro e' GRATIS; con il Fumo NON osservato il click accetta, il cap emerge a risoluzione e il tiro paga. E' la stessa
-	 * regola, con la stessa mappa e la stessa funzione, del bersaglio-unita' (`FuoriPortataMaIlClickAccettava`). ⌫ *Fino al
-	 * 2026-11-03 il tiro a cella pagava anche con il Fumo osservato (il codice era piu' largo del proprio testo): era un
-	 * `BLOCKED — DECISION REQUIRED` in `RIC-3`.* Lo pinna `Actions.Blast.ResolutionEmergingCausesPay` (Fumo NON osservato)
-	 * e `Actions.Blast.UndecidedCausesStayFree` (Fumo OSSERVATO).
+	 * regola, con la stessa mappa e la stessa funzione, del bersaglio-unita' (`FuoriPortataMaIlClickAccettava`). Lo pinna
+	 * `Actions.Blast.ResolutionEmergingCausesPay` (Fumo NON osservato) e `Actions.Blast.UndecidedCausesStayFree` (Fumo
+	 * OSSERVATO).
 	 *
-	 * ✅ **Il Fumo che la squadra non vedeva e' quello con cui HA PIANIFICATO, dal 2026-11-04** ([D-574], registrata in #3981: il
-	 * numero vale al merge): la conoscenza che il click ha letto si congela all'inizio della risoluzione (`ClickKnowledgeAtLockIn`)
-	 * e il Blast non la rinfresca. Un Fumo messo in vista dallo scatto di un compagno prima del colpo non rende il tiro gratis. ⌫
-	 * *Fino ad allora la conoscenza era quella del Blast (`TeamKnowledgeState`, rinfrescata dopo gli scatti), e quel caso era gratis.*
-	 * Lo stesso vale per l'ORIGINE: il click ha giudicato dalla cella d'arrivo dello scatto pianificato, e si congela con la
-	 * conoscenza (`ClickAimOriginsAtLockIn`, [D-575] (a)).
+	 * ✅ **Il Fumo che la squadra non vedeva e' quello con cui HA PIANIFICATO** ([D-574]): la conoscenza che il click ha letto
+	 * si congela all'inizio della risoluzione (`ClickKnowledgeAtLockIn`) e il Blast non la rinfresca. Un Fumo messo in vista
+	 * dallo scatto di un compagno prima del colpo non rende il tiro gratis: con la conoscenza del Blast (`TeamKnowledgeState`,
+	 * rinfrescata dopo gli scatti) quel caso sarebbe gratis. Lo stesso vale per l'ORIGINE: il click ha giudicato dalla cella
+	 * d'arrivo dello scatto pianificato, e si congela con la conoscenza (`ClickAimOriginsAtLockIn`, [D-575] (a)).
 	 *
 	 * Si chiede a `CollectAttackIntents` con il motivo con cui l'azione e' nata. Risponde `true` per le cause che si
 	 * conoscono SOLO a risoluzione, decise dall'autore o conseguenza del principio:
@@ -313,8 +309,8 @@ namespace
 	 * - `OtherLayer` — mira su un altro piano (`R5`), per il bersaglio-UNITA': corregge [D-509] punto 7h;
 	 * - `TargetDead` — bersaglio-unita' gia' morto prima del Blast (`R6`): come la cura su un alleato caduto.
 	 *
-	 * ⛔ **GRATIS, e dal 2026-11-03 non piu' «non deciso»** ([D-571], RIC-3: gratis e' cio' che il click rifiuta o non produce,
-	 * verificato causa per causa): `TargetUnknown` (il click non bersaglia cio' che la squadra non vede, `IsKnownToObserver`),
+	 * ⛔ **GRATIS** ([D-571], RIC-3: gratis e' cio' che il click rifiuta o non produce, verificato causa per causa):
+	 * `TargetUnknown` (il click non bersaglia cio' che la squadra non vede, `IsKnownToObserver`),
 	 * `TargetFriendly` (per un'unita' comandabile il click seleziona, non bersaglia), `TargetGone` (il click dichiara sempre
 	 * un'unita' o una cella: questo piano non nasce da un click), `OutOfRange` di un bersaglio-UNITA' oltre la portata
 	 * DICHIARATA (il click la rifiuta), `NoMap` (difetto del livello). Il `default` e' `false` APPOSTA: una causa nuova non paga
@@ -359,20 +355,21 @@ namespace
 	 * click, e' un tiro che il click ha rifiutato). Un intento scartato in silenzio dalla portata o dalla distanza minima, che il
 	 * click rifiutava anche dall'origine che ha usato, non ha nessuno dei quattro, ed e' per questo che la regola lo lascia gratis.
 	 *
-	 * ➕ **2026-11-04, [D-575] (a), `INT-*`**: l'eccezione a «un'azione che non e' un colpo ha le proprie regole» sono le due
+	 * ➕ **[D-575] (a), `INT-*`**: l'eccezione a «un'azione che non e' un colpo ha le proprie regole» sono le due
 	 * interazioni con una porta che la raccolta ha rifiutato — nessuna porta sul bordo dichiarato (`DoorlessIntents`, `NoEffect`) e
 	 * la commutazione di una porta bloccata o distrutta (`DoorToggleRefusals`) —, perche' il click dei bordi
 	 * (`HandleTargetEdge`, oggi raggiunto solo da test e harness) le accetta: guarda la portata, non la porta (misurato da
 	 * `Actions.Blast.DoorInteractionRefusalsPay`).
 	 * ⚠️ **Solo se il piano porta il lato dichiarato** (`bHasDeclaredDoorEdge`): i due canali raccolgono anche gli intenti senza lato
 	 * (la porta cercata sulla traiettoria), che `HandleTargetEdge` non produce mai; vengono dal click su un'unita', che accetta un
-	 * piano di bordo senza lato. E' lo stesso difetto del click che [D-575] (b) manda a
-	 * riparare per le strutture di bordo (#3983: l'estensione all'`Interact` e' confermata dall'autore, 2026-11-04), e intanto e' gratis
-	 * (`Actions.Blast.UndecidedCausesStayFree`, righe «Interact armata»). In una partita non cambia niente: il lato lo scrive solo
-	 * `HandleTargetEdge`, e l'unico modo di pianificare un `Interact` e' il click su un'unita'.
+	 * piano di bordo senza lato. E' lo stesso difetto del click che [D-575] (b) manda a riparare per le strutture di bordo (#3983,
+	 * estesa all'`Interact` con la conferma dell'autore), e intanto e' gratis (`Actions.Blast.UndecidedCausesStayFree`, righe
+	 * «Interact armata»). In una partita non cambia niente: il lato lo scrive solo `HandleTargetEdge`, e l'unico modo di
+	 * pianificare un `Interact` e' il click su un'unita'.
 	 * ⚠️ **Il successo della stessa interazione NON paga**: una commutazione riuscita non lascia un colpo ne' un canale, e non ha un
-	 * sito di pagamento ([D-575] (c): le azioni non d'attacco restano gratis e non decise). L'`Interact` spedito ha ricarica 0, quindi
-	 * oggi non cambia nessuna partita; l'asimmetria (il rifiuto costa, il successo no) e' dichiarata nel report della PR.
+	 * sito di pagamento ([D-575] (c): le azioni non d'attacco restano gratis e non decise). L'`Interact` spedito ha ricarica 0,
+	 * quindi oggi non cambia nessuna partita; l'asimmetria (il rifiuto costa, il successo no) e' confermata dall'autore in
+	 * [D-575].
 	 *
 	 * ⚠️ Va chiamato PRIMA dei `RemoveAll` finali di `ApplyInterrupts`, che tolgono impronte e canali degli intenti
 	 * cancellati: dopo, un'azione interrotta non avrebbe piu' niente da cui risultare partita. ⚠️ `RangeLostPayingIntents`
@@ -391,7 +388,7 @@ namespace
 		// (`HandleTargetEdge`, oggi solo da test e harness) accetta il piano e scrive SEMPRE il lato. `DoorlessIntents` e `DoorToggleRefusals` raccolgono anche gli intenti
 		// senza lato (il ramo di CP 9.3: la porta si cerca sulla traiettoria), e un piano senza lato non viene da li': viene dal click su
 		// un'unita', che accetta un piano di bordo che non dovrebbe: stesso difetto di [D-575] (b) e #3983 (estensione all'`Interact`
-		// confermata dall'autore il 2026-11-04), gratis finche' non lo si ripara.
+		// confermata dall'autore), gratis finche' non lo si ripara.
 		if (Ctx.Intents[IntentIdx].bHasDeclaredDoorEdge
 			&& (Piano.DoorlessIntents.Contains(IntentIdx)
 				|| Piano.DoorToggleRefusals.ContainsByPredicate([IntentIdx](const FRTDoorToggleRefusal& Rifiuto)
@@ -430,28 +427,28 @@ namespace
 	 * - uno scatto di chi agisce che si e' fermato lascia l'unita' dove il click non aveva previsto: il click ha accettato dalla cella
 	 *   d'arrivo dello scatto, il Blast misura da dove l'unita' si trova. [D-575] (a): paga, perche' il click ha accettato il piano e
 	 *   l'esecuzione lo impedisce. Vale per OGNI caso in cui la cella reale differisce dall'origine del click ([D-575] (1bis), lettura
-	 *   estesa decisa dall'autore il 2026-11-04): anche una CARICA RIUSCITA seguita da un tiro a un altro bersaglio, perche' il click
+	 *   estesa decisa dall'autore): anche una CARICA RIUSCITA seguita da un tiro a un altro bersaglio, perche' il click
 	 *   giudica dalla cella di PARTENZA ([D-464] (5), `AimOriginCell` non sposta l'origine per una carica) e il Blast dalla cella
 	 *   d'arrivo (`Actions.Blast.ResolutionEmergingCausesPay`, riga «carica riuscita»). ⚠️ La spinta e lo scatto negato da uno stato nato
 	 *   dopo il lock-in sono nella stessa regola ma il motore spedito non li produce prima della misura del Blast (una sola raccolta,
 	 *   gli spostamenti forzati dopo; nel catalogo spedito nessuna azione applica `Stunned`, e `Unbalanced` nasce nel Move): nessuna riga.
 	 *
-	 * ✅ **Eccezione STRETTA a [D-534] (2), decisa dall'autore il 2026-11-03.** Il contratto scritto dice che la Resolution
-	 * non chiama `PlanningMapFor` e resta sulla mappa autorevole (`RTTurnManager.h`, [D-534] (2), «confermato dall'autore
-	 * 2026-10-20»), e il lettore della mappa del click dentro la Resolution era un `CONTRACT CONFLICT` aperto in `RIC-3`.
-	 * L'autore l'ha risolto cosi': «solo se il fumo non c'e' quando si spara. Se si esegue un piano e durante l'esecuzione
-	 * qualcosa impedisce il piano, si paga». Il fumo che cappa un tiro esisteva gia' a inizio turno (i produttori,
-	 * `Action.CreateSmoke` e il Velo di Muiren, risolvono nella fase `Environment`, mandata nel Cleanup, dopo gli attacchi),
-	 * quindi la sola cosa che varia e' se la squadra lo conosceva: se non lo vedeva il click accettava e si paga, se lo
-	 * vedeva il click rifiutava ed e' gratis. La Resolution legge la mappa del click SOLO per classificare un pagamento di
-	 * ricarica, e il lettore e' UNO, con UN solo scopo: `ClickMapForPaymentClassification`. La cache resta fuori dallo stato
-	 * canonico; il risultato decide una ricarica, che entra in `FRTUnitStateDigest` e la vedono anche le squadre bot.
+	 * ✅ **Eccezione STRETTA a [D-534] (2), decisa dall'autore ([D-572]).** Il contratto scritto dice che la Resolution
+	 * non chiama `PlanningMapFor` e resta sulla mappa autorevole (`RTTurnManager.h`, [D-534] (2)); il lettore della mappa
+	 * del click dentro la Resolution e' l'eccezione che l'autore ha dato in `RIC-3`: «solo se il fumo non c'e' quando si
+	 * spara. Se si esegue un piano e durante l'esecuzione qualcosa impedisce il piano, si paga». Il fumo che cappa un tiro
+	 * esiste gia' a inizio turno (i produttori, `Action.CreateSmoke` e il Velo di Muiren, risolvono nella fase
+	 * `Environment`, mandata nel Cleanup, dopo gli attacchi), quindi la sola cosa che varia e' se la squadra lo conosceva:
+	 * se non lo vedeva il click accettava e si paga, se lo vedeva il click rifiutava ed e' gratis. La Resolution legge la
+	 * mappa del click SOLO per classificare un pagamento di ricarica, e il lettore e' UNO, con UN solo scopo:
+	 * `ClickMapForPaymentClassification`. La cache resta fuori dallo stato canonico; il risultato decide una ricarica, che
+	 * entra in `FRTUnitStateDigest` e la vedono anche le squadre bot.
 	 *
 	 * Qui si rifa' la domanda del click con la STESSA funzione: `MappaDelClick` e' la mappa ottimistica costruita sulla conoscenza
 	 * CONGELATA al lock-in ([D-574]), `Da` l'origine CONGELATA ([D-575] (a)), e il predicato e' vero se la portata effettiva su
 	 * quella mappa, da quell'origine, ARRIVA alla mira. Cio' esclude da se' il fuori portata oltre la portata DICHIARATA dall'origine
 	 * del click (la portata effettiva non supera mai quella dichiarata). Per chi non si e' spostato (ne' scatto fermato ne' carica
-	 * riuscita), `Da` e' `Attacker.Cell` e la risposta e' quella di prima.
+	 * riuscita), `Da` e' `Attacker.Cell`, e il click e il Blast misurano dalla stessa cella.
 	 *
 	 * ⚠️ **«Osservato» e' quello della mappa del click, non «in vista adesso»**: una cella esplorata ma ora fuori vista conserva
 	 * il contenuto ATTUALE (D-534 (3), `Q4`), quindi un Fumo nato dopo l'esplorazione si legge e il click rifiuta. Il criterio
@@ -473,7 +470,7 @@ namespace
 void ARTTurnManager::GatherBlastUnits(FRTBlastContext& Ctx) const
 {
 	// Mappa ESAGONALE autorevole: portata (distanza esagonale) e linea di tiro si valutano qui.
-	// Il terreno quadrato (Altura, incendio) non entra piu' nel Blast: l'ambiente attivo su hex e' l'epic E8.
+	// Il terreno quadrato (Altura, incendio) non entra nel Blast: l'ambiente attivo su hex e' l'epic E8.
 	Ctx.Map = GetHexContext(Ctx.HexOrigin, Ctx.HexSize, Ctx.HexLayerH);
 
 	TArray<AActor*> Actors;
@@ -490,9 +487,9 @@ void ARTTurnManager::GatherBlastUnits(FRTBlastContext& Ctx) const
 	// Ordine STABILE: GetAllActorsOfClass non e' ordinato, e da questo ordine dipendono gli indici del piano,
 	// il TurnLog e la sequenza del playback.
 	//
-	// ⚠️ Questa riga diceva *«una cella ospita al piu' un'unita' -> ordine totale»*, ed e' la premessa che
-	// `#1733`/`#1970` hanno misurato falsa: la sovrapposizione esiste e `MakeSnapshot` la registra. La cella
-	// resta la prima chiave; l'ordine totale lo chiudono `StableUnitId` e il nome (#2922).
+	// ⚠️ La cella da sola NON da' un ordine totale: due unita' possono stare sulla stessa cella (`#1733`/`#1970`),
+	// e `MakeSnapshot` registra la sovrapposizione. La cella resta la prima chiave; l'ordine totale lo chiudono
+	// `StableUnitId` e il nome (#2922).
 	URTActionQueueLibrary::SortUnitsForResolution(Ctx.Units);
 
 	Ctx.States.Reserve(Ctx.Units.Num());
@@ -514,7 +511,7 @@ void ARTTurnManager::GatherBlastUnits(FRTBlastContext& Ctx) const
 		HexUnit.Facing = Unit->Facing; // CP 16.2: da che lato e' scoperta
 		// [D-589] (E53 CP 53.2c): la DEF mitiga PRIMA della copertura, che si sottrae in `CollectHexAttacks`, quindi
 		// viaggia nello snapshot come il facing; il bonus alle spalle e' dell'ATTACCANTE ([D-587]) e lo legge il
-		// colpo che parte da lui. I valori vengono dal catalogo dal CP 53.3c.
+		// colpo che parte da lui. I valori vengono dal catalogo (CP 53.3c).
 		HexUnit.Defense = Unit->Defense;
 		HexUnit.RearBonus = Unit->RearBonus;
 		// [D-634] (4) e (6), #4189: la RES mitiga il colpo ELEMENTALE come la DEF quello diretto, nello stesso punto, quindi
@@ -616,7 +613,8 @@ void ARTTurnManager::FreezeClickContextAtLockIn()
 		// `EnsureMatchRoster` ne assegna una a tutte le unita' esistenti al primo lock-in, e nessun codice di produzione ne crea dopo (solo
 		// `RTMatchBootstrapper` e l'Harness, prima di quel lock-in): qui e' una difesa. Due unita' a `0` condividerebbero una voce e la
 		// ricerca per chiave darebbe a una l'origine dell'altra; senza voce la ricerca fallisce e cade sul fallback, `Unit->Cell`, cioe'
-		// il comportamento di prima di [D-575] (a). Non ha una riga di test: nessun flusso di produzione la raggiunge.
+		// la cella reale al posto dell'origine del click. Non ha una riga di test: nessun flusso di produzione la
+		// raggiunge.
 		if (Unit->StableUnitId <= 0)
 		{
 			continue;
@@ -631,16 +629,16 @@ void ARTTurnManager::FreezeClickContextAtLockIn()
 
 const URTHexMapAsset* ARTTurnManager::ClickMapForPaymentClassification(int32 TeamId, const URTHexMapAsset* Authoritative)
 {
-	// 🔴 **L'UNICO lettore della mappa del click dentro la Resolution, con UN solo scopo** (decisione d'autore del 2026-11-03,
-	// eccezione stretta a [D-534] (2)): dire se il click di `TeamId` avrebbe accettato la portata di un'azione che il Fumo o uno
-	// scatto fermato hanno fermato (o che una carica riuscita ha portato fuori dall'origine del click), per decidere se la ricarica si paga. Non serve colpi, movimento ne' percorsi, e non c'e' un
-	// secondo chiamante: uno nuovo sarebbe una nuova eccezione.
+	// 🔴 **L'UNICO lettore della mappa del click dentro la Resolution, con UN solo scopo** ([D-572], eccezione stretta a
+	// [D-534] (2)): dire se il click di `TeamId` avrebbe accettato la portata di un'azione che il Fumo o uno scatto fermato
+	// hanno fermato (o che una carica riuscita ha portato fuori dall'origine del click), per decidere se la ricarica si paga.
+	// Non serve colpi, movimento ne' percorsi, e non c'e' un secondo chiamante: uno nuovo sarebbe una nuova eccezione.
 	//
 	// ✅ **La conoscenza e' quella con cui il click ha giudicato** (`ClickKnowledgeAtLockIn`, [D-574]), congelata prima della prima
 	// fase, e NON quella del Blast: `RefreshTeamKnowledgeForBlast` rinfresca `TeamKnowledgeState` dopo gli scatti, e un Fumo messo
-	// in vista dallo scatto di un compagno si leggerebbe «osservato» e il tiro sarebbe gratis. ⌫ *Fino al 2026-11-04 questa funzione
-	// chiamava `PlanningMapFor` e leggeva la conoscenza del Blast.* L'overload interno `PlanningMapFrom` prende le liste da leggere
-	// ed e' dietro questo unico punto d'ingresso: `PlanningMapFor` (la viva) non ha piu' nessun lettore dentro la Resolution.
+	// in vista dallo scatto di un compagno si leggerebbe «osservato» e il tiro sarebbe gratis. L'overload interno
+	// `PlanningMapFrom` prende le liste da leggere ed e' dietro questo unico punto d'ingresso: `PlanningMapFor` (la viva) non
+	// ha nessun lettore dentro la Resolution.
 	//
 	// ⚠️ **Dipende solo da `(Authoritative, TeamId, ClickKnowledgeAtLockIn)`, non dalla storia delle chiamate ne' dal Blast**: la
 	// cache e' a slot singolo e la sua chiave contiene mappa, revisione, squadra e le due liste di celle LETTE, quindi un click del
@@ -659,7 +657,7 @@ FRTCellId ARTTurnManager::ClickOriginForPaymentClassification(const ARTUnit* Uni
 {
 	// L'origine con cui il click di QUESTA unita' ha giudicato ([D-575] (a)), cercata per `StableUnitId` nella copia congelata al
 	// lock-in. Senza voce (nessuna azione pianificata al lock-in) vale `Fallback`, che i chiamanti pongono uguale a `Attacker.Cell`:
-	// e' il comportamento di prima. La ricerca e' per chiave: l'ordine dell'array e' esplicito ma non decide niente.
+	// la cella reale. La ricerca e' per chiave: l'ordine dell'array e' esplicito ma non decide niente.
 	if (Unit)
 	{
 		const int32 StableId = Unit->StableUnitId;
@@ -676,16 +674,16 @@ void ARTTurnManager::ClassifyRangeLostPayment(FRTBlastContext& Ctx)
 {
 	// `R7` ([D-563] (2)): un tiro a CELLA cappato dal Fumo paga se la squadra NON vedeva il Fumo, perche' allora il click ha
 	// accettato il piano sulla propria mappa ottimistica e il cap e' emerso a risoluzione. Se lo vedeva il click rifiutava, e
-	// cio' che il click rifiuta e' gratis (decisione d'autore del 2026-11-03). E' la stessa domanda e la stessa funzione del
+	// cio' che il click rifiuta e' gratis ([D-572]). E' la stessa domanda e la stessa funzione del
 	// bersaglio-unita' (`FuoriPortataMaIlClickAccettava`), fatta sulla stessa mappa: la differenza e' che qui non c'e' un
 	// motivo di fallback da guardare, perche' i tiri in `TerrainCappedIntents` sono per costruzione fuori portata sulla
 	// mappa autorevole, entro la dichiarata (`CollectHexAttacks`), cioe' `OutOfRange` per il solo terreno.
 	//
-	// ➕ **`R9` per riflesso dello scatto fermato** ([D-575] (a), registrata in #3981: il numero vale al merge): i tiri in
-	// `OutOfDeclaredRangeIntents` sono oltre la portata DICHIARATA da dove chi tira si trova nel Blast, e spariscono in silenzio.
-	// Se il click, dall'origine con cui ha giudicato (la cella d'arrivo dello scatto pianificato), li aveva accettati, l'esecuzione
-	// ha impedito il piano: pagano. Se li rifiutava anche da li' (e' il caso comune: nessuno scatto fermato ne' carica riuscita,
-	// origine uguale a `Attacker.Cell`) restano gratis, come `R9` ha sempre fatto ([D-563] (3)).
+	// ➕ **`R9` per riflesso dello scatto fermato** ([D-575] (a)): i tiri in `OutOfDeclaredRangeIntents` sono oltre la portata
+	// DICHIARATA da dove chi tira si trova nel Blast, e spariscono in silenzio. Se il click, dall'origine con cui ha giudicato
+	// (la cella d'arrivo dello scatto pianificato), li aveva accettati, l'esecuzione ha impedito il piano: pagano. Se li
+	// rifiutava anche da li' (e' il caso comune: nessuno scatto fermato ne' carica riuscita, origine uguale a `Attacker.Cell`)
+	// restano gratis, come vuole `R9` ([D-563] (3)).
 	//
 	// ⚠️ **Solo la domanda di PORTATA del click**, come per il bersaglio-unita': il click giudica prima la portata, e poi la
 	// distanza minima, il piano e la linea di tiro. Un tiro che il click avrebbe rifiutato per UNO di questi ultimi
@@ -693,7 +691,7 @@ void ARTTurnManager::ClassifyRangeLostPayment(FRTBlastContext& Ctx)
 	// paga qui e non pagherebbe col click: sbaglia verso il PAGAMENTO, a differenza del resto del predicato. Per la distanza
 	// minima il catalogo spedito non ha un caso (l'unica di un'azione del Blast e' 2, e il cap e' 2: la 1 di `Hero.Ivrin.InterceptShot`,
 	// [D-610] (2), e' di una predittiva, che risolve in Prep e al boundary e qui non passa); il piano e la linea non sono misurati. Un tiro sotto
-	// la distanza minima NON ha canale (resta gratis, come prima). Dichiarato in `RIC-3` fra i limiti, non coperto.
+	// la distanza minima NON ha canale (resta gratis). Dichiarato in `RIC-3` fra i limiti, non coperto.
 	//
 	// ⚠️ **Ordinato e senza dipendere da `TSet`**: si iterano i due canali del piano, che `CollectHexAttacks` ordina; l'insieme
 	// che se ne ricava si legge solo con `Contains`, e un intento sta in uno solo dei due.
@@ -734,9 +732,9 @@ void ARTTurnManager::RevealHitTargetsToAttackers(const FRTBlastContext& Ctx)
 	//
 	// ⚠️ **Qui non c'e' nessuna REGOLA, e non e' un caso.** Chi decide *quali* vittime si rivelano e'
 	// `VictimsRevealedByHits`, pura e testabile; chi decide *come* un contatto entra in una memoria e'
-	// `RevealByHit`, pura anch'essa. Questa funzione traduce e basta. La prima stesura teneva le tre regole
-	// qui dentro, e la misura per mutazione lo ha bocciato: far rivelare anche gli alleati non rendeva rosso
-	// **nessun** test della suite intera.
+	// `RevealByHit`, pura anch'essa. Questa funzione traduce e basta: una regola tenuta qui dentro
+	// sfuggirebbe ai test delle due funzioni pure, e far rivelare anche gli alleati potrebbe non rendere
+	// rosso **nessun** test (`#2890`).
 	TArray<int32> StableUnitIds;
 	StableUnitIds.Reserve(Ctx.Units.Num());
 	for (const ARTUnit* U : Ctx.Units)
@@ -785,8 +783,7 @@ void ARTTurnManager::ResolveCleanseActions(FRTBlastContext& Ctx)
 	// USA invece che su un bersaglio. Risolve PRIMA del ciclo degli intenti, per due motivi indipendenti:
 	//
 	// 1. quel ciclo CONSUMA `PlannedAbilityIndex` (lo azzera appena letto, per ogni unita'): un pass successivo
-	//    non troverebbe piu' nulla da leggere — e' lo stesso tranello gia' incontrato con `Action.Interrupt`
-	//    al CP 4.7;
+	//    non troverebbe piu' nulla da leggere — e' lo stesso tranello di `Action.Interrupt` (CP 4.7);
 	// 2. purificarsi da `Exposed` DOPO aver incassato il ×1,2 che quello stato comporta non servirebbe a niente.
 	//    Il catalogo le da' infatti codice 30 (controllo), non 40 (attacco): il controllo viene prima del danno.
 	//
@@ -819,15 +816,16 @@ void ARTTurnManager::ResolveCleanseActions(FRTBlastContext& Ctx)
 
 		// 🔴 `Status.Stunned` NEGA ANCHE LA PURIFICAZIONE ([D-416], [D-564], `#3954`): e' un'azione PRINCIPALE — lo dice
 		// la prima riga di questa funzione — e questa gira PRIMA di `CollectAttackIntents` e AZZERA il piano, quindi il
-		// rifiuto di quel ciclo non la vedeva mai e uno stordito si purificava come se niente fosse.
+		// rifiuto di quel ciclo non la vedrebbe mai: senza questo ramo uno stordito si purificherebbe come se niente
+		// fosse.
 		// ⚠️ **Dopo le guardie di vita e di disponibilita', prima di ogni effetto**: un cadavere non paga, e un'azione
 		// GIA' in ricarica non si ripaga ([D-414], `CanUseAbility`: la ricarica si scrive a valore FISSO). Chi la guardia
-		// scarta lascia il piano addosso: il rifiuto lo scrive `CollectAttackIntents` (anche per il cadavere, com'era),
-		// senza pagamento.
-		// 🔴 **Lo stordito PAGA l'azione negata** ([D-563], `R2`; applicata a questa azione dall'assistente e
-		// CONFERMATA dall'autore il 2026-11-01, risposta cumulativa e lettura «si» dell'assistente: [D-564]), con la
-		// sede di sempre: si annota qui e a scrivere
-		// e' `SpendStartedAbilities`. Niente `EmitAbilityActivated`: un rifiuto non si attiva (#3549, spec §2.2).
+		// scarta lascia il piano addosso: il rifiuto lo scrive `CollectAttackIntents` (anche per il cadavere), senza
+		// pagamento.
+		// 🔴 **Lo stordito PAGA l'azione negata** ([D-563], `R2`; applicata a questa azione dall'assistente e CONFERMATA
+		// dall'autore, risposta cumulativa e lettura «si» dell'assistente: [D-564]), con la sede di sempre: si annota qui
+		// e a scrivere e' `SpendStartedAbilities`. Niente `EmitAbilityActivated`: un rifiuto non si attiva (#3549, spec
+		// §2.2).
 		if (RefuseMainActionIfStunned(Unit, Cleanse->Def, ERTMatchPhase::Blast,
 			Unit->GetPlan().bAttackTargetsCell() ? Unit->GetPlan().PlannedAttackCell() : Unit->Cell))
 		{
@@ -867,14 +865,12 @@ void ARTTurnManager::ResolveCleanseActions(FRTBlastContext& Ctx)
 		Unit->ClearPlannedAttack();
 
 		// 🔴 Una purificazione che non purifica **non sparisce in silenzio** ([D-196], `#1437`): e' lo stesso
-		// difetto della cura senza effetti sessanta righe piu' sotto, nella stessa funzione — l'azione e' gia'
-		// stata ANNOTATA come partita, quindi il cooldown verra' scritto comunque, e il record autoritativo
-		// non conteneva niente. Chiuderne uno e lasciare il gemello lascerebbe la classe mezza aperta.
+		// difetto della cura senza effetti, in `CollectHealActions` — l'azione e' gia' stata ANNOTATA come
+		// partita, quindi il cooldown verra' scritto comunque, e senza questa voce il record autoritativo non
+		// conterrebbe niente. Chiuderne uno e lasciare il gemello lascerebbe la classe mezza aperta.
 		//
-		// ⚠️ Fino a `#1451` questa riga diceva «ci si arriva dopo `ConsumeAbility`, quindi il cooldown e' gia'
-		// bruciato»: vero allora, falso da quando il pagamento e' in `SpendStartedAbilities`. Il MOTIVO per cui
-		// la voce serve non cambia — l'abilita' risultera' comunque spesa — ma la premessa si', e questo file
-		// tratta i commenti come specifica.
+		// ⚠️ Il cooldown qui non e' ancora scritto: lo scrive `SpendStartedAbilities` (`#1451`). La voce serve
+		// lo stesso, perche' l'abilita' risultera' comunque spesa.
 		if (!Removed.IsValid())
 		{
 			FRTTurnLogEntry PurgaVuota = MakeSupportFallback(
@@ -908,8 +904,8 @@ void ARTTurnManager::CollectHealActions(FRTBlastContext& Ctx)
 		// TurnLog: deterministiche, ma rumore che entra nell'hash del replay. E' la stessa ragione per cui
 		// `CollectAttackIntents` controlla `IsAlive()`.
 		//
-		// ⚠️ **Prima di tutto**, non a meta' funzione: la prima stesura di `#1437` la metteva dopo il
-		// controllo di portata, che e' gia' un punto che scrive una voce. Trovato in code review.
+		// ⚠️ **Prima di tutto**, non a meta' funzione: dopo il controllo di portata, che e' gia' un punto che
+		// scrive una voce, un cadavere lascerebbe quella voce (`#1437`).
 		if (!Unit->IsAlive())
 		{
 			continue;
@@ -921,8 +917,9 @@ void ARTTurnManager::CollectHealActions(FRTBlastContext& Ctx)
 		}
 
 		// 🔴 `Status.Stunned` NEGA ANCHE LA CURA ([D-416], [D-564], `#3954`): e' un'azione PRINCIPALE, e questa raccolta gira
-		// PRIMA di `CollectAttackIntents` e AZZERA il piano — il rifiuto di quel ciclo non la vedeva mai e uno stordito
-		// curava come se niente fosse. Stesse guardie e stesso pagamento di `ResolveCleanseActions`, che ne spiega le ragioni.
+		// PRIMA di `CollectAttackIntents` e AZZERA il piano — il rifiuto di quel ciclo non la vedrebbe mai, e senza questo
+		// ramo uno stordito curerebbe come se niente fosse. Stesse guardie e stesso pagamento di `ResolveCleanseActions`, che
+		// ne spiega le ragioni.
 		// ⚠️ **Prima di leggere il bersaglio e di misurare portata e linea di tiro**: il rifiuto non giudica la mira, e una
 		// cura che non parte per lo stordimento non deve lasciare anche la voce di un fuori portata (due cause per un'azione).
 		if (RefuseMainActionIfStunned(Unit, Heal->Def, ERTMatchPhase::Blast,
@@ -952,12 +949,9 @@ void ARTTurnManager::CollectHealActions(FRTBlastContext& Ctx)
 		//   azione — l'alleato scattato via esce dall'area.
 		// Senza bersaglio dichiarato la funzione restituisce la cella di chi cura: il ripiego «su se stessi».
 		// ⚠️ Il SINGOLO che aggancia legge l'identita' (`HealTarget`, bersaglio o se'), non la funzione: una cura singola
-		// dichiarata su una CELLA cura chi la lancia, ed e' il comportamento di prima (`#3593`) — passare dalla
-		// funzione le darebbe come centro la cella dichiarata mentre l'effetto resta su di se'. Un singolo che NON
-		// agganciasse leggerebbe la mira congelata: il catalogo non ne ha, e `Heroes.EverySingleHealDeclaresTracking`
-		// lo pinna.
-		// ⌫ *Fino a #3609 il centro di un'area centrata su un'unita' era la cella VIVA del bersaglio: la cura ad area
-		// inseguiva, contro D-419.*
+		// dichiarata su una CELLA cura chi la lancia (`#3593`) — passare dalla funzione le darebbe come centro la cella
+		// dichiarata mentre l'effetto resta su di se'. Un singolo che NON agganciasse leggerebbe la mira congelata: il
+		// catalogo non ne ha, e `Heroes.EverySingleHealDeclaresTracking` lo pinna.
 		const bool bAgganciaLaCura = Heal->Def.DeclaresTracking();
 		const FRTCellId Centro = (!bArea && bAgganciaLaCura) ? HealTarget->Cell
 			: Unit->ResolutionAimCell(bAgganciaLaCura);
@@ -973,19 +967,17 @@ void ARTTurnManager::CollectHealActions(FRTBlastContext& Ctx)
 		// regola diversa da quella scritta.
 		if (URTHexLibrary::HexDistance(Unit->Cell, Centro) > Heal->Def.RangeCells)
 		{
-			// 🔴 **L'asimmetria INVERSA** ([D-196], `#1412` punto 4): fino a qui questa cura mancata viveva
-			// SOLO nel combat log. Il record autoritativo non la conteneva, quindi un replay non poteva
-			// riprodurla e un rapporto di divergenza non poteva spiegare perche' l'alleato non fosse stato
-			// curato. La superficie leggibile sapeva qualcosa che la traccia non registrava — il verso
-			// opposto dei duplicati, e quello piu' difficile da vedere: non c'e' una riga di troppo, ce n'e'
-			// una che non c'e'.
-			// 🔴 **E il cooldown NON si paga** (`#1445`, [D-200]). Fino al 2026-08-27 si arrivava qui con
-			// l'abilita' gia' bruciata, mentre `ModifyArc` — l'altra azione di supporto di questo stesso file —
-			// dichiarava la regola opposta a centoventi righe di distanza: «il cooldown paga solo cio' che ha
-			// davvero toccato la mappa». Due azioni di supporto, due regole, nessuna delle due dichiarata.
+			// 🔴 **L'asimmetria INVERSA** ([D-196], `#1412` punto 4): senza questa voce la cura mancata vivrebbe
+			// SOLO nel combat log. Il record autoritativo non la conterrebbe, quindi un replay non potrebbe
+			// riprodurla e un rapporto di divergenza non potrebbe spiegare perche' l'alleato non sia stato
+			// curato. La superficie leggibile saprebbe qualcosa che la traccia non registra — il verso opposto
+			// dei duplicati, e quello piu' difficile da vedere: non c'e' una riga di troppo, ce n'e' una che
+			// non c'e'.
+			// 🔴 **E il cooldown NON si paga** (`#1445`, [D-200]): il piano e' azzerato qui sopra, ma l'abilita'
+			// non e' ancora annotata come spesa.
 			//
-			// ⚠️ **La portata decide se l'azione PARTE**, e non e' una sfumatura: e' l'unico dei quattro modi
-			// di fallire che si conosce in pianificazione. Il bersaglio caduto nella simultaneita'
+			// ⚠️ **La portata decide se l'azione PARTE**, e non e' una sfumatura: e' l'unico modo di fallire
+			// che si conosce in pianificazione. Il bersaglio caduto nella simultaneita'
 			// (`TargetDead`, [D-197]) e la def senza effetto utile (`NoEffect`) sono ESITI di un'azione
 			// partita, e restano a carico. Un esito si paga; una mira impossibile no.
 			FRTTurnLogEntry CuraMancata = MakeSupportFallback(
@@ -997,8 +989,9 @@ void ARTTurnManager::CollectHealActions(FRTBlastContext& Ctx)
 				HealTarget ? HealTarget->StableUnitId : 0, Centro, ERTAbilityShape::Single, FreezeVerdictFor(FRTLogSubject::Unit(Unit)),
 				static_cast<int32>(ERTActionInvalidReason::OutOfRange), /*bAttack*/ false });
 			// ⛔ **Niente `AddLogEvent`**: `ConcludeTurn` deriva una riga per ogni voce di TurnLog, quindi
-			// tenerla avrebbe creato un duplicato nuovo. La riga derivata porta azione, motivo e celle; il
-			// nome dell'unita' e' il debito noto di `#1412` punto 2.
+			// una riga scritta qui sarebbe un duplicato. La riga derivata porta azione, motivo e celle, e il
+			// nome di chi cura: `Fallback` dichiara il proprio soggetto (`CategoriaDichiaraIlProprioSoggetto`,
+			// `#1412`).
 			continue;
 		}
 
@@ -1010,7 +1003,7 @@ void ARTTurnManager::CollectHealActions(FRTBlastContext& Ctx)
 		// il controllo di `Amount` qui sotto): il gesto, non l'esito. ⛔ Il fuori portata e' uscito con `continue`
 		// sopra e non si paga: non e' un gesto, e non si attiva.
 		// ➕ `#3683`: si ACCODA, e la emette `ResolveCombatPasses` nell'ordine canonico insieme agli intenti
-		// d'attacco. Il gesto resta quello accettato qui; cambia solo quando lo si vede.
+		// d'attacco. Il gesto e' quello accettato qui; l'ordine canonico decide solo quando lo si vede.
 		Ctx.DeferredActivations.Add({ Unit, i, Heal->Def.Priority, Heal->Def.ActionId, Heal->Def.BaseActionId,
 			BersaglioStableId, Centro, bArea ? ERTAbilityShape::Area : ERTAbilityShape::Single,
 			FreezeVerdictFor(FRTLogSubject::Unit(Unit)) });
@@ -1030,12 +1023,9 @@ void ARTTurnManager::CollectHealActions(FRTBlastContext& Ctx)
 		// politica dell'azione, poi `HasLineOfSight` dalla cella ATTUALE di chi cura — e non una seconda regola:
 		// verso l'alleato agganciato per la cura singola, verso la mira congelata per l'area.
 		// 🔑 **Dopo la spesa, non prima**: per [D-200] la portata e' l'unico modo di fallire noto in pianificazione,
-		// e un muro comparso dopo il lock-in e' un esito — il cooldown si paga e il gesto si vede. ⚠️ Un ATTACCO fermato dalla
-		// linea di tiro invece non paga, perche' il suo criterio e' il colpo prodotto (`MarkAttackerAbilitiesSpent`):
-		// l'asimmetria e' dichiarata in D-504, non risolta.
-		// ⌫ *Chiusa il 2026-10-31 dalla decisione d'autore «se si usa una abilita' si paga»: anche l'attacco fermato dalla
-		// linea di tiro a risoluzione paga (`R4`, `PagaSeParteSenzaColpo`), come la cura qui sopra.*
-		// ⌫ *Fino a #3598 la cura controllava solo la portata, e un muro fermava un colpo ma non una cura.*
+		// e un muro comparso dopo il lock-in e' un esito — il cooldown si paga e il gesto si vede. ⚠️ Paga allo stesso
+		// modo un ATTACCO fermato dalla linea di tiro a risoluzione (`R4`, `PagaSeParteSenzaColpo`): cura e attacco
+		// seguono la stessa regola ([D-563], che chiude l'asimmetria dichiarata da [D-504] punto 3).
 		if (URTCombatLibrary::TravelsDirect(Heal->Def.LineOfSightPolicy)
 			&& !URTHexVisionLibrary::HasLineOfSight(Ctx.Map, Unit->Cell, Centro))
 		{
@@ -1043,8 +1033,8 @@ void ARTTurnManager::CollectHealActions(FRTBlastContext& Ctx)
 				Unit, bArea ? nullptr : HealTarget, Heal->Def, ERTActionInvalidReason::NoLineOfSight);
 			if (bArea) { CuraBloccata.TgtCell = Centro; } // come il fuori portata: la voce dice DOVE mirava
 			Rinvia(CuraBloccata);
-			// `#4034`, [D-622] (2): la cura che la linea di tiro ferma non grida piu', esce barrata. L'attivazione e' quella appena
-			// accodata qui sopra, di questa unita' e di questa cura.
+			// `#4034`, [D-622] (2): la cura che la linea di tiro ferma esce barrata. L'attivazione e' quella appena accodata qui
+			// sopra, di questa unita' e di questa cura.
 			if (Ctx.DeferredActivations.Num() > 0 && Ctx.DeferredActivations.Last().Source == Unit
 				&& Ctx.DeferredActivations.Last().ActionId == Heal->Def.ActionId)
 			{
@@ -1070,25 +1060,24 @@ void ARTTurnManager::CollectHealActions(FRTBlastContext& Ctx)
 			}
 		}
 		// 🔴 Una cura che non cura **non sparisce in silenzio** (`#1437`). Ci si arriva DOPO l'ANNOTAZIONE
-		// — il cooldown lo scrivera' `SpendStartedAbilities` a fase finita (`#1451`; fino ad allora questa
-		// riga diceva «gia' bruciato», che era vero e non lo e' piu') — e dopo che il piano e' azzerato: senza
-		// questa voce non restava niente, ne' nel TurnLog ne' nel combat log, e un replay non poteva
-		// spiegare perche' il turno del curatore non avesse prodotto nulla e perche' l'abilita' fosse in
-		// ricarica. Strettamente peggio del caso «fuori portata» qui sopra, che almeno una riga ce l'aveva.
+		// — il cooldown lo scrivera' `SpendStartedAbilities` a fase finita (`#1451`) — e dopo che il piano e'
+		// azzerato: senza questa voce non resterebbe niente, ne' nel TurnLog ne' nel combat log, e un replay
+		// non potrebbe spiegare perche' il turno del curatore non abbia prodotto nulla e perche' l'abilita'
+		// sia in ricarica.
 		//
 		// Ci si arriva con un'abilita' il cui `ActionId` e' letteralmente `Action.Heal` e i cui `Effects` non
 		// portano un `Heal` utile: un data asset scritto male, o un catalogo modificato.
 		//
-		// ⚠️ Da `#1443` ci arriva **anche** un equipaggiamento: il filtro guarda `DerivedFromActionId`, non
+		// ⚠️ Ci arriva **anche** un equipaggiamento (`#1443`): il filtro guarda `DerivedFromActionId`, non
 		// il solo `ActionId`. Un gadget i cui `GrantedEffects` sostituissero la cura senza metterne una —
 		// come `Gadget.BreachCharge` fa con `Action.HeavyAttack` — finirebbe qui.
 		//
-		// ⚠️ Il motivo e' `NoEffect`, aggiunto per questo: `None` significa «l'azione e' eseguibile», e la
-		// resa generica direbbe «non eseguibile» — falso in tutti e due i versi. L'azione era valida e non
-		// aveva niente da applicare.
+		// ⚠️ Il motivo e' `NoEffect`, che esiste per questo: `None` significa «l'azione e' eseguibile», e la
+		// resa generica direbbe «non eseguibile» — falso in tutti e due i versi. L'azione e' valida e non
+		// ha niente da applicare.
 		//
-		// ⚠️ **E il cooldown resta pagato**, a differenza del caso «fuori portata» ([D-200]): l'azione era
-		// valida, e' partita e ha raggiunto il bersaglio. Che la def non portasse un `Heal` utile e' un
+		// ⚠️ **E il cooldown resta pagato**, a differenza del caso «fuori portata» ([D-200]): l'azione e'
+		// valida, e' partita e ha raggiunto il bersaglio. Che la def non porti un `Heal` utile e' un
 		// difetto del DATO, non una mira impossibile — e un catalogo rotto non e' una leva di bilanciamento
 		// su cui valga la pena costruire un'eccezione.
 		if (Amount <= 0)
@@ -1132,8 +1121,8 @@ void ARTTurnManager::CollectHealActions(FRTBlastContext& Ctx)
 
 void ARTTurnManager::CollectAttackIntents(FRTBlastContext& Ctx)
 {
-	// Il corpo lavora sui campi del contesto con i nomi che avevano da variabili locali: sono RIFERIMENTI,
-	// non copie, e tenerli evita di riscrivere duecento righe di regole per cambiarne il confine.
+	// Il corpo lavora sui campi del contesto attraverso alias locali: sono RIFERIMENTI, non copie, quindi
+	// ogni scrittura delle regole qui sotto arriva al contesto.
 	const URTHexMapAsset* Map = Ctx.Map;
 	TArray<ARTUnit*>& Units = Ctx.Units;
 	TMap<ARTUnit*, int32>& IndexOf = Ctx.IndexOf;
@@ -1147,10 +1136,10 @@ void ARTTurnManager::CollectAttackIntents(FRTBlastContext& Ctx)
 	// Lo spareggio delle istanze costruite in questo ciclo (#2970): e' cio' che
 	// `FRTActionInstance::EventSequence` significa, e va contato dove l'istanza nasce.
 	//
-	// 🔴 **Prima si leggeva `Intents.Num()`**, e non era la stessa cosa: quell'`Add` avviene duecento righe
-	// piu' sotto ed e' CONDIZIONATO — fra i due punti ci sono i `continue` del fallback `Cancel` e del ramo
-	// senza colpo. Un'istanza che non arriva all'`Add` lascia il contatore fermo, e la successiva riceve il
-	// suo stesso numero: l'ultima chiave d'ordine smetteva di spareggiare proprio dove serviva.
+	// 🔴 **Non e' `Intents.Num()`**, e non sarebbe la stessa cosa: quell'`Add` avviene molto piu' sotto ed e'
+	// CONDIZIONATO — fra i due punti ci sono i `continue` del fallback `Cancel` e del ramo senza colpo.
+	// Un'istanza che non arriva all'`Add` lascerebbe il contatore fermo, e la successiva riceverebbe il suo
+	// stesso numero: l'ultima chiave d'ordine smetterebbe di spareggiare proprio dove serve.
 	int32 Spareggio = 0;
 
 	// E38 CP 38.14: una visita per voce principale (`MainTurnsOf`), con la voce a fuoco. L'indice d'intento, e con lui
@@ -1165,7 +1154,7 @@ void ARTTurnManager::CollectAttackIntents(FRTBlastContext& Ctx)
 		const FRTDeclaredEntryScope CopiaDellaVoce(*this, DellaVoce, /*bCopia*/ true);
 
 		// Le azioni AMBIENTALI (fase `Environment`) risolvono nel Cleanup, non qui: il loro piano deve
-		// sopravvivere a questo ciclo. E' lo stesso tranello gia' incontrato con `Action.Interrupt` (CP 4.7)
+		// sopravvivere a questo ciclo. E' lo stesso tranello di `Action.Interrupt` (CP 4.7)
 		// e `Action.Cleanse` (CP 5.2) — questo ciclo AZZERA `PlannedAbilityIndex` per ogni unita', quindi un
 		// pass successivo non troverebbe piu' nulla da leggere.
 		const URTActionData* PlannedNow = Unit->GetAbility(Unit->GetPlan().PlannedAbilityIndex());
@@ -1179,12 +1168,12 @@ void ARTTurnManager::CollectAttackIntents(FRTBlastContext& Ctx)
 		// `ModifyArc` e sopra la raccolta — perche' `Action.ModifyArc` **e' una principale**
 		// (`ERTActionSlot::Main`, il default di `ShippedAction`) e si intercetta prima di tutto il resto.
 		//
-		// 🔴 **La prima stesura la metteva sotto, e un'unita' stordita cambiava la topologia della mappa.**
-		// E' il secondo buco della stessa famiglia del Prep: i siti che negano una principale sono piu' d'uno —
-		// `ResolvePrep`, questo, `ResolveEnvironment` e, dal 2026-11-01 ([D-564], `#3954`), `ResolveCleanseActions` e
-		// `CollectHealActions`, che azzerano il piano PRIMA di questo ciclo — e una guardia per sito e' una regola che
-		// il sito successivo non erediterà. Dal 2026-11-01 la nega anche `ResolveCoverStructures` ([D-565]), che consuma il
-		// piano in Prep, prima di questo ciclo. Pinnata da `Actions.ModifyArc.StunnedCasterChangesNothing`.
+		// 🔴 **Messa sotto il ramo `ModifyArc`, un'unita' stordita cambierebbe la topologia della mappa.**
+		// E' la stessa famiglia del Prep: i siti che negano una principale sono piu' d'uno — fra questi
+		// `ResolvePrep`, questo, `ResolveEnvironment`, `ResolveCleanseActions` e `CollectHealActions` ([D-564],
+		// `#3954`: azzerano il piano PRIMA di questo ciclo) e `ResolveCoverStructures` ([D-565]: consuma il piano in
+		// Prep) — e una guardia per sito e' una regola che il sito successivo non eredita. Pinnata da
+		// `Actions.ModifyArc.StunnedCasterChangesNothing`.
 		//
 		// ⚠️ **Sotto il guard delle AMBIENTALI, non sopra**: quelle escono da questo ciclo col piano INTATTO
 		// (lo consuma `ResolveEnvironment`, che ha la propria guardia). Rifiutarle qui ne consumerebbe il
@@ -1199,10 +1188,9 @@ void ARTTurnManager::CollectAttackIntents(FRTBlastContext& Ctx)
 					0, Unit->GetPlan().bAttackTargetsCell() ? Unit->GetPlan().PlannedAttackCell() : Unit->Cell, ERTAbilityShape::Single,
 					FreezeVerdictFor(FRTLogSubject::Unit(Unit)), static_cast<int32>(ERTActionInvalidReason::Stunned), /*bAttack*/ true });
 			}
-			// 🔴 **Lo stordito PAGA l'azione che gli viene negata** (decisione d'autore del 2026-10-31, «Lo stordito
-			// (D-416) paga?» «si»; [D-414] alla lettera). ⌫ *Fino ad allora il rifiuto precedeva il pagamento e la
-			// ricarica NON partiva per un'azione negata.* La SEDE non cambia: si annota e a scrivere e'
-			// `SpendStartedAbilities`, come per la cura.
+			// 🔴 **Lo stordito PAGA l'azione che gli viene negata** ([D-563], `R2`: «Lo stordito (D-416) paga?» «si»;
+			// [D-414] alla lettera). La SEDE e' quella di sempre: si annota e a scrivere e' `SpendStartedAbilities`,
+			// come per la cura.
 			//
 			// ⚠️ **`CanUseAbility` e' la guardia**: `ConsumeAbility` scrive un valore FISSO, quindi su un'abilita' GIA' in
 			// ricarica la riporterebbe al valore pieno — un'azione pianificata a mano e non disponibile non si ripaga.
@@ -1230,17 +1218,16 @@ void ARTTurnManager::CollectAttackIntents(FRTBlastContext& Ctx)
 			ARTUnit* ArcTarget = Unit->GetPlan().PlannedAttackTarget();
 			// [D-419] (#3609): l'arco si apre verso la MIRA CONGELATA al lock-in, non verso dove il bersaglio e'
 			// scattato — la coppia di celle e' la topologia, e una cella non ha un'identita' da seguire. Letta con la
-			// funzione unica, e PRIMA dell'azzeramento qui sotto. ⌫ *Fino a #3609 portata e arco leggevano
-			// `ArcTarget->Cell`, la cella viva.*
+			// funzione unica, e PRIMA dell'azzeramento qui sotto.
 			const FRTCellId ArcAim = Unit->ResolutionAimCell(PlannedNow->Def.DeclaresTracking());
 			const int32 ArcAbilityIndex = Unit->GetPlan().PlannedAbilityIndex();
 			Unit->ClearPlannedAttack(); // ENTRAMBE le forme (`#2884`)
 			Unit->ClearPlannedMainAction(); // consumato nel turno, attivata o no
 
-			// ➕ **2026-11-03, [D-571] (RIC-3) causa (d)**: il bersaglio-unita' GIA' MORTO. Il click ha accettato un piano su un
+			// ➕ **[D-571] (RIC-3) causa (d)**: il bersaglio-unita' GIA' MORTO. Il click ha accettato un piano su un
 			// bersaglio vivo e noto, e la morte e' un fatto di risoluzione — come la cura su un alleato caduto ([D-197]).
-			// Nessun bersaglio dichiarato (`ArcTarget == nullptr`) e' un piano che il click non produce: gratis, come prima.
-			// ⚠️ Nessuna voce di TurnLog (il formato non cambia): cambia solo la ricarica, che scrive `SpendStartedAbilities`.
+			// Nessun bersaglio dichiarato (`ArcTarget == nullptr`) e' un piano che il click non produce: gratis.
+			// ⚠️ Nessuna voce di TurnLog in piu': conta solo la ricarica, che scrive `SpendStartedAbilities`.
 			// ⚠️ `IsAlive()` di chi agisce si legge ORA, a inizio Blast, e non a fase finita: e' la guardia «vivo quando annota»
 			// di `ApplyInterrupts` e della cura ([D-209]), non quella di `R10` per chi attacca («sopravvissuto alla fase»).
 			// Chi muore nello stesso Blast dopo aver annotato paga lo stesso, come col ramo normale di `ModifyArc`.
@@ -1274,13 +1261,12 @@ void ARTTurnManager::CollectAttackIntents(FRTBlastContext& Ctx)
 					ArcRejected.SrcCell = Unit->Cell;
 					ArcRejected.TgtCell = ArcAim;
 					ArcRejected.Amount = static_cast<int32>(ERTActionInvalidReason::OutOfRange);
-					// ⌫ **L'eco scritto a mano era «una riga identica a questa», e `#1412` l'ha tolto.** Il
-					// nome che aggiungeva sta ora nella copia derivata da `ConcludeTurn`, perche' la
-					// categoria `Fallback` dichiara il proprio soggetto.
+					// ⛔ **Nessun eco scritto a mano** (`#1412`): il nome di chi agisce sta nella copia
+					// derivata da `ConcludeTurn`, perche' la categoria `Fallback` dichiara il proprio soggetto.
 					AppendLogEntry(ArcRejected, Unit);
 
-					// Il cooldown paga cio' che ha davvero toccato la mappa, e il piano e' gia' stato azzerato sopra (si spende
-					// nel turno, attivata o no) — SALVO che il click avesse accettato la portata: ➕ **[D-575] (a), 2026-11-04**, uno
+					// Il fuori portata non paga, e il piano e' gia' stato azzerato sopra (si spende nel turno, attivata o no)
+					// — SALVO che il click avesse accettato la portata: ➕ **[D-575] (a)**, uno
 					// scatto di chi agisce che si e' fermato lo lascia dove il click non aveva previsto (la portata sopra e' misurata da
 					// `Unit->Cell`, il click aveva giudicato dalla cella d'arrivo dello scatto), e l'esecuzione ha impedito un piano
 					// accettato: paga (e cosi' ogni altra differenza fra la cella reale e l'origine del click, [D-575] (1bis): una
@@ -1317,9 +1303,9 @@ void ARTTurnManager::CollectAttackIntents(FRTBlastContext& Ctx)
 		ARTUnit* Target = Unit->GetPlan().PlannedAttackTarget();
 		const int32 AbilityIndex = Unit->GetPlan().PlannedAbilityIndex();
 		// 🔴 **Il bersaglio a CELLA si copia QUI, prima dell'azzeramento** (`#2884`). Il piano si consuma in
-		// cima al ciclo — e' la disciplina di questo file — ma `bAttackTargetsCell` viene riletto un centinaio
-		// di righe piu' sotto, dove si costruisce l'istanza: azzerarlo senza copiarlo renderebbe ogni
-		// bersaglio-cella un `TargetGone`, cioe' il difetto opposto a quello che questa correzione chiude.
+		// cima al ciclo — e' la disciplina di questo file — ma `bAttackTargetsCell` viene riletto piu' sotto,
+		// dove si costruisce l'istanza: azzerarlo senza copiarlo renderebbe ogni bersaglio-cella un
+		// `TargetGone`.
 		const bool bTargetsCell = Unit->GetPlan().bAttackTargetsCell();
 		const bool bHasAim = Unit->HasFrozenAimOnCurrentMain(); // per l'`ensure` qui sotto: la mira e' della voce (E38 CP 38.14)
 		// L'abilita' si legge PRIMA dell'azzeramento: dipende dal solo indice, e la mira dipende da lei (aggancia?).
@@ -1327,8 +1313,8 @@ void ARTTurnManager::CollectAttackIntents(FRTBlastContext& Ctx)
 
 		// [D-415]/[D-419] — LA CELLA DI MIRA E' UNA, e si decide QUI, prima di tutto cio' che la legge: il
 		// riorientamento di D-020 qui sotto, l'istanza piu' in basso, e da li' `ValidateInstance` e il Blast.
-		// Fino al 2026-10-09 il riorientamento guardava `Target->Cell` (la cella viva) e l'istanza la mira
-		// congelata: chi sparava si girava verso dove il bersaglio era andato e sparava dove era stato.
+		// Con il riorientamento su `Target->Cell` (la cella viva) e l'istanza sulla mira congelata, chi spara
+		// si girerebbe verso dove il bersaglio e' andato e sparerebbe dove era stato.
 		//
 		// `ERTActionFallback::AttackTarget` — *«Segue il bersaglio, se ancora valido»* — e' l'opt-in dichiarato
 		// all'aggancio ([D-419]: «un'azione che voglia agganciare lo dichiara»): `Cancel` resta il default del
@@ -1359,11 +1345,9 @@ void ARTTurnManager::CollectAttackIntents(FRTBlastContext& Ctx)
 		// seconda guardia qui non sarebbe difesa in profondita', sarebbe una seconda regola da tenere
 		// d'accordo con la prima — e scriverebbe due voci di rifiuto per lo stesso turno.
 		//
-		// ⛔ **Il movimento non passa di qui**: questo rifiuto salta l'azione principale. ⌫ *Fino al 2026-11-03 questa riga
-		// aggiungeva «il confine con `Root`: il rifiuto salta l'azione, non il percorso, e il Move di un'unita' stordita
-		// risolve come se lo stordimento non ci fosse».* [D-569] l'ha ribaltato: il movimento volontario della stordita e'
-		// negato, ma dai suoi due siti (`ResolveDash` per le mobilita', `BeginMovementResolution` per il camminare), che
-		// risolvono in altre fasi e scrivono la propria voce.
+		// ⛔ **Il movimento non passa di qui**: questo rifiuto salta l'azione principale. Il movimento volontario della
+		// stordita e' negato ([D-569]) dai suoi due siti (`ResolveDash` per le mobilita', `BeginMovementResolution` per il
+		// camminare), che risolvono in altre fasi e scrivono la propria voce.
 
 		// Chi usa un'azione principale che nega la reazione (CP 5.1: nessuna oggi, ma il dato e' generico)
 		// non ne tiene pronta una in questo turno. `Action.Sprint` (l'unico caso reale) passa dallo scatto,
@@ -1388,11 +1372,9 @@ void ARTTurnManager::CollectAttackIntents(FRTBlastContext& Ctx)
 		// bersaglio e lascerebbe la sua voce nel TurnLog: deterministica, ma rumore che entra nell'hash del replay.
 		//
 		// 🔴 **E vale anche per il bersaglio-CELLA**: D-020 dice «un'azione con bersaglio», e la cella dichiarata
-		// lo e'. ⌫ *Fino al 2026-10-10 il ramo chiedeva un `Target` unita', e un attacco a cella non girava
-		// nessuno — una lacuna nata con le dichiarazioni a cella (#2884), rimasta invisibile finche' a usarle
-		// erano pochi giocatori. Da #3229 i bot dichiarano la cella che conoscono, e senza questa riga avrebbero
-		// smesso di girarsi verso cio' che colpiscono, mentre `ScorePlan` (`ArrivalFacingOf`) li stima girati.*
-		// Pinnato da `Combat.Aim.CellAttackFacesTheDeclaredCell`.
+		// lo e' (#2884). I bot dichiarano la cella che conoscono (#3229): con un ramo che chiedesse un `Target`
+		// unita' non si girerebbero verso cio' che colpiscono, mentre `ScorePlan` (`ArrivalFacingOf`) li stima
+		// girati. Pinnato da `Combat.Aim.CellAttackFacesTheDeclaredCell`.
 		const bool bHaUnaMira = bTargetsCell || (Target && Target->IsAlive() && Target != Unit);
 		if (Unit->IsAlive() && bHaUnaMira)
 		{
@@ -1423,10 +1405,9 @@ void ARTTurnManager::CollectAttackIntents(FRTBlastContext& Ctx)
 		// vuol dire "nessuna portata" — e' la convenzione del catalogo per «portata dell'arma»
 		// (`Action.PrecisionAttack`, «range dell'arma +1»; `Action.MarkTarget`).
 		//
-		// Prima il ponte valeva solo per le azioni SENZA `ActionId`, quindi quelle due si validavano con
-		// portata 0 e degradavano sempre al proprio fallback, mentre `Intent.RangeCells` leggeva il campo
-		// dell'asset: due verita' sulla stessa portata, e l'azione non arrivava mai a bersaglio.
-		// Difetto trovato al CP 8.2 (issue #65) mentre si cablava `Status.Marked`.
+		// Il ponte vale anche per le azioni CON `ActionId` (#65): limitato a quelle senza, quelle due si
+		// validerebbero con portata 0 e degraderebbero sempre al proprio fallback, mentre `Intent.RangeCells`
+		// legge il campo dell'asset: due verita' sulla stessa portata, e l'azione non arriverebbe mai a bersaglio.
 		if (Instance.Def.ActionId.IsNone() || Instance.Def.RangeCells <= 0)
 		{
 			Instance.Def.RangeCells = Ability->RangeCells;
@@ -1436,23 +1417,22 @@ void ARTTurnManager::CollectAttackIntents(FRTBlastContext& Ctx)
 		// conta subito qui sotto, dove `TargetUnitId == INDEX_NONE` significa `TargetGone` e degraderebbe al
 		// fallback un'azione che invece sta facendo esattamente cio' che le e' stato chiesto.
 		// ⚠️ Le due copie vengono da CIMA AL CICLO, dove il piano e' stato consumato: leggerle qui dall'unita'
-		// darebbe sempre `false` da `#2884` in poi.
+		// darebbe sempre `false` (`#2884`).
 		Instance.TargetUnitId = (!bTargetsCell && Target && IndexOf.Contains(Target)) ? IndexOf[Target] : INDEX_NONE;
 		// 🔴 **La mira e' quella CONGELATA AL LOCK-IN, non la cella corrente del bersaglio** ([D-415]).
-		// `Target->Cell` qui sarebbe la posizione POST-movimento, e usarla e' il difetto che la decisione
-		// chiude: il colpo inseguiva. Il ripiego su `Target->Cell` NON e' un percorso supportato: il Blast
+		// `Target->Cell` qui sarebbe la posizione POST-movimento, e usarla farebbe inseguire il colpo, che e'
+		// cio' che la decisione vieta. Il ripiego su `Target->Cell` NON e' un percorso supportato: il Blast
 		// si raggiunge solo da `RunPhaseLoop`, cioe' da `LockInAndResolve` o dal rientro dopo un `Brace` a
 		// turno gia' congelato — harness e test compresi. Resta perche' un'istanza senza cella sarebbe peggio,
 		// e l'`ensure` sopra la decisione della cella lo rende visibile se qualcuno lo raggiunge.
 		//
 		// ✅ **SALVO per chi DICHIARA di agganciare**, che e' l'uscita che [D-415] nomina per esteso:
 		// *«resta legittimo per le abilita' che dichiarano di agganciare»*. La dichiarazione e'
-		// `ERTActionFallback::AttackTarget` — *«Segue il bersaglio, se ancora valido»* — e prima di questa
-		// voce era un valore **morto** dell'enum: zero azioni lo usavano, e come fallback fa gia'
+		// `ERTActionFallback::AttackTarget` — *«Segue il bersaglio, se ancora valido»* — e come fallback fa
 		// esattamente cio' che fa `Cancel` (`RTActionFallbackLibrary.cpp`, ramo `AttackTarget`). Dichiararlo
 		// non cambia quindi il comportamento di ripiego di nessuno: gli da' solo la mira.
 		//
-		// ⚠️ **Non e' una scappatoia per rimettere il vecchio default**: `Cancel` resta il default del
+		// ⚠️ **Non e' una scappatoia per far inseguire tutti**: `Cancel` resta il default del
 		// catalogo, quindi chi non dice niente NON insegue. Aggiungere `AttackTarget` a un'azione e' una
 		// scelta di catalogo, leggibile in diff, e va motivata li'.
 		Instance.TargetCell = AimCell; // decisa UNA volta, sopra, prima del riorientamento
@@ -1472,11 +1452,11 @@ void ARTTurnManager::CollectAttackIntents(FRTBlastContext& Ctx)
 		// era comunque fuori portata sposterebbe l'attenzione sul difetto sbagliato.
 		//
 		// [D-509] — **IL PIANO NON E' UNA RAGIONE PER SALTARLA.** Portata e copertura si dicono anche a chi
-		// non conosce il bersaglio, ed e' la regola qui sopra, che resta com'e'. Il piano no, per due
-		// ragioni. La prima: prima di [D-509] un bersaglio-unita' su un altro piano arrivava qui con
-		// `None`, e usciva `TargetUnknown` o diventava la cella del ricordo — lasciarlo passare cambierebbe
-		// cio' che la regola del piano non doveva toccare. La seconda: «e' su un altro piano», detto di
-		// un'unita' che la squadra non conosce, dice DOVE sta. Trovato dalla terza review indipendente.
+		// non conosce il bersaglio, ed e' la regola qui sopra. Il piano no, per due ragioni. La prima: senza
+		// la regola del piano un bersaglio-unita' su un altro piano arriverebbe qui con `None`, e uscirebbe
+		// `TargetUnknown` o diventerebbe la cella del ricordo — saltare la conoscenza per `OtherLayer`
+		// cambierebbe un esito che la regola del piano non deve toccare. La seconda: «e' su un altro piano»,
+		// detto di un'unita' che la squadra non conosce, dice DOVE sta.
 		const bool bLaGeometriaLasciaDecidereLaConoscenza = Reason == ERTActionInvalidReason::None
 			|| Reason == ERTActionInvalidReason::OtherLayer;
 		if (bLaGeometriaLasciaDecidereLaConoscenza && Instance.TargetUnitId != INDEX_NONE
@@ -1542,7 +1522,7 @@ void ARTTurnManager::CollectAttackIntents(FRTBlastContext& Ctx)
 		{
 			const FRTFallbackResult Fallback = URTActionFallbackLibrary::ApplyFallback(Instance, Reason);
 
-			// L'azione fallita non sparisce piu' in silenzio: cosa e' stato applicato e PERCHE' finiscono nel
+			// L'azione fallita non sparisce in silenzio: cosa e' stato applicato e PERCHE' finiscono nel
 			// TurnLog (categoria Fallback, motivo in Amount) e nel combat log.
 			FRTTurnLogEntry FallbackEntry;
 			FallbackEntry.Phase = ERTMatchPhase::Blast;
@@ -1551,22 +1531,22 @@ void ARTTurnManager::CollectAttackIntents(FRTBlastContext& Ctx)
 			FallbackEntry.SrcCell = Unit->Cell;
 			FallbackEntry.TgtCell = Instance.TargetCell;
 			FallbackEntry.Amount = static_cast<int32>(Reason);
-			// QUALE azione e' fallita ([D-196], `#1412`). Stesso modello della voce `NoLos` 350 righe piu'
-			// sotto, e per la stessa ragione: un'azione che non avviene lascia SOLO questa voce, e senza
-			// l'identita' non dice se a mancare sia stata l'ultimate o l'attacco base. Due azioni annullate
-			// dalla stessa unita' nello stesso turno producevano righe identiche byte a byte.
+			// QUALE azione e' fallita ([D-196], `#1412`). Stesso modello della voce `NoLos` di
+			// `LogBlockedIntents`, e per la stessa ragione: un'azione che non avviene lascia SOLO questa voce, e
+			// senza l'identita' non dice se a mancare sia stata l'ultimate o l'attacco base. Due azioni annullate
+			// dalla stessa unita' nello stesso turno produrrebbero righe identiche byte a byte.
 			//
 			// ⚠️ `Instance.Def` e' ancora quella ORIGINALE: `Instance` viene riassegnata all'istanza del
 			// fallback solo dopo questo blocco. L'azione da nominare e' quella che e' fallita, non il suo
 			// ripiego.
 			//
-			// ⚠️ `ActionId` **entra nell'hash**: e' un cambio d'identita' delle tracce archiviate, dichiarato
-			// in [D-196] e pagato con la rigenerazione del corpus nella stessa PR.
+			// ⚠️ `ActionId` **entra nell'hash** ([D-196]): cambiarlo cambia l'identita' delle tracce archiviate,
+			// e va pagato con la rigenerazione del corpus.
 			FallbackEntry.ActionId = Instance.Def.ActionId;
 			FallbackEntry.BaseActionId = Instance.Def.BaseActionId;
 			FallbackEntry.Priority = Instance.Def.Priority;
-			// ⌫ **Eco tolto da `#1412`**, come `ArcRejected` poco sopra e per la stessa ragione: la copia
-			// derivata porta ora il nome, e le due righe erano lo stesso annullamento detto due volte.
+			// ⛔ **Nessun eco scritto a mano** (`#1412`), come per `ArcRejected` poco sopra e per la stessa
+			// ragione: la copia derivata porta il nome, e due righe sarebbero lo stesso annullamento detto due volte.
 			// `#4046`: se l'intento nasce comunque (`AttackCell`), la voce aspetta l'Interrupt: un'azione interrotta non
 			// porta anche il suo ripiego. Porta gia' l'ordine della sua voce del piano, che dopo la raccolta non e' piu' a fuoco.
 			if (Fallback.bProducesEffects)
@@ -1580,30 +1560,30 @@ void ARTTurnManager::CollectAttackIntents(FRTBlastContext& Ctx)
 				AppendLogEntry(FallbackEntry, Unit);
 			}
 
-			// ➕ **2026-10-31, «se si usa una abilita' si paga»**: un bersaglio-unita' GIA' MORTO prima del Blast (`R6`) e'
+			// ➕ **«Se si usa una abilita' si paga»** ([D-563]): un bersaglio-unita' GIA' MORTO prima del Blast (`R6`) e'
 			// un'azione dichiarata, valida in pianificazione e andata a vuoto per un fatto di risoluzione — come la cura
 			// su un alleato caduto. Qui non nasce un intento da cui risultare partita (il fallback `Cancel` lo toglie), quindi
 			// si annota ORA, e si paga solo se chi attacca sopravvive alla fase ([D-209]). Le altre cause di questo ramo
-			// restano gratis, e dal 2026-11-03 non perche' siano «non decise» ma perche' il click le rifiuta o non le produce
-			// ([D-571], RIC-3): `TargetGone`, `TargetUnknown`, `TargetFriendly` e `OutOfRange` oltre la portata dichiarata o dietro
-			// un Fumo noto. (`TargetFriendly` per l'alleato NON comandabile e' un click da riparare, [D-575] (b): gratis intanto.)
-			// L'unica eccezione e' `OutOfRange` che il click avrebbe accettato, qui sotto.
+			// restano gratis perche' il click le rifiuta o non le produce ([D-571], RIC-3): `TargetGone`, `TargetUnknown`,
+			// `TargetFriendly` e `OutOfRange` oltre la portata dichiarata o dietro un Fumo noto. (`TargetFriendly` per l'alleato
+			// NON comandabile e' un click da riparare, [D-575] (b): gratis intanto.) L'unica eccezione e' `OutOfRange` che il
+			// click avrebbe accettato, qui sotto.
 			//
 			// ⚠️ **Solo se l'azione si dichiara aggressione** (`bCountsAsAttack`), la STESSA clausola di
 			// `IntentoPartitoSenzaColpo`: la regola e' «se si usa un attacco si paga», e un'azione che non e' un colpo ha le
-			// proprie regole (la cura paga per conto suo, in `CollectHealActions`). Senza la clausola `R6` pagava anche
-			// un'azione non aggressiva su un bersaglio-unita' caduto, che su `main` e' gratis.
+			// proprie regole (la cura paga per conto suo, in `CollectHealActions`). Senza la clausola `R6` farebbe pagare
+			// anche un'azione non aggressiva su un bersaglio-unita' caduto, che e' gratis.
 			//
-			// ➕ **2026-11-03, [D-571] (RIC-3) causa (a)**: il bersaglio-unita' fuori portata che il click avrebbe accettato paga: o
-			// per il cap di un Fumo che la squadra non vedeva quando ha pianificato (il testo di `R7`, [D-563] (2)), o — [D-575] (a),
-			// 2026-11-04 — perche' uno scatto di chi agisce si e' fermato e il click aveva giudicato dalla cella d'arrivo dello scatto
+			// ➕ **[D-571] (RIC-3) causa (a)**: il bersaglio-unita' fuori portata che il click avrebbe accettato paga: o per il
+			// cap di un Fumo che la squadra non vedeva quando ha pianificato (il testo di `R7`, [D-563] (2)), o — [D-575] (a) —
+			// perche' uno scatto di chi agisce si e' fermato e il click aveva giudicato dalla cella d'arrivo dello scatto
 			// (o perche' una carica riuscita l'ha portata lontano dalla cella di partenza da cui il click ha giudicato, (1bis)).
 			// Il tiro a CELLA segue la stessa regola in `ClassifyRangeLostPayment`. Oltre la portata DICHIARATA dall'origine del click
 			// no (il click la rifiuta), e nemmeno con un Fumo su una cella NOTA a chi ha pianificato (il click ne vede il cap):
 			// `OutOfRange` non sta nella tabella proprio per questo, vedi `FuoriPortataMaIlClickAccettava`, che rifa' la domanda del
 			// click sulla STESSA mappa e dalla STESSA origine (`ClickMapForPaymentClassification` e
-			// `ClickOriginForPaymentClassification`: conoscenza e origine congelate al lock-in, non quelle del Blast). La sede e il
-			// resto non cambiano: si annota qui, scrive `MarkAttackerAbilitiesSpent`.
+			// `ClickOriginForPaymentClassification`: conoscenza e origine congelate al lock-in, non quelle del Blast). La sede e'
+			// la stessa: si annota qui, scrive `MarkAttackerAbilitiesSpent`.
 			// ⚠️ La mappa del click si costruisce (e si tiene in cache) solo per il motivo che la usa.
 			const bool bClickAvrebbeAccettato = Reason == ERTActionInvalidReason::OutOfRange
 				&& FuoriPortataMaIlClickAccettava(Reason, ClickMapForPaymentClassification(Unit->TeamId, Map),
@@ -1665,25 +1645,25 @@ void ARTTurnManager::CollectAttackIntents(FRTBlastContext& Ctx)
 		Intent.RangeCells = Ability->RangeCells;
 		Intent.AreaRadius = Ability->AreaRadius;
 		// La friendly fire policy la DICHIARA l'azione (`Action.CircularAoE` la ha true): senza questa riga
-		// l'intento nasceva sempre a false e nessuna area colpiva un alleato in partita, benche' il dato
-		// esistesse nel catalogo e il resolver puro lo rispettasse. Difetto trovato al CP 8.2 e corretto qui.
+		// l'intento nascerebbe sempre a false e nessuna area colpirebbe un alleato in partita, benche' il dato
+		// esista nel catalogo e il resolver puro lo rispetti.
 		Intent.bFriendlyFire = Instance.Def.bFriendlyFire;
-		// Stessa storia, stesso rimedio ([`INT-8`]): senza questa riga l'intento nascerebbe sempre a `false` e
+		// Stessa ragione ([`INT-8`]): senza questa riga l'intento nascerebbe sempre a `false` e
 		// NESSUN attacco produrrebbe un colpo, benche' il catalogo lo dichiari.
 		Intent.bCountsAsAttack = Instance.Def.bCountsAsAttack;
-		// Terza volta lo stesso rimedio, e stavolta il difetto sarebbe stato SILENZIOSO (`#2870`, [D-378]):
+		// Stessa ragione, e qui il difetto sarebbe SILENZIOSO (`#2870`, [D-378]):
 		// senza questa riga l'intento nascerebbe `Required` e `CollectHexAttacks` scarterebbe in
 		// `BlockedIntents` proprio i piani che il planning ha appena accettato — una regola permissiva sul
 		// client che il resolver rifiuta, cioe' il contrario di cio' che la policy esiste per garantire.
 		Intent.LineOfSightPolicy = Instance.Def.LineOfSightPolicy;
-		// Quarta volta lo stesso rimedio (`#3093`): senza questa riga l'intento nascerebbe a `0`, il planning
+		// Stessa ragione (`#3093`): senza questa riga l'intento nascerebbe a `0`, il planning
 		// rifiuterebbe `TooClose` e la risoluzione lo accetterebbe — la regola permissiva sul lato sbagliato.
 		Intent.MinRangeCells = Instance.Def.MinRangeCells;
-		// Quinta volta lo stesso rimedio (#4189, [D-634] (4)): l'elemento del colpo. Senza questa riga ogni intento
-		// nascerebbe `Direct`, e un'azione che il catalogo dichiara elementale arriverebbe al resolver senza elemento.
+		// Stessa ragione (#4189, [D-634] (4)): l'elemento del colpo. Senza questa riga ogni intento nascerebbe
+		// `Direct`, e un'azione che il catalogo dichiara elementale arriverebbe al resolver senza elemento.
 		Intent.ElementId = Instance.Def.ElementId;
-		// Sesta volta (#4189, [D-634] (47)): il perforante. Senza questa riga ogni intento nascerebbe riducibile, e un'azione che il
-		// catalogo dichiara perforante pagherebbe la DEF e il muretto come ogni altra.
+		// Stessa ragione (#4189, [D-634] (47)): il perforante. Senza questa riga ogni intento nascerebbe riducibile,
+		// e un'azione che il catalogo dichiara perforante pagherebbe la DEF e il muretto come ogni altra.
 		Intent.bPiercing = Instance.Def.bPiercing;
 		// Danno DICHIARATO dagli effetti dell'azione: e' il catalogo a dirlo. Il campo legacy `Power` resta
 		// come ripiego per le abilita' non ancora catalogate (quelle generiche di EnsureDefaultAbilities):
@@ -1733,17 +1713,17 @@ void ARTTurnManager::CollectAttackIntents(FRTBlastContext& Ctx)
 					? ERTHexDoorState::Closed // ignorato: `CollectHexAttacks` risolve in una locale
 					: static_cast<ERTHexDoorState>(Spec.Amount);
 
-				// Il bordo che il giocatore ha CLICCATO, se l'ha dichiarato (CP 10.1, `#74`). Lo stesso campo
-				// del piano che il ramo delle coperture legge da sempre: qui non arrivava, e l'operazione
-				// finiva su un bordo dedotto dalla traiettoria — un bordo che nessuno aveva scelto ([D-149]).
+				// Il bordo che il giocatore ha CLICCATO, se l'ha dichiarato (CP 10.1, `#74`). E' lo stesso campo
+				// del piano che legge il ramo delle coperture: senza, l'operazione finirebbe su un bordo dedotto
+				// dalla traiettoria — un bordo che nessuno ha scelto ([D-149]).
 				Intent.bHasDeclaredDoorEdge = Unit->GetPlan().bHasPlannedCoverEdge();
 				Intent.DeclaredDoorEdge = Unit->GetPlan().PlannedCoverEdge();
 			}
 			break;
 		}
-		// ➕ **2026-10-31**: l'intento paga anche senza colpi se e' nato con una causa di pagamento. `Reason` e' quello
+		// ➕ **[D-563]**: l'intento paga anche senza colpi se e' nato con una causa di pagamento. `Reason` e' quello
 		// ORIGINALE — anche dopo un ripiego `AttackCell`, che tiene la cella e perde il bersaglio — cosi' un ripiego
-		// per una causa NON DECISA non diventa pagante per il solo fatto di avere un'impronta.
+		// per una causa GRATUITA non diventa pagante per il solo fatto di avere un'impronta.
 		if (PagaSeParteSenzaColpo(Reason))
 		{
 			Ctx.UnhitPayableIntents.Add(Intents.Num());
@@ -1767,7 +1747,7 @@ void ARTTurnManager::AppendChargeImpactIntents(FRTBlastContext& Ctx)
 
 	// Impatti delle cariche risolte nella fase Dash: entrano nel Blast come intenti a portata 1, cioe' addosso
 	// al bersaglio. E' il codice 20/30 del catalogo — il movimento e' avvenuto prima, il colpo risolve qui, con
-	// gli altri, per priorita'. Applicarlo dentro la fase Dash lo avrebbe messo fuori dall'ordine.
+	// gli altri, per priorita'. Applicarlo dentro la fase Dash lo metterebbe fuori dall'ordine.
 	for (const FRTChargeImpact& Impact : PendingChargeImpacts)
 	{
 		ARTUnit* Attacker = Impact.Attacker.Get();
@@ -1825,33 +1805,31 @@ void ARTTurnManager::ApplyInterrupts(FRTBlastContext& Ctx)
 	// copertura.
 	// 🔴 **Si tiene traccia degli INTENTI cancellati, non delle unita'** (`#1437`). Un'unita' puo' possedere
 	// piu' di un intento nello stesso turno — `AppendChargeImpactIntents` ne aggiunge uno per l'impatto di
-	// una carica — e la versione precedente ne cercava UNO solo, col `break` al primo trovato, per poi
-	// cancellare col filtro **tutti** i colpi di quell'attaccante. Ne seguivano due esiti sbagliati e
-	// simmetrici:
+	// una carica — e cercarne UNO solo, col `break` al primo trovato, per poi cancellare col filtro **tutti**
+	// i colpi di quell'attaccante darebbe due esiti sbagliati e simmetrici:
 	//
-	// - primo intento non interrompibile e secondo si': la guardia falliva sul primo e **non si interrompeva
-	//   niente**, mentre un'azione interrompibile c'era;
-	// - primo interrompibile e secondo no: si cancellavano **entrambi**, incluso quello che dichiara di non
-	//   poter essere interrotto, e la traccia ne nominava uno solo.
+	// - primo intento non interrompibile e secondo si': la guardia fallirebbe sul primo e **non si
+	//   interromperebbe niente**, mentre un'azione interrompibile c'e';
+	// - primo interrompibile e secondo no: si cancellerebbero **entrambi**, incluso quello che dichiara di non
+	//   poter essere interrotto, e la traccia ne nominerebbe uno solo.
 	//
 	// Con gli indici degli intenti la domanda si fa per azione, che e' l'unita' su cui `InterruptPolicy`
 	// e' dichiarato — e la deduplicazione viene gratis: due Interrupt sulla stessa vittima aggiungono lo
 	// stesso indice al `TSet` e producono una voce sola.
 	// 🔴 **PASSATA 1 di 3 — si costruisce il GRAFO, non si cancella ancora niente** (`#1451`, [D-202]).
 	//
-	// La versione precedente decideva e applicava nello stesso ciclo, e la guardia «un Interrupt gia'
-	// cancellato non interrompe» (`#1437`) funzionava quindi **solo in una delle due direzioni**. `Plan.Hits`
-	// e' ordinato per `AttackerId`, quindi con A che interrompe B e B che interrompe C:
+	// Decidere e applicare nello stesso ciclo farebbe funzionare la guardia «un Interrupt gia' cancellato
+	// non interrompe» (`#1437`) **solo in una delle due direzioni**. `Plan.Hits` e' ordinato per
+	// `AttackerId`, quindi con A che interrompe B e B che interrompe C:
 	//
 	// - indice di A **minore** di quello di B: si vede `Hit(A→B)` per primo, l'intento di B entra
 	//   nell'insieme, e `Hit(B→C)` viene saltato. L'azione di C sopravvive. ✅
 	// - indice **maggiore**: si vede `Hit(B→C)` per primo — l'azione di C e' gia' cancellata — e solo dopo
 	//   si scopre che B era a sua volta interrotto. ❌
 	//
-	// «E' come se non fosse mai partita» valeva o non valeva a seconda dell'ORDINE DI SPAWN delle unita'.
-	// E da `#1449` c'era un secondo verso: B non pagava (e' cancellato), quindi C perdeva la propria azione
-	// per un Interrupt annullato **e** gratuito. ⌫ Da [D-414] l'Interrupt annullato paga comunque
-	// (`CancelledInterrupterPaysToo`): resta annullato, ma non e' piu' gratuito.
+	// «E' come se non fosse mai partita» varrebbe o no a seconda dell'ORDINE DI SPAWN delle unita', e nel
+	// secondo caso C perderebbe la propria azione per un Interrupt annullato. L'Interrupt annullato paga
+	// comunque ([D-414], `CancelledInterrupterPaysToo`): resta annullato, ma non e' gratuito.
 	//
 	// Gli archi si tengono in due array PARALLELI e non in una `TMap`: iterare una `TMap` non ha ordine
 	// dichiarato, e qui l'ordine decide cosa la traccia archiviata contiene.
@@ -1894,21 +1872,19 @@ void ARTTurnManager::ApplyInterrupts(FRTBlastContext& Ctx)
 		{
 			if (Intents[k].AttackerId != Hit.TargetId) { continue; }
 
-			// 🔴 **L'impatto di una carica E' raggiungibile dall'Interrupt, e quel giorno e' arrivato**
-			// ([D-300], `#1955`). Fino a qui era immune, con una ragione scritta e buona: *«cancellarlo
-			// annullerebbe a posteriori la coda di un'azione risolta a meta', lasciando l'unita' dove la
-			// carica l'ha portata e togliendole il colpo»*, e il commento chiudeva con *«se un giorno si
-			// vorra' [...] e' una scelta di bilanciamento da dichiarare, non l'effetto di un ciclo»*.
+			// 🔴 **L'impatto di una carica E' raggiungibile dall'Interrupt** ([D-300], `#1955`), ed e' una
+			// scelta di bilanciamento dichiarata, non l'effetto di un ciclo. L'obiezione resta vera:
+			// cancellarlo annullerebbe a posteriori la coda di un'azione risolta a meta', lasciando l'unita'
+			// dove la carica l'ha portata e togliendole il colpo.
 			//
-			// D-300 e' quella scelta, e **scioglie l'obiezione invece di ignorarla**: `Action.Charge`
-			// dichiara `ERTInterruptPolicy::SuppressSecondary`, quindi l'impatto non viene **cancellato** ma
+			// D-300 **scioglie l'obiezione invece di ignorarla**: `Action.Charge` dichiara
+			// `ERTInterruptPolicy::SuppressSecondary`, quindi l'impatto non viene **cancellato** ma
 			// **degradato** — il colpo resta, cade la spinta. La coda di un'azione risolta a meta' non
-			// sparisce piu' a posteriori: perde la sua parte accessoria.
+			// sparisce a posteriori: perde la sua parte accessoria.
 			//
-			// Gli impatti si riconoscono ancora da `IntentAbilityIndex == INDEX_NONE`, che
-			// `AppendChargeImpactIntents` scrive perche' non c'e' un'abilita' da consumare. Il valore serve
-			// ancora, ma **piu' avanti** (il pagamento del cooldown, che un impatto non deve): qui non filtra
-			// piu' niente.
+			// Gli impatti si riconoscono da `IntentAbilityIndex == INDEX_NONE`, che `AppendChargeImpactIntents`
+			// scrive perche' non c'e' un'abilita' da consumare. Il valore serve **piu' avanti** (il pagamento
+			// del cooldown, che un impatto non deve): qui non filtra niente.
 
 			// Solo cio' che DICHIARA di poter essere interrotto: un Interrupt su chi ha pianificato Guard
 			// (`ERTInterruptPolicy::None`) non ha niente da cancellare.
@@ -1983,20 +1959,19 @@ void ARTTurnManager::ApplyInterrupts(FRTBlastContext& Ctx)
 
 	// Cio' che gli Interrupt EFFICACI tolgono. Gli indecisi — i cicli — non contribuiscono.
 	//
-	// 🔴 **Due insiemi e non uno, da [D-300]**: `SuppressSecondary` non cancella l'azione, ne toglie gli
+	// 🔴 **Due insiemi e non uno** ([D-300]): `SuppressSecondary` non cancella l'azione, ne toglie gli
 	// effetti oltre il primo. Tenerli separati non e' pulizia — e' cio' che rende corretto tutto il resto
 	// del pass, perche' `InterruptedIntents` alimenta `RemoveAll` (il colpo sparisce) e la voce `Cancelled`
 	// del TurnLog (l'azione e' annullata). Un intento degradato non deve entrare in nessuna delle due:
 	// il suo colpo resta nel piano e la sua azione e' avvenuta.
 	//
-	// ⚠️ **E la propagazione a punto fisso non cambia, perche' degradare non e' cancellare**: [D-202]
-	// definisce efficace come *«nessun Interrupt efficace lo cancella»*, quindi un Interrupt che viene
+	// ⚠️ **E la propagazione a punto fisso ignora la degradazione, perche' degradare non e' cancellare**:
+	// [D-202] definisce efficace come *«nessun Interrupt efficace lo cancella»*, quindi un Interrupt che viene
 	// soltanto degradato resta efficace e continua a togliere ai propri bersagli. Per questo la lettura di
-	// `Stato[]` qui sopra e' invariata: la distinzione nasce **dopo** che l'efficacia e' decisa.
+	// `Stato[]` qui sopra non distingue i due casi: la distinzione nasce **dopo** che l'efficacia e' decisa.
 	TSet<int32>& InterruptedIntents = Ctx.InterruptedIntents; // cancellati: il colpo sparisce, l'azione e' annullata
 	// `#4000`, [D-624] (1): per ogni azione annullata, TUTTI gli Interrupt efficaci che la raggiungono, nell'ordine in cui il
 	// grafo li ha scoperti (`Plan.Hits`, per indice d'unita' canonico). Solo ricerca, mai iterata.
-	// ⌫ *Fino a [D-624] qui c'era `PrimoInterruttore`, uno per azione: il secondo non entrava nella voce.*
 	TMap<int32, TArray<int32>> InterruttoriDi;
 	auto NominaInterruttori = [this, &Units, &Intents, &Interruttori](FRTTurnLogEntry& Voce, const TArray<int32>& Quali)
 	{
@@ -2047,8 +2022,8 @@ void ARTTurnManager::ApplyInterrupts(FRTBlastContext& Ctx)
 		}
 	}
 	// Una cura si annulla se il suo curatore e' colpito e la sua def lo permette. `SuppressSecondary` toglie gli effetti
-	// oltre il primo, e una cura ne ha uno: resta. Si giudica per azione, non per unita': con CP 38.14 un curatore puo'
-	// avere piu' principali, e un Interrupt le raggiunge tutte ([D-616] (1)).
+	// oltre il primo, e una cura ne ha uno: resta. Si giudica per azione, non per unita': un curatore puo' avere piu'
+	// principali (CP 38.14), e un Interrupt le raggiunge tutte ([D-616] (1)).
 	auto Annullabile = [](const FRTActionDef& Def)
 	{
 		return Def.CanBeInterrupted() && Def.InterruptPolicy != ERTInterruptPolicy::SuppressSecondary;
@@ -2091,8 +2066,8 @@ void ARTTurnManager::ApplyInterrupts(FRTBlastContext& Ctx)
 	for (FRTBlastContext::FRTDeferredActivation& Attivazione : Ctx.DeferredActivations)
 	{
 		// ⚠️ Arriva qui solo una cura che si attivava o che la linea di tiro fermava: la stordita e la fuori portata escono prima
-		// di `QueuedHeals`, quindi nessun Interrupt le colpisce e il loro motivo resta (misurato per mutazione il 2026-11-16: una
-		// guardia sul motivo qui non cambiava nessun esito).
+		// di `QueuedHeals`, quindi nessun Interrupt le colpisce e il loro motivo resta: una guardia sul motivo qui non
+		// cambierebbe nessun esito.
 		if (CuraAnnullata(Attivazione.Source, Attivazione.ActionId))
 		{
 			Attivazione.BlockedReason = static_cast<int32>(ERTActionInvalidReason::Interrupted);
@@ -2113,8 +2088,8 @@ void ARTTurnManager::ApplyInterrupts(FRTBlastContext& Ctx)
 	//
 	// Un Interrupt rimasto `Indeciso` e' in un ciclo: ha speso l'azione, ha raggiunto il bersaglio e non ha
 	// cancellato niente, perche' cio' che stava annullando stava annullando lui. Senza questa voce quel turno
-	// non lasciava **nessuna** traccia autoritativa — due unita' che pagano un cooldown e producono zero
-	// voci — ed e' la classe che [D-196] ha chiuso quattro volte: *non una riga di troppo, una che non c'e'*.
+	// non lascerebbe **nessuna** traccia autoritativa — due unita' che pagano un cooldown e producono zero
+	// voci — ed e' la classe di [D-196]: *non una riga di troppo, una che non c'e'*.
 	//
 	// ⚠️ Si scrive PRIMA delle cancellazioni e in ordine d'indice, come quelle: l'ordine di emissione non
 	// conta per l'hash — il TurnLog si ordina canonicamente — ma conta per chi legge il log a schermo.
@@ -2160,21 +2135,20 @@ void ARTTurnManager::ApplyInterrupts(FRTBlastContext& Ctx)
 		ARTUnit* Vittima = Units.IsValidIndex(Intents[k].AttackerId) ? Units[Intents[k].AttackerId] : nullptr;
 		if (!Vittima) { continue; }
 
-		// 🔴 **L'asimmetria INVERSA**, secondo sito ([D-196], `#1412` punto 4): un'azione cancellata da
-		// un'altra unita' non lasciava nessuna traccia autoritativa. Il piano della vittima sparisce dal
-		// turno e il replay non sa perche'.
+		// 🔴 **L'asimmetria INVERSA**, secondo sito ([D-196], `#1412` punto 4): senza questa voce un'azione
+		// cancellata da un'altra unita' non lascerebbe nessuna traccia autoritativa. Il piano della vittima
+		// sparirebbe dal turno e il replay non saprebbe perche'.
 		//
 		// `SrcCell` e' la cella di chi SUBISCE l'interruzione — e' la sua azione a essere annullata,
 		// quindi e' lei il soggetto della voce — e `UnitId` la segue, come il combat log (`#1418`).
 		//
 		// ⚠️ `TgtCell` porta **dove puntava l'azione cancellata**, come in ogni altra voce `Fallback`
 		// della famiglia (`CuraMancata`, `FallbackEntry`, `ArcRejected`, `SlotOccupied`). Metterci la
-		// cella di chi ha interrotto faceva leggere «la vittima attaccava l'interruttore» — preciso e
+		// cella di chi ha interrotto farebbe leggere «la vittima attaccava l'interruttore» — preciso e
 		// falso, e il campo entra nell'hash.
 		//
-		// ⚠️ **Chi ha interrotto non sta in `UnitId`**: e' uno solo e lo prende il soggetto, la vittima. Da `#4000` li porta
-		// tutti `InterruptedByUnitIds`, fuori dall'hash e ciascuno col verdetto suo ([D-582] (4), [D-624] (1)).
-		// ⌫ *Fino a #4000 chi ha interrotto non entrava nella voce, stesso costo di `#1430` per `RearHitBypassedGuard`.*
+		// ⚠️ **Chi ha interrotto non sta in `UnitId`**: e' uno solo e lo prende il soggetto, la vittima. Li porta tutti
+		// `InterruptedByUnitIds` (`#4000`), fuori dall'hash e ciascuno col verdetto suo ([D-582] (4), [D-624] (1)).
 		//
 		// ⚠️ Un intento puo' puntare a una CELLA e non a un'unita': dopo un fallback `AttackCell`, o su
 		// un colpo a memoria di CP 13.2, `TargetId` e' `INDEX_NONE` e il punto di mira sta in `TargetCell`.
@@ -2200,7 +2174,7 @@ void ARTTurnManager::ApplyInterrupts(FRTBlastContext& Ctx)
 
 		// ⛔ **Niente `AddLogEvent` qui**: la riga arriva al combat log attraverso `ConcludeTurn`, che
 		// deriva una riga per ogni voce di TurnLog. Tenerla creerebbe un duplicato — la stessa
-		// informazione in due formati — che e' il debito noto di `#1412` punto 2.
+		// informazione in due formati (`#1412`).
 	}
 
 	// Quali intenti hanno prodotto almeno un colpo: e' la differenza fra «l'azione e' avvenuta» e «e' stata
@@ -2216,16 +2190,16 @@ void ARTTurnManager::ApplyInterrupts(FRTBlastContext& Ctx)
 	// Un'azione paga se ha prodotto un colpo. Un Interrupt paga anche se e' mirato a una CELLA
 	// (`TargetId == INDEX_NONE`): l'intento nasce valido e non c'e' nessuno da colpire
 	// (`MissedInterruptStillPays`). E' la regola dell'azione NON interrotta, e vale uguale per chi interrompe
-	// e per chi viene interrotto: due copie dello stesso criterio potevano divergere, e la prima stesura del
-	// ciclo degli interrotti lo ha fatto — un Interrupt su cella annullato da un altro Interrupt restava
-	// gratuito, cioe' l'Interrupt altrui rendeva gratuito cio' che senza di lui avrebbe pagato.
+	// e per chi viene interrotto: due copie dello stesso criterio potrebbero divergere — un Interrupt su cella
+	// annullato da un altro Interrupt resterebbe gratuito, cioe' l'Interrupt altrui renderebbe gratuito cio'
+	// che senza di lui avrebbe pagato.
 	//
-	// ⌫ **2026-10-31, «se si usa una abilita' si paga»**: «partita» non vuol piu' dire solo «ha prodotto un colpo».
+	// 🔑 **«Se si usa una abilita' si paga»** ([D-563]): «partita» non vuol dire solo «ha prodotto un colpo».
 	// Un'azione IN portata che non trova nessuno (o che la linea di tiro, il piano o il Fumo fermano a risoluzione)
 	// e' partita lo stesso, e annullarla non le restituisce la ricarica (`R8`). Il predicato e' quello del pagamento
 	// dei non interrotti (`IntentoPartitoSenzaColpo`), non una copia: l'Interrupt altrui non rende gratuito cio' che
 	// senza di lui avrebbe pagato. ⛔ Resta fuori cio' che il click rifiuta (portata, distanza minima): non ha impronta
-	// ne' canale, quindi `R9` non cambia — le righe `cella fuori portata` di `InterruptedActionPaysIfItStarted`.
+	// ne' canale, quindi resta gratis (`R9`) — le righe `cella fuori portata` di `InterruptedActionPaysIfItStarted`.
 	const auto AzionePartita = [&Ctx, &IntentiConColpo, &Intents, &IntentDefs](int32 k)
 	{
 		if (IntentiConColpo.Contains(k)) { return true; }
@@ -2240,25 +2214,18 @@ void ARTTurnManager::ApplyInterrupts(FRTBlastContext& Ctx)
 	// speso: mirato a una CELLA — direttamente, o su una cella ricordata di CP 13.2 da cui il bersaglio si
 	// e' spostato — l'intento e' valido e non c'e' nessuno da colpire.
 	//
-	// ⚠️ **Ma non paga TUTTO cio' che non ha colpito**, e la prima stesura di `#1449` lo faceva: un
-	// Interrupt fuori portata, senza linea di tiro, senza mappa autorevole o su un alleato non produce colpi
-	// per le stesse ragioni per cui non ne produce un attacco qualunque, e quelli restano gratuiti. Farli
-	// pagare avrebbe dato all'Interrupt una regola sua, contraddicendo il commento venticinque righe piu'
-	// su — «un Interrupt senza linea di tiro non cancella nulla, esattamente come un attacco bloccato dalla
-	// copertura». Si paga il colpo che c'e' stato, oppure l'intento che mirava a una cella.
-	// ⌫ *2026-10-31: «senza linea di tiro» e «su un altro piano» non sono piu' gratuiti, ne' per l'Interrupt ne' per
-	// un attacco qualunque (`R4`, `R5`: vedi `AzionePartita`), e nemmeno «bersaglio scattato» o «cappato dal Fumo»
-	// (`R3`, `R7`): l'Interrupt non e' piu' un caso a parte, e «si paga il colpo che c'e' stato, oppure l'intento che
-	// mirava a una cella» qui sopra non e' piu' completo. Restano gratuiti fuori portata dichiarata dall'origine del click (o
-	// dietro un Fumo NOTO a chi ha pianificato) e distanza minima, che il click rifiuta; su un alleato comandabile, che il click
-	// non bersaglia ma seleziona (il non comandabile e' un click da riparare, [D-575] (b), gratis intanto); senza mappa
-	// autorevole, difetto del livello. ⌫ *Il bersaglio-unita' fuori portata che il click avrebbe accettato paga dal
-	// 2026-11-03 ([D-571], RIC-3 causa (a)), anche per uno scatto fermato dal 2026-11-04 ([D-575] (a)): passa dal fallback di
-	// `CollectAttackIntents` e da `FuoriPortataMaIlClickAccettava`, come per un attacco qualunque.*
+	// ⚠️ **Ma non paga TUTTO cio' che non ha colpito**: oltre alla clausola sua dell'intento a cella (`#1449`), paga
+	// cio' che pagherebbe un attacco qualunque (`AzionePartita`: il colpo, `R3`, `R4`, `R5`, `R7`). Restano gratuiti
+	// fuori portata dichiarata dall'origine del click (o dietro un Fumo NOTO a chi ha pianificato) e distanza minima,
+	// che il click rifiuta; su un alleato comandabile, che il click non bersaglia ma seleziona (il non comandabile e'
+	// un click da riparare, [D-575] (b), gratis intanto); senza mappa autorevole, difetto del livello. Il
+	// bersaglio-unita' fuori portata che il click avrebbe accettato paga ([D-571], RIC-3 causa (a); per uno scatto
+	// fermato [D-575] (a)): passa dal fallback di `CollectAttackIntents` e da `FuoriPortataMaIlClickAccettava`, come
+	// per un attacco qualunque.
 	// ⚠️ **L'Interrupt come ATTORE rientra nella regola perche' e' un'azione d'attacco (`bCountsAsAttack`)**: e' una
-	// conseguenza del principio, CONFERMATA dall'autore il 2026-11-01 ([D-563], clausola (2)). Le sue guardie di
-	// vita non sono uguali (`R3`, `R4`, `R5`, `R7` pagano se e' vivo all'annotazione; `R6` solo se sopravvive alla
-	// fase) e una sola riga di test lo pinna (`R4`).*
+	// conseguenza del principio, CONFERMATA dall'autore ([D-563], clausola (2)). Le sue guardie di vita non sono
+	// uguali (`R3`, `R4`, `R5`, `R7` pagano se e' vivo all'annotazione; `R6` solo se sopravvive alla fase) e una
+	// sola riga di test lo pinna (`R4`).
 	for (int32 k = 0; k < Intents.Num(); ++k)
 	{
 		if (!IntentDefs.IsValidIndex(k) || !IsCoreAction(IntentDefs[k], ActionInterrupt)
@@ -2280,11 +2247,10 @@ void ARTTurnManager::ApplyInterrupts(FRTBlastContext& Ctx)
 		// `CollectAttackIntents` non filtra i morti, e lo dichiara — quindi senza questa guardia un cadavere
 		// pagherebbe un'azione che non ha mai eseguito.
 		//
-		// ⚠️ **NON e' la stessa regola di `MarkAttackerAbilitiesSpent`**, e fino al 2026-08-27 questa riga
-		// diceva che lo fosse. Qui si gira PRIMA del danno, quindi `IsAlive()` vuol dire «vivo quando
-		// annota»; li' si gira DOPO, e vuol dire «sopravvissuto alla fase». Sono i due lati dell'asimmetria
-		// di [D-209], e scambiarli cambia il gioco — lo fanno diventare rosse le due righe
-		// `curatore che cade nel Blast` e `attaccante che colpisce e cade`.
+		// ⚠️ **NON e' la stessa regola di `MarkAttackerAbilitiesSpent`.** Qui si gira PRIMA del danno, quindi
+		// `IsAlive()` vuol dire «vivo quando annota»; li' si gira DOPO, e vuol dire «sopravvissuto alla fase».
+		// Sono i due lati dell'asimmetria di [D-209], e scambiarli cambia il gioco — renderebbe rosse le due
+		// righe `curatore che cade nel Blast` e `attaccante che colpisce e cade`.
 		if (Interruttore && Interruttore->IsAlive())
 		{
 			Ctx.MarkAbilitySpent(Interruttore, Ctx.IntentAbilityIndex[k]);
@@ -2293,15 +2259,15 @@ void ARTTurnManager::ApplyInterrupts(FRTBlastContext& Ctx)
 
 	// 🔴 **Chi e' stato interrotto paga l'azione annullata** ([D-414], `#3134` primo punto).
 	//
-	// [D-414] supera [D-200] sul caso «azione interrotta»: era gratuita perche' «e' come se non fosse mai
-	// partita», ed e' un ESITO — dichiarata, valida, annullata da un avversario — e un esito si paga. Fino a
-	// qui non pagava perche' i suoi colpi escono da `Plan.Hits` (il `RemoveAll` qui sotto) PRIMA che
+	// [D-414] supera [D-200] sul caso «azione interrotta»: non e' «come se non fosse mai partita», e' un
+	// ESITO — dichiarata, valida, annullata da un avversario — e un esito si paga. Senza questo ciclo non
+	// pagherebbe, perche' i suoi colpi escono da `Plan.Hits` (il `RemoveAll` qui sotto) PRIMA che
 	// `MarkAttackerAbilitiesSpent` costruisca gli attaccanti dai colpi sopravvissuti.
 	//
 	// ⚠️ **Si annota e basta: la SEDE del pagamento non si sposta.** A scrivere il cooldown resta
 	// `SpendStartedAbilities` ([D-209]), a fase finita; qui si aggiunge soltanto un'annotazione, esattamente
 	// come fa il ciclo dell'Interrupter qui sopra. Spostare la scrittura al piano definitivo e' il secondo
-	// punto di [D-414], e tocca lo snapshot e il digest: non e' di questa fetta.
+	// punto di [D-414], tocca lo snapshot e il digest, ed e' aperto (`RIC-2`).
 	//
 	// ⚠️ **«Vivo quando annota»** (`IsAlive()`), la STESSA guardia dell'Interrupter e non quella dei
 	// sopravvissuti di `MarkAttackerAbilitiesSpent` ([D-209]): si gira PRIMA del danno, e un'azione annullata
@@ -2312,14 +2278,11 @@ void ARTTurnManager::ApplyInterrupts(FRTBlastContext& Ctx)
 	// ⚠️ **Paga solo cio' che era PARTITO** (`AzionePartita`, calcolato sui colpi PRIMA del `RemoveAll`): e'
 	// lo STESSO predicato con cui paga un'azione non interrotta — e con cui paga il ciclo dell'Interrupter
 	// qui sopra — quindi l'Interrupt altrui non rende gratuito cio' che senza di lui avrebbe pagato, ne' a
-	// pagamento cio' che sarebbe stato gratuito. Per un'azione qualunque vuol dire «ha prodotto un colpo»: un
-	// intento a CELLA oltre la portata nasce valido e un Interrupt lo annulla, ma la geometria non ha
-	// prodotto nessun colpo, non e' partita, e qui [D-200] e [D-414] coincidono.
-	// ⌫ *Ritrattato il 2026-10-31: «per un'azione qualunque vuol dire "ha prodotto un colpo"» non vale piu'. Partita e'
-	// anche un'azione in portata che non ha prodotto nessun colpo perche' l'area era vuota, il bersaglio e' scattato, la
-	// linea era bloccata, il piano era un altro o il Fumo ha cappato il tiro (`AzionePartita` qui sopra e
-	// `IntentoPartitoSenzaColpo`). Resta valido solo il confine che regge il paragone: l'intento a CELLA oltre la
-	// portata, o sotto la distanza minima, non ha ne' impronta ne' canale e non e' partito.* Per un Interrupt vuol dire
+	// pagamento cio' che sarebbe stato gratuito. Partita e' l'azione che ha prodotto un colpo, e anche quella in
+	// portata che non ne ha prodotto nessuno perche' l'area era vuota, il bersaglio e' scattato, la linea era
+	// bloccata, il piano era un altro o il Fumo ha cappato il tiro (`IntentoPartitoSenzaColpo`). Non e' partito
+	// l'intento a CELLA oltre la portata, o sotto la distanza minima: nasce valido e un Interrupt lo annulla, ma
+	// non ha ne' impronta ne' canale, e qui [D-200] e [D-414] coincidono. Per un Interrupt vuol dire
 	// anche «mirato a una cella» (`#1449`): un Interrupt su cella vuota annullato da un altro Interrupt paga
 	// come pagherebbe senza di lui (`CancelledCellAimedInterrupterPays`). Un bersaglio-unita' fuori portata
 	// non arriva nemmeno qui, perche' `ValidateInstance` ne ferma l'intento in raccolta.
@@ -2347,10 +2310,8 @@ void ARTTurnManager::ApplyInterrupts(FRTBlastContext& Ctx)
 
 	// Il colpo dell'Interrupt STESSO non deve mai diventare un `FRTAttack`: non fa danno (`Effects` vuoto),
 	// e un colpo a Power 0 nell'array sarebbe comunque un colpo per chi li conta a valle (`Attackers`, che `ResolveCombat`
-	// costruisce dai colpi sopravvissuti). ⏱️ *Fino al 2026-11-10 contava anche come "primo colpo" per `ApplyFirstHitDelta`,
-	// consumando il bonus di `Exposed` su un colpo fantasma; dal CP 53.3b il pass di `Exposed` scarta da se' i colpi a
-	// Power 0, come fa quello del marchio, e il filtro resta per l'altra ragione.* Si toglie insieme ai colpi degli intenti
-	// interrotti, nello stesso filtro.
+	// costruisce dai colpi sopravvissuti); il pass di `Exposed` e quello del marchio scartano da se' i colpi a Power 0
+	// (CP 53.3b). Si toglie insieme ai colpi degli intenti interrotti, nello stesso filtro.
 	//
 	// ⚠️ Il filtro guarda l'INTENTO, non l'attaccante: cosi' un'azione non interrompibile della stessa unita'
 	// sopravvive, che e' cio' che `InterruptPolicy` dichiara (`#1437`).
@@ -2401,7 +2362,7 @@ void ARTTurnManager::ApplyInterrupts(FRTBlastContext& Ctx)
 	// `Locked`, interrotto nello stesso Blast, lascerebbe nel TurnLog sia `Interrupted` sia
 	// `Fallback/Cancelled` con `DoorLocked`. Vale la ragione scritta qui sopra parola per parola — quando due
 	// motivi sono veri vince quello che ha fermato l'azione per primo — e si filtra QUI perche' la coerenza
-	// e' una proprieta' del punto in cui si cancella, non una disciplina da ricordare in tre posti.
+	// e' una proprieta' del punto in cui si cancella, non una disciplina da ricordare in piu' posti.
 	Plan.DoorToggleRefusals.RemoveAll([&InterruptedIntents](const FRTDoorToggleRefusal& Refusal)
 	{
 		return InterruptedIntents.Contains(Refusal.IntentIndex);
@@ -2412,7 +2373,7 @@ void ARTTurnManager::ApplyInterrupts(FRTBlastContext& Ctx)
 	// il resolver ha annullato — cioe' una presentazione che contraddice l'esito, che e' il difetto
 	// opposto e simmetrico a quello per cui il footprint esiste.
 	//
-	// ⚠️ Si filtra QUI e non altrove per la stessa ragione degli altri due canali: la coerenza fra colpi
+	// ⚠️ Si filtra QUI e non altrove per la stessa ragione degli altri canali: la coerenza fra colpi
 	// cancellati e impronta e' una proprieta' del punto in cui si cancella, non una disciplina da ricordare
 	// in un secondo posto. Stesso criterio — l'INTENTO, non l'attaccante.
 	Plan.Footprints.RemoveAll([&InterruptedIntents, &IntentDefs](const FRTAttackFootprint& Footprint)
@@ -2460,8 +2421,8 @@ void ARTTurnManager::ResolveInterceptions(FRTBlastContext& Ctx)
 			}
 
 			// Da qui l'azione e' NOSTRA: il ciclo generale non deve rivalutarla ne' registrarla una seconda volta.
-			// A garantirlo era l'azzeramento del piano; da `#505` lo garantisce il filtro sul trigger dentro
-			// `RunReactionPass`, perche' il piano deve restare leggibile anche dai pass delle fasi successive.
+			// Lo garantisce il filtro sul trigger dentro `RunReactionPass` (`#505`), non l'azzeramento del piano,
+			// perche' il piano deve restare leggibile anche dai pass delle fasi successive.
 
 			FRTTurnLogEntry Entry;
 			Entry.Phase = ERTMatchPhase::Blast;
@@ -2499,11 +2460,9 @@ void ARTTurnManager::ResolveInterceptions(FRTBlastContext& Ctx)
 				// IL MOMENTO DELL'INTERPOSIZIONE (`#2191`), e questo file e' l'ALTRO punto in cui una reazione
 				// si risolve.
 				//
-				// 🔴 **Senza questa riga `PIE-VIS-INTERPOSE` resta senza il suo momento, e la sua voce dice il
-				// contrario.** L'evento e' nato in `RTTurnManager.cpp`, dove passano le reazioni generiche —
-				// `Deflect`, `Counter` — e il registro ne ha dedotto che entrambe le voci fossero coperte. Ma
-				// l'interposizione NON passa di li': ha il proprio ramo, questo, e da qui non usciva niente.
-				// Misurato: `ResolvedTimeline` compariva **zero** volte in questo file.
+				// 🔴 **Senza questa riga `PIE-VIS-INTERPOSE` resterebbe senza il suo momento.** Le reazioni
+				// generiche — `Deflect`, `Counter` — emettono l'evento in `RTTurnManager.cpp`; l'interposizione
+				// NON passa di li': ha il proprio ramo, questo, e l'evento va emesso anche qui.
 				//
 				// ⚠️ **I due soggetti sono quelli del TRASFERIMENTO, non quelli del colpo**: `Source` e' chi si
 				// interpone, `Target` chi era il bersaglio. E' la stessa coppia che la voce di TurnLog scrive qui
@@ -2512,7 +2471,7 @@ void ARTTurnManager::ResolveInterceptions(FRTBlastContext& Ctx)
 				//
 				// 🔑 E' la **seconda meta'** che quella voce chiede di vedere: la prima — il colpo che parte
 				// verso il bersaglio originale — arriva gia' come `Attack`. Il runbook la chiama «il caso piu'
-				// difficile del corpus» proprio perche' il trasferimento non aveva un momento proprio.
+				// difficile del corpus» proprio perche' il trasferimento ha bisogno di un momento proprio.
 				{
 					FRTResolvedEvent Ev;
 					Ev.Phase = ERTMatchPhase::Blast;
@@ -2534,11 +2493,10 @@ void ARTTurnManager::ResolveInterceptions(FRTBlastContext& Ctx)
 					// `Reaction->Def` — e per la stessa ragione che quella riga dichiara: `Riktor.Interposition`
 					// non e' `Action.Intercept` (CP 5.5), e senza questo campo la timeline non saprebbe dirlo.
 					//
-					// ⚠️ **Questo file e' l'ALTRO sito della reazione risolta**, e ce ne si accorge tardi: le
-					// reazioni generiche escono da `RTTurnManager.cpp`, l'interposizione ha il proprio ramo qui.
-					// `#2191` ha gia' pagato una volta l'errore di coprirne uno solo — «`ResolvedTimeline`
-					// compariva **zero** volte in questo file» — e un `ActionId` mancante sarebbe la stessa
-					// omissione, stavolta invisibile perche' `NAME_None` e' un valore legittimo.
+					// ⚠️ **Questo file e' l'ALTRO sito della reazione risolta**: le reazioni generiche escono da
+					// `RTTurnManager.cpp`, l'interposizione ha il proprio ramo qui. Coprirne uno solo e' l'errore
+					// di `#2191`, e un `ActionId` mancante sarebbe la stessa omissione, invisibile perche'
+					// `NAME_None` e' un valore legittimo.
 					Ev.ActionId = Reaction->Def.ActionId;
 					Ev.BaseActionId = Reaction->Def.BaseActionId;
 					ResolvedTimeline.Add(Ev);
@@ -2550,9 +2508,9 @@ void ARTTurnManager::ResolveInterceptions(FRTBlastContext& Ctx)
 				// ➕ **E lo dice per IDENTITA', non solo per cella** (`#1060`, formato v9). Le due celle bastano a
 				// discriminare due partite — ed e' per questo che il campo resta fuori dall'hash — ma non a farsi
 				// leggere: chi rilegge la voce dovrebbe risolvere `SrcCell` in un'unita', che e' l'inferenza che
-				// [D-063] vieta. Senza questo campo `OriginalTargetEquals` non aveva un dato su cui poggiare, e la
-				// feature dell'interposizione (`#200`, in `main` da giorni) restava non verificabile da uno scenario.
-				// ⚠️ `UnitId` porta gia' l'altro capo — chi INCASSA e' l'unita' che reagisce — quindi la voce ora
+				// [D-063] vieta. Senza questo campo `OriginalTargetEquals` non avrebbe un dato su cui poggiare, e
+				// l'interposizione (`#200`) non sarebbe verificabile da uno scenario.
+				// ⚠️ `UnitId` porta gia' l'altro capo — chi INCASSA e' l'unita' che reagisce — quindi la voce
 				// nomina entrambi i capi del trasferimento.
 				//
 				// 🔴 **`StableUnitId` e NON l'indice in `Units`**, ed e' la differenza che rende il campo usabile.
@@ -2575,9 +2533,9 @@ void ARTTurnManager::ResolveInterceptions(FRTBlastContext& Ctx)
 
 			// Chi REAGISCE. Nell'interposizione `SrcCell` e' la cella del protetto, non la sua: dedurre
 			// l'unita' dalla voce darebbe l'unita' sbagliata ([D-063]).
-			// ⌫ **Eco tolto da `#1412`.** Il commento che stava qui diceva che le due copie *«raccontano lo
-			// stesso evento con le stesse coordinate»*: era la descrizione esatta di un duplicato. Il nome che
-			// solo l'eco portava e' ora nella riga derivata, perche' `Reaction` dichiara il proprio soggetto.
+			// ⛔ **Nessun eco scritto a mano** (`#1412`): due copie che raccontano lo stesso evento con le stesse
+			// coordinate sono un duplicato. Il nome di chi reagisce sta nella riga derivata, perche' `Reaction`
+			// dichiara il proprio soggetto.
 			AppendLogEntry(Entry, Unit);
 		}
 	}
@@ -2634,9 +2592,9 @@ void ARTTurnManager::LogBlockedIntents(const FRTBlastContext& Ctx)
 	//
 	// ⚠️ **`KnowledgeForTeam` restituisce per VALORE**, e `FRTTeamKnowledge` porta `VisibleCells` ed
 	// `ExploredCells` — quest'ultimo documentato crescere fino a **7 651 celle** per squadra su un'arena di
-	// raggio 50, e a non scadere mai. Chiamarla dentro il ciclo copiava ~92 KB per ogni intento bloccato, e
-	// lo faceva **prima** che `SightBlockerForLog` potesse uscire sul caso «linea libera», perche' era un
-	// argomento. Varia solo col `TeamId`, e le squadre sono due.
+	// raggio 50, e a non scadere mai. Chiamarla dentro il ciclo copierebbe ~92 KB per ogni intento bloccato,
+	// e lo farebbe **prima** che `SightBlockerForLog` possa uscire sul caso «linea libera», perche' e' un
+	// argomento. Varia solo col `TeamId`.
 	TMap<int32, FRTTeamKnowledge> KnowledgeByTeam;
 
 	// Intenti fermati dalla copertura: l'attacco non avviene e il TurnLog ne registra il motivo.
@@ -2644,8 +2602,8 @@ void ARTTurnManager::LogBlockedIntents(const FRTBlastContext& Ctx)
 	{
 		if (!Intents.IsValidIndex(BlockedIdx)) { continue; }
 		// `#4046`: un'azione interrotta e fermata dalla copertura ha gia' la sua voce, `Cancelled`/`Interrupted`. Vince cio'
-		// che l'ha fermata per primo, come per gli altri canali in `ApplyInterrupts`: il pagamento resta quello di oggi,
-		// perche' `BlockedIntents` non cambia, si tace solo la voce.
+		// che l'ha fermata per primo, come per gli altri canali in `ApplyInterrupts`: il pagamento non cambia, perche'
+		// `BlockedIntents` resta com'e'; si tace solo la voce.
 		if (Ctx.InterruptedIntents.Contains(BlockedIdx)) { continue; }
 		const FRTHexAttackIntent& Blocked = Intents[BlockedIdx];
 		// Il bersaglio puo' essere una CELLA e non un'unita' (`Fallback.AttackCell`, e da CP 9.2 anche il
@@ -2669,8 +2627,8 @@ void ARTTurnManager::LogBlockedIntents(const FRTBlastContext& Ctx)
 		// `ApplyEnvironmentChanges`, che applica le operazioni sulle porte, sta poche righe piu' sotto.
 		//
 		// 🔑 **La forma che toglie sia il costo sia la classe di divergenza** e' registrare la
-		// `FRTLineOfSightResult` accanto a `Plan.BlockedIntents`, dove il blocco viene deciso. Non e' stato
-		// fatto qui perche' tocca la firma del piano, che appartiene a `RTHexCombatLibrary`.
+		// `FRTLineOfSightResult` accanto a `Plan.BlockedIntents`, dove il blocco viene deciso. Non si fa qui
+		// perche' tocca la firma del piano, che appartiene a `RTHexCombatLibrary`.
 		//
 		// ⚠️ **Il filtro di conoscenza non e' opzionale e non e' qui**: vive in `SightBlockerForLog`.
 		// Assegnare `Los.BlockedAt` direttamente compilerebbe e nominerebbe celle che il velo copre.
@@ -2700,10 +2658,9 @@ void ARTTurnManager::LogBlockedIntents(const FRTBlastContext& Ctx)
 		// `AppendLogEntry` scrive nella voce, e `ConcludeTurn` ne deriva una riga gemella di questa.
 		// Scegliere il bersaglio qui farebbe filtrare le due copie con criteri diversi.
 		//
-		// 🔴 **QUESTO E' L'ULTIMO ECO RIMASTO, ed e' rimasto APPOSTA** (`#1412`). Gli altri sei erano
-		// verbatim — la copia derivata diceva la stessa cosa — e sono stati tolti dando il nome alla riga
-		// derivata. Questo no: **aggiunge i nomi dei due capi**, e `DescribeEntry` non puo' produrli. Per
-		// chiuderlo servono due cose che non appartengono a `#1412`:
+		// 🔴 **QUESTO ECO RESTA APPOSTA** (`#1412`). Un eco verbatim — la copia derivata dice la stessa cosa —
+		// si toglie dando il nome alla riga derivata. Questo no: **aggiunge i nomi dei due capi**, e
+		// `DescribeEntry` non puo' produrli. Per chiuderlo servono due cose che non appartengono a `#1412`:
 		//
 		//   1. `DescribeTurnLogWithSubjects` deve saper risolvere anche il **bersaglio**, cioe' un secondo
 		//      soggetto: oggi la mappa dei nomi serve il solo `UnitId`;
@@ -2786,8 +2743,8 @@ void ARTTurnManager::LogBlockedIntents(const FRTBlastContext& Ctx)
 
 	// Interazioni dichiarate su un bordo dove non c'e' nessuna porta (CP 10.1, `#74`).
 	//
-	// ⛔ **Prima non lasciavano traccia.** L'operazione non veniva raccolta, il turno passava, e il giocatore
-	// vedeva la propria azione sparire senza che il TurnLog avesse niente da spiegare. La voce e' `Fallback`
+	// ⛔ **Senza questa voce non lascerebbero traccia.** L'operazione non viene raccolta, il turno passa, e il
+	// giocatore vedrebbe la propria azione sparire senza che il TurnLog abbia niente da spiegare. La voce e' `Fallback`
 	// con `NoEffect` e non `Combat` con `NoLineOfSight`: non c'e' nessuna copertura di mezzo, e dirlo
 	// scriverebbe una cosa falsa su una partita vera — la stessa ragione per cui `UnverifiableIntents` e'
 	// tenuto separato da `BlockedIntents`.
@@ -2798,9 +2755,9 @@ void ARTTurnManager::LogBlockedIntents(const FRTBlastContext& Ctx)
 		if (!HexUnits.IsValidIndex(Doorless.AttackerId)) { continue; }
 
 		// 🔴 **La coppia di celle E' IL BORDO**, come in ogni altra voce di questo sottosistema — le
-		// coperture e le porte la scrivono cosi'. La prima stesura ci metteva attaccante -> cella mirata:
-		// due `Interact` rifiutate dalla stessa unita' verso la stessa cella ma su bordi DIVERSI producevano
-		// righe identiche byte a byte, ed e' il difetto che [D-196] ha gia' pagato per le voci `Fallback`.
+		// coperture e le porte la scrivono cosi'. Con attaccante -> cella mirata, due `Interact` rifiutate
+		// dalla stessa unita' verso la stessa cella ma su bordi DIVERSI produrrebbero righe identiche byte a
+		// byte, che e' il difetto di [D-196] per le voci `Fallback`.
 		// Quale dei sei bordi il giocatore avesse dichiarato e' l'unica informazione diagnostica del rifiuto.
 		const FRTCellId RefusedCell = HexUnits.IsValidIndex(Doorless.TargetId)
 			? HexUnits[Doorless.TargetId].Cell : Doorless.TargetCell;
@@ -2929,17 +2886,17 @@ void ARTTurnManager::ApplyEnvironmentChanges(FRTBlastContext& Ctx)
 		// OpposingForces, nullptr)` e' l'unico dei suoi siti che passa `nullptr` invece della mappa delle
 		// cause — *«quando le cause sono due la voce non ne nomina nessuna»*.
 		//
-		// 🔴 **E chiude un'asimmetria**: ogni ALTRO esito della copertura nomina gia' l'azione —
+		// 🔴 **E non lascia un'asimmetria**: ogni ALTRO esito della copertura nomina l'azione —
 		// `CoverRejected`, `CoverCreated`, `CoverMoved`, e perfino `CoverExpired`, che scrive
-		// `Action.CreateCover` pur non avendo un autore. Solo il percorso di **successo** era anonimo. E'
-		// la stessa asimmetria che [D-197] ha dichiarato difetto e chiuso sull'arco.
+		// `Action.CreateCover` pur non avendo un autore. Un percorso di **successo** anonimo sarebbe la
+		// stessa asimmetria che [D-197] dichiara difetto sull'arco.
 		//
-		// ⚠️ **`NAME_None` acquista un significato**, e va saputo da chi legge: non piu' *«nessuno l'ha
-		// fatto»* ma *«piu' di uno l'ha fatto»*. ∴ su `StructureHit` **e'** un confine d'atto, e
+		// ⚠️ **`NAME_None` ha un significato**, e va saputo da chi legge: non *«nessuno l'ha fatto»* ma
+		// *«piu' di uno l'ha fatto»*. ∴ su `StructureHit` **e'** un confine d'atto, e
 		// `URTPlaybackLibrary::NextActionBoundary` lo dichiara.
 		//
-		// ⛔ **Il difetto che questa regola accetta, dichiarato**: da qui in poi un produttore che
-		// dimentica di popolare l'identita' non perde un confine — ne **inventa** uno. Un `Next Action` che
+		// ⛔ **Il difetto che questa regola accetta, dichiarato**: un produttore che dimentica di
+		// popolare l'identita' non perde un confine — ne **inventa** uno. Un `Next Action` che
 		// si ferma su un atto inesistente e' meno leggibile di uno che ne salta uno: e' il prezzo di mettere
 		// il significato nel dato, ed e' il motivo per cui
 		// `Playback.SingleActionStructureHitNamesItsAction` non e' un gate opzionale.
@@ -2966,14 +2923,13 @@ void ARTTurnManager::ApplyEnvironmentChanges(FRTBlastContext& Ctx)
 				Entry.Priority = IntentDefs[Autori[0]].Priority;
 			}
 		}
-		// L'attaccante arriva col risultato: `FRTStructureHit` lo dichiarava gia' — «serve al TurnLog, non al
-		// calcolo» — e ora `FRTCoverDamageResult` lo propaga. Resta un indice fino a qui, quindi lo strato di
-		// mappa non ha mai visto un Actor.
+		// L'attaccante arriva col risultato: `FRTStructureHit` lo dichiara — «serve al TurnLog, non al
+		// calcolo» — e `FRTCoverDamageResult` lo propaga. Resta un indice fino a qui, quindi lo strato di
+		// mappa non vede mai un Actor.
 		// 🔴 **CHI PUO' SAPERLO — [D-502], `#3681`.** Il muro colpito lo vedono la squadra di ogni autore e ogni
 		// squadra che vede almeno una delle due celle del bordo, nella conoscenza di questa fase
-		// (`TeamKnowledgeState`, rinfrescata per il Blast da `RefreshTeamKnowledgeForBlast`). ⏱️ *Fino a #3681 la
-		// voce prendeva il verdetto di chi aveva sparato — la regola B che D-502 ha scartato —, `World()` con piu'
-		// autori, e la riga del combat log era `World()` sempre: tre regole per lo stesso fatto.*
+		// (`TeamKnowledgeState`, rinfrescata per il Blast da `RefreshTeamKnowledgeForBlast`). Non il verdetto di
+		// chi ha sparato: e' la regola B, che D-502 scarta.
 		//
 		// 🔑 **Un fatto, un verdetto** (D-502, punto 7): lo stesso valore va alla voce di TurnLog — e da li' alla
 		// riga derivata, al proiettore degli eventi e al replay —, all'evento di timeline che `AppendLogEntry`
@@ -3054,13 +3010,12 @@ void ARTTurnManager::ApplyEnvironmentChanges(FRTBlastContext& Ctx)
 			Entry.Category = ERTLogCategory::Environment;
 			// 🔴 **Lo STATO decide l'esito, non `bBroken`** (`#3280`, [D-437]). `MakeChange` pone
 			// `bBroken = Edge.State != Active` e `DamageArc` salta solo i `Destroyed`: ∴ un arco **spento**
-			// che incassa senza cadere ha `bBroken == true`, e questa riga scriveva `BridgeDestroyed` per un
-			// ponte ancora in piedi. ⚠️ Oggi il caso e' irraggiungibile in partita — nessun chiamante di
-			// produzione di `SetArcState` — ma da qui deriva ora un evento di playback, e la bugia sarebbe
-			// arrivata a schermo il giorno in cui qualcuno chiama `SetArcState(Inactive)`.
+			// che incassa senza cadere ha `bBroken == true`, e classificare su `bBroken` scriverebbe
+			// `BridgeDestroyed` per un ponte ancora in piedi. ⚠️ Oggi il caso e' irraggiungibile in partita —
+			// nessun chiamante di produzione di `SetArcState` — ma da qui deriva un evento di playback, e la
+			// bugia arriverebbe a schermo il giorno in cui qualcuno chiama `SetArcState(Inactive)`.
 			// ⛔ Non e' la regola di raccolta del danno, che resta il non-goal di `#3280`: e' la
-			// classificazione dell'esito, e cambia **solo** il caso che prima mentiva
-			// (`Structures.Bridge.InactiveArcDamagedIsNotDestroyed`).
+			// classificazione dell'esito (`Structures.Bridge.InactiveArcDamagedIsNotDestroyed`).
 			Entry.Outcome = static_cast<uint8>(Change.State == ERTHexArcState::Destroyed
 				? ERTEnvironmentOutcome::BridgeDestroyed : ERTEnvironmentOutcome::BridgeDamaged);
 			Entry.SrcCell = Change.From;
@@ -3099,16 +3054,16 @@ void ARTTurnManager::ApplyEnvironmentChanges(FRTBlastContext& Ctx)
 	//    azione vista dai due lati. Il ponte creato e' TEMPORANEO (2 turni, come le altre modifiche ambientali
 	//    del catalogo) e CONDUTTIVO: la scarica lo risale, quindi e' un rischio oltre che una scorciatoia.
 	//    Ordine canonico prima di applicare: l'ordine delle unita' non deve decidere l'esito.
-	// ⚠️ L'ordinamento deve essere TOTALE: da [D-197] la voce porta anche `ActionId`, che entra nell'hash,
-	// quindi due operazioni sullo stesso arco non possono piu' avere un ordine indeterminato — deciderebbero
+	// ⚠️ L'ordinamento deve essere TOTALE: la voce porta anche `ActionId` ([D-197]), che entra nell'hash,
+	// quindi due operazioni sullo stesso arco non possono avere un ordine indeterminato — deciderebbero
 	// quale azione la traccia archiviata nomina. `TArray::Sort` non e' stabile.
 	PendingArcOps.Sort([](const FRTPendingArcOp& A, const FRTPendingArcOp& B)
 	{
 		if (!(A.From == B.From)) { return URTHexLibrary::StableLess(A.From, B.From); }
 		if (!(A.To == B.To)) { return URTHexLibrary::StableLess(A.To, B.To); }
-		// Spareggio sull'unita' e poi sull'azione: due operazioni sullo STESSO arco avevano un ordine
-		// indeterminato — `TArray::Sort` non e' stabile — e da [D-197] quell'ordine decide quale `ActionId`
-		// la voce archivia. `StableUnitId` e' l'identita' che non dipende dall'ordine di spawn.
+		// Spareggio sull'unita' e poi sull'azione: senza, due operazioni sullo STESSO arco avrebbero un ordine
+		// indeterminato — `TArray::Sort` non e' stabile — e quell'ordine decide quale `ActionId` la voce
+		// archivia ([D-197]). `StableUnitId` e' l'identita' che non dipende dall'ordine di spawn.
 		const int32 UnitA = A.Actor ? A.Actor->StableUnitId : 0;
 		const int32 UnitB = B.Actor ? B.Actor->StableUnitId : 0;
 		if (UnitA != UnitB) { return UnitA < UnitB; }
@@ -3202,7 +3157,7 @@ void ARTTurnManager::ApplyEnvironmentChanges(FRTBlastContext& Ctx)
 	//
 	// ⚠️ **NON e' atomica** ([D-150]): si applicano i bersagli applicabili e si RIPORTANO gli altri. Un
 	// bersaglio `Locked` fra gli N non annulla i suoi fratelli, perche' `SetDoorState` un livello sotto fa
-	// gia' cosi' — e una pre-validazione «tutto o niente» avrebbe richiesto di interrogare `CanTransition` su
+	// gia' cosi' — e una pre-validazione «tutto o niente» richiederebbe di interrogare `CanTransition` su
 	// tutti prima di applicarne uno.
 	for (const FRTInteractionOp& Op : Plan.InteractionOps)
 	{
@@ -3282,8 +3237,8 @@ void ARTTurnManager::ApplyDisplacements(FRTBlastContext& Ctx)
 	// senza fine. L'esito e' `Spent` — lo stato ha fatto il suo lavoro, come `Status.Marked` incassato — e
 	// non `Cleansed`, che direbbe che qualcuno ha speso un'azione per toglierlo.
 	//
-	// ⚠️ **Fase `Blast`, non `Cleanup`**: e' qui che accade. Il default di `MakeStatusDeathEntry` resta
-	// `Cleanup` per non muovere le voci gia' serializzate, e i siti nuovi passano la fase vera.
+	// ⚠️ **Fase `Blast`, non `Cleanup`**: e' qui che accade. Il default di `MakeStatusDeathEntry` e'
+	// `Cleanup` per non muovere le voci gia' serializzate, e un sito di un'altra fase passa la fase vera.
 	auto CadeSeSbilanciato = [this](ARTUnit* T)
 	{
 		if (!IsValid(T) || !T->IsAlive() || !T->HasStatus(TAG_Status_Unbalanced))
@@ -3304,9 +3259,8 @@ void ARTTurnManager::ApplyDisplacements(FRTBlastContext& Ctx)
 		// li ha gia' applicati `ApplyStatusLogged` due righe sopra, che e' il passaggio obbligato di ogni
 		// applicazione di stato: sono in `ARTTurnManager::DisarmPreparedReactions`.
 		//
-		// 🔑 **Estratti li' e non ricopiati qui** ([D-416] punto 5, `#3142`): `Status.Stunned` deve fare
+		// 🔑 **Stanno li', non ricopiati qui** ([D-416] punto 5, `#3142`): `Status.Stunned` deve fare
 		// esattamente le stesse tre cose, e due copie della stessa regola divergono al primo cambiamento.
-		// Il comportamento di `Prone` non cambia — cambia solo dove e' scritto.
 	};
 
 	// LA CADUTA GRAVITAZIONALE (#2402, `spec-caduta-e-bordi.md` §3–§4). Una sola regola, due chiamanti:
@@ -3347,8 +3301,8 @@ void ARTTurnManager::ApplyDisplacements(FRTBlastContext& Ctx)
 		//    `StepUntilBlocked` da solo non puo' dare: il suo valore di ritorno e' identico nei tre casi.
 		if (!URTHexLedgeLibrary::IsEdgeOpen(Map, Arresto, Dir))
 		{
-			// ⛔ **Dei tre, solo il PARAPETTO e' un dato autorato**, ed e' l'unico che il log non poteva
-			// nominare: muro e bordo mappa restano `Displaced`, come sempre (#2403, [D-354]).
+			// ⛔ **Dei tre, solo il PARAPETTO e' un dato autorato**, ed e' l'unico che il log nomina a
+			// parte: muro e bordo mappa restano `Displaced` (#2403, [D-354]).
 			//
 			// 🔑 **Stessa precedenza di `IsEdgeOpen`, non una seconda regola**: li' il guard vince per primo
 			// — *«e' l'unico dato AUTORATO del vocabolario, e la sua ragione d'esistere e' negare
@@ -3386,8 +3340,8 @@ void ARTTurnManager::ApplyDisplacements(FRTBlastContext& Ctx)
 	//
 	// ⛔ **`ImpattoSuPrimario` non riceve l'occupante, lo DERIVA.** L'esito dice se il primario era
 	// occupato — `FellToAlternative` e `FellToLastStable` significano esattamente quello — e
-	// `FindLandingCell` e' pura: stesso ciglio, stesso primario. Propagarlo come out-param avrebbe
-	// richiesto una sentinella su `FRTCellId`, e `(0,0,0)` e' una cella VALIDA.
+	// `FindLandingCell` e' pura: stesso ciglio, stesso primario. Propagarlo come out-param
+	// richiederebbe una sentinella su `FRTCellId`, e `(0,0,0)` e' una cella VALIDA.
 	auto CellaOccupata = [&Units](const FRTCellId& Cella)
 	{
 		for (ARTUnit* U : Units)
@@ -3441,7 +3395,7 @@ void ARTTurnManager::ApplyDisplacements(FRTBlastContext& Ctx)
 	// 🔴 **Una volta sola per fase, e non e' un'ottimizzazione** (`#2692`): questo pass e' il solo momento
 	// in cui `Reaction.Anchor` puo' annullare uno spostamento, e una ripresa che lo rifacesse applicherebbe
 	// due volte quelle reazioni. Il flag vive nel contesto perche' e' esattamente cio' che il rientro deve
-	// sapere e lo stack non puo' piu' dirgli.
+	// sapere e lo stack, srotolato, non puo' dirgli.
 	const bool bPrimoGiro = !Ctx.Displacement.bStarted;
 	Ctx.Displacement.bStarted = true;
 	if (bPrimoGiro)
@@ -3455,8 +3409,8 @@ void ARTTurnManager::ApplyDisplacements(FRTBlastContext& Ctx)
 
 			// **Esattamente UNA**, non «almeno una»: due spinte sullo stesso bersaglio si annullano da sole
 			// per geometria (`OpposingForces`, `#420`) e il bersaglio resta fermo comunque. Con `Contains`
-			// l'ancora si spendeva per fermare uno spostamento che non sarebbe avvenuto, e il TurnLog
-			// scriveva pure un'altra causa — trovato in code review.
+			// l'ancora si spenderebbe per fermare uno spostamento che non sarebbe avvenuto, e il TurnLog
+			// scriverebbe pure un'altra causa.
 			//
 			// E' la stessa regola di `Reaction.Cleanse`, che non si attiva quando annullare non cambierebbe
 			// nulla: due moduli dello stesso checkpoint non possono avere filosofie opposte su quando
@@ -3465,9 +3419,8 @@ void ARTTurnManager::ApplyDisplacements(FRTBlastContext& Ctx)
 
 			// Nessun `TriggeredBy`: con due attaccanti non ci sarebbe UNA unita' da nominare, e gli effetti
 			// difensivi non ne hanno bisogno — `BuildReactionEvents` scarta gli offensivi.
-			// ⏱️ *Fino a `#3667` questa riga diceva che di uno spostamento si conosce solo la cella di
-			// provenienza. Da allora `Ctx.KnockAttackerId` tiene chi spinge, per la finestra del `Brace`: qui non
-			// lo si legge per gli effetti, perche' vale dove `KnockCount` e' uno e questo ramo gira anche con due.*
+			// `Ctx.KnockAttackerId` tiene chi spinge, per la finestra del `Brace` (`#3667`): qui non lo si legge
+			// per gli effetti, perche' vale dove `KnockCount` e' uno e questo ramo gira anche con due.
 			// #4059 (R4): lo legge il FUMETTO, e solo dove la spinta e' una — l'attaccante dopo il cui colpo l'Ancoraggio
 			// si accende. Una trazione non lo registra, e resta `INDEX_NONE`.
 			const int32* ChiSpinge = (Self && Pushes && *Pushes == 1) ? Ctx.KnockAttackerId.Find(Self) : nullptr;
@@ -3477,14 +3430,14 @@ void ARTTurnManager::ApplyDisplacements(FRTBlastContext& Ctx)
 	}
 
 	// --- Spinta (knockback): dopo il danno, sulle posizioni snapshot del Blast -----------------------
-	// Direzione ESAGONALE (una delle sei), non piu' cardinale: la spinta segue la linea attaccante->bersaglio
+	// Direzione ESAGONALE (una delle sei), non cardinale: la spinta segue la linea attaccante->bersaglio
 	// e si ferma su bordo mappa, ostacolo o unita'. Spinte multiple sullo stesso bersaglio si annullano.
 	if (KnockCount.Num() > 0)
 	{
 		// 🔑 **Le sei collezioni di questo passo vivono nel CONTESTO, non sullo stack** (`#2692`): il ciclo
 		// piu' sotto deve poter uscire su una finestra del `Brace` e rientrare, e fra un bersaglio e il
-		// successivo lo stack puo' essere stato srotolato. Sono alias, non copie — stessa disciplina delle
-		// undici righe in testa alla funzione.
+		// successivo lo stack puo' essere stato srotolato. Sono alias, non copie — stessa disciplina degli
+		// alias in testa alla funzione.
 		TArray<FRTCellId>& KOccupied = Ctx.Displacement.Occupied;
 		TArray<ARTUnit*>& KTargets = Ctx.Displacement.Targets;
 		TArray<FRTCellId>& KFinal = Ctx.Displacement.Final;
@@ -3520,22 +3473,23 @@ void ARTTurnManager::ApplyDisplacements(FRTBlastContext& Ctx)
 		// Lo spazio di id alive-only in cui vive `Key.OwnerId`, costruito **al piu' una volta per Blast** e
 		// solo se una finestra si apre davvero.
 		//
-		// 🔴 **Prima stava DENTRO il ciclo**, e una code review ha misurato il costo: `MakeCurrentSnapshot`
-		// fa un `GetAllActorsOfClass` sul livello, costruisce un `FRTHexSnapshot` che qui viene **buttato
-		// via**, e ordina — tutto questo per **ogni** unita' in `Brace`. Il caso di gran lunga piu' comune e'
-		// il profilo base (Riktor), dove `AskReactionDecision` risponde `HoldImmediate` senza mai leggere
-		// `OwnerId`: si pagava un giro completo per un valore che nessuno guardava.
+		// 🔴 **Fuori dal ciclo, e non per stile**: `MakeCurrentSnapshot` fa un `GetAllActorsOfClass` sul
+		// livello, costruisce un `FRTHexSnapshot` che qui verrebbe **buttato via**, e ordina — dentro il ciclo,
+		// per **ogni** unita' in `Brace`. Il caso di gran lunga piu' comune e' il profilo base (Riktor), dove
+		// `AskReactionDecision` risponde `HoldImmediate` senza mai leggere `OwnerId`: si pagherebbe un giro
+		// completo per un valore che nessuno guarda.
 		// ⛔ **Ciclo INDICIZZATO e non range-based** (`#2692`): l'indice vive nel contesto, quindi un'uscita
 		// a meta' sa da dove ricominciare. Durante il corpo punta al bersaglio IN CORSO — l'incremento
-		// avviene passando al successivo — e i `continue` di questo ciclo lo fanno avanzare come prima.
+		// avviene passando al successivo — e i `continue` di questo ciclo lo fanno avanzare come in un ciclo
+		// ordinario.
 		for (; Ctx.Displacement.NextTarget < Units.Num(); ++Ctx.Displacement.NextTarget)
 		{
 			ARTUnit* T = Units[Ctx.Displacement.NextTarget];
 			const int32* Pushes = KnockCount.Find(T);
 
 			// FORZE CONTRADDITTORIE (#420): spinto da due o piu' attaccanti, resta fermo. Non e' una difesa —
-			// e' la geometria del turno — e fino a qui non lasciava traccia da nessuna parte, ne' nel combat
-			// log ne' nel file. La voce si scrive PRIMA del `continue` che scarta il bersaglio.
+			// e' la geometria del turno — e senza questa voce non lascerebbe traccia da nessuna parte, ne' nel
+			// combat log ne' nel file. La voce si scrive PRIMA del `continue` che scarta il bersaglio.
 			if (Pushes && *Pushes > 1 && IsValid(T) && T->IsAlive())
 			{
 				// Nessuna causa: `PushCause` conserva UN attaccante su due, e nominarlo direbbe che a fermare
@@ -3549,7 +3503,7 @@ void ARTTurnManager::ApplyDisplacements(FRTBlastContext& Ctx)
 			//
 			// 🔑 **Una volta per BERSAGLIO, e per questo sta qui e non dove `KnockDist` accumula.** Quel
 			// punto vede un EVENTO per volta: `Weapon.Impact` accoda un secondo `Push 1` all'attacco base di
-			// Phase (D-085), quindi amplificare la' darebbe `+2` a chi porta quel loadout e `+1` a tutti gli
+			// Muiren (D-085), quindi amplificare la' darebbe `+2` a chi porta quel loadout e `+1` a tutti gli
 			// altri — un numero che dipende da quante volte la stessa spinta e' stata scritta invece che
 			// dallo stato di chi la subisce. Qui il bersaglio e' uno e la somma e' gia' fatta.
 			//
@@ -3580,19 +3534,19 @@ void ARTTurnManager::ApplyDisplacements(FRTBlastContext& Ctx)
 			// `Action.Guard` regge una spinta di UNA cella: chi si e' piantato non arretra di un passo, ma una
 			// spinta piu' forte lo sposta comunque (la guardia non e' un'ancora, catalogo v0.1 §1).
 			//
-			// ⚠️ **Dal 2026-08-11 una spinta piu' forte ESISTE** (D-085): `Weapon.Impact` su
-			// `Phase.PressureJet`, che spinge gia' di 1, produce una spinta di **2** — ed e' il loadout di
-			// DEFAULT di Phase (D-089). Fino a CP 7.1 questo ramo assorbiva ogni spinta del gioco e il commento
-			// diceva cosi'; ora cede, e il ramo `Braced` sotto **aggiunge copertura davvero**.
+			// ⚠️ **Una spinta piu' forte ESISTE** (D-085): `Weapon.Impact` su `Hero.Muiren.PressureJet`, che spinge
+			// gia' di 1, produce una spinta di **2** — ed e' il loadout di DEFAULT di Muiren (D-089). Su quella
+			// la guardia cede, e il ramo `Braced` sotto **aggiunge copertura davvero**.
 			// Pinnato da `Equipment.PushTwoSeparatesGuardFromBrace`.
 			//
 			// ⚠️ **`Unbalanced` rende la guardia inerte QUI, e solo qui** ([D-319]): chi ha perso
 			// l'equilibrio non puo' piantarsi per non cadere. ⛔ **L'inerzia si ferma allo spostamento**, e
-			// non e' una mezza misura: la riduzione di 15 su ogni colpo frontale ([D-408]; con [D-292] era un pool da 15) resta intatta, perche'
-			// l'argomento di design parla di equilibrio e non di protezione, e cancellarlo sposterebbe il
-			// bilanciamento di due eroi — tre pin lo misurano (`Spec.Brace.GuardAndBraceOnMixedHit`,
-			// `Spec.Brace.GuardWinsOnFrontalHits`, `Visual.Combat.DefenseVsNoneUnderSmallHits`). Il prezzo
-			// dello strato di danno resta una decisione aperta, non un effetto collaterale.
+			// non e' una mezza misura: la riduzione per colpo sull'arco frontale (`ARTUnit::GuardReduction`,
+			// [D-408], [D-206]) resta intatta, perche' l'argomento di design parla di equilibrio e non di
+			// protezione, e cancellarla sposterebbe il bilanciamento di chi porta la guardia — lo misurano
+			// `Spec.Brace.GuardAndBraceOnMixedHit`, `Spec.Brace.GuardWinsOnFrontalHits` e
+			// `Visual.Combat.DefenseVsNoneUnderSmallHits`. Il prezzo dello strato di danno resta una decisione
+			// aperta, non un effetto collaterale.
 			if (T->HasStatus(TAG_Status_Guarded) && !T->HasStatus(TAG_Status_Unbalanced)
 				&& KnockDist[T] <= URTCombatLibrary::GuardResistedPushDistance)
 			{
@@ -3610,43 +3564,39 @@ void ARTTurnManager::ApplyDisplacements(FRTBlastContext& Ctx)
 			//
 			// Il ramo non guarda `KnockDist`, quindi regge una spinta di qualunque distanza.
 			//
-			// ⚠️ **Questo commento e' stato riscritto due volte, e la seconda inverte la prima.** Fino al
-			// 2026-08-10 diceva che la distanza distingueva `Brace` da `Guard`; D-074 lo corresse, perche' con
-			// un solo valore di spinta (`1`) il ramo `Guarded` sopra intercettava gia' tutto e questo non
-			// vedeva mai un caso proprio. **Dal 2026-08-11 la premessa di D-074 e' caduta**: `Weapon.Impact`
-			// su un attacco che spinge gia' produce una spinta di **2** (D-085), quindi `Guard` cede e questo
-			// ramo regge. La distanza torna a essere un asse che separa le due difese, e non per una v0.2:
-			// oggi, con il loadout di default di Phase.
+			// ⚠️ **La distanza e' un asse che separa le due difese**: `Weapon.Impact` su un attacco che spinge
+			// gia' produce una spinta di **2** (D-085), quindi `Guard` cede e questo ramo regge — con il loadout
+			// di default di Muiren, non in una v0.2. Senza una spinta >= 2 il ramo `Guarded` sopra
+			// intercetterebbe gia' tutto e questo non vedrebbe mai un caso proprio (la premessa di D-074). Il
+			// caso della spinta di 2 e' pinnato da `Equipment.PushTwoSeparatesGuardFromBrace`.
 			//
-			// Resta vero che le due differiscono anche nel danno (-15 su OGNI colpo frontale, [D-408]; con [D-292] era un
-			// POOL di 15, contro -10 su OGNI colpo da ogni lato), pinnato da `Spec.Brace.GuardAndBraceOnMixedHit` e
-			// `Spec.Brace.GuardWinsOnFrontalHits`. ⏱️ *Questa riga diceva «-15 sul primo colpo» fino al
-			// 2026-09-03: sotto la soglia del pool il confronto si CAPOVOLGE — con colpi da 8 il `Brace`
-			// azzera tutto e la Guardia no — e lo mostrava `Visual.Combat.GuardVsBraceUnderSmallHits`, oggi `DefenseVsNoneUnderSmallHits` — che da D-408 chiude i due difensori allo stesso numero e non lo mostra piu'.*
-			// Il caso della spinta di 2 e' pinnato da `Equipment.PushTwoSeparatesGuardFromBrace`.
+			// Le due differiscono anche nel danno, e non nella forma: entrambe sono riduzioni per colpo
+			// ([D-408]). La `Guard` toglie `ARTUnit::GuardReduction` (default
+			// `URTCombatLibrary::GuardReductionDefault`) sull'arco frontale ([D-206]); il `Brace` toglie
+			// `URTCombatLibrary::BraceDamageReduction` su ogni colpo diretto, da ogni lato ([D-602]). ∴ sull'arco
+			// frontale la `Guard` domina, e cio' che le separa e' la **direzione** — lo spiega il docstring di
+			// `BraceDamageReduction`. Pinnato da `Spec.Brace.GuardAndBraceOnMixedHit` e
+			// `Spec.Brace.GuardWinsOnFrontalHits`.
 			//
 			// ⚠️ Ha una conseguenza su `BAL-1` ([#403](https://github.com/DegrassiAaron/refactor-tactics-main/issues/403)):
-			// l'opzione «`Guard` solo danno, `Brace` solo spostamento» era stata **preclusa** perche' senza
-			// una spinta >= 2 avrebbe lasciato `Brace` senza mestiere. Quel mestiere ora esiste.
+			// l'opzione «`Guard` solo danno, `Brace` solo spostamento» lascerebbe `Brace` senza mestiere solo
+			// senza una spinta >= 2, e quella spinta esiste.
 			// ⚠️ Stessa clausola della guardia, e per la stessa ragione ([D-319], `#2253`): chi e'
-			// `Unbalanced` non regge la spinta. ⛔ E anche qui **solo lo spostamento**: il −10 su ogni colpo
-			// resta. ⏱️ Nota sul `+1` di poco sopra — con entrambe le difese inerti sullo spostamento, il
-			// valore non serve piu' a *battere* una difesa: compra distanza contro chi non ne ha, ed e' cio'
-			// che porta il bersaglio a `Prone` invece che a un passo indietro.
+			// `Unbalanced` non regge la spinta. ⛔ E anche qui **solo lo spostamento**: la riduzione per colpo
+			// (`URTCombatLibrary::BraceDamageReduction`) resta. Il `+1` di `Unbalanced` qui sopra, con entrambe
+			// le difese inerti sullo spostamento, non serve a *battere* una difesa: compra distanza contro chi
+			// non ne ha, ed e' cio' che porta il bersaglio a `Prone` invece che a un passo indietro.
 			if (T->HasStatus(TAG_Status_Braced) && !T->HasStatus(TAG_Status_Unbalanced))
 			{
-				// ➕ **[D-047], fetta 3 di E14.7: da qui il `Brace` non decide piu' da solo.** Le risposte
-				// legali vengono dal Reaction Profile che l'unita' porta, e la loro CARDINALITA' dice se si
-				// apre una finestra — con la regola che ADR-0004 §2 ha gia' (`AllowedResponses >= 2`), non con
-				// una nuova. E' il punto in cui `URTCatalogLibrary::BraceAllowedResponses` smette di essere un
-				// dato che leggono solo i test.
+				// ➕ **Il `Brace` non decide da solo** ([D-047], fetta 3 di E14.7). Le risposte legali vengono
+				// dal Reaction Profile che l'unita' porta, e la loro CARDINALITA' dice se si apre una finestra —
+				// con la regola di ADR-0004 §2 (`AllowedResponses >= 2`), non con una nuova.
 				//
-				// ⚠️ **Col profilo base non cambia NIENTE, ed e' una proprieta' e non una fortuna**: l'elenco
+				// ⚠️ **Col profilo base non si apre NIENTE, ed e' una proprieta' e non una fortuna**: l'elenco
 				// ha la sola `Hold Ground`, `RequiresDecisionBoundary` e' falso, `AskReactionDecision`
-				// restituisce subito `HoldImmediate` senza chiedere a nessuno, e si finisce nelle due righe di
-				// sempre. Nessun prompt e nessuna sospensione per chi si copre e basta — la voce di DoD «col
-				// profilo base nessun boundary si apre» e' vera per COSTRUZIONE, non per un `if` che la
-				// protegge.
+				// restituisce subito `HoldImmediate` senza chiedere a nessuno, e si finisce nel ramo sincrono.
+				// Nessun prompt e nessuna sospensione per chi si copre e basta — la voce di DoD «col profilo
+				// base nessun boundary si apre» e' vera per COSTRUZIONE, non per un `if` che la protegge.
 				FRTReactionOpportunity BraceOpportunity;
 				BraceOpportunity.Key.TurnNumber = TurnNumber;
 				BraceOpportunity.Key.MacroPhase = ERTMatchPhase::Blast; // la spinta si risolve qui, e la
@@ -3665,9 +3615,8 @@ void ARTTurnManager::ApplyDisplacements(FRTBlastContext& Ctx)
 				// l'harness che segnala «finestra scoperta» invece del difetto vero.
 				//
 				// L'Overwatch e' immune per costruzione — `ResolveMovement` costruisce il proprio `Units`
-				// **da** `MakeCurrentSnapshot` — e questo ramo era l'unico produttore nell'altro spazio.
-				// ⛔ Nessun test lo vedeva: gli scenari hanno tutte le unita' vive, e con zero morti i due
-				// spazi coincidono. Trovato da una code review, non dalla suite.
+				// **da** `MakeCurrentSnapshot` — e questo ramo e' quello che vive nell'altro spazio.
+				// ⛔ Uno scenario con tutte le unita' vive non lo vede: con zero morti i due spazi coincidono.
 				BraceOpportunity.Key.ReactionDefId = FName(TEXT("Action.Brace"));
 
 				// Le ESEGUIBILI, non le dichiarate: `Profile.Grounding` e `Profile.Glance` sono contenuto
@@ -3747,10 +3696,10 @@ void ARTTurnManager::ApplyDisplacements(FRTBlastContext& Ctx)
 					// conosce. Senza nome il sottotitolo e' «Un nemico ti spinge».
 					//
 					// 🔑 **Chi spinge si LEGGE, non si cerca.** `KnockAttackerId` lo registra dove il colpo
-					// viene accumulato. La prima stesura lo ricavava dalla cella di `KnockFrom`, scorrendo
-					// `Units`: ma `Units` tiene i caduti con la loro ultima cella, e un'unita' viva puo' stare
-					// dove un'altra e' caduta. La scansione trovava il cadavere — un compagno caduto li'
-					// sarebbe stato nominato come chi spinge, senza nemmeno chiedere la rilevazione.
+					// viene accumulato. Ricavarlo dalla cella di `KnockFrom`, scorrendo `Units`, sbaglierebbe:
+					// `Units` tiene i caduti con la loro ultima cella, e un'unita' viva puo' stare dove un'altra
+					// e' caduta. La scansione troverebbe il cadavere — un compagno caduto li' verrebbe nominato
+					// come chi spinge, senza nemmeno chiedere la rilevazione.
 					//
 					// 🔑 **La domanda e' quella di [D-223], fatta alla conoscenza del BLAST**: `ClassifyTarget`
 					// su `TeamKnowledgeState`, che `RefreshTeamKnowledgeForBlast` rinfresca prima dei colpi. E'
@@ -3758,11 +3707,10 @@ void ARTTurnManager::ApplyDisplacements(FRTBlastContext& Ctx)
 					// QUESTO colpo: la finestra nomina chi spinge esattamente quando il registro lo mostra. Il
 					// ramo del compagno — la squadra conosce i propri — sta dentro `ClassifyTarget`, non qui.
 					//
-					// ⏱️ *Fino alla seconda revisione di `#3739` si chiedeva a `TeamAwarenessOfCell` con
-					// `PushObserverTeams`, cioe' con chi e' vivo DOPO i danni: un compagno che vedeva chi spinge
-					// e cadeva nello stesso Blast toglieva il nome alla finestra, mentre il registro mostrava
-					// il colpo. Era un secondo predicato accanto a quello del Blast, nato da una premessa falsa
-					// della specifica: «il Blast non ha una conoscenza di squadra propria».*
+					// ⛔ Non si chiede a `TeamAwarenessOfCell` con `PushObserverTeams`, cioe' con chi e' vivo DOPO
+					// i danni (`#3739`): un compagno che vede chi spinge e cade nello stesso Blast toglierebbe il
+					// nome alla finestra mentre il registro mostra il colpo — un secondo predicato accanto a
+					// quello del Blast, che ha una conoscenza di squadra propria.
 					//
 					// La cella e' quella della fotografia del Blast (`HexUnits`), non quella dell'attore: a
 					// questo punto del ciclo chi spinge puo' essere gia' stato spostato da una spinta precedente.
@@ -3816,7 +3764,7 @@ void ARTTurnManager::ApplyDisplacements(FRTBlastContext& Ctx)
 				// troverebbe la chiave, `IsResponseAllowed` passerebbe, e una traccia **nota come incompleta**
 				// si presenterebbe pulita. Una lacuna che sparisce dopo un giro e' peggio di una lacuna.
 				// ⚠️ `RecordedDecisions.Num() > 0` e' cio' che distingue i due significati, e non c'e' un altro
-				// modo: l'esito da solo non lo dice. Trovato da una code review.
+				// modo: l'esito da solo non lo dice.
 				const bool bResimulating = RecordedDecisions.Num() > 0;
 				const bool bLacunaDelReplay = bResimulating
 					&& BraceDecision.Outcome == ERTReactionDecisionOutcome::NoDecider;
@@ -3828,9 +3776,9 @@ void ARTTurnManager::ApplyDisplacements(FRTBlastContext& Ctx)
 					                                         // finestre si aprono di solito
 					BraceEntry.Category = ERTLogCategory::ReactionDecision;
 					BraceEntry.Outcome = static_cast<uint8>(BraceDecision.Outcome);
-					// ⚠️ **Dalla CHIAVE, non da un secondo letterale.** La prima stesura riscriveva qui
+					// ⚠️ **Dalla CHIAVE, non da un secondo letterale.** Riscrivere qui
 					// `FName(TEXT("Action.Brace"))`, mentre l'`OpportunityId` lo deriva da
-					// `Key.ReactionDefId` — una sola identita' con due sorgenti indipendenti. Il giorno in cui
+					// `Key.ReactionDefId`, darebbe a una sola identita' due sorgenti indipendenti. Il giorno in cui
 					// la chiave cambiasse (un `Brace` profilato, un rename di catalogo) la voce dichiarerebbe
 					// un'azione e l'id ne nominerebbe un'altra: niente smetterebbe di compilare, il replay
 					// continuerebbe a funzionare — aggancia solo l'`OpportunityId` — e a mentire sarebbe il
@@ -3842,10 +3790,9 @@ void ARTTurnManager::ApplyDisplacements(FRTBlastContext& Ctx)
 					BraceEntry.TgtCell = T->Cell;
 					BraceEntry.Priority = URTCatalogLibrary::FindCoreAction(BraceEntry.ActionId).Priority;
 
-					// 🔴 **Il TOKEN, che e' il motivo per cui la v10 esiste.** L'Overwatch lo lascia vuoto
-					// perche' la sua risposta si deduce dall'esito; qui no — `Hold Ground` e `SIDESTEP`
-					// condividerebbero `HoldChosen`/`ResponseChosen` senza dire QUALE, e il replay
-					// ricostruirebbe `HOLD`, che in questa finestra non e' nemmeno legale.
+					// 🔴 **Il TOKEN, che e' il motivo per cui la v10 esiste.** L'esito dice la RAGIONE
+					// (`Chosen`, `Timeout`, `NoDecider`, …), mai QUALE risposta: il token si scrive per ogni
+					// decisione dalla v11, qui come per l'Overwatch (`#1118`).
 					BraceEntry.ReactionResponse = BraceDecision.Response;
 
 					AppendLogEntry(BraceEntry, T);
@@ -3899,16 +3846,16 @@ void ARTTurnManager::ApplyDisplacements(FRTBlastContext& Ctx)
 					// dello snapshot, e muovere un'unita' adesso le farebbe dipendere dall'ordine di
 					// iterazione — l'invariante #4. Passando di la' eredita anche il controllo di destinazione
 					// contesa, che dev'essere la stessa regola per tutti quelli che si muovono in questo Blast.
-					// 🔴 **FUORI dalla linea, non lungo di essa** — la correzione del 2026-08-19.
-					// `HexKnockbackDestination` allontana dall'attaccante, cioe' manda l'unita' **dove la
-					// spinta voleva**: e siccome il ramo `Braced` blocca gia' la spinta a qualunque distanza,
-					// `SIDESTEP` cedeva una cella per ottenere cio' che `Hold Ground` dava gratis. Una risposta
+					// 🔴 **FUORI dalla linea, non lungo di essa.** `HexKnockbackDestination` allontana
+					// dall'attaccante, cioe' manda l'unita' **dove la spinta voleva**: e siccome il ramo `Braced`
+					// blocca gia' la spinta a qualunque distanza, con quella `SIDESTEP` cederebbe una cella per
+					// ottenere cio' che `Hold Ground` da' gratis. Una risposta
 					// strettamente dominata non e' una scelta, e un boundary che ne offre una costa un prompt
 					// senza comprare niente. `FindSidestepCell` esce dalla linea; le due sotto-decisioni —
 					// quale cella, e cosa vale se non ce n'e' nessuna — seguono il precedente di
 					// `Reaction.HazardEscape` invece di aprirne uno secondo.
 					//
-					// ⚠️ `EscapeSteps` non entra piu' nella geometria: uno scarto e' **di una cella** per
+					// ⚠️ `EscapeSteps` non entra nella geometria: uno scarto e' **di una cella** per
 					// definizione — «esci dalla linea» non ha un multiplo. Il valore resta letto perche' e' cio'
 					// che DISTINGUE una risposta che sposta da una che non sposta, ed e' l'unico modo in cui il
 					// catalogo puo' dirlo senza un ramo per token.
@@ -3954,15 +3901,15 @@ void ARTTurnManager::ApplyDisplacements(FRTBlastContext& Ctx)
 			else
 			{
 				// DESTINAZIONE IMPOSSIBILE (#420): bordo mappa, ostacolo o unita' subito dietro. La spinta e'
-				// stata risolta e non ha dove andare — non e' una difesa, e finora era muta come le altre due
-				// cause geometriche.
+				// risolta e non ha dove andare — non e' una difesa, e ha una voce come le altre cause
+				// geometriche.
 				//
 				// ⚠️ Ci arriva anche chi cade in una colonna SENZA fondo: `RisolviAtterraggio` ripiega su
 				// `LastStableCell`, che li' e' la cella di partenza, e senza spostamento non c'e' una voce di
 				// movimento da scrivere. La posizione — *«resta dov'e', non sparisce»* — e' cio' che
 				// `#2402` D006 chiede, ed e' esattamente quello che accade.
-				// ⚠️ **Il PARAPETTO adiacente ha una causa propria** (#2403, [D-354]): il bordo dava sul vuoto
-				// ed era protetto, che non e' *«non c'e' dove andare»*. Gli altri restano `NoDestination`.
+				// ⚠️ **Il PARAPETTO adiacente ha una causa propria** (#2403, [D-354]): il bordo da' sul vuoto
+				// ed e' protetto, che non e' *«non c'e' dove andare»*. Gli altri restano `NoDestination`.
 				AppendDisplacementResistedEntry(T,
 					Esito == ERTMoveOutcome::StoppedByEdgeGuard ? ERTDisplacementBlockReason::EdgeGuard
 																: ERTDisplacementBlockReason::NoDestination,
@@ -3979,15 +3926,15 @@ void ARTTurnManager::ApplyDisplacements(FRTBlastContext& Ctx)
 			}
 			if (bContested)
 			{
-				// Il SESTO modo di non muoversi, che `#420` non contava: due bersagli spinti verso la stessa
-				// cella restano entrambi fermi. Era il piu' muto dei sei — nemmeno una riga di combat log.
+				// Un altro modo di non muoversi (`#420`): due bersagli spinti verso la stessa cella restano
+				// entrambi fermi, e senza questa voce non lascerebbero nemmeno una riga di combat log.
 				AppendDisplacementResistedEntry(KTargets[a], ERTDisplacementBlockReason::ContestedDestination,
 					&PushCause);
 
 				// 🔑 **[D-358]: la discesa non avviene, gli EFFETTI si'.** Due cadute che si contendono lo
 				// stesso atterraggio non scendono — ma sono cadute, e `spec` §5 dice che gli effetti non sono
-				// la posizione. Prima di #2430 restavano sulla cella di PARTENZA senza subire niente: due
-				// unita' spinte oltre un bordo che non si muovevano affatto.
+				// la posizione (`#2430`). Senza effetti resterebbero sulla cella di PARTENZA senza subire
+				// niente: due unita' spinte oltre un bordo che non si muovono affatto.
 				//
 				// ⚠️ **Il ciglio e' condizionale**: puo' essere occupato — da una terza unita', o da un'altra
 				// che ci finisce in questo stesso Blast — e allora l'unita' resta dov'e'. E' cio' che rende
@@ -4013,7 +3960,7 @@ void ARTTurnManager::ApplyDisplacements(FRTBlastContext& Ctx)
 			const ERTMoveOutcome* Trovato = KEsito.Find(T);
 			const ERTMoveOutcome Esito = Trovato != nullptr ? *Trovato : ERTMoveOutcome::Displaced;
 			const bool bCaduto = EsitoEUnaCaduta(Esito);
-			// [D-366]: lo scarto e' una reazione scelta, e non disarma l'Overwatch (decisione d'autore del 2026-10-15).
+			// [D-366]: lo scarto e' una reazione scelta, e non disarma l'Overwatch (decisione d'autore).
 			ApplyForcedDisplacement(T, KFinal[a], KnockFrom[T], PushCause,
 				bCaduto ? TEXT("Caduta") : (bScartato ? TEXT("Scarto") : TEXT("Spinta")),
 				Map, PushObserverTeams, ERTMatchPhase::Blast, Esito, /*bChosenByTheUnit=*/ bScartato);
@@ -4062,7 +4009,7 @@ void ARTTurnManager::ApplyDisplacements(FRTBlastContext& Ctx)
 			// non e' resistita: il catalogo v0.1 §1 riserva la resistenza di `Guard` alla spinta»*, quindi
 			// non esiste un antonimo da rovesciare: amplificare il `Pull` **crea** la scala, non ne aggiunge
 			// un valore. La simmetria e' voluta — `Prone` nasce da *«subire `Push` o `Pull`»*, e lasciare
-			// fuori la trazione avrebbe reso la caduta un effetto della sola spinta.
+			// fuori la trazione renderebbe la caduta un effetto della sola spinta.
 			//
 			// ⚠️ **`PullDist` SOVRASCRIVE dove `KnockDist` accumula** (D-085 vale per la sola spinta): qui
 			// il valore e' quello dell'ultimo evento, non una somma. L'amplificazione resta comunque una
@@ -4101,10 +4048,9 @@ void ARTTurnManager::ApplyDisplacements(FRTBlastContext& Ctx)
 			else if (Dest != T->Cell) { PTargets.Add(T); PFinal.Add(Dest); PEsito.Add(T, Esito); }
 			else
 			{
-				// 🔴 **La trazione era MUTA dove la spinta parla**, e non per una scelta: `#420` conta i modi
-				// di non muoversi di uno «spostamento forzato», e `spec` §3 dice che la trazione lo e' —
-				// tanto che `Anchored` una voce la scrive gia', dieci righe piu' su. Mancava il solo caso
-				// geometrico, e il buco si vedeva solo dal lato che non lo dichiarava.
+				// 🔴 **La trazione parla dove parla la spinta**: `#420` conta i modi di non muoversi di uno
+				// «spostamento forzato», e `spec` §3 dice che la trazione lo e' — tanto che `Anchored` una voce
+				// la scrive gia', qui sopra. Senza questa voce mancherebbe il solo caso geometrico.
 				//
 				// ⚠️ **Il parapetto ha la sua causa anche qui** (#2403, [D-354]): un bordo protetto verso cui
 				// si viene tirati non e' *«non c'e' dove andare»*.
@@ -4123,10 +4069,8 @@ void ARTTurnManager::ApplyDisplacements(FRTBlastContext& Ctx)
 			}
 			if (bContested)
 			{
-				// Stesso silenzio, stessa correzione: il commento del ramo della spinta chiama
-				// `ContestedDestination` *«il piu' muto dei sei»*, ed era stato tolto dalla spinta e non da
-				// qui. Due bersagli TIRATI verso la stessa cella restano entrambi fermi, esattamente come due
-				// spinti.
+				// Come nel ramo della spinta (`ContestedDestination`): due bersagli TIRATI verso la stessa cella
+				// restano entrambi fermi, esattamente come due spinti, e la voce lo dice.
 				AppendDisplacementResistedEntry(PTargets[a], ERTDisplacementBlockReason::ContestedDestination,
 					&PullCause);
 
@@ -4174,17 +4118,13 @@ void ARTTurnManager::MarkAttackerAbilitiesSpent(FRTBlastContext& Ctx)
 	// Attaccanti SOPRAVVISSUTI: qui si decide CHI paga. A scrivere il cooldown e' `SpendStartedAbilities`,
 	// l'unico punto che lo fa (`#1451`).
 	//
-	// Assegnava anche l'energia: un `if (EnergyCost > 0)` che logga `Ultimate!` **oppure** accredita
-	// `EnergyOnHit`. [D-324](../../../docs/decisions/RT_PDR_00_Decision_Log.md) ha tolto `Energy` dal
-	// gameplay, e con essa il criterio che sceglieva fra i due rami — quindi sono spariti entrambi, non uno.
-	// ⚠️ **Con l'accredito se n'e' andata anche la voce `Ultimate!`**: era emessa sul solo percorso degli
-	// archetipi legacy, non aveva consumatori (nessuno scenario, nessuna asserzione, nessun documento la
-	// legge) ed era l'unica traccia della seconda economia che `D-324` punto (3) rimuove.
+	// Nessuna energia: [D-324](../../../docs/decisions/RT_PDR_00_Decision_Log.md) toglie `Energy` dal
+	// gameplay, e qui non si accredita ne' si logga niente che la riguardi.
 	//
 	// ⚠️ **La guardia `IsAlive()` resta QUI e non si sposta**: per un attaccante «spesa» significa
-	// *sopravvissuto alla fase*, non *partita* — e' l'unico dei cinque punti in cui il criterio si conosce
-	// solo a danno risolto. Portarla nella passata unica farebbe smettere di pagare anche il curatore che
-	// cade a meta' Blast, che oggi paga: un cambio di gioco, non una pulizia.
+	// *sopravvissuto alla fase*, non *partita* — e qui il criterio si conosce solo a danno risolto.
+	// Portarla nella passata unica farebbe smettere di pagare anche il curatore che cade a meta' Blast,
+	// che paga: un cambio di gioco, non una pulizia.
 	for (int32 i = 0; i < Attackers.Num(); ++i)
 	{
 		ARTUnit* Attacker = Attackers[i];
@@ -4195,10 +4135,9 @@ void ARTTurnManager::MarkAttackerAbilitiesSpent(FRTBlastContext& Ctx)
 		Ctx.MarkAbilitySpent(Attacker, UsedAbilityIndex[i]);
 	}
 
-	// ➕ **2026-10-31, «se si usa una abilita' si paga»** ([D-414], `#3134`): chi ha USATO un'azione d'attacco paga
-	// anche se non ha lasciato un colpo, per le cause che si conoscono solo a risoluzione (la tabella e'
-	// `PagaSeParteSenzaColpo`). ⌫ *Fino ad allora «spesa» voleva dire «ha colpito e sopravvive»: l'area vuota, il
-	// bersaglio scattato, il muro comparso dopo il lock-in e il Fumo non osservato erano gratuiti.*
+	// ➕ **«Se si usa una abilita' si paga»** ([D-563], `#3134`): chi ha USATO un'azione d'attacco paga anche se
+	// non ha lasciato un colpo, per le cause che si conoscono solo a risoluzione — l'area vuota, il bersaglio
+	// scattato, il muro comparso dopo il lock-in, il Fumo non osservato (la tabella e' `PagaSeParteSenzaColpo`).
 	//
 	// ⚠️ **La guardia `IsAlive()` e' la stessa e resta QUI** ([D-209], `R10`): per chi attacca «spesa» vuol dire
 	// SOPRAVVISSUTO alla fase, anche a vuoto. ⚠️ **Gli interrotti e gli Interrupt non passano di qui**: li ha gia'
@@ -4274,8 +4213,8 @@ void ARTTurnManager::ApplyControlStatuses(FRTBlastContext& Ctx)
 				if (StatusTargets[s] != Self) { continue; }
 				if (URTReactionLibrary::ControlSeverityRank(StatusTags[s]) == INDEX_NONE) { continue; }
 				// Scatta solo per un controllo che CAMBIA qualcosa: chi e' gia' sotto quello stato non spende
-				// l'attivazione per un rinnovo (deciso il 2026-08-12). Il limite che ne segue e' dichiarato:
-				// il PROLUNGAMENTO di un controllo gia' attivo non e' intercettabile.
+				// l'attivazione per un rinnovo. Il limite che ne segue e' dichiarato: il PROLUNGAMENTO di un
+				// controllo gia' attivo non e' intercettabile.
 				if (Self->HasStatus(StatusTags[s])) { continue; }
 				// Nessun `TriggeredBy`: chi ha applicato lo stato non serve a un effetto difensivo, e con due
 				// attaccanti non ce ne sarebbe uno solo.
@@ -4327,9 +4266,9 @@ void ARTTurnManager::ApplyControlStatuses(FRTBlastContext& Ctx)
 		if (IsValid(Slowed) && Slowed->IsAlive())
 		{
 			ApplyStatusLogged(Slowed, StatusTags[i], StatusDurations[i]);
-			// #1077: la nascita entra nel TurnLog anche da qui. Senza, il Cleanup avrebbe registrato la
-			// scadenza di uno stato che il log non aveva mai visto nascere — un replay che legge una morte
-			// senza nascita e' l'asimmetria che quell'issue esiste per chiudere. Trovato in code review.
+			// #1077: la nascita entra nel TurnLog anche da qui. Senza, il Cleanup registrerebbe la scadenza
+			// di uno stato che il log non ha mai visto nascere — un replay che legge una morte senza nascita
+			// e' l'asimmetria che quell'issue esiste per chiudere.
 			if (StatusDurations[i] == ARTUnit::PersistentWhileOnCell || StatusDurations[i] > 0)
 			{
 				FRTTurnLogEntry Nato = MakeStatusBirthEntry(Phase, StatusTags[i], Slowed->Cell,
@@ -4348,18 +4287,16 @@ void ARTTurnManager::SpendStartedAbilities(const FRTBlastContext& Ctx)
 {
 	// 🔴 **L'UNICO posto in cui un'azione pianificata del Blast paga il proprio cooldown** (`#1451` punto 3).
 	//
-	// Prima erano cinque, con cinque criteri: `ResolveCleanseActions` subito dopo le guardie di validita',
-	// `CollectHealActions` dopo la portata ([D-200]), `ModifyArc` solo se l'op finiva in coda,
-	// `ApplyInterrupts` dagli INTENTI con le eccezioni di `#1449`, `MarkAttackerAbilitiesSpent` dai colpi
-	// sopravvissuti. Ogni azione nuova che potesse validarsi senza colpire ne voleva un sesto — ed e' la
-	// ragione per cui il difetto e' stato trovato cinque volte in quarantotto ore (#1437, #1443, #1444,
-	// #1445, #1449).
+	// Chi raccoglie annota — fra questi `ResolveCleanseActions`, `CollectHealActions`, il ramo `ModifyArc` di
+	// `CollectAttackIntents`, `ApplyInterrupts` e `MarkAttackerAbilitiesSpent` — e qui si scrive. Con una
+	// scrittura per raccoglitore, ogni azione nuova che potesse validarsi senza colpire ne vorrebbe un'altra:
+	// e' la classe di difetti di #1437, #1443, #1444, #1445 e #1449.
 	//
-	// ⚠️ **Quel che si e' unificato e' il GESTO, non il criterio**, e la distinzione e' la sostanza della
-	// correzione. «L'azione e' partita?» resta a chi raccoglie, perche' e' l'unico che sa cosa puo' sapere in
-	// quel momento: la portata si conosce in pianificazione, un colpo prodotto no, e la sopravvivenza di chi
-	// attacca si sa solo a danno risolto. Pretendere un criterio solo qui avrebbe voluto dire scrivere un
-	// `switch` sull'azione — cioe' rifare le cinque regole con un nome nuovo.
+	// ⚠️ **Qui e' unico il GESTO, non il criterio**, e la distinzione e' la sostanza della regola.
+	// «L'azione e' partita?» resta a chi raccoglie, perche' e' l'unico che sa cosa puo' sapere in quel
+	// momento: la portata si conosce in pianificazione, un colpo prodotto no, e la sopravvivenza di chi
+	// attacca si sa solo a danno risolto. Un criterio solo qui vorrebbe dire scrivere uno `switch`
+	// sull'azione — cioe' rifare le regole dei raccoglitori con un nome nuovo.
 	//
 	// ⚠️ **E per la stessa ragione qui NON si riguarda `IsAlive()`**: chi cura o purifica e' vivo all'inizio
 	// del Blast, chi attacca deve esserlo alla fine. Un controllo unico in questo punto farebbe smettere di
@@ -4367,19 +4304,21 @@ void ARTTurnManager::SpendStartedAbilities(const FRTBlastContext& Ctx)
 	//
 	// ⚠️ **Fuori di qui, e dichiarato**: le REAZIONI (`ResolveInterceptions`, `RunReactionPass`) non sono
 	// azioni pianificate ma inneschi condizionali, e a governarle e' [D-092] col proprio contatore di
-	// attivazioni; le altre fasi (Prep, Move, Dash, Environment) hanno tempistiche proprie, e ricondurle a
-	// [D-200] e' una decisione che non e' stata presa.
+	// attivazioni; le altre fasi (Prep, Move, Dash, Environment) hanno tempistiche proprie, e [D-200] vi e' attuato
+	// sito per sito, non da una regola unica: per esempio le strutture di bordo in Prep (`ResolveCoverStructures`: il
+	// rifiuto della stordita paga, [D-565]; i `Reject` di raccolta che il click rifiuta restano gratis, `RIC-3`), il Prep
+	// predittivo che paga la sola linea e l'ambientale del Cleanup col bersaglio gia' morto ([D-571]). Il `Dash`
+	// rifiutato per causa resta non deciso ([D-575] (c)).
 	//
 	// ⚠️ **Un accoppiamento latente, dichiarato perche' oggi e' irraggiungibile e domani forse no.**
 	//
 	// `CanUseAbility` e' `IsAbilityUsable(GetAbilityCooldown(Index))`: legge **il cooldown**, cioe' la cosa
-	// che questa passata ha differito. Quattro punti la chiamano dopo che qualcuno ha annotato — `ResolveInterceptions`, `RunReactionPass(BlastHits)`,
-	// `RunReactionPass(BlastDisplacement)` e `RunReactionPass(BlastStatus)`, quest'ultimo anche dopo
-	// `MarkAttackerAbilitiesSpent`.
+	// che questa passata ha differito. La chiamano, dopo che qualcuno ha annotato, `ResolveInterceptions`,
+	// `RunReactionPass(BlastHits)`, `RunReactionPass(BlastDisplacement)` e `RunReactionPass(BlastStatus)`,
+	// quest'ultimo anche dopo `MarkAttackerAbilitiesSpent`.
 	//
-	// MISURATO il 2026-08-27 su DUE condizioni indipendenti; oggi ne resta **una**, perche' `D-324` ha tolto
-	// `Energy` dal gameplay e con essa il ramo energia di `CanUseAbility` — la condizione non e' stata
-	// risolta, e' stata rimossa insieme al proprio soggetto:
+	// La condizione che renderebbe l'accoppiamento osservabile e' una sola, perche' `D-324` toglie `Energy`
+	// dal gameplay e con essa il ramo energia di `CanUseAbility`:
 	// - **cooldown**: perche' si vedesse, un'unita' dovrebbe avere lo STESSO indice come azione principale
 	//   e come reazione. `CollectAttackIntents` non filtra su `Def.Slot`, quindi il caso e' costruibile —
 	//   ma i due percorsi di produzione che armano una reazione (`ARTPlayerController` e il bot) scrivono
@@ -4387,14 +4326,13 @@ void ARTTurnManager::SpendStartedAbilities(const FRTBlastContext& Ctx)
 	//   scrive il piano a mano: test e scenari.
 	//
 	// Chi rendera' pianificabile come principale un'abilita' di slot reazione guardi qui prima. Lo stesso
-	// vale per chi introdurra' un secondo gate sull'uso di un'abilita': la prima versione di questa nota ne
-	// contava due, e il secondo era l'energia.
+	// vale per chi introdurra' un secondo gate sull'uso di un'abilita'.
 	//
-	// L'ordine e' quello di annotazione, che e' l'ordine dei pass. ⌫ *Fino a E38 CP 38.14 qui c'era «`ConsumeAbility`
-	// scrive su unita' diverse»*: con piu' principali la stessa unita' compare piu' volte, anche con la stessa abilita'
-	// (due copie). Non c'e' comunque esito che dipenda dall'ordine, perche' il valore scritto e' fisso (la ricarica piena
-	// dell'abilita'), e scriverlo due volte non lo cambia — ma un array, e non una `TMap`, perche' la regola del
-	// progetto e' non dipendere mai dall'ordine di iterazione, non «non dipenderne quando si vede».
+	// L'ordine e' quello di annotazione, che e' l'ordine dei pass. Con piu' principali (E38 CP 38.14) la stessa unita'
+	// compare piu' volte, anche con la stessa abilita' (due copie). Non c'e' comunque esito che dipenda dall'ordine,
+	// perche' il valore scritto e' fisso (la ricarica piena dell'abilita'), e scriverlo due volte non lo cambia — ma
+	// un array, e non una `TMap`, perche' la regola del progetto e' non dipendere mai dall'ordine di iterazione, non
+	// «non dipenderne quando si vede».
 	// I due array si riempiono in una sola istruzione (`MarkAbilitySpent`), che ne e' l'unico scrittore:
 	// la cardinalita' e' un invariante del tipo, non una condizione da tollerare. Dichiararlo qui evita di
 	// suggerire al prossimo lettore che possano divergere — e quindi di «aggiustare» lo sbilanciamento

@@ -8,19 +8,19 @@
 /**
  * Lo **stato** di un campione di pacing, e il suo ciclo di vita (`#1818`, ottava fetta).
  *
- * 🔑 **Perche' esce da `ARTTurnManager`.** La telemetria di pacing e' il secondo carico che la §Scope di
- * `#1818` indica come estraibile, e la sua ragione e' scritta li': *«non decide nulla, e' l'unico altro
- * carico completamente inerte all'esito»*. Il TurnManager teneva quattro metodi e dieci membri per una cosa
- * che nessuna regola legge — e che, restando dentro, aveva bisogno di un mondo per essere esercitata.
+ * 🔑 **Perche' sta fuori da `ARTTurnManager`.** La telemetria di pacing e' il secondo carico che la §Scope
+ * di `#1818` indica come estraibile, e la sua ragione e' scritta li': *«non decide nulla, e' l'unico altro
+ * carico completamente inerte all'esito»*. Dentro il TurnManager, una cosa che nessuna regola legge avrebbe
+ * bisogno di un mondo per essere esercitata.
  *
  * ⛔ **Non decide niente, e la forma lo rende vero invece che promesso**: qui non si raggiunge un `ARTUnit`,
  * un `UWorld` o il TurnManager. I fatti sulle unita' arrivano **gia' raccolti** (`FRTPacingUnitFacts`) e la
- * matematica sta in `URTPacingLibrary`, che era gia' pura. Cio' che resta e' la sequenza — apri, annota,
+ * matematica sta in `URTPacingLibrary`, che e' pura. Cio' che resta e' la sequenza — apri, annota,
  * chiudi — e il poco stato che la tiene insieme.
  *
  * ⚠️ **La raccolta dei fatti resta nel TurnManager**, ed e' deliberato: `GetAllActorsOfClass` interroga il
- * mondo, e il mondo e' cio' che l'orchestratore possiede. Spostarla qui avrebbe portato dentro la
- * dipendenza che questa fetta esiste per togliere.
+ * mondo, e il mondo e' cio' che l'orchestratore possiede. Spostarla qui porterebbe dentro la dipendenza
+ * che questa struttura esiste per togliere.
  */
 USTRUCT()
 struct REFACTORTACTICS_API FRTPacingRecorder

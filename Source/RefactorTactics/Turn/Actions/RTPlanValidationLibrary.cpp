@@ -3,14 +3,14 @@
 
 #include "Ability/RTActionData.h"
 #include "Ability/Catalog/RTCatalogLibrary.h"
-#include "Core/RTGameplayTags.h" // Unbalanced: [D-319] nega la CORSA, che dal 2026-09-16 e' una distanza
+#include "Core/RTGameplayTags.h" // Unbalanced: [D-319] nega la CORSA, che e' una banda di distanza
 #include "Map/RTHexLibrary.h"    // HexDistance: i passi di chi dichiara la sola destinazione (il bot)
 #include "Unit/RTUnit.h"
 
 namespace
 {
-	/** Rifiuto con motivo, colpevole e detentore dello slot: un solo punto di costruzione, cosi' nessun
-	 *  ramo dimentica un campo. `Holder` resta `NAME_None` per i motivi che non sono conflitti di slot. */
+	/** Rifiuto con motivo, colpevole e detentore: un solo punto di costruzione, cosi' nessun ramo
+	 *  dimentica un campo. `Holder` e' valorizzato solo per `SecondDash`. */
 	FRTPlanValidation Reject(ERTActionInvalidReason Reason, const FRTPlannedAction& Offending,
 		const FRTPlannedAction* Holder = nullptr)
 	{
@@ -136,20 +136,17 @@ TArray<FRTPlannedAction> URTPlanValidationLibrary::MakePlanFor(const ARTUnit* Un
 	if (bMoves)
 	{
 		// `static const`, e non e' micro-ottimizzazione: `FindCoreAction` scorre `GetCoreActionCatalog()`, che
-		// COSTRUISCE e restituisce un array di una trentina di `FRTActionDef` — ognuno con i propri `TArray`
+		// COSTRUISCE e restituisce l'array dell'intero catalogo core — ogni `FRTActionDef` con i propri `TArray`
 		// annidati — a ogni invocazione. `MakePlanFor` e' il compositore dei consumatori in partita (la
 		// preview della HUD a ogni click, il bot a ogni turno), quindi quell'allocazione cadrebbe una volta
-		// per unita' che si muove. E' lo stesso rimedio, per la stessa causa, gia' applicato a
-		// `GetReactionProfileCatalog` dopo una misura di code review.
+		// per unita' che si muove.
 		// 🔑 **Il profilo si DERIVA da quanto si e' pianificato** ([D-425]), e questo e' il punto unico in
 		// cui la derivazione avviene. Tutto cio' che sta a valle — `ProfileForPlan`, i due budget dello
 		// snapshot, la voce del TurnLog, la HUD — legge il risultato da qui invece di ricalcolarlo, che e'
 		// la ragione per cui non ci sono due risposte alla domanda «con che andatura si muove».
 		//
-		// ⏱️ *Fino al 2026-09-15 il profilo era DICHIARATO*: il giocatore ciclava fra quattro etichette e
-		// questa riga traduceva la sua scelta in un'azione. [D-425] ha rovesciato la derivazione — da
-		// *profilo → azione → budget* a *distanza → banda* — dopo una sonda sul corpus golden che ha
-		// mostrato che il selettore chiedeva al giocatore di dichiarare cio' che il suo percorso gia' diceva.
+		// ⛔ **Il profilo non si DICHIARA** ([D-425]): la derivazione va *distanza → banda*, non *profilo → azione
+		// → budget*, perche' un selettore chiederebbe al giocatore di dichiarare cio' che il suo percorso gia' dice.
 		//
 		// ⚠️ **I passi si leggono dal PERCORSO quando c'e', e dalla distanza quando non c'e'.** Le due fonti
 		// non sono equivalenti e nessuna copre l'altra: player e harness scrivono `PlannedPath`, il bot
@@ -166,7 +163,7 @@ TArray<FRTPlannedAction> URTPlanValidationLibrary::MakePlanFor(const ARTUnit* Un
 		// (il bot, che dichiara la sola cella d'arrivo), e la distanza quella di chi non ha un percorso: `ARTUnit::PlannedMoveMeasure`.
 		const int32 PlannedSteps = Unit->PlannedMoveMeasure();
 
-		// ⚠️ **`ReservedProfileForPlan(Plan)` legge il piano COSTRUITO FIN QUI**, cioe' le tre abilita'
+		// ⚠️ **`ReservedProfileForPlan(Plan)` legge il piano COSTRUITO FIN QUI**, cioe' le abilita'
 		// aggiunte sopra e non la voce di movimento che stiamo per aggiungere. Non e' un ordine fragile: e'
 		// l'unico che chiude il cerchio, perche' cio' che riserva lo slot movimento e' sempre un'ALTRA
 		// azione del piano ([D-070]).
@@ -241,15 +238,15 @@ TArray<FRTPlannedAction> URTPlanValidationLibrary::MakePlanFor(const ARTUnit* Un
 	return Plan;
 }
 
-// `Unit` e' la firma di CP 38.2 (*«una funzione pura sullo snapshot + piano»*), e da E38 CP 38.11 il corpo la legge:
-// `ActionPointBudget`, il budget dell'unita' per il turno ([D-613] (1)). E' l'unica lettura. Con [D-190] il validatore
-// aveva smesso di leggere `MoveBudget`, uscito insieme al ramo dei Movement Point.
+// `Unit` e' la firma di CP 38.2 (*«una funzione pura sullo snapshot + piano»*), e il corpo ne legge una cosa sola:
+// `ActionPointBudget`, il budget dell'unita' per il turno ([D-613] (1); E38 CP 38.11). `MoveBudget` non lo legge: il
+// ramo dei Movement Point non c'e' ([D-190]).
 FRTPlanValidation URTPlanValidationLibrary::ValidatePlan(const FRTHexSimUnit& Unit,
 	const TArray<FRTPlannedAction>& Plan)
 {
 	// Ordine canonico: chi occupa PIU' slot si colloca per primo, a parita' si va per `ActionId`. Serve a
-	// rendere il verdetto indipendente dall'ordine di composizione — e a dare il colpevole giusto: davanti a
-	// `Sprint` + attacco il rifiutato e' l'attacco, non lo `Sprint` che occupa entrambi gli slot.
+	// rendere il verdetto indipendente dall'ordine di composizione: e' l'ordine in cui `OnCooldown` nomina la
+	// voce, e lo spareggio fra voci che la dichiarazione non separa.
 	TArray<FRTPlannedAction> Ordered = Plan;
 	Ordered.Sort([](const FRTPlannedAction& A, const FRTPlannedAction& B)
 	{
@@ -304,8 +301,8 @@ FRTPlanValidation URTPlanValidationLibrary::ValidatePlan(const FRTHexSimUnit& Un
 		}
 	}
 
-	// 3. [D-594] (E38 CP 38.6): la somma dei costi AP non supera il budget. Precede lo slot perche' e' il vincolo che
-	// ADR-0011 lascera' in piedi quando gli slot cadranno.
+	// 3. [D-594] (E38 CP 38.6): la somma dei costi AP non supera il budget. E' il vincolo che ADR-0011 tiene, mentre
+	// gli slot non decidono ([D-584] (1)).
 	// E38 CP 38.12: si accusa la prima voce, nell'ORDINE DI DICHIARAZIONE, la cui somma corrente supera il budget; le
 	// voci dichiarate prima di lei ci stanno tutte. La legalita' e' la somma intera, che nessun ordine cambia, quindi
 	// l'accusa e' resa.
@@ -319,10 +316,11 @@ FRTPlanValidation URTPlanValidationLibrary::ValidatePlan(const FRTHexSimUnit& Un
 		}
 	}
 
-	// 4. [D-625] (4) (E38 CP 38.16): uno scatto per piano. Gli slot non decidono piu' la legalita' ([D-584] (1)), e `SlotOccupied` non ha
-	// piu' produttori: scatto + Move, due principali, una mobilita' che costa tutto il turno passano o cadono sul budget qui sopra. Resta
-	// la sola regola di classe che D-625 tiene oltre al budget: due scatti DIVERSI (la copia dello stesso scatto e' gia' caduta al passo 2).
-	// Si accusa il secondo nell'ordine di dichiarazione, col primo come detentore, come per la copia: la legalita' e' la coppia.
+	// 4. [D-625] (4) (E38 CP 38.16): uno scatto per piano. Gli slot non decidono la legalita' ([D-584] (1)), e
+	// `SlotOccupied` non ha produttori: scatto + Move, due principali, una mobilita' che costa tutto il turno passano
+	// o cadono sul budget qui sopra. Resta la sola regola di classe che D-625 tiene oltre al budget: due scatti
+	// DIVERSI (la copia dello stesso scatto e' gia' caduta al passo 2). Si accusa il secondo nell'ordine di
+	// dichiarazione, come la copia, e col primo come detentore: la legalita' e' la coppia.
 	const FRTPlannedAction* PrimoScatto = nullptr;
 	for (const FRTPlannedAction& Entry : Dichiarate)
 	{

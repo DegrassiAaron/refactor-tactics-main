@@ -34,12 +34,12 @@ bool URTActionQueueLibrary::InstanceLess(const FRTActionInstance& A, const FRTAc
 		return A.EventSequence < B.EventSequence;
 	}
 
-	// 6..8) I campi che restavano fuori (#2970). Fino a qui l'ordine era PARZIALE: due istanze identiche su
-	// tutte e cinque le chiavi sopra ma con bersaglio diverso pareggiavano nei due versi, e a deciderle
-	// restava `TArray::Sort` — che inoltra ad `Algo::Sort`, introsort e NON stabile, cioe' l'ordine d'arrivo
-	// nel container. E' la stessa classe di difetto che `URTTurnLogLibrary::EntryLess` ha gia' pagato due
-	// volte sui campi serializzati, e che `TurnLog.CanonicalOrderCoversSerializedFields` esiste per fermare;
-	// qui il gate gemello e' `Actions.CanonicalOrderCoversInstanceFields`, che enumera i campi per reflection.
+	// 6..8) I campi che le chiavi sopra lasciano fuori (#2970). Senza, l'ordine sarebbe PARZIALE: due istanze
+	// identiche su tutte le chiavi sopra ma con bersaglio diverso pareggerebbero nei due versi, e a deciderle
+	// resterebbe `TArray::Sort` — che inoltra ad `Algo::Sort`, introsort e NON stabile, cioe' l'ordine d'arrivo
+	// nel container. E' la stessa classe di difetto che `TurnLog.CanonicalOrderCoversSerializedFields` ferma
+	// sui campi serializzati di `URTTurnLogLibrary::EntryLess`; qui il gate gemello e'
+	// `Actions.CanonicalOrderCoversInstanceFields`, che enumera i campi per reflection.
 	//
 	// 🔑 **Sono spareggi TECNICI, e stanno in CODA a tutte le chiavi di gioco.** Non decidono chi meriti di
 	// risolvere prima — quella sarebbe una regola di gameplay, e #2970 dichiara di non inventarne. Decidono
@@ -65,11 +65,10 @@ bool URTActionQueueLibrary::InstanceLess(const FRTActionInstance& A, const FRTAc
 	}
 	// `bInterrupted` chiude: falso prima di vero.
 	//
-	// ⛔ **Non e' un ordine ESAUSTIVO su `FRTActionInstance`, e una stesura precedente scriveva qui che lo
-	// fosse.** `Def` e' un campo come gli altri e ne porta molti: di quelli il confronto guarda
-	// `ResolutionPhase`, `Priority` e `ActionId`, non il resto. Due istanze che differiscono solo per
-	// `Def.Effects` (`URTReactionLibrary::BuildReactionEvents`) o `Def.RangeCells`
-	// (`ARTTurnManager::CollectAttackIntents`) restano a pari merito, e
+	// ⛔ **Non e' un ordine ESAUSTIVO su `FRTActionInstance`.** `Def` e' un campo come gli altri e ne porta
+	// molti: di quelli il confronto guarda `ResolutionPhase`, `Priority` e `ActionId`, non il resto. Due
+	// istanze che differiscono solo per `Def.Effects` (`URTReactionLibrary::BuildReactionEvents`) o
+	// `Def.RangeCells` (`ARTTurnManager::CollectAttackIntents`) restano a pari merito, e
 	// `Actions.CanonicalOrderCoversInstanceFields` lo ASSERISCE invece di lasciarlo a un commento.
 	//
 	// 🔑 **La premessa che rende il limite accettabile**: le istanze che entrano in uno stesso sort vengono
@@ -78,10 +77,9 @@ bool URTActionQueueLibrary::InstanceLess(const FRTActionInstance& A, const FRTAc
 	//     git grep -n "SortActionInstances" -- Source/RefactorTactics ":(exclude)Source/RefactorTactics/Tests"
 	//
 	// ⚠️ **Quel comando risponde piu' righe che chiamate**: fra i match ci sono la dichiarazione, la
-	// definizione e i commenti — questo incluso. Le chiamate sono DUE, e si chiamano
-	// `ARTTurnManager::ResolvePrep` e `URTActionQueueLibrary::InstancesForPhase` (venti righe sotto); cercale
-	// per nome, non contare i match. Una stesura precedente dichiarava «un solo chiamante» (#3004), cosi' chi
-	// eseguiva il controllo prescritto trovava una smentita e nessuna spiegazione.
+	// definizione e i commenti — questo incluso. Le chiamate si chiamano `ARTTurnManager::ResolvePrep` e
+	// `URTActionQueueLibrary::InstancesForPhase` (in questo file, piu' sotto); cercale per nome, non contare i
+	// match (#3004).
 	//
 	// La premessa regge lo stesso, ma per una ragione sola: **`InstancesForPhase` non ha chiamanti**. ⛔ Non
 	// perche' non sia `UFUNCTION` — in questo header non lo e' nessuno, nemmeno `SortActionInstances`.
@@ -89,7 +87,7 @@ bool URTActionQueueLibrary::InstanceLess(const FRTActionInstance& A, const FRTAc
 	// ⛔ Il giorno in cui due produttori confluissero nello stesso array — la direzione di #1818 — la
 	// premessa cade, e **aggiungere `Def` al confronto non e' la risposta**: appartiene al catalogo, e
 	// confrontarla a fondo qui ne creerebbe una seconda verita'. Servirebbe un'identita' d'istanza unica per
-	// turno, che oggi non esiste. Trovato in code review.
+	// turno, che oggi non esiste.
 	return !A.bInterrupted && B.bInterrupted;
 }
 
@@ -146,8 +144,7 @@ bool URTActionQueueLibrary::MainVisitLess(const FRTMainVisitKey& A, const FRTMai
 
 bool URTActionQueueLibrary::UnitOrderLess(const FRTUnitOrderKey& A, const FRTUnitOrderKey& B)
 {
-	// 1) La cella: e' la chiave che c'era prima di questa funzione, e resta la prima. Dove le celle
-	// differiscono l'ordine e' identico a quello di ieri, e non si sposta niente.
+	// 1) La cella: e' la prima chiave. Dove le celle differiscono, decide solo lei.
 	if (!(A.Cell == B.Cell))
 	{
 		return URTHexLibrary::StableLess(A.Cell, B.Cell);
@@ -156,10 +153,10 @@ bool URTActionQueueLibrary::UnitOrderLess(const FRTUnitOrderKey& A, const FRTUni
 	// 2) L'identita' di partita ([D-063]). Due unita' sulla stessa cella esistono — `FRTHexSnapshot::Overlaps`
 	// le registra — e senza questa riga a ordinarle resterebbe `GetAllActorsOfClass`.
 	//
-	// 🔴 **A difenderla e' `Actions.UnitOrderStableIdBeatsActorName`**, e quel test esiste perche' quelli
-	// che c'erano prima non ci riuscivano: in ogni loro fixture l'ordine dei nomi CONCORDAVA con quello degli id,
-	// quindi togliendo questa riga restavano tutti verdi — il nome decideva allo stesso modo. Una chiave
-	// difesa solo da casi in cui la chiave successiva direbbe lo stesso non e' difesa. Trovato in code review.
+	// 🔴 **A difenderla e' `Actions.UnitOrderStableIdBeatsActorName`**, con una fixture in cui l'ordine dei nomi
+	// DISCORDA da quello degli id: dove i due concordano, togliendo questa riga il nome deciderebbe allo stesso
+	// modo e tutto resterebbe verde. Una chiave difesa solo da casi in cui la chiave successiva direbbe lo
+	// stesso non e' difesa.
 	if (A.StableUnitId != B.StableUnitId)
 	{
 		return A.StableUnitId < B.StableUnitId;
@@ -190,17 +187,16 @@ void URTActionQueueLibrary::SortUnitsForResolution(TArray<ARTUnit*>& Units)
 
 	// 🔑 **La chiave si costruisce UNA volta per unita'**, e viaggia ATTACCATA al suo puntatore.
 	//
-	// ⚠️ **Il compromesso vero non e' O(N) contro O(N log N): e' UNA REGOLA contro ZERO ALLOCAZIONI**, e le
-	// stesure precedenti lo raccontavano male. Un comparatore pigro — cella, poi id, e il nome solo se
-	// entrambi pareggiano — non allocherebbe **mai**, perche' quel ramo non si raggiunge quasi mai. Ma per
-	// essere pigro dovrebbe confrontare cella e id **da se'**, cioe' riscrivere le prime due chiavi fuori da
-	// `UnitOrderLess`: due copie della stessa regola, che e' il difetto che #2922 esiste per chiudere.
-	// ∴ si decora, e si paga una `FString` per unita'.
+	// ⚠️ **Il compromesso vero non e' O(N) contro O(N log N): e' UNA REGOLA contro ZERO ALLOCAZIONI.** Un
+	// comparatore pigro — cella, poi id, e il nome solo se entrambi pareggiano — non allocherebbe **mai**,
+	// perche' quel ramo non si raggiunge quasi mai. Ma per essere pigro dovrebbe confrontare cella e id
+	// **da se'**, cioe' riscrivere le prime due chiavi fuori da `UnitOrderLess`: due copie della stessa regola,
+	// che e' il difetto che #2922 esiste per chiudere. ∴ si decora, e si paga una `FString` per unita'.
 	//
-	// ⛔ E si decora in COPPIE, non ordinando un array di indici: la stesura intermedia riscriveva
+	// ⛔ E si decora in COPPIE, non ordinando un array di indici: ordinare gli indici vorrebbe riscrivere
 	// `Units[i] = Originale[Order[i]]`, una permutazione a mano che nessun test copre e che il refuso naturale
-	// — `Units[Order[i]] = Originale[i]` — avrebbe invertito in silenzio. Tenere chiave e puntatore insieme
-	// toglie quella classe di difetto invece di difendersene. Trovato in code review.
+	// — `Units[Order[i]] = Originale[i]` — invertirebbe in silenzio. Tenere chiave e puntatore insieme toglie
+	// quella classe di difetto invece di difendersene.
 	TArray<TPair<FRTUnitOrderKey, ARTUnit*>> Decorate;
 	Decorate.Reserve(Num);
 	for (ARTUnit* Unit : Units)

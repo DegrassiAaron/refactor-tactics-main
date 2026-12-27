@@ -18,9 +18,9 @@
  *
  * ## Perche' esiste
  *
- * Un turno simultaneo va reso leggibile **prima** di confermarlo. L'anteprima che c'era mostrava la cella di
- * destinazione e l'area del colpo; non diceva **da dove** l'unita' agira', ne' in quale ordine le cose
- * accadranno. Questo view model porta le fasi che il giocatore subisce — Prep, Dash, Blast, Move, e il Cleanup
+ * Un turno simultaneo va reso leggibile **prima** di confermarlo. La cella di destinazione e l'area del colpo
+ * non dicono **da dove** l'unita' agira', ne' in quale ordine le cose accadranno. Questo view model porta le
+ * fasi che il giocatore subisce — Prep, Dash, Blast, Move, e il Cleanup
  * quando l'azione principale e' ambientale ([D-470]) — ciascuna con la propria origine, la propria destinazione e
  * il proprio grado di certezza.
  *
@@ -81,7 +81,7 @@ struct FRTPhasePreviewEntry
 	 * divergerebbe al primo che ne cambia uno.
 	 *
 	 * 🔑 **La voce dell'azione principale porta la fase DEL CATALOGO** ([D-470]): `Preparation`, `Control`,
-	 * `Attack` o `Environment`. ⏱️ *Fino a [D-470] diceva sempre `Attack`.*
+	 * `Attack` o `Environment`, non sempre `Attack`.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|Preview")
 	ERTResolutionPhase Phase = ERTResolutionPhase::Snapshot;
@@ -95,7 +95,7 @@ struct FRTPhasePreviewEntry
 	FName ActionId;
 
 	/**
-	 * Da dove l'unita' agisce in questa fase — il punto che l'anteprima vecchia non diceva. Per l'azione
+	 * Da dove l'unita' agisce in questa fase — il punto che destinazione e area da sole non dicono. Per l'azione
 	 * principale e' la sua origine di MIRA ([D-464]).
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|Preview")
@@ -120,11 +120,11 @@ struct FRTPhasePreviewEntry
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|Preview")
 	ERTPreviewFacingSource FacingSource = ERTPreviewFacingSource::Authoritative;
 
-	// ⬜ **`PoseId` NON c'e', ed e' una scelta.** La DoD lo elenca fra i campi della entry, e una prima
-	// stesura lo aveva aggiunto scrivendoci quattro letterali (`Pose.Prep`, `Pose.Dash`, …) che **nessuno**
-	// legge: il progetto non ha un sistema di pose. Sarebbe superficie `USTRUCT` esposta a Blueprint, da
-	// versionare e da spiegare, per un consumatore che non esiste — cioe' il placeholder per una roadmap
-	// lontana che `CLAUDE.md` §4 vieta. Torna insieme al sistema che lo consuma, e sta in FOLLOW-UP.
+	// ⬜ **`PoseId` NON c'e', ed e' una scelta.** La DoD lo elenca fra i campi della entry, ma riempirlo vorrebbe
+	// dire scriverci letterali (`Pose.Prep`, `Pose.Dash`, …) che **nessuno** legge: il progetto non ha un sistema
+	// di pose. Sarebbe superficie `USTRUCT` esposta a Blueprint, da versionare e da spiegare, per un consumatore
+	// che non esiste — cioe' il placeholder per una roadmap lontana che `CLAUDE.md` §4 vieta. Torna insieme al
+	// sistema che lo consuma, e sta in FOLLOW-UP.
 
 	/** Cio' che il piano DICHIARA di bersagliare. Vedi la nota della struct. */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|Preview")
@@ -381,9 +381,9 @@ struct FRTPlanPreviewInput
 	 * la stessa retta, lo stesso arresto su un ostacolo, un bordo o un nemico. Con `None` (o `Budget`) la rotta si
 	 * cerca col grafo, come il resolver fa per le mobilita' a budget.
 	 *
-	 * ⏱️ *Fino a [D-524] la rotta veniva sempre dall'A\* del movimento, con un troncamento a parte per la carica oltre
-	 * la portata (`DashReachCells`).* L'A\* ha piu' percorsi minimi sulle celle fuori asse e puo' scegliere un ultimo
-	 * passo diverso da quello della risoluzione, e davanti a un ostacolo lo aggira mentre lo scatto si ferma.
+	 * ⚠️ **Per uno stile lineare, non l'A\* del movimento**: l'A\* ha piu' percorsi minimi sulle celle fuori asse e
+	 * puo' scegliere un ultimo passo diverso da quello della risoluzione, e davanti a un ostacolo lo aggira mentre lo
+	 * scatto si ferma.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RefactorTactics|Preview")
 	ERTMovementStyle DashStyle = ERTMovementStyle::None;
@@ -405,8 +405,7 @@ struct FRTPlanPreviewInput
 	 * dentro la colonna, al posto che le da' l'ordine del resolver (HUD-AP.5b, #4159). Una voce senza azione
 	 * (`Blast.bHasAction` falso) non compare.
 	 *
-	 * ⏱️ *Fino a HUD-AP.5b l'ingresso aveva una principale sola* (`Blast`, `BlastActionId`, `BlastTargetRefusal`): il
-	 * produttore ci metteva quella a fuoco, e le altre non si vedevano.
+	 * ⚠️ **Tutte, non solo quella a fuoco**: con una principale sola nell'ingresso, le altre non si vedrebbero.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RefactorTactics|Preview")
 	TArray<FRTMainPreviewInput> Mains;
@@ -420,8 +419,8 @@ struct FRTPlanPreviewInput
 	 * Vero se il Move dichiarato si compie DAVVERO: la domanda e' `!ARTUnit::PlannedNormalMoveDeniedByStun()` ([D-569]), la
 	 * stessa del resolver (`BeginMovementResolution`). Falso, la voce Move resta nella timeline ma e' una rotta RIFIUTATA —
 	 * ghost sulla cella dove l'unita' si trova, nessun percorso — come uno scatto che non si applica: nasconderla direbbe
-	 * che il Move non e' stato pianificato, e il click lo ha accettato ([D-565] (2)). Il default e' `true`: chi non conosce lo
-	 * stordimento, e i test che costruiscono l'ingresso a mano, restano com'erano.
+	 * che il Move non e' stato pianificato, e il click lo ha accettato ([D-565] (2)). Il default e' `true`: per chi non
+	 * conosce lo stordimento, e per i test che costruiscono l'ingresso a mano, il Move si compie.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RefactorTactics|Preview")
 	bool bMoveResolves = true;

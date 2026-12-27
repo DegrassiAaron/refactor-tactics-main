@@ -12,10 +12,6 @@ namespace
 		return static_cast<ERTHexDirection>((Rotated + NumDirections) % NumDirections);
 	}
 
-	// `IsLinearStyle` viveva qui e distingueva `Linear*` da `Budget` per dare a uno UNA direzione e all'altro
-	// tre — la tabella per stile di ADR-0005 §1. Con ADR-0008 quella domanda non si pone piu': lo stile dice
-	// solo QUALE budget leggere, e a rispondere e' `FamilyForStyle`, che e' pubblica e testabile.
-
 	/** Il pivot da fermo e' universale a 3 (ADR-0008 §1): non e' un campo dell'eroe, e non lo diventa. */
 	constexpr int32 StationaryPivotMaxSteps = 3;
 
@@ -78,10 +74,10 @@ ERTHexDirection URTFacingLibrary::FacingFromPath(const TArray<FRTCellId>& Path, 
 	}
 
 	// Passi non adiacenti (salto): vale l'ULTIMO passo della retta di `HexLine` da `Previous` a `Last` ([D-524] (4)), lo
-	// stesso che avrebbe una carica o uno scatto sulla stessa retta. ⏱️ *Fino a [D-524] qui c'era `DirectionTowards`,
-	// cioe' il PRIMO passo*: sugli assi coincidono, sulle celle di pareggio no, e chi saltava fuori asse atterrava girato
-	// dalla parte da cui era partito. Se la retta non ha un ultimo passo — arrivo e partenza coincidono nel piano, per
-	// esempio un salto fra layer sulla stessa colonna — il facing resta.
+	// stesso che avrebbe una carica o uno scatto sulla stessa retta. Il PRIMO passo (`DirectionTowards`) coincide con
+	// l'ultimo sugli assi e non sulle celle di pareggio: con quello, chi salta fuori asse atterrerebbe girato dalla
+	// parte da cui e' partito. Se la retta non ha un ultimo passo — arrivo e partenza coincidono nel piano, per esempio
+	// un salto fra layer sulla stessa colonna — il facing resta.
 	const TArray<FRTCellId> Line = URTHexLibrary::HexLine(Previous, Last);
 	if (Line.Num() >= 2 && URTHexLibrary::DirectionBetween(Line[Line.Num() - 2], Line.Last(), Derived))
 	{
@@ -135,9 +131,8 @@ TArray<ERTHexDirection> URTFacingLibrary::LegalFacings(ERTMovementStyle Style, c
 		Legal.AddUnique(RotateDirection(Moved, Offset));
 	}
 
-	// Ordine stabile: per valore dell'enum, cosi' l'insieme non dipende da come e' stato costruito.
-	// ⌫ *`CycleDeclaredFacing` ci si appoggiava; e' uscito dal gioco con D-367 (`#291`).* L'ordine resta stabile
-	// per chi enumera i lati, e i test lo pinnano.
+	// Ordine stabile: per valore dell'enum, cosi' l'insieme non dipende da come e' stato costruito. Serve a chi
+	// enumera i lati, e i test lo pinnano.
 	Legal.Sort([](const ERTHexDirection& A, const ERTHexDirection& B)
 	{
 		return static_cast<uint8>(A) < static_cast<uint8>(B);
@@ -212,7 +207,7 @@ bool URTFacingLibrary::MakeHitCameFromSideEntry(const FRTCellId& DefenderCell, E
 	// nell'hash ordinato. Un chiamante che riusasse un buffer, cioe' dichiarasse la `FRTTurnLogEntry` fuori
 	// dal proprio ciclo — la forma che `ApplyReactionDecision` usa gia' per un'altra voce — emetterebbe una
 	// voce direzionale con l'`OpportunityId` della precedente: il replay divergerebbe senza un errore di
-	// compilazione e senza un test rosso. Segnalato da una code review su `#2128`.
+	// compilazione e senza un test rosso (`#2128`).
 	OutEntry = FRTTurnLogEntry{};
 	OutEntry.Phase = Phase;
 	OutEntry.Category = ERTLogCategory::Facing;
@@ -247,17 +242,17 @@ void URTFacingLibrary::RecordFacingChange(FRTHexSimUnit& Unit, ERTHexDirection N
 {
 	const bool bRejection = (Reason == ERTFacingOutcome::DeclarationRejected);
 
-	// 🔴 **DUE esiti si registrano ANCHE quando il facing non cambia, e il secondo e' arrivato con
-	// `#2253`.** La regola non e' «registra se qualcosa e' cambiato»: e' «registra quando il silenzio
-	// sarebbe indistinguibile da un fatto diverso».
+	// 🔴 **DUE esiti si registrano ANCHE quando il facing non cambia** (`#2253` per il secondo). La regola
+	// non e' «registra se qualcosa e' cambiato»: e' «registra quando il silenzio sarebbe indistinguibile da
+	// un fatto diverso».
 	//
 	// - `DeclarationRejected`: senza voce, una dichiarazione illegale sarebbe indistinguibile da una
-	//   dichiarazione **mai fatta**. E' l'argomento con cui questo ramo e' nato.
+	//   dichiarazione **mai fatta**.
 	// - `KeptOnEnvironmentalDisplacement`: chi arriva SCIVOLANDO conserva l'orientamento, perche' l'ultimo
 	//   passo non l'ha scelto. Senza voce, quel turno sarebbe indistinguibile da **«non si e' mosso»** —
 	//   ed e' il caso peggiore, perche' l'unita' si e' mossa eccome, di una cella oltre la destinazione.
-	//   Il valore d'enum esisteva dal CP 16.1 e non aveva un solo produttore: senza questa riga sarebbe
-	//   rimasto tale, perche' il suo unico chiamante passa per definizione un facing INVARIATO.
+	//   Senza questa riga il valore d'enum non avrebbe un produttore, perche' il suo chiamante passa per
+	//   definizione un facing INVARIATO.
 	const bool bSempreRegistrato = bRejection
 		|| Reason == ERTFacingOutcome::KeptOnEnvironmentalDisplacement;
 
@@ -267,7 +262,7 @@ void URTFacingLibrary::RecordFacingChange(FRTHexSimUnit& Unit, ERTHexDirection N
 	}
 
 	// Il rifiuto si registra col facing CONSERVATO, non con quello chiesto: il log dice cosa vale, non cosa
-	// era stato domandato — e cio' che vale, dopo un rifiuto, e' l'orientamento di prima.
+	// e' stato domandato — e cio' che vale, dopo un rifiuto, e' l'orientamento in ingresso.
 	//
 	// ⚠️ Lo scivolamento NON e' in questo ramo, ed e' corretto: il suo chiamante passa gia' il facing
 	// conservato (`FacingAfterDisplacement` con causa ambientale restituisce l'orientamento in ingresso),

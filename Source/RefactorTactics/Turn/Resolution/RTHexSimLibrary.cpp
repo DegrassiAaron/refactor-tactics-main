@@ -34,9 +34,10 @@ namespace
 	 * ⚠️ Una squadra non dichiarata (`INDEX_NONE`) non e' alleata di nessuno, **nemmeno di un'altra
 	 * non dichiarata**: il permesso si concede, non si deduce dall'assenza di dato.
 	 *
-	 * ⛔ Vive qui, e non una copia per consumatore, perche' i due lati che lo interrogano — il resolver
-	 * su `FRTMovementResolutionState` e il pathfinder su `FRTHexSnapshot` — non condividono un tipo, e
-	 * riscriverlo due volte e' esattamente il modo in cui uno dei due smette di seguire l'altro.
+	 * ⛔ Vive qui, e non dentro il suo lettore: lo interroga `AreAllies`, sul `FRTMovementResolutionState` del
+	 * resolver, e un secondo lato che ne avesse bisogno — il pathfinder, su `FRTHexSnapshot`, non condivide quel
+	 * tipo — deve chiamare questo. Riscriverlo due volte e' esattamente il modo in cui uno dei due smette di
+	 * seguire l'altro.
 	 */
 	bool TeamsAreAllied(int32 A, int32 B)
 	{
@@ -44,31 +45,21 @@ namespace
 	}
 
 	/**
-	 * Celle occupate da unita' vive DIVERSE da ForUnitId: ostacoli dinamici (non appartengono all'asset mappa).
+	 * Gli ostacoli dinamici per `ForUnitId`: celle occupate da altre unita' vive, che l'asset mappa non conosce.
 	 *
-	 * 🔴 **NESSUNA unita' e' un ostacolo per la ROTTA; chiunque lo resta come DESTINAZIONE** —
-	 * [D-445]. E' lo specchio, nel pathfinder, di cio' che il resolver fa: *se il resolver lascia passare
-	 * e il pathfinder no, il bot continua a evitare rotte che il gioco permette* — e quella frase, scritta
-	 * qui per le compagne, descriveva alla lettera lo stato in cui questa funzione si e' trovata per
-	 * mezz'ora il 2026-10-01: il resolver era gia' passato a [D-445] e questa no.
+	 * 🔴 **NESSUNA unita' e' un ostacolo per la ROTTA** ([D-445]), **e nemmeno per la DESTINAZIONE** ([D-446]):
+	 * l'insieme restituito e' sempre vuoto, e `Goal` non cambia niente. E' lo specchio, nel pathfinder, di cio'
+	 * che il resolver fa: *se il resolver lascia passare e il pathfinder no, il bot continua a evitare rotte che
+	 * il gioco permette*. Non e' un rilassamento del pathfinder, e' la stessa regola.
 	 *
-	 * ⏱️ *Fino al 2026-10-01 l'esenzione era delle sole COMPAGNE* (`#2984`, [D-396]), specchio del
-	 * permesso di squadra che `StepHexMovement` concedeva allora. [D-445] ha tolto il blocco a tutti, e
-	 * l'esenzione si e' allargata con esso: non e' un rilassamento del pathfinder, e' la stessa regola.
+	 * 🔑 **E il difetto che questa simmetria previene lo pinna un banco**, `Scenario.RunnerSwapRejectedByPlanning`:
+	 * col solo resolver permissivo il planner rifiuterebbe il percorso prima che il resolver lo veda, e la regola
+	 * starebbe nel codice autoritativo **senza sentirsi in partita**.
 	 *
-	 * 🔑 **E il difetto che questa simmetria previene si misura, non si argomenta**:
-	 * `Scenario.RunnerSwapRejectedByPlanning` restava **VERDE** col solo resolver cambiato — *«entrambe
-	 * restano ferme»* — perche' il planner rifiutava il percorso prima che il resolver lo vedesse. La
-	 * regola c'era nel codice autoritativo e **non si sentiva in partita**.
-	 *
-	 * ⛔ **`Goal` esiste per la meta' che non va persa, e oggi vale per TUTTI.** Togliendo le unita'
-	 * dagli ostacoli senza
-	 * proteggere la destinazione, l'A* sceglierebbe la cella di un'altra unita' come arrivo — e il resolver
-	 * la rifiuterebbe, perche' l'arco termina su una cella **libera** ([D-398]): il bot proporrebbe una
-	 * mossa illegale. Chi non ha una destinazione — `ReachableCells` — passa `nullptr` e filtra il
-	 * RISULTATO, che e' la stessa regola detta dall'altro lato.
-	 *
-	 * ⚠️ Squadra non dichiarata (`INDEX_NONE`) = nessuna alleanza, come nel resolver.
+	 * ⚠️ **La destinazione occupata e' una SCOMMESSA, non un rifiuto** ([D-446]): se a risoluzione l'occupante
+	 * resta, il resolver ferma chi arriva con `BlockedByUnit`, perche' l'arco termina su una cella **libera**
+	 * ([D-398]). Per la stessa ragione `ReachableCells` non filtra il RISULTATO: ventaglio e accettazione dicono
+	 * la stessa regola.
 	 */
 	TSet<FRTCellId> BlockedCellsFor(const FRTHexSnapshot& Snapshot, int32 ForUnitId,
 		const FRTCellId* Goal = nullptr)
@@ -85,9 +76,10 @@ namespace
 			// planner non deve sapere quale dei due, ed e' il punto — saperlo significherebbe leggere il piano
 			// avversario, che e' esattamente cio' che la simultaneita' esiste per nascondere.
 			//
-			// ⚠️ **Quindi nessuna cella occupata da un'unita' e' piu' un ostacolo dinamico**, e questa funzione
-			// restituisce sempre l'insieme vuoto. Non viene rimossa qui: la firma e' consumata da quattro siti e
-			// il suo ritiro va fatto in una passata che li tocchi tutti, con la sua misura.
+			// ⚠️ **Quindi nessuna cella occupata da un'unita' e' un ostacolo dinamico**, e questa funzione
+			// restituisce sempre l'insieme vuoto. Resta perche' la firma e' consumata da `ReachableCells`,
+			// `FindPathForUnit`, `ClassifyProbeCell` e `BuildCompositeHexPath`, e il suo ritiro va fatto in una
+			// passata che li tocchi tutti, con la sua misura.
 			continue;
 		}
 		return Out;
@@ -105,10 +97,10 @@ FRTHexSnapshot URTHexSimLibrary::MakeSnapshot(const URTHexMapAsset* Map, const T
 	// La conoscenza con cui filtrare, cercata UNA volta prima del ciclo.
 	//
 	// ⚠️ **Un osservatore nominato che non ha una voce di conoscenza vale «non sa niente», e il verso e'
-	// scelto.** L'alternativa — nessuna voce quindi nessun filtro — sarebbe un **fail-open**: la stessa
-	// forma di difetto che `#1499` ha chiuso sul default di `AddLogEvent`, dove l'assenza di una
-	// dichiarazione lasciava passare tutto. Qui l'assenza di conoscenza significa letteralmente conoscenza
-	// vuota, che e' anche cio' che `FRTTeamKnowledge` costruita per default dice di se'.
+	// scelto.** L'alternativa — nessuna voce quindi nessun filtro — sarebbe un **fail-open**, la stessa
+	// forma di difetto del default di `AddLogEvent` (`#1499`): l'assenza di una dichiarazione che lascia
+	// passare tutto. Qui l'assenza di conoscenza significa letteralmente conoscenza vuota, che e' anche cio'
+	// che `FRTTeamKnowledge` costruita per default dice di se'.
 	const bool bOsservatoreOnnisciente = (ObserverTeamId == RTObserver::Omniscient);
 	static const FRTTeamKnowledge ConoscenzaVuota;
 	const FRTTeamKnowledge* ConoscenzaOsservatore = &ConoscenzaVuota;
@@ -145,10 +137,10 @@ FRTHexSnapshot URTHexSimLibrary::MakeSnapshot(const URTHexMapAsset* Map, const T
 
 	// Occupazione delle sole unita' vive; a parita' di cella vince l'UnitId minore.
 	//
-	// 🔴 **E la sovrapposizione si REGISTRA, invece di sparire** (#1970). Il commento qui diceva che era «un
-	// errore strutturale, segnalato da `ValidateSnapshot`» — e in partita `ValidateSnapshot` non lo chiamava
-	// nessuno: cinque test e un report di debug su richiesta esplicita. L'invariante era dichiarata e non la
-	// guardava nessuno, quindi la condizione poteva accadere senza che niente lo dicesse.
+	// 🔴 **E la sovrapposizione si REGISTRA, invece di sparire** (#1970). E' un errore strutturale, ma in
+	// partita `ValidateSnapshot` non lo chiama nessuno — lo legge solo un report di debug su richiesta
+	// (`URTDebugReportLibrary::DescribeSnapshot`) — quindi senza `Overlaps` la condizione accadrebbe senza che
+	// niente lo dica.
 	//
 	// ⚠️ **Costo zero: il ramo che scarta e' gia' il rilevatore.** Non c'e' una seconda passata e non si
 	// chiama `ValidateSnapshot` — che rivaliderebbe TUTTO lo snapshot su un percorso che
@@ -166,7 +158,7 @@ FRTHexSnapshot URTHexSimLibrary::MakeSnapshot(const URTHexMapAsset* Map, const T
 
 		// 🔴 **IL FILTRO DI [D-371]: un corpo che l'osservatore non conosce non occupa la SUA cella.**
 		//
-		// Qui, e non dentro `BlockedCellsFor`, perche' `ARTTurnManager::ResolveMovement` chiama
+		// Qui, e non dentro `BlockedCellsFor`, perche' `ARTTurnManager::BeginMovementResolution` chiama
 		// `FindPathForUnit` nella **Resolution**: un filtro cieco la' renderebbe cieco il resolver. La
 		// Resolution costruisce la propria fotografia con `RTObserver::Omniscient` e questo ramo non scatta.
 		//
@@ -189,8 +181,8 @@ FRTHexSnapshot URTHexSimLibrary::MakeSnapshot(const URTHexMapAsset* Map, const T
 		//
 		// ⚠️ **Senza questo ramo il diniego non insegnerebbe niente**, e l'anteprima resterebbe in livelock:
 		// un urto rivela un contatto (`RevealByHit`), un contatto e' `CellOnly`, e un `CellOnly` che non
-		// occupa fa ripianificare lo stesso percorso il turno dopo. Misurato sui bot come *«0 colpi in 12
-		// turni»*. Le due meta' servono **entrambe**.
+		// occupa fa ripianificare lo stesso percorso il turno dopo (sui bot, `#2793`: *«0 colpi in 12
+		// turni»*). Le due meta' servono **entrambe**.
 		FRTCellId CellaOccupata = Unit.Cell;
 		if (!bOsservatoreOnnisciente && Unit.TeamId != Snapshot.ObserverTeamId)
 		{
@@ -463,21 +455,16 @@ TArray<FRTHexReachableCell> URTHexSimLibrary::ReachableCells(const FRTHexSnapsho
 	{
 		Out.Add(FRTHexReachableCell(Entry.Key, Entry.Value.Key, Entry.Value.Value));
 	}
-	// 🔴 **Il ventaglio include le celle occupate, e qui non si filtra niente** ([D-446]).
-	//
-	// ⏱️ *Fino al 2026-10-01 un ciclo toglieva da `Out` ogni cella di un'altra unita'*, e il suo
-	// commento diceva di se stesso cio' che serve per capirlo: *«e' l'altra meta' di `Goal` in
-	// `BlockedCellsFor`»*. [D-446] ha ritirato quel `Goal` — la destinazione occupata e' una scommessa, non
-	// un rifiuto — e una meta' ritirata lascia viva la gemella, che continua a dire la regola morta da un
-	// altro lato. **E' cosi' che si misura**: non rileggendo il codice, ma guardando il banco che pinna
-	// l'accordo fra i due lati, `ReachableAfterPlanMatchesWaypointAcceptance`, che e' andato rosso con
-	// *«(-1,0,L0): nel fan=no, accettata=si»*.
+	// 🔴 **Il ventaglio include le celle occupate, e qui non si filtra niente** ([D-446]): la destinazione
+	// occupata e' una scommessa, non un rifiuto, e `BlockedCellsFor` non protegge nessun `Goal`. Un filtro
+	// qui sarebbe la gemella di una regola che quella funzione non applica, e la direbbe da un altro lato.
+	// L'accordo fra i due lati lo pinna `HexSim.ReachableAfterPlanMatchesWaypointAcceptance`.
 	//
 	// 🔑 **Fan e accettazione DEVONO coincidere**, ed e' l'unica ragione per cui questo punto e'
 	// delicato: l'overlay illumina cio' che il clic accetta. Divergere in un verso illumina celle su cui
-	// non si puo' andare; divergere nell'altro — quello che il filtro produceva — nasconde celle su cui
-	// si puo'. [D-289] resta intatto: vieta la co-occupazione a RISOLUZIONE, e non ha mai detto che una
-	// cella occupata non si possa dichiarare.
+	// non si puo' andare; divergere nell'altro — quello che un filtro qui produrrebbe — nasconde celle su
+	// cui si puo'. [D-289] vieta la co-occupazione a RISOLUZIONE, non la dichiarazione di una cella
+	// occupata.
 	Out.Sort([](const FRTHexReachableCell& A, const FRTHexReachableCell& B)
 	{
 		return URTHexLibrary::StableLess(A.Cell, B.Cell);
@@ -589,14 +576,15 @@ namespace
  * ⚠️ **DUE LIMITI, entrambi ereditati da `GraphNeighbors` e non chiusi qui.** Il suo ramo degli ARCHI
  * espliciti controlla `FindCell` e `bBlocksMovement` ma **non** `BlocksTraversal`: una mappa che dichiara
  * un arco attivo sopra un bordo con copertura alta lo rende comunque percorribile, e lo scivolamento
- * passerebbe. E `CameFrom` non valido fa cadere la sola verifica intra-cella, cioe' fallisce APERTO: oggi
- * il solo chiamante lo passa sempre valido — `ApplyIceSliding` ha gia' verificato layer e adiacenza — ma
- * un secondo chiamante che scrivesse `FRTCellId()` non se ne accorgerebbe. Entrambi sono di
- * `GraphNeighbors` e del suo contratto, non di questa funzione.
+ * passerebbe. E un `CameFrom` che non e' adiacente a `From` fa cadere la sola verifica intra-cella, cioe'
+ * fallisce APERTO. `ApplyIceSliding` lo passa sempre adiacente, perche' ha gia' verificato layer e
+ * adiacenza; `TruncatePathToTopology` al primo passo passa la cella stessa, perche' li' non c'e' una
+ * traversata da validare. Un terzo chiamante che scrivesse `FRTCellId()` per sbaglio non se ne
+ * accorgerebbe. Entrambi i limiti sono di `GraphNeighbors` e del suo contratto, non di questa funzione.
  *
- * Esiste come funzione e non come due copie perche' la seconda era gia' stata dimenticata una volta: la
- * prima stesura di `#2284` chiedeva solo al grafo, e uno scivolamento attraversava i muri INTERNI dopo
- * averne appena chiuso il caso sui bordi.
+ * Esiste come funzione e non come due copie perche' le due domande si dimenticano una alla volta: chiedere
+ * solo al grafo farebbe attraversare a uno scivolamento i muri INTERNI dopo averne chiuso il caso sui
+ * bordi (`#2284`).
  */
 bool StepIsWalkable(const URTHexMapAsset* Map, const FRTCellId& CameFrom, const FRTCellId& From,
 	const FRTCellId& To)
@@ -643,9 +631,8 @@ FRTIceSlideResult URTHexSimLibrary::ApplyIceSliding(const FRTHexSnapshot& Snapsh
 	// Regola dal CATALOGO, non dall'enum: e' un dato del terreno come il costo e il blocco allo scatto. Con
 	// `SlideCells <= 0` non si scivola.
 	//
-	// ✅ **Da `#2253` il campo e' un CONTATORE**, e il limite che il suo commento dichiarava al CP 8.1 —
-	// *«letto come un booleano»* — e' caduto: si srotolano `SlideCells` passi, piu' quelli che l'unita'
-	// porta con se' (`ExtraSlideCells`, oggi `Status.Unbalanced`).
+	// ✅ **Il campo e' un CONTATORE** (`#2253`), non un booleano: si srotolano `SlideCells` passi, piu' quelli
+	// che l'unita' porta con se' (`ExtraSlideCells`, che `ARTTurnManager` deriva da `Status.Unbalanced`).
 	const FRTCellId LastCell = Path.Last();
 	const FRTHexCellData* LastData = Snapshot.MapForPlanning()->FindCell(LastCell);
 	const int32 TerrainSlide = LastData
@@ -712,15 +699,15 @@ FRTIceSlideResult URTHexSimLibrary::ApplyIceSliding(const FRTHexSnapshot& Snapsh
 	// primo. Un ciclo e non una moltiplicazione: la seconda cella puo' essere un muro mentre la prima e'
 	// libera, e in quel caso lo scivolamento e' PARZIALE — l'unita' percorre quella che c'e' e si ferma.
 	//
-	// Il PASSO, non solo la cella (#2284). `StepIsWalkable` copre in una domanda sola cio' che prima erano
-	// due controlli separati e incompleti: la cella assente e `bBlocksMovement` — che `GraphNeighbors` gia'
-	// implica — piu' i muri sul BORDO e la geometria INTERNA della cella d'arrivo, che nessuno guardava.
+	// Il PASSO, non solo la cella (#2284). `StepIsWalkable` copre in una domanda sola la cella assente e
+	// `bBlocksMovement` — che `GraphNeighbors` gia' implica — piu' i muri sul BORDO e la geometria INTERNA
+	// della cella d'arrivo.
 	//
 	// ⚠️ **Non e' il controllo che `spec-terreni-e8.md` §5.2 dichiara di NON fare.** Quella riga rinuncia
 	// all'OCCUPAZIONE — chi sta nella cella — ed e' corretta: il microstep di `ResolveHexPaths` la gestisce
-	// come per qualunque altro passo. La percorribilita' e' un'altra domanda, e la spec non la nominava:
-	// dentro `ResolveMovement` il taglio a valle la mascherava, ma questa funzione e' pura e pubblica, e chi
-	// la chiama direttamente riceveva il muro attraversato.
+	// come per qualunque altro passo. La percorribilita' e' un'altra domanda: dentro la risoluzione il taglio
+	// a valle (`TruncatePathToTopology`) la maschererebbe, ma questa funzione e' pura e pubblica, e chi la
+	// chiamasse direttamente riceverebbe il muro attraversato.
 	//
 	// ⚠️ **La DIREZIONE non si ricalcola a ogni passo**, e non e' una semplificazione: uno scivolamento e'
 	// un solo evento con una sola inerzia. Ricalcolarla dall'ultimo passo darebbe lo stesso risultato —
@@ -811,18 +798,18 @@ ERTHexProbeExclusion URTHexSimLibrary::ClassifyProbeCell(const FRTHexSnapshot& S
 
 	// I motivi che riguardano la CELLA sono gia' di qualcun altro.
 	//
-	// 🔴 **`Occupied` non e' piu' un'esclusione, e non si gira piu'** ([D-446]). Una cella occupata si
-	// puo' dichiarare, quindi non e' un motivo per cui una cella sta FUORI dal ventaglio — che e' l'unica
-	// domanda a cui questa funzione risponde.
+	// 🔴 **`Occupied` non e' un'esclusione, e qui non si gira** ([D-446]). Una cella occupata si puo'
+	// dichiarare, quindi non e' un motivo per cui una cella sta FUORI dal ventaglio — che e' l'unica domanda
+	// a cui questa funzione risponde.
 	//
-	// ⚠️ **E lasciarla avrebbe prodotto una risposta SBAGLIATA, non solo inerte.** Una cella occupata
-	// e **fuori budget** non entra nel ventaglio per il budget; con la vecchia riga avrebbe risposto
-	// *occupata*, mandando chi legge a cercare la causa in un posto dove non c'e'. Senza la riga la domanda
-	// cade dove e' sempre stata giusta: il ramo budget/strada qui sotto.
+	// ⚠️ **E girarla darebbe una risposta SBAGLIATA, non solo inerte.** Una cella occupata e **fuori
+	// budget** non entra nel ventaglio per il budget; girando `Occupied` la sonda risponderebbe *occupata*,
+	// mandando chi legge a cercare la causa in un posto dove non c'e'. La domanda cade invece nel ramo
+	// budget/strada qui sotto.
 	//
-	// ⛔ `ClassifyWaypointCell` continua a rispondere `Occupied`, e non e' un'incoerenza: li' e' il
-	// **vocabolario del diniego**, che il TurnManager legge a risoluzione per dire *«ho provato e me
-	// l'hanno negato»* (`#79`). Il diniego e' vivo; l'esclusione dal ventaglio no.
+	// ⛔ `ClassifyWaypointCell` risponde `Occupied`, e non e' un'incoerenza: li' e' il **vocabolario del
+	// diniego**, che il TurnManager legge a risoluzione per dire *«ho provato e me l'hanno negato»*
+	// (`#79`). Il diniego e' vivo; l'esclusione dal ventaglio no.
 	switch (ClassifyWaypointCell(Snapshot, UnitId, Cell))
 	{
 	case ERTHexWaypointReason::NotOnMap:       return ERTHexProbeExclusion::NotOnMap;
@@ -864,8 +851,9 @@ FRTHexPathResult URTHexSimLibrary::BuildCompositeHexPath(const FRTHexSnapshot& S
 	Result.Status = ERTHexPathStatus::Success;
 	Result.Path.Add(Unit->Cell);
 
-	// L'ultimo waypoint E' la destinazione del percorso composito: e' quello da proteggere, non i
-	// waypoint intermedi, che sono celle di passaggio come tutte le altre ([D-396]).
+	// L'ultimo waypoint E' la destinazione del percorso composito, ed e' lui il `Goal`, non i waypoint
+	// intermedi, che sono celle di passaggio come tutte le altre ([D-396]). Con [D-446] `BlockedCellsFor`
+	// non protegge nessuna destinazione: il `Goal` resta per la firma.
 	const FRTCellId* FinalGoal = Waypoints.Num() > 0 ? &Waypoints.Last() : nullptr;
 	const TSet<FRTCellId> Blocked = BlockedCellsFor(Snapshot, UnitId, FinalGoal);
 	int32 Remaining = FMath::Max(0, Unit->MoveBudget);
@@ -913,7 +901,7 @@ int32 URTHexSimLibrary::TraversalDurationTicks(const FRTHexSnapshot& Snapshot, i
 	const FRTHexSimUnit* Unit = FindUnit(Snapshot, UnitId);
 	if (!Snapshot.MapForPlanning() || !Unit)
 	{
-		return 1; // dato non verificabile: si degrada al comportamento precedente, non si inventa una durata
+		return 1; // dato non verificabile: la durata minima, non si inventa una durata
 	}
 
 	const FRTHexCellData* Data = Snapshot.MapForPlanning()->FindCell(Cell);
@@ -935,8 +923,7 @@ int32 URTHexSimLibrary::TraversalDurationTicks(const FRTHexSnapshot& Snapshot, i
 	// ⚠️ **Ancorata a `TotalMoveCost`, non agli MP consumati** ([D-381]): [D-117] porta il costo per cella a
 	// `max(0, MoveCost - 1 + MoveCostModifier)`, cioe' ZERO sul terreno normale, e una durata letta da li'
 	// renderebbe istantaneo l'attraversamento del `Floor`. `TotalMoveCost()` vale almeno `1` su ogni cella
-	// del catalogo, prima e dopo quella separazione: la linea di base che `D-117` sottrae riguarda il
-	// PREZZO, non il TEMPO.
+	// del catalogo: la linea di base che `D-117` sottrae riguarda il PREZZO, non il TEMPO.
 	return FMath::Max(1, Data->TotalMoveCost() + FMath::Max(0, Unit->MoveCostModifier));
 }
 
@@ -1020,8 +1007,8 @@ TArray<FRTCellId> URTHexSimLibrary::TruncatePathToTopology(const FRTHexSnapshot&
 	for (int32 k = 1; k < Path.Num(); ++k)
 	{
 		// Stessa domanda dello scivolamento, stessa funzione (#2284): `StepIsWalkable` fa il controllo sul
-		// grafo e quello sulla traversata intra-cella, che qui erano due blocchi separati. Il predecessore
-		// esiste solo da `k >= 2`; al primo passo non c'e' traversata da validare, e la funzione lo gestisce.
+		// grafo e quello sulla traversata intra-cella. Il predecessore esiste solo da `k >= 2`; al primo
+		// passo non c'e' traversata da validare, e la funzione lo gestisce.
 		const FRTCellId CameFrom = (k >= 2) ? Path[k - 2] : Path[k - 1];
 		if (!StepIsWalkable(Snapshot.MapForPlanning(), CameFrom, Path[k - 1], Path[k]))
 		{
@@ -1035,13 +1022,13 @@ TArray<FRTCellId> URTHexSimLibrary::TruncatePathToTopology(const FRTHexSnapshot&
 
 namespace
 {
-	// Un solo microstep, letto e scritto sullo STATO invece che sulle variabili locali di un ciclo. Il corpo
-	// e' rimasto quello che era: CP 14.2 sposta il confine della funzione, non una riga di regola.
+	// Un solo microstep, letto e scritto sullo STATO invece che sulle variabili locali di un ciclo: la
+	// sospensione di CP 14.2 sposta il confine della funzione, non una regola.
 	/**
 	 * Durata dell'arco `StepIndex` di `UnitIdx`, in microstep ([D-381]).
 	 *
-	 * Assente, fuori intervallo o `<= 0` -> `1`: e' il fail-safe che rende `ResolveHexPaths(Paths)` senza
-	 * durate identico al resolver di prima di `#2914`, e non un caso da gestire dai chiamanti.
+	 * Assente, fuori intervallo o `<= 0` -> `1`: e' il fail-safe per cui `ResolveHexPaths(Paths)` senza
+	 * durate chiude ogni arco in un microstep (`#2914`), e non un caso da gestire dai chiamanti.
 	 */
 	int32 DurationOfStep(const FRTMovementResolutionState& State, int32 UnitIdx, int32 StepIndex)
 	{
@@ -1056,14 +1043,11 @@ namespace
 	 * CHI e' fermo su `Cell`, se qualcuno lo e' — indice dell'unita', o `INDEX_NONE`. Diversa da
 	 * `UnitIdx`, e letta da `Pos`, lo stato stabile del micro-step.
 	 *
-	 * ➕ **Restituisce CHI, non SE** (`#2984`): chi apre l'arco deve poter chiedere a quell'occupante se
-	 * e' una compagna, e un `bool` glielo nasconderebbe.
+	 * ➕ **Restituisce CHI, non SE** (`#2984`): i chiamanti chiedono solo se c'e' qualcuno (`!= INDEX_NONE`),
+	 * e l'indice servirebbe a un permesso per occupante, che [D-445] non prevede.
 	 *
-	 * 🔴 **FERMA, non semplicemente presente, e la differenza e' la catena del ciclo.** Un arco scavalca le
-	 * celle che copre, e quelle celle non compaiono in `Target`: la catena `target -> occupante` non le vede
-	 * ([D-398] §9b, il rischio che quella voce si era dichiarata). Scavalcando un'unita' che si MUOVE si
-	 * perderebbe lo scambio che quella catena esiste per prendere — misurato:
-	 * `HexSim.ResolveCrossWhilePassingThrough` cade, e i due si incrociano invece di bloccarsi.
+	 * 🔴 **FERMA, non semplicemente presente: e' la domanda della guardia del TERMINUS**, cioe' dove l'arco
+	 * puo' FINIRE. Quali celle puo' SCAVALCARE lo dice `AnyOccupantAt`, che vede anche chi si muove ([D-445]).
 	 *
 	 * 🔑 **E la restrizione non costa niente al difetto che [D-398] chiude**: quel difetto e' fermarsi
 	 * addosso a chi non se ne andra' mai, cioe' precisamente a un'unita' ferma. Chi si muove libera la cella
@@ -1089,10 +1073,9 @@ namespace
 	 *   - questa alimenta il **ciclo di salto**: quali celle l'arco puo' SCAVALCARE;
 	 *   - `StationaryOccupantAt` alimenta la **guardia terminale**: dove l'arco puo' FINIRE.
 	 *
-	 * [STOP] **Usare questa anche nella guardia riaprirebbe [D-399] S2.** La garanzia che quella voce ha
-	 * misurato e' che il terminus di un arco sia una cella che *nessuno lascera' mai*: `Done` e' quella
-	 * garanzia, e `Pos` no. L'arco e' irrevocabile, quindi il terminus deve reggere per tutta la sua
-	 * durata e non solo all'apertura.
+	 * [STOP] **Usare questa anche nella guardia riaprirebbe [D-399] S2.** La garanzia di quella voce e' che
+	 * il terminus di un arco sia una cella che *nessuno lascera' mai*: `Done` e' quella garanzia, e `Pos` no.
+	 * L'arco e' irrevocabile, quindi il terminus deve reggere per tutta la sua durata e non solo all'apertura.
 	 */
 	int32 AnyOccupantAt(const FRTMovementResolutionState& State, int32 UnitIdx, const FRTCellId& Cell)
 	{
@@ -1111,7 +1094,7 @@ namespace
 	 * aggiunge solo la lettura dell'array.
 	 *
 	 * ⚠️ `Teams` vuoto — ogni chiamante che non sa di questo campo — e' *nessuna squadra
-	 * dichiarata*, quindi nessuna alleanza e comportamento identico a prima di questa issue.
+	 * dichiarata*, quindi nessuna alleanza: il sollievo della contesa di [D-443] non scatta.
 	 */
 	bool AreAllies(const FRTMovementResolutionState& State, int32 A, int32 B)
 	{
@@ -1130,9 +1113,9 @@ namespace
 	 * ferma l'unita' prima: e' un rifiuto, non un errore.
 	 *
 	 * ⛔ **Cosi' la co-occupazione a riposo diventa IRRAPPRESENTABILE** invece di essere vietata dopo
-	 * essere stata prodotta. Il guardiano che c'era — attraversa *«solo se quella cella non e' la sua
-	 * ULTIMA»* — proteggeva la destinazione **pianificata**, mentre un'unita' bloccata piu' avanti si ferma
-	 * dove **sta**: le due coincidono solo se il piano viene eseguito fino in fondo (`#3012`).
+	 * essere stata prodotta. Una guardia sulla destinazione **pianificata** — attraversa *«solo se quella
+	 * cella non e' la sua ULTIMA»* — non basterebbe: un'unita' bloccata piu' avanti si ferma dove **sta**, e
+	 * le due coincidono solo se il piano viene eseguito fino in fondo (`#3012`).
 	 *
 	 * ⚠️ **La durata e' la SOMMA** di quelle dei passi coperti ([D-398] §7a): pagarne una sola
 	 * renderebbe l'attraversamento un modo di muoversi piu' in fretta, che nessuno ha deciso.
@@ -1158,26 +1141,24 @@ namespace
 
 		// 🔴 **NESSUNA UNITA' BLOCCA IL TRANSITO DI UN'ALTRA** ([D-445]): l'arco scavalca chiunque
 		// trovi per strada — compagna o avversaria, ferma o in movimento — e si ferma alla prima cella
-		// libera. Il corpo non ha piu' bisogno di sapere di chi sia l'occupante, e infatti non lo chiede.
+		// libera. Il corpo non ha bisogno di sapere di chi sia l'occupante, e infatti non lo chiede.
 		//
-		// ⏱️ *Fino al 2026-10-01 qui vivevano DUE permessi*: lo **stile** (`LinearPass`) attraversava chi
-		// era fermo, la **squadra** attraversava una compagna qualunque ([D-396] su [D-398], [D-443]). Erano
-		// tenuti distinti di proposito — appiattirli avrebbe reso un `LinearPass` capace di attraversare
-		// un'avversaria perche' una compagna stava altrove — e la distinzione e' caduta con la regola, non
-		// con un refactor: se nessuno blocca, non c'e' piu' niente da distinguere.
+		// ⚠️ **Non ci sono permessi di stile (`LinearPass`) ne' di squadra** ([D-445] su [D-396], [D-398],
+		// [D-443]): se nessuno blocca, non c'e' niente da distinguere. Se un blocco parziale tornasse, i due
+		// andrebbero tenuti distinti: appiattirli renderebbe un `LinearPass` capace di attraversare
+		// un'avversaria perche' una compagna sta altrove.
 		//
-		// ⛔ **Cio' che NON e' caduto e' la guardia del TERMINUS**, qui sotto: si attraversa chiunque, non
-		// ci si **ferma** su una cella che qualcuno non lascera'. E' [D-289] — uno slot di occupazione
-		// autorevole per `FRTCellId` — e questa regola non la tocca.
+		// ⛔ **Resta la guardia del TERMINUS**, qui sotto: si attraversa chiunque, non ci si **ferma** su una
+		// cella che qualcuno non lascera'. E' [D-289] — uno slot di occupazione autorevole per `FRTCellId` — e
+		// [D-445] non la tocca.
 		//
-		// ⛔ La prima stesura di `#2984` metteva il permesso delle compagne come un `continue` DENTRO il
-		// ciclo di blocco, quando l'attraversamento era ancora un'eccezione al bersaglio. Con [D-398] non lo
-		// e' piu': e' la **forma dell'arco**, e un'eccezione nel ciclo reintrodurrebbe l'istante sopra
-		// l'occupante che [D-399] ha reso irrappresentabile.
+		// ⛔ **L'attraversamento e' la FORMA DELL'ARCO** ([D-398]), non un'eccezione al bersaglio: un
+		// `continue` dentro il ciclo di blocco reintrodurrebbe l'istante sopra l'occupante che [D-399] rende
+		// irrappresentabile.
 		int32 End = Next;
 		while (Path.IsValidIndex(End))
 		{
-			// Il ciclo di salto legge soltanto SE la cella e' occupata: da chi, non importa piu' ([D-445]).
+			// Il ciclo di salto legge soltanto SE la cella e' occupata: da chi, non importa ([D-445]).
 			if (AnyOccupantAt(State, UnitIdx, Path[End]) == INDEX_NONE)
 			{
 				break; // libera: e' qui che l'arco termina
@@ -1225,7 +1206,7 @@ namespace
 			{
 				break;
 			}
-			// [D-445]: nessuno blocca il transito, quindi non c'e' piu' un caso in cui si <<sbatte>> a valle.
+			// [D-445]: nessuno blocca il transito, quindi non c'e' un caso in cui si <<sbatte>> a valle.
 			// L'uscita per `INDEX_NONE` resta sopra, dove il percorso finisce senza una cella libera.
 			++End;
 		}
@@ -1252,13 +1233,12 @@ namespace
 	{
 		if (!State.Cadences.IsValidIndex(UnitIdx))
 		{
-			return FRTMovementCadence(); // `{1, 1}`: il comportamento di prima di [D-428], per costruzione
+			return FRTMovementCadence(); // `{1, 1}`: un passo per tick, come senza calendario ([D-428])
 		}
 		FRTMovementCadence Cadence = State.Cadences[UnitIdx];
-		// 🔑 **Il clamp sta QUI e in nessun altro posto, e stavolta e' vero.** La stesura precedente lo
-		// dichiarava mentre ne teneva un secondo nel calcolo di `SubStepsPerTick`, per giunta con un
-		// minimo diverso — quindi le due sedi divergevano proprio sul valore che la prima ammetteva e la
-		// seconda no. Ora quel calcolo passa da questa funzione. Trovato in code review.
+		// 🔑 **Il clamp sta QUI e in nessun altro posto**: anche il calcolo di `SubStepsPerTick` passa da
+		// questa funzione. Un secondo clamp, magari con un minimo diverso, farebbe divergere le due sedi
+		// proprio sul valore che una ammette e l'altra no.
 		Cadence.StepsPerTick = FMath::Clamp(Cadence.StepsPerTick, 1, FRTMovementCadence::MaxStepsPerTick);
 		// ⛔ Anche `TickPeriod` ha un tetto: senza, il minimo comune multiplo dei periodi cresce col loro
 		// prodotto e trabocca. `<= 0` renderebbe inoltre il modulo indefinito.
@@ -1316,24 +1296,23 @@ namespace
 
 		// ⛔ **I sotto-passi inerti si EMETTONO, non si saltano** ([D-428]).
 		//
-		// 🔴 **La prima stesura li saltava, e rendeva la cadenza inosservabile.** Saltare un sotto-passo in
-		// cui nessuno e' eleggibile fa avanzare uno `Sneak` da solo a ogni micro-step emesso, esattamente
-		// come un `Move`: `TickPeriod` smette di avere effetto, e l'indice d'ingresso in una zona
-		// sorvegliata cambia quando un'unita' ESTRANEA finisce il proprio percorso e smette di tenere vivo
-		// un sotto-passo. `SKB-2` nominava quell'esito come competitivo. Trovato in code review.
+		// 🔴 **Saltarli renderebbe la cadenza inosservabile.** Saltare un sotto-passo in cui nessuno e'
+		// eleggibile farebbe avanzare uno `Sneak` da solo a ogni micro-step emesso, esattamente come un
+		// `Move`: `TickPeriod` smetterebbe di avere effetto, e l'indice d'ingresso in una zona sorvegliata
+		// cambierebbe quando un'unita' ESTRANEA finisce il proprio percorso e smette di tenere vivo un
+		// sotto-passo. `SKB-2` nomina quell'esito come competitivo.
 		//
-		// ✅ **E il corpus golden resta fermo lo stesso**, per una ragione diversa e piu' solida: con sole
-		// cadenze neutre `SubStepsPerTick` vale `1` e ogni unita' e' eleggibile a ogni sotto-passo, quindi
-		// non esistono sotto-passi inerti da emettere. La sequenza cambia **solo** per partite con cadenze
-		// non neutre, che oggi non esistono perche' erano proprio cio' che `SKB-2` bloccava.
+		// ✅ **Con sole cadenze neutre emetterli non cambia niente**: `SubStepsPerTick` vale `1` e ogni unita'
+		// e' eleggibile a ogni sotto-passo, quindi non esistono sotto-passi inerti da emettere. La sequenza
+		// cambia **solo** per partite con cadenze non neutre, cioe' con uno `Sprint` o uno `Sneak` vivo.
 		if (!AnyLive(State))
 		{
-			// ⚠️ **Si contano comunque, e non e' un dettaglio.** Prima di [D-428] il corpo girava sempre e
-			// `MicroStepIndex` cresceva anche sul giro terminale; uscire di qui senza incrementarlo avrebbe
-			// reso il contatore piu' basso di uno nel caso «sono arrivati tutti» e invariato nel caso
-			// «qualcuno e' bloccato», cioe' un valore il cui significato dipende da COME e' finita.
+			// ⚠️ **Si contano comunque, e non e' un dettaglio.** `MicroStepIndex` cresce anche sul giro
+			// terminale: uscire di qui senza incrementarlo renderebbe il contatore piu' basso di uno nel caso
+			// «sono arrivati tutti», che esce da qui, e non nel caso «qualcuno e' bloccato», il cui ultimo giro
+			// passa dal corpo — cioe' un valore il cui significato dipende da COME e' finita.
 			// `ResolveNextHexMicroStep` marca `bFinished` su questo `false` e non richiama piu', quindi
-			// l'incremento avviene una volta sola. Trovato in code review.
+			// l'incremento avviene una volta sola.
 			++State.MicroStepIndex;
 			++State.CalendarIndex;
 			return false;
@@ -1343,14 +1322,14 @@ namespace
 		// array vuoti l'esito e' identico alla variante senza priorita'.
 		auto PriorityOf = [&State](int32 i) { return State.Priorities.IsValidIndex(i) ? State.Priorities[i] : 0; };
 		auto IsLinearMover = [&State](int32 i) { return State.bLinearMovers.IsValidIndex(i) && State.bLinearMovers[i]; };
-		// ⛔ **`bPassThrough` non ha piu' un consumatore in questo resolver** ([D-445]): alimentava i due
-		// archi, e il transito ora e' libero per tutti. Il campo resta nello stato e nella firma pubblica di
-		// `ResolveHexPaths` perche' il suo produttore e' `ERTMovementStyle::LinearPass`, il cui ritiro e' una
-		// decisione di **catalogo** aperta come `MOV-14` in `docs/OPEN_DECISIONS.md` — non una conseguenza
-		// automatica di questa.
+		// ⛔ **`bPassThrough` non ha un consumatore in questo resolver** ([D-445]): il transito e' libero per
+		// tutti. Il campo resta nello stato e nella firma pubblica di `ResolveHexPaths` perche' il suo
+		// produttore, `ARTTurnManager::ResolveDash`, lo deriva da `ERTMovementStyle::LinearPass`, uno stile
+		// vivo nella mobilita' lineare ([D-452]): toglierlo da qui e' una scelta a parte, non una conseguenza
+		// automatica di [D-445].
 		//
-		// ⚠️ **La lambda che lo leggeva e' uscita con i suoi chiamanti**: tenerla avrebbe lasciato un
-		// lettore senza lettura, che e' la forma peggiore — sembra che qualcuno la consulti.
+		// ⚠️ **Nessuna lambda lo legge, di proposito**: un lettore senza lettura e' la forma peggiore —
+		// sembra che qualcuno lo consulti.
 
 		const TArray<TArray<FRTCellId>>& Paths = State.Paths;
 		TArray<FRTCellId>& Pos = State.Pos;
@@ -1362,36 +1341,24 @@ namespace
 
 		{
 			TArray<FRTCellId> Target; Target.SetNum(N);
-			// `Moving` = IMPEGNATA: ha un arco in corso, che lo completi in questo microstep o no. E' cio' che
-			// la catena del ciclo deve vedere ([D-383]): un'unita' in transito ha gia' dichiarato dove va, e
-			// toglierla dalla catena spezzerebbe un head-on a durate diverse in due reason code diversi.
+			// `Moving` = VIVA: non ha finito il proprio percorso (`!Done`, assegnata sotto), che abbia un arco in
+			// corso o no. Un'unita' in transito ha gia' dichiarato dove va, e il ramo head-on e `bTransientBlock`
+			// devono vederla come tale.
 			TArray<bool> Moving;      Moving.SetNum(N);
 			// `Arriving` = completa l'arco QUI. Solo queste contendono una cella e solo queste liberano la
 			// propria: chi e' in transito occupa ancora l'origine ([D-382]).
 			TArray<bool> Arriving;    Arriving.SetNum(N);
 			// ➕ `Advancing` = **progredisce in QUESTO sotto-passo** ([D-428]).
 			//
-			// 🔴 **E' un terzo flag e non una ridefinizione di `Moving`, e la differenza e' misurata.** La
-			// prima stesura aveva reso `Moving` «ha un arco aperto»: due consumatori leggono ancora
-			// «si muovera'» — `bTransientBlock = Moving[j]`, che senza di quello latcha un blocco
-			// transitorio in `ReasonLocked`, e il ramo head-on, che senza di quello smette di emettere
-			// `BlockedByImpact`. Trovati in code review.
+			// 🔴 **E' un terzo flag e non una ridefinizione di `Moving`.** Due consumatori leggono `Moving` come
+			// «si muovera'» — `bTransientBlock = Moving[j]`, che senza di quello latcherebbe un blocco
+			// transitorio in `ReasonLocked`, e il ramo head-on, che senza di quello smetterebbe di emettere
+			// `BlockedByImpact` — quindi ridefinirla come «avanza ora» li romperebbe entrambi.
 			//
-			// ∴ `Moving` resta **viva**, `Advancing` decide chi avanza. La catena del ciclo e i reason code
-			// leggono la prima; il progresso legge la seconda.
+			// ∴ `Moving` resta **viva**, `Advancing` decide chi avanza. I reason code leggono la prima; il
+			// progresso legge la seconda.
 			TArray<bool> Advancing;   Advancing.SetNum(N);
 
-			// ⏱️ *Qui viveva `RiprenderaDopo`, una bandiera «riprendera' in un micro-step
-			// successivo», aggiunta il 2026-10-01 come **prima** correzione dello scambio con durate
-			// sfasate* ([D-446]). Serviva a non far fissare il motivo a chi era bloccato da una partner
-			// appena congelata.
-			//
-			// 🔴 **E' stata MISURATA MORTA appena la seconda correzione e' arrivata.** L'esenzione
-			// della coppia reciproca — piu' in basso, nel test del blocco — impedisce che la partner si
-			// congeli, quindi non esiste piu' nessuno che legga un congelato e ne fissi il motivo.
-			// Mutazione: tolto il `|| RiprenderaDopo[j]` dal calcolo di `bTransientBlock`, la suite
-			// intera resta **verde** (2817 trovati, 2817 completati, nessun rosso). Una bandiera che
-			// nessuna misura difende e' dato senza consumatore, e si toglie.
 			// ➕ **L'arco si apre QUI, prima del punto fisso** (`#3012`, [D-398]). Un passaggio dedicato, su
 			// `Pos` ancora stabile: calcolarlo dentro il ciclo d'avanzamento leggerebbe posizioni aggiornate a
 			// meta' e l'esito dipenderebbe dall'ordine delle unita'.
@@ -1400,11 +1367,11 @@ namespace
 				// ➕ **Il calendario decide in quali sotto-passi un'unita' PROGREDISCE** ([D-428]) — aprendo
 				// un arco nuovo o pagando la durata di uno gia' aperto.
 				//
-				// ⛔ **Anche la CONTINUAZIONE e' soggetta al calendario, e la prima stesura la esentava.**
-				// Sembrava la lettura giusta di [D-381] — «un passo iniziato arriva in fondo» — e produceva
-				// invece il suo opposto: un arco che paga su ogni sotto-passo completa un attraversamento da
-				// 2 micro-step nello stesso tick di uno da 1, cioe' il terreno smette di rallentare. Con uno
-				// `Sprint` vivo, costo 1 e costo 2 arrivavano allo STESSO micro-step. Trovato in code review.
+				// ⛔ **Anche la CONTINUAZIONE e' soggetta al calendario.** Esentarla sembrerebbe la lettura giusta
+				// di [D-381] — «un passo iniziato arriva in fondo» — e produrrebbe invece il suo opposto: un arco
+				// che paga su ogni sotto-passo completerebbe un attraversamento da 2 micro-step nello stesso tick
+				// di uno da 1, cioe' il terreno smetterebbe di rallentare. Con uno `Sprint` vivo, costo 1 e
+				// costo 2 arriverebbero allo STESSO micro-step.
 				//
 				// ∴ i due si compongono cosi': il calendario dice **quando** puoi spendere un sotto-passo,
 				// `D-381` **quanti** te ne costa l'arco. Il terreno puo' solo abbassare la cadenza.
@@ -1418,9 +1385,9 @@ namespace
 			//
 			// [chiave] **Qui e non altrove, e la collocazione E' una delle tre condizioni.** Gli archi sono
 			// appena stati aperti e `Pos`/`ArcEnd` sono stabili; `Target` e `Arriving` si calcolano subito
-			// sotto, quindi la catena del ciclo vedra' gli archi DEFINITIVI. Applicarlo dentro il punto fisso
-			// lo renderebbe dipendente dall'ordine; applicarlo dopo farebbe vedere alla catena archi stantii,
-			// e una rotazione in corridoio diventerebbe uno scambio.
+			// sotto, quindi contesa, scontro frontale e guardia del terminus vedranno gli archi DEFINITIVI.
+			// Applicarlo dentro il punto fisso lo renderebbe dipendente dall'ordine; applicarlo dopo farebbe
+			// leggere a quei rami archi stantii.
 			//
 			// [!]. **`Arriving` non si puo' usare: nasce sotto.** La popolazione si deriva da
 			// `RemainingForStep`, che e' l'espressione da cui `Arriving` stesso viene calcolato.
@@ -1443,8 +1410,8 @@ namespace
 				{
 					bCambiato = false;
 					// [!]. **Una tornata scandisce TUTTE le celle e poi applica**, invece di ricominciare a ogni
-					// estensione. La prima stesura rilanciava la scansione a ogni cambio e costava 3,5x sulla suite
-					// intera (590 s contro 170 s, misurato) — e il budget del resolver e' un gate.
+					// estensione: rilanciare la scansione a ogni cambio costerebbe circa 3,5x sulla suite intera
+					// (590 s contro 170 s) — e il budget del resolver e' un gate.
 					TArray<int32> DaEstendere;
 					TArray<int32> EndNuovo;
 					TSet<int32> Deciso;
@@ -1474,17 +1441,17 @@ namespace
 						}
 						
 						// [STOP] **Il gate sull'alleanza, e vale a COPPIE.** Se una sola coppia non e' alleata, la
-						// contesa resta quella di oggi: `D-443` concede agli alleati, non allenta la contesa.
+						// contesa resta quella ordinaria: `D-443` concede agli alleati, non allenta la contesa.
 						bool bTutteAlleate = true;
 						for (int32 a = 0; a < Contendenti.Num() && bTutteAlleate; ++a)
 						{
 							for (int32 b = a + 1; b < Contendenti.Num() && bTutteAlleate; ++b)
 							{
-								// 🔑 **QUESTO `AreAllies` sopravvive a [D-445], e la ragione va detta**: quella
-								// decisione ha tolto il blocco dal **transito**, e dichiara intatta la guardia del
+								// 🔑 **QUESTO `AreAllies` resta anche con [D-445], e la ragione va detta**: quella
+								// decisione toglie il blocco dal **transito**, e dichiara intatta la guardia del
 								// **terminus**. Il sollievo della contesa e' terminus, non transito: non e' <<non ti
 								// blocco>>, e' <<ti cedo la cella>>, cioe' cooperazione. Si cede il passo a una
-								// compagna; a un'avversaria no, e nessuna decisione ha detto il contrario.
+								// compagna; a un'avversaria no, e nessuna decisione dice il contrario.
 								bTutteAlleate = AreAllies(State, Contendenti[a], Contendenti[b]);
 							}
 						}
@@ -1573,7 +1540,7 @@ namespace
 			for (int32 i = 0; i < N; ++i)
 			{
 				// `Moving` = **VIVA**: ha ancora percorso davanti, che avanzi in questo sotto-passo o no. E'
-				// il significato che la catena del ciclo, il ramo head-on e `bTransientBlock` leggono.
+				// il significato che il ramo head-on e `bTransientBlock` leggono.
 				Moving[i] = !Done[i];
 				// `Advancing` = progredisce QUI: ha un arco aperto **ed e' il suo sotto-passo**.
 				Advancing[i] = Moving[i] && State.ArcEnd.IsValidIndex(i) && State.ArcEnd[i] > State.Prog[i]
@@ -1605,13 +1572,13 @@ namespace
 					ERTMoveOutcome Reason = ERTMoveOutcome::BlockedByUnit;
 
 					// 🔑 **Un blocco causato da chi sta ATTRAVERSANDO e' TRANSITORIO, e non deve fissare il
-					// motivo** (`#2940`). La memoria del primo congelamento (`ReasonLocked`, sotto) esiste
-					// perche' il punto fisso e' monotono: un blocker `!Moving` non riparte mai, quindi il primo
-					// motivo era anche l'ultimo. Con le durate variabili non e' piu' vero — chi e' in transito
-					// libera la cella quando completa l'arco — e latchare qui produrrebbe l'inversione che
-					// `BeginHexMovement` dichiara di voler impedire: un inseguitore fermato un microstep da un
-					// compagno di passaggio, e poi battuto sulla cella da una `Charge` con priorita' migliore,
-					// finirebbe nel TurnLog come «cella occupata» invece che «priorita' avversa».
+					// motivo** (`#2940`). La memoria del primo congelamento (`ReasonLocked`, sotto) vale per il
+					// punto fisso monotono: un blocker `!Moving` non riparte mai, quindi il primo motivo e' anche
+					// l'ultimo. Con le durate variabili chi e' in transito libera invece la cella quando completa
+					// l'arco, e latchare qui produrrebbe l'inversione che `BeginHexMovement` dichiara di voler
+					// impedire: un inseguitore fermato un microstep da un compagno di passaggio, e poi battuto
+					// sulla cella da una `Charge` con priorita' migliore, finirebbe nel TurnLog come «cella
+					// occupata» invece che «priorita' avversa».
 					bool bTransientBlock = false;
 
 					// Destinazione contesa: 2+ unita' in movimento verso la stessa cella. A parita' di
@@ -1656,7 +1623,7 @@ namespace
 					// Scontro frontale: due mobilita' LINEARI (Action.Charge e affini) che si scambierebbero la
 					// cella nello stesso microstep (l'una entra dove sta l'altra, e viceversa) si fermano
 					// l'una davanti all'altra invece di attraversarsi. Lo scambio fra mobilita' non entrambe
-					// lineari resta consentito (comportamento di base, invariato).
+					// lineari resta consentito (comportamento di base).
 					if (!bBlocked && IsLinearMover(i))
 					{
 						for (int32 j = 0; j < N; ++j)
@@ -1670,67 +1637,35 @@ namespace
 						}
 					}
 
-					// Ciclo chiuso fra unita' in MOVIMENTO: uno scambio `A↔B` o una catena `A→B→C→A` in cui
-					// ognuna punta alla cella occupata dalla successiva e l'ultima punta alla prima (#1922, D-295).
+					// 🔴 **Un ciclo chiuso fra unita' in MOVIMENTO non blocca nessuno, e qui non si calcola**
+					// ([D-445]). Uno scambio `A↔B` o una catena `A→B→C→A` (#1922, D-295) avanza come un convoy:
+					// nessuna unita' blocca il transito di un'altra, quindi ne' la forma della catena ne'
+					// l'appartenenza di squadra degli anelli ([D-443]) cambiano un esito. Un calcolo il cui esito non
+					// puo' cambiare e' codice morto, e nel resolver autoritativo e' peggio che altrove: chi legge lo
+					// scambia per una regola viva.
 					//
-					// 🔑 Si segue la CATENA, non si confrontano le coppie. Un convoy a coda libera
-					// (`A→B→C→libera`) ha la stessa forma — ognuno punta a un altro in movimento, nessuno e' fermo —
-					// e differisce SOLO per l'ultima cella: la regola «se il mio target e' la posizione di un altro
-					// mover, blocca» supererebbe il test del ciclo e ucciderebbe il convoy, che deve avanzare.
+					// ⚠️ **Non segue che una catena chiusa ruoti sempre.** Con durate sfalsate chi arriva presto puo'
+					// trovare la successiva ancora a meta' arco, e la guardia del terminus qui sotto (`!Arriving[j]`)
+					// lo ferma. Lo scambio `A↔B` ruota lo stesso grazie all'esenzione della coppia reciproca
+					// ([D-446]), piu' in basso.
 					//
-					// ⚠️ DOPO lo scontro frontale, mai prima: due mobilita' LINEARI che si scambiano hanno gia' il
-					// loro reason (`BlockedByImpact`, CP 4.8), che `ResolveHeadOnBlocksLinearSwap` asserisce per nome.
+					// ⛔ **`ERTMoveOutcome::BlockedByCycle` non ha un produttore.** Resta perche' e' un valore di enum
+					// che vive nel TurnLog e nei formati persistiti, e ritirarlo e' una decisione sul formato.
 					//
-					// `bPassThrough` non entra: governa il ramo dell'unita' FERMA qui sotto, e un'unita' che sta solo
-					// transitando chiude comunque il ciclo — non si passa attraverso qualcuno che nello stesso
-					// istante sta venendo verso di noi.
-					// [D-443] **DUE FASI, e separarle e' il contenuto dell'atto.** La passeggiata raccoglie gli anelli
-					// e non emette verdetti; il verdetto si legge dopo, sulla catena CHIUSA.
-					//
-					// [STOP] **Un'uscita anticipata su un anello alleato PERDEREBBE I NEMICI**, e il commento qui sopra
-					// lo vieta per nome: *<<si segue la CATENA, non si confrontano le coppie>>*. Chi parte da un nemico
-					// due salti prima tornerebbe `Moved`, e il convoy morirebbe con lui.
-					// 🔴 **IL CICLO NON BLOCCA PIU' NESSUNO, E IL SUO VERDETTO E' USCITO DI QUI** ([D-445]).
-					//
-					// ⏱️ *Fino al 2026-10-01 qui c'erano DUE FASI* ([D-443]): si camminava la catena accumulando se
-					// tutti gli anelli fossero alleati, e sulla catena CHIUSA si emetteva `BlockedByCycle` quando ne
-					// esisteva uno non alleato. La formulazione era *<<ESISTE un anello non alleato>>* e non *<<tutti
-					// non alleati>>*, perche' un ciclo di lunghezza dispari fra due squadre ne contiene sempre uno
-					// monocromatico.
-					//
-					// 🔑 **Con [D-445] quella domanda non distingue piu' niente**: nessuna unita' blocca il transito di
-					// nessun'altra, quindi l'appartenenza di squadra degli anelli non cambia nessun esito. Il ciclo
-					//
-					// ⚠️ **Cio' che NON segue e' che una catena chiusa ruoti sempre**, e la prima stesura di [D-445] lo
-					// dichiarava per errore. Misurato: ruota col solo arrivo SINCRONO — con durate sfalsate chi arriva
-					// presto trova l'altra ancora a meta' arco, la guardia del terminus scatta (`!Arriving[j]`) e
-					// l'esito e' `BlockedByUnit`. Il transito e' libero; la simultaneita' d'arrivo resta la condizione.
-					// esce invece di restare: un calcolo il cui esito non puo' cambiare e' codice morto, e nel
-					// resolver autoritativo e' peggio che altrove — chi legge lo scambia per una regola viva.
-					//
-					// ⛔ **Conseguenza da decidere altrove, non qui**: `ERTMoveOutcome::BlockedByCycle` non ha piu' un
-					// produttore. Non viene rimosso in questa passata — e' un valore di enum che vive nel TurnLog e
-					// nei formati persistiti, e ritirarlo e' una decisione sul formato, non una conseguenza di questa.
-					//
-					// ⚠️ **Cio' che continua a bloccare e' il TERMINUS**, nel ramo qui sotto: chi punta alla cella di
-					// un'unita' che RESTA non ci arriva. E' [D-289], e questa regola non lo tocca.
+					// ⚠️ **Cio' che blocca e' il TERMINUS**, nel ramo qui sotto: chi punta alla cella di un'unita' che
+					// RESTA non ci arriva. E' [D-289], e [D-445] non lo tocca.
 
 					// Bloccata da un'unita' che RESTA (esaurita o congelata) sulla cella di destinazione.
 					//
-					// ⌫ **QUI C'ERA IL PERMESSO D'ATTRAVERSAMENTO, ed e' sparito** (`#3012`, [D-398]). Diceva:
-					// *«chi ATTRAVERSA ci passa in mezzo, ma solo se quella cella non e' la sua ULTIMA»*, e
-					// avvertiva che un'eccezione avrebbe reso possibili due unita' nella stessa cella.
-					//
-					// 🔴 **L'eccezione non e' mai stata fatta, e le due unita' erano possibili lo stesso.**
-					// Il guardiano proteggeva la destinazione **pianificata**, mentre un'unita' bloccata piu'
-					// avanti si ferma dove **sta**: `Results[i].Final = Pos[i]`. Misurato su `origin/main`
-					// `1b9f6f36` — un `LinearPass` che attraversa e poi trova la destinazione occupata finisce
-					// addosso a chi aveva attraversato.
-					//
-					// 🔑 Ora non serve piu' nessun permesso QUI: `Target[i]` e' la fine di un arco che
-					// termina su una cella **libera** ([D-398]), quindi un occupante fermo non e' mai il
+					// 🔑 **Qui non serve un permesso d'attraversamento** (`#3012`, [D-398]): `Target[i]` e' la fine
+					// di un arco che termina su una cella **libera**, quindi un occupante fermo non e' mai il
 					// bersaglio e non c'e' niente da ignorare. Lo stato illecito e' irrappresentabile invece che
 					// vietato dopo essere stato prodotto.
+					//
+					// 🔴 **Una guardia sulla destinazione PIANIFICATA non basterebbe**: un'unita' bloccata piu'
+					// avanti si ferma dove **sta** (`Pos[i]`), e un'unita' che attraversa e poi trova la
+					// destinazione occupata finirebbe addosso a chi ha attraversato.
+					//
 					// ⚠️ **`!Arriving[j]`, non `!Moving[j]`** (`#2914`): un'unita' IN TRANSITO non ha ancora
 					// lasciato la propria cella, quindi la occupa esattamente come una ferma. E' la meta'
 					// osservabile di [D-382] — *«un'unita' lenta tappa il corridoio per l'intera durata del
@@ -1740,38 +1675,36 @@ namespace
 						for (int32 j = 0; j < N; ++j)
 						{
 							// 🔴 **LA COPPIA RECIPROCA NON SI BLOCCA A VICENDA MENTRE UNA DELLE DUE E' A META'
-							// ARCO** ([D-446], 2026-10-01). `j` punta alla MIA cella e io alla sua: `j` non la sta
-							// occupando per restarci, la sta occupando **aspettando me**.
+							// ARCO** ([D-446]). `j` punta alla MIA cella e io alla sua: `j` non la sta occupando per
+							// restarci, la sta occupando **aspettando me**.
 							//
-							// 🔑 **Senza, lo scambio con durate sfalsate si chiudeva in un CASCADE, non in un
-							// blocco.** Durate 4 e 1: al primo micro-step la veloce arriva, trova la lenta ancora sulla
-							// propria origine e si congela — corretto. Ma congelarsi le toglie `Arriving`, e al giro
-							// successivo del punto fisso la **lenta** vedeva `!Arriving[veloce]` sulla propria
-							// destinazione e si congelava a sua volta, pur avendo tre tick d'arco davanti. Nessuno dei
-							// due avanzava, `bAnyMoved` restava falso, e `ResolveNextHexMicroStep` dichiarava la
-							// risoluzione **finita** al primo micro-step, con due `BlockedByUnit`.
+							// 🔑 **Senza, lo scambio con durate sfalsate si chiuderebbe in un CASCADE, non in un
+							// blocco.** Durate 4 e 1: al primo micro-step la veloce arriva, trova la lenta ancora
+							// sulla propria origine e si congela — corretto. Ma congelarsi le toglie `Arriving`, e al
+							// giro successivo del punto fisso la **lenta** vedrebbe `!Arriving[veloce]` sulla propria
+							// destinazione e si congelerebbe a sua volta, pur avendo tre tick d'arco davanti. Nessuno
+							// dei due avanzerebbe, `bAnyMoved` resterebbe falso, e `ResolveNextHexMicroStep`
+							// dichiarerebbe la risoluzione **finita** al primo micro-step, con due `BlockedByUnit`.
 							//
-							// ⚠️ **La condizione e' DOPPIA, e la prima stesura ne aveva messa una sola.** Avevo
-							// scritto `Arriving[i]` da solo — *chi non e' arrivato non contende* — ed e' una frase
-							// vera che produce un difetto: esenta anche chi segue qualcuno in un **convoglio**, che
-							// allora paga i tick del proprio arco mentre aspetta e parte in anticipo. Misurato:
-							// `ConvoyOnCostlyTerrainSerializes` e' andato rosso con *«B arriva al 3» to be 3, but it
-							// was 2*, cioe' la serializzazione che [D-382] impone era sparita. Serve ANCHE che `j`
-							// voglia la mia cella: in un convoglio non la vuole, vuole quella davanti.
+							// ⚠️ **La condizione e' DOPPIA.** `!Arriving[i]` da solo — *chi non e' arrivato non
+							// contende* — e' una frase vera che produrrebbe un difetto: esenterebbe anche chi segue
+							// qualcuno in un **convoglio**, che allora pagherebbe i tick del proprio arco mentre
+							// aspetta e partirebbe in anticipo, cancellando la serializzazione che [D-382] impone.
+							// Serve ANCHE che `j` voglia la mia cella: in un convoglio non la vuole, vuole quella
+							// davanti. Lo pinna `Movement.ConvoyOnCostlyTerrainSerializes`.
 							//
 							// ⛔ **Non allenta [D-289].** Quando anche io divento `Arriving`, `j` lo e' pure — il
-							// suo arco e' fermo da prima — e lo scambio passa dal ramo che gia' esisteva per le durate
-							// simmetriche. Due unita' sulla stessa cella restano irrappresentabili.
+							// suo arco e' fermo da prima — e lo scambio passa come con durate simmetriche: la guardia
+							// ferma solo davanti a chi non arriva. Due unita' sulla stessa cella restano
+							// irrappresentabili.
 							const bool bAttesaReciproca = !Arriving[i] && Target.IsValidIndex(j) && Target[j] == Pos[i];
 							if (j != i && !Arriving[j] && !bAttesaReciproca && Pos[j] == Target[i])
 							{
-								// ⌫ **E QUI NON C'E' NEMMENO IL PERMESSO DELLE COMPAGNE** (`#2984`, [D-396]). La sua
-								// prima stesura lo metteva proprio in questo punto, come un `continue` per occupante,
-								// perche' il permesso dello stile viveva accanto nella forma `!bFinalStep`. Entrambi
-								// sono risaliti a `BeginArcIfNeeded`: se una compagna e' attraversabile, l'arco la
-								// scavalca e non e' mai il bersaglio; se non lo e', il blocco qui sotto e' quello
-								// giusto. ⛔ Reintrodurre un'eccezione qui rimetterebbe in circolo l'istante in cui
-								// due unita' stanno sulla stessa cella, che [D-398] e [D-399] rendono
+								// ⛔ **Qui non c'e' un permesso per occupante, ne' di squadra ne' di stile** (`#2984`,
+								// [D-396]): l'attraversamento vive in `BeginArcIfNeeded` ([D-445]), che scavalca
+								// l'occupante, quindi qui l'occupante non e' mai il bersaglio di chi lo attraversa e
+								// il blocco qui sotto e' quello giusto. Un'eccezione qui rimetterebbe in circolo
+								// l'istante in cui due unita' stanno sulla stessa cella, che [D-398] e [D-399] rendono
 								// irrappresentabile ([D-289]).
 								bBlocked = true;
 								Reason = ERTMoveOutcome::BlockedByUnit;
@@ -1851,13 +1784,13 @@ namespace
 			// non un contatore di eventi. `MicroStepIndex` resta cio' che conta i micro-step **emessi**.
 			++State.CalendarIndex;
 
-			// 🔑 **«Nessuno si e' mosso» non significa piu' «e' finita»** ([D-428]): con una cadenza non
-			// neutra esistono sotto-passi legittimamente inerti, e fermarsi al primo troncherebbe il
-			// movimento a meta'. Si finisce quando l'inerzia dura un GIRO COMPLETO di calendario — oltre il
-			// quale la sequenza si ripete, quindi chi non si e' mosso non si muovera' piu'.
+			// 🔑 **«Nessuno si e' mosso» non significa «e' finita»** ([D-428]): con una cadenza non neutra
+			// esistono sotto-passi legittimamente inerti, e fermarsi al primo troncherebbe il movimento a
+			// meta'. Si finisce quando l'inerzia dura un GIRO COMPLETO di calendario — oltre il quale la
+			// sequenza si ripete, quindi chi non si e' mosso non si muovera' piu'.
 			//
 			// ⚠️ Con sole cadenze neutre il periodo vale `1`, quindi il primo sotto-passo inerte chiude la
-			// risoluzione: identico a prima di [D-428].
+			// risoluzione, come senza calendario.
 			State.IdleSubSteps = bAnyMoved ? 0 : State.IdleSubSteps + 1;
 			return bAnyMoved || (AnyLive(State) && State.IdleSubSteps < State.CalendarPeriodCached);
 		}
@@ -1867,13 +1800,13 @@ namespace
 	// `BlockReason` — quindi e' indipendente dall'ordine di iterazione, e anche da QUANTI microstep sono
 	// serviti e da dove il chiamante li ha interrotti.
 	//
-	// 🔑 **Il criterio e' il PROGRESSO, non la coordinata finale** (`#2314`). Prima era
-	// `Final == Paths.Last()`, ed e' sbagliato due volte: verso il basso perche' il percorso esteso dal
-	// terreno ha un'ultima cella che il giocatore non ha mai chiesto — chi non riesce a scivolare risultava
-	// «fermato» pur essendo arrivato; e verso l'alto perche' un percorso puo' RIVISITARE una cella
-	// (`{A, B, C, B}`, che `BuildCompositeHexPath` produce concatenando i segmenti A* senza deduplicare):
-	// un'unita' bloccata a un terzo di strada, ferma su `B`, soddisfaceva l'uguaglianza e veniva registrata
-	// come arrivata. `Prog[i]` e' l'indice raggiunto DENTRO `Paths[i]`, quindi non ha nessuna delle due
+	// 🔑 **Il criterio e' il PROGRESSO, non la coordinata finale** (`#2314`). `Final == Paths.Last()`
+	// sbaglierebbe due volte: verso il basso perche' il percorso esteso dal terreno ha un'ultima cella che il
+	// giocatore non ha mai chiesto — chi non riesce a scivolare risulterebbe «fermato» pur essendo arrivato;
+	// e verso l'alto perche' un percorso puo' RIVISITARE una cella (`{A, B, C, B}`, che
+	// `BuildCompositeHexPath` produce concatenando i segmenti A* senza deduplicare): un'unita' bloccata a un
+	// terzo di strada, ferma su `B`, soddisferebbe l'uguaglianza e verrebbe registrata come arrivata.
+	// `Prog[i]` e' l'indice raggiunto DENTRO `Paths[i]`, quindi non ha nessuna delle due
 	// ambiguita'. Vale `Prog[i] == Results[i].Entered.Num()` per costruzione — i microstep li incrementano
 	// insieme — e si usa `Prog` perche' e' il cursore sul percorso, che e' cio' di cui si parla qui.
 	void FinalizeHexMovementOutcomes(FRTMovementResolutionState& State)
@@ -1945,10 +1878,10 @@ FRTMovementResolutionState URTHexSimLibrary::BeginHexMovement(const TArray<TArra
 	const int32 N = Paths.Num();
 
 	// Chi non dichiara nulla ha chiesto TUTTO il percorso e nessuno scivolamento: e' il caso di ogni
-	// chiamante che non passa dai terreni, e con quel riempimento la classificazione e' identica a com'era
-	// prima di `#2314`. Un `PlannedLength` fuori intervallo si riporta dentro invece di essere creduto: un
-	// valore piu' lungo del percorso renderebbe irraggiungibile la destinazione pianificata, e uno < 1
-	// farebbe conteggiare come scivolamento la partenza.
+	// chiamante che non passa dai terreni, e con quel riempimento nessun esito e' di scivolamento (`Slid`,
+	// `SlideBlocked`, `#2314`). Un `PlannedLength` fuori intervallo si riporta dentro invece di essere
+	// creduto: un valore piu' lungo del percorso renderebbe irraggiungibile la destinazione pianificata, e
+	// uno < 1 farebbe conteggiare come scivolamento la partenza.
 	State.Planned = Planned;
 	State.Planned.SetNum(N);
 	for (int32 i = 0; i < N; ++i)
@@ -1967,9 +1900,10 @@ FRTMovementResolutionState URTHexSimLibrary::BeginHexMovement(const TArray<TArra
 	State.Prog.SetNum(N);
 	State.Done.SetNum(N);
 	// 🔴 **Un `StepDurations` presente ma INCOMPLETO non deve degradare in silenzio** (`#2940`).
-	// `DurationOfStep` ha un fail-safe a `1` per l'array assente — che e' il contratto legacy, e va bene —
-	// ma lo stesso fail-safe rendeva **invisibile** un cablaggio rotto: sostituire la riga che produce le
-	// durate con un array vuoto lasciava l'intera suite verde. Chi passa le durate deve passarle tutte.
+	// `DurationOfStep` ha un fail-safe a `1` per l'array assente — che e' il contratto di chi non passa
+	// durate, e va bene — ma lo stesso fail-safe, silenzioso su un array incompleto, renderebbe **invisibile**
+	// un cablaggio rotto: un array vuoto al posto delle durate lascerebbe l'intera suite verde. Chi passa le
+	// durate deve passarle tutte.
 	if (StepDurations.Num() > 0)
 	{
 		ensureMsgf(StepDurations.Num() == N,
@@ -1985,14 +1919,14 @@ FRTMovementResolutionState URTHexSimLibrary::BeginHexMovement(const TArray<TArra
 
 	// ➕ **La dimensione del tick si DERIVA dai partecipanti** ([D-428]): tanti sotto-passi quanti ne chiede
 	// il profilo piu' veloce presente, e almeno uno. Con sole cadenze neutre vale `1`, quindi ogni unita' e'
-	// eleggibile a ogni micro-step e la risoluzione e' quella di prima del calendario, per costruzione.
+	// eleggibile a ogni micro-step e la risoluzione e' quella senza calendario, per costruzione.
 	//
-	// 🔴 **Il ciclo e' limitato da `N`, e l'array si controlla — la stesura precedente faceva ne' l'uno ne'
-	// l'altro.** Un `Cadences` piu' lungo di `Paths` — un chiamante che lo dimensiona sul roster mentre i
-	// percorsi vengono da un sottoinsieme filtrato — allargava il tick per conto di un'unita' **che non e'
-	// nella risoluzione**: ogni `Move` presente diventava eleggibile a sotto-passi alterni, raddoppiando i
-	// propri micro-step emessi e spostando ogni `MicroStepIndex` del TurnLog. E' esattamente la deriva del
-	// digest che il punto (3) di [D-428] esiste per impedire. Trovato in code review.
+	// 🔴 **Il ciclo e' limitato da `N`, e l'array si controlla.** Senza l'uno e l'altro, un `Cadences` piu'
+	// lungo di `Paths` — un chiamante che lo dimensiona sul roster mentre i percorsi vengono da un
+	// sottoinsieme filtrato — allargherebbe il tick per conto di un'unita' **che non e' nella risoluzione**:
+	// ogni `Move` presente diventerebbe eleggibile a sotto-passi alterni, raddoppiando i propri micro-step
+	// emessi e spostando ogni `MicroStepIndex` del TurnLog. E' esattamente la deriva del digest che il punto
+	// (3) di [D-428] esiste per impedire.
 	//
 	// ⚠️ La guardia e' il gemello di quella di `StepDurations` qui sopra, e per la stessa ragione: un
 	// cablaggio disallineato va **detto**, non assorbito.
@@ -2005,8 +1939,8 @@ FRTMovementResolutionState URTHexSimLibrary::BeginHexMovement(const TArray<TArra
 	State.SubStepsPerTick = 1;
 	for (int32 i = 0; i < FMath::Min(Cadences.Num(), N); ++i)
 	{
-		// Da `CadenceOf`, che e' l'unica sede del clamp: leggere `Cadences[i]` grezzo qui rimetterebbe la
-		// seconda sede che la code review ha trovato divergente.
+		// Da `CadenceOf`, che e' l'unica sede del clamp: leggere `Cadences[i]` grezzo qui creerebbe una
+		// seconda sede, divergente.
 		State.SubStepsPerTick = FMath::Max(State.SubStepsPerTick, CadenceOf(State, i).StepsPerTick);
 	}
 	// E il periodo, una volta sola: dipende da `Cadences` e `SubStepsPerTick`, che il ciclo non tocca.
@@ -2021,7 +1955,7 @@ FRTMovementResolutionState URTHexSimLibrary::BeginHexMovement(const TArray<TArra
 		State.Done[i] = Paths[i].Num() <= 1;
 		State.Results[i].Final = State.Pos[i];
 		// Il primo arco parte con la propria durata; senza `StepDurations` vale `1` per ogni arco, e il
-		// resolver si comporta esattamente come prima di `#2914`.
+		// resolver chiude ogni arco in un microstep (`#2914`).
 		State.StepRemaining[i] = DurationOfStep(State, i, 0);
 		// ⚠️ `ArcEnd == Prog` = nessun arco aperto. Il primo lo apre `BeginArcIfNeeded` al primo
 		// micro-step, quando tutte le posizioni sono state scritte: aprirlo qui leggerebbe un `Pos` che
@@ -2067,11 +2001,10 @@ void URTHexSimLibrary::StopUnitInPlace(FRTMovementResolutionState& State, int32 
 	}
 
 	// `Done` e' cio' che il microstep legge (`Moving[i] = !Done[i]`): da qui in poi questa unita' non avanza.
-	// ⚠️ **E dal calendario di [D-428] `Moving` non e' piu' l'unico cancello**: `Advancing` decide chi
+	// ⚠️ **E col calendario di [D-428] `Moving` non e' l'unico cancello**: `Advancing` decide chi
 	// progredisce in QUESTO sotto-passo, e un'unita' viva ma fuori dal proprio sotto-passo sta gia' fuori
-	// da `Advancing` pur restando in `Moving`. Marcare `Done` resta sufficiente a fermarla per sempre —
-	// e' il caso che questa funzione tratta — ma non e' piu' l'unico modo in cui un'unita' puo' non
-	// avanzare. Trovato in code review.
+	// da `Advancing` pur restando in `Moving`. Marcare `Done` e' sufficiente a fermarla per sempre — e' il
+	// caso che questa funzione tratta — ma non e' l'unico modo in cui un'unita' puo' non avanzare.
 	State.Done[UnitId] = true;
 
 	// La posizione corrente E' quella finale. `Pos` e `Results[].Final` sono gia' allineati dal microstep
@@ -2130,7 +2063,7 @@ TArray<FRTTurnLogEntry> URTHexSimLibrary::BuildMoveLog(const TArray<TArray<FRTCe
 		Entry.SrcCell = Start;
 		Entry.TgtCell = Results[i].Final;
 		Entry.Amount = Results[i].Entered.Num(); // celle effettivamente percorse
-		// PERCHE' si e' spostata (#307): il log diceva CHE e con quale esito, non per quale causa. Uno
+		// PERCHE' si e' spostata (#307): senza, il log direbbe CHE e con quale esito, non per quale causa. Uno
 		// spostamento senza sorgente e' indistinguibile da un difetto del resolver.
 		Entry.ActionId = CauseActionId;
 		Entry.Priority = CausePriority; // con quale precedenza il movimento ha risolto (CP 11.3, formato v7)

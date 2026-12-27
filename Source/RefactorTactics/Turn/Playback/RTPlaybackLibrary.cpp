@@ -53,9 +53,8 @@ int32 URTPlaybackLibrary::AttacksToShow(int32 NumAttacks, float PhaseElapsed, fl
 bool URTPlaybackLibrary::BlastPhaseIsActive(int32 NumAttacks, bool bHasBlastMove, int32 NumFootprints,
 	int32 NumStructureHits, int32 NumActivations, int32 NumHeals)
 {
-	// Le ragioni sono indipendenti (colpi, spinta, impronte, muri, attivazioni); l'ultima e' quella di #3549:
-	// un Blast di sole cure si vede. ⛔ Nessuna
-	// somma e nessuna soglia: basta che UNA sia vera.
+	// Le ragioni sono indipendenti (colpi, spinta, impronte, muri, attivazioni, cure): con le attivazioni (#3549) un
+	// Blast di sole cure si vede. ⛔ Nessuna somma e nessuna soglia: basta che UNA sia vera.
 	return NumAttacks > 0 || bHasBlastMove || NumFootprints > 0 || NumStructureHits > 0 || NumActivations > 0
 		|| NumHeals > 0; // [D-505]: una cura vista sul curato, il cui gesto chi guarda non vede
 }
@@ -157,7 +156,6 @@ bool URTPlaybackLibrary::IsTracerEligible(const FRTResolvedEvent& Ev)
 	// con un id. Non legge l'override ne' chi guarda: un attaccante non visto non rivela col ritardo l'override della
 	// sua azione. ⚠️ ➕ rev2. Il ritmo e' «stesso volo a parita' di indice nella sequenza», e l'indice dipende dalle
 	// attivazioni che chi guarda ha il diritto di vedere (`BuildBlastSequence`, D6 del momento).
-	// ⏱️ *Fino a #3578 l'idoneita' era «attacco base», dichiarata provvisoria (spec del tracer §2.1, condizione 1).*
 	return Ev.Type == ERTResolvedEventType::Attack
 		&& Ev.HitGeometry.bResolved
 		&& !(Ev.ActionId.IsNone() && Ev.BaseActionId.IsNone()) // R12: nessuna azione, nessun volo
@@ -513,7 +511,7 @@ float URTPlaybackLibrary::PhaseDuration(ERTMatchPhase Phase, int32 MaxMoveSegmen
 	// colpi come sequenza, quindi su un `Blast` la durata restituita e' SOTTOSTIMATA. ⛔ Chi dimensiona il
 	// playback vero non passa di qui — `PhaseTimeForPlaybackPhase` chiama `PhaseTime` con le attivazioni e la
 	// lunghezza della sequenza di Blast (#3549).
-	// Questa forma sopravvive per i gate di pacing sulle fasi classiche. ⏱️ *Fino a #3549 diceva «DUE zeri».*
+	// Questa forma resta per i gate di pacing sulle fasi classiche.
 	return PhaseTime(Phase, MaxMoveSegments, /*NumActivations=*/ 0, /*NumSequenceElements=*/ NumAttacks,
 		CellsPerSecond, AttackShowSeconds, PhaseBeatSeconds).Total();
 }
@@ -547,25 +545,23 @@ FRTPhaseTime URTPlaybackLibrary::PhaseTime(ERTMatchPhase Phase, int32 MaxMoveSeg
 
 	case ERTMatchPhase::Blast:
 	{
-		// 🔴 **La SEQUENZA, non il `Max` fra canali** (#3549, D5). I canali paralleli di #2828/#3278 sono
-		// diventati una sequenza per intento, svelata un elemento per volta: la fase dura quanto la sequenza.
+		// 🔴 **La SEQUENZA, non il `Max` fra canali** (#3549, D5). Colpi, muri (#2828) e impronte (#3278) sono
+		// una sequenza per intento, svelata un elemento per volta: la fase dura quanto la sequenza.
 		// `Max(1, ...)`: un Blast di sola spinta si vede e non puo' durare zero.
-		// ⏱️ *Fino a #3549 qui c'era il `Max` fra colpi, muri e impronte, rivelati in parallelo.*
 		const float SequenceTime = FMath::Max(1, NumSequenceElements) * AttackShowSeconds;
 		// `Max` con la spinta e non somma: i colpi si vedono MENTRE il bersaglio scivola, non dopo.
 		//
-		// 🔴 **Tutto `Shown`, zero `Slack`, e la prima stesura sbagliava qui.** Metteva in `Slack`
-		// l'eccedenza `SequenceTime - MoveTime`, ragionando che fosse tempo «di lettura» e quindi
-		// comprimibile. Non lo e': l'ordine di recupero di #1878 autorizza i beat delle fasi che NON
-		// mostrano nulla, e questa mostra i colpi. Comprimerlo faceva due danni — la fase poteva durare
-		// zero e i colpi uscivano tutti in un frame, e la spinta accelerava fino al rate base perche'
-		// `Alpha` la misura su `PhaseDur`.
+		// 🔴 **Tutto `Shown`, zero `Slack`.** L'eccedenza `SequenceTime - MoveTime` sembra tempo «di
+		// lettura», quindi comprimibile, e non lo e': l'ordine di recupero di #1878 autorizza i beat delle
+		// fasi che NON mostrano nulla, e questa mostra i colpi. Comprimerla farebbe due danni (7a83aba3b) —
+		// la fase potrebbe durare zero e i colpi uscirebbero tutti in un frame, e la spinta accelererebbe
+		// perche' `Alpha` la misura su `PhaseDur`.
 		Out.Shown = FMath::Max(SequenceTime, MoveTime);
 		break;
 	}
 
 	case ERTMatchPhase::Prep:
-		// Le attivazioni si mostrano; il beat di oggi resta, ed e' l'unica parte che il budget puo' togliere.
+		// Le attivazioni si mostrano; il beat resta, ed e' l'unica parte della fase che il budget puo' togliere.
 		// `Lead` = tutto il mostrato: in Prep non c'e' altro dopo le attivazioni.
 		Out.Lead = ActivationTime;
 		Out.Shown = ActivationTime;
@@ -575,13 +571,12 @@ FRTPhaseTime URTPlaybackLibrary::PhaseTime(ERTMatchPhase Phase, int32 MaxMoveSeg
 	case ERTMatchPhase::Cleanup:
 		// #4059 (R7, [D-605] (3)): il modello del Dash. Prima le reazioni (la fuga dal pericolo), una ogni `AttackShowSeconds`,
 		// poi le rotte. Tutto mostrato; senza reazioni ne' rotte vale zero, e il playback non apre la fase.
-		// ⏱️ *Fino a #4059 il Cleanup era un beat comprimibile, come il Planning: il playback non aveva una fase Cleanup.*
 		Out.Lead = ActivationTime;
 		Out.Shown = ActivationTime + MoveTime;
 		break;
 
 	default:
-		// Planning: un beat, e non c'e' niente da guardare mentre passa. E' l'unica attesa che il budget puo' togliere.
+		// Planning: un beat, e non c'e' niente da guardare mentre passa. Tutto `Slack`: il budget puo' toglierlo.
 		Out.Slack = PhaseBeatSeconds;
 		break;
 	}
@@ -717,13 +712,12 @@ int32 URTPlaybackLibrary::MicroStepAtAlpha(float Alpha, int32 StepCount)
 	// ⚠️ **`UE_KINDA_SMALL_NUMBER` si SOMMA, e il verso e' la parte che sbaglia facilmente.** `Alpha`
 	// arriva da un'accumulazione in virgola mobile, e `1/3` vale `0.333333343`: senza tolleranza quel
 	// valore cadrebbe appena SOTTO il proprio confine, e il floor lo assegnerebbe al segmento precedente.
-	// ⛔ Sottrarla fa esattamente questo difetto su OGNI confine esatto, non solo su quelli inesatti:
-	// misurato, `NextMicroStepBoundary(0.25f, 4)` restituiva `0.25` invece di `0.5`.
+	// ⛔ Sottrarla farebbe esattamente questo difetto su OGNI confine esatto, non solo su quelli inesatti:
+	// `NextMicroStepBoundary(0.25f, 4)` restituirebbe `0.25` invece di `0.5`.
 	//
 	// 🔑 **Per `StepCount`, e non diviso per `1 / StepCount`**: e' l'inversa diretta di `AlphaAtMicroStep`,
-	// e risparmia l'arrotondamento del reciproco. Fino a `#3458` `NextMicroStepBoundary` divideva per il
-	// passo; la differenza fra le due forme sta sotto la tolleranza, e
-	// `Playback.MicroStepAtAlphaLandsOnTheBoundaryAStepStopsAt` la percorre da 1 a 12 segmenti.
+	// e risparmia l'arrotondamento del reciproco (`#3458`). La differenza fra le due forme sta sotto la
+	// tolleranza, e `Playback.MicroStepAtAlphaLandsOnTheBoundaryAStepStopsAt` la percorre da 1 a 12 segmenti.
 	return FMath::FloorToInt((FMath::Max(0.f, Alpha) + UE_KINDA_SMALL_NUMBER) * static_cast<float>(StepCount));
 }
 
@@ -767,7 +761,7 @@ int32 URTPlaybackLibrary::NextActionBoundary(const TArray<FRTResolvedEvent>& Tim
 	// sconosciuta» ([D-063]) e non sostituisce quella nota dell'atto. ∴ l'azione e' quella dell'ultimo evento che
 	// ne ha una; la sorgente, quella dell'ultimo evento con QUELLA azione e una sorgente `!= 0`, senza scavalcare un
 	// evento con un'altra azione — l'atto precedente ha la sua sorgente, e prestarla a questo farebbe decidere un
-	// confine a uno `0`. E' la stessa regola con cui `ARTTurnManager::NotePlaybackActShown` aggiorna l'atto
+	// confine a uno `0`. E' la stessa regola con cui `FRTPlaybackDirector::NotePlaybackActShown` aggiorna l'atto
 	// mostrato, scritta in avanti invece che all'indietro.
 	FName Corrente = NAME_None;
 	int32 SorgenteCorrente = 0;
@@ -829,13 +823,13 @@ bool URTPlaybackLibrary::IsActBoundary(const FRTResolvedEvent& Event, FName Curr
 	// fanno fermare due volte. Stessa ragione per cui un'area su tre bersagli e' un atto solo.
 	//
 	// #3549: la COPPIA. Stessa azione da un'altra unita' e' un altro atto (spec «il momento» §2.4).
-	// `INDEX_NONE` = sorgente non dichiarata (il default per i nodi Blueprint): il criterio storico.
+	// `INDEX_NONE` = sorgente non dichiarata (il default per i nodi Blueprint): il criterio della sola azione.
 	//
 	// 🔴 **Una sorgente `0` non decide mai un confine** (review della PR #3561). `0` non e' un'unita' ([D-063]): uno
 	// `StructureHit` o un'impronta possono portarla con l'azione nominata, quando l'autore non e' attribuibile. Il
 	// confronto sulla sorgente si fa quindi solo fra DUE sorgenti note — l'evento con `!= 0`, l'atto in corso con
-	// `> 0` (`0` = «nessuna sorgente ancora», `-1` = il criterio storico). ⏱️ *Fino alla review `0 != S` apriva una
-	// seconda fermata dentro lo stesso intento, il difetto che `#3292` esclude.*
+	// `> 0` (`0` = «nessuna sorgente ancora», `-1` = il criterio della sola azione). Senza, `0 != S` aprirebbe una
+	// seconda fermata dentro lo stesso intento, il difetto che `#3292` esclude.
 	return Event.ActionId != CurrentAction
 		|| (Event.SourceStableUnitId != 0 && CurrentSource > 0 && Event.SourceStableUnitId != CurrentSource);
 }
@@ -889,13 +883,13 @@ TArray<FRTBlastSequenceElement> URTPlaybackLibrary::BuildBlastSequence(const TAr
 	//
 	// 🔴 **La scansione copre TUTTA la timeline, prefisso congelato compreso** (Ruling H, #3549): la chiave di un
 	// gruppo si legge dalla sua attivazione ovunque stia. Cercarla solo fra gli eventi non ancora sequenziati
-	// faceva diventare «senza attivazione» il resto di un atto interrotto a meta', con chiave = prima apparizione:
-	// scivolava dietro gli atti successivi senza che la timeline fosse cresciuta, e `Build(T, S, k) != S`. Gli
+	// farebbe diventare «senza attivazione» il resto di un atto interrotto a meta', con chiave = prima apparizione:
+	// scivolerebbe dietro gli atti successivi senza che la timeline sia cresciuta, e `Build(T, S, k) != S`. Gli
 	// eventi del prefisso entrano nei gruppi per dare la chiave e NON si riemettono (vedi sotto).
 	TArray<FRTAttoInCostruzione> Atti;
-	// La chiave `(sorgente, azione)` -> l'indice dell'atto in `Atti` (review della PR #3561: prima un
-	// `IndexOfByPredicate` per evento, lineare negli atti). ⛔ **Solo `Find`/`Add`**: nessuna iterazione su questa
-	// mappa decide un ordine — l'ordine degli atti e' quello di `Atti`, poi gli `StableSort` qui sotto.
+	// La chiave `(sorgente, azione)` -> l'indice dell'atto in `Atti`, senza una ricerca lineare negli atti per ogni
+	// evento (review della PR #3561). ⛔ **Solo `Find`/`Add`**: nessuna iterazione su questa mappa decide un ordine —
+	// l'ordine degli atti e' quello di `Atti`, poi gli `StableSort` qui sotto.
 	TMap<TPair<int32, FName>, int32> AttoPerChiave;
 	// #4059 (R3, R4): le reazioni del Blast che chi guarda ha il diritto di vedere, in ordine di timeline. Non formano un
 	// atto loro: si attaccano al colpo che le ha innescate, qui sotto. ⛔ Una reazione che chi guarda non vede non entra,
@@ -919,10 +913,10 @@ TArray<FRTBlastSequenceElement> URTPlaybackLibrary::BuildBlastSequence(const TAr
 		}
 		// D6: un'attivazione che chi guarda non ha il diritto di vedere non ENTRA nella sequenza — tutto o niente.
 		// 🔑 **Ma da' la chiave al suo gruppo** (review della PR #3561): ordinare per il suo indice non rivela nulla —
-		// l'attivazione non si mostra, e i colpi si mostrano comunque (la traccia, se chi guarda vedeva l'attaccante: `#3551`). ⏱️ *Prima usciva qui, e il gruppo
-		// prendeva la chiave dalla prima apparizione: con uno `StructureHit` (emesso PRIMA di tutte le attivazioni)
-		// finiva davanti a ogni atto visibile, senza muro in coda. L'ordine degli atti nascosti si ribaltava con la
-		// presenza di un muro.*
+		// l'attivazione non si mostra, e i colpi si mostrano comunque (la traccia, se chi guarda vedeva l'attaccante:
+		// `#3551`). Se uscisse qui, il gruppo prenderebbe la chiave dalla prima apparizione: con uno `StructureHit`
+		// (emesso PRIMA di tutte le attivazioni) finirebbe davanti a ogni atto visibile, e l'ordine degli atti nascosti
+		// dipenderebbe dalla presenza di un muro.
 		const bool bAttivazione = (Ev.Type == ERTResolvedEventType::AbilityActivated || Ev.Type == ERTResolvedEventType::ActionBlocked);
 		// ➕ `#3551`, [D-500]: e non vi entra la traccia di un `Line`/`Cone` il cui attaccante chi guarda non vedeva — la
 		// sua geometria contiene l'origine. Stessa sorte delle attivazioni nascoste: fuori dalla sequenza, quindi anche

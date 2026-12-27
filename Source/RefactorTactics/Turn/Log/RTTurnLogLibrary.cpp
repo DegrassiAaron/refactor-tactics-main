@@ -51,44 +51,40 @@ bool URTTurnLogLibrary::EntryLess(const FRTTurnLogEntry& A, const FRTTurnLogEntr
 	if (A.ReactionInstanceId != B.ReactionInstanceId) { return A.ReactionInstanceId < B.ReactionInstanceId; }
 	if (A.SelectedTargetUnitId != B.SelectedTargetUnitId) { return A.SelectedTargetUnitId < B.SelectedTargetUnitId; }
 
-	// 🔴 **Il campo della v9 spareggia come tutti gli altri**, e la prima stesura lo aveva dimenticato — cioe'
-	// aveva rifatto il difetto che il commento in cima a questa funzione descrive per `UnitId` in v6. Oggi il
-	// caso non e' raggiungibile (con un solo produttore, `SrcCell` — la cella del protetto — rompe sempre la
-	// parita' prima di arrivare qui), ma l'assertion nuova dichiara di valere per «qualunque redirect che un
-	// giorno venisse aggiunto»: il primo che ne emettesse due pareggianti farebbe dipendere i **byte** del
-	// file, e il suo checksum, dall'ordine d'inserimento. `TArray::Sort` non e' stabile, e `D-SR-1` cadrebbe.
-	// Trovato da una code review; `TurnLog.CanonicalOrderCoversSerializedFields` esiste per questo.
+	// 🔴 **Il campo della v9 spareggia come tutti gli altri.** Oggi il caso non e' raggiungibile (con un solo
+	// produttore, `SrcCell` — la cella del protetto — rompe sempre la parita' prima di arrivare qui), ma il primo
+	// redirect che emettesse due voci pareggianti farebbe dipendere i **byte** del file, e il suo checksum,
+	// dall'ordine d'inserimento. `TArray::Sort` non e' stabile, e `D-SR-1` cadrebbe.
+	// `TurnLog.CanonicalOrderCoversSerializedFields` esiste per questo.
 	if (A.OriginalTargetUnitId != B.OriginalTargetUnitId)
 	{
 		return A.OriginalTargetUnitId < B.OriginalTargetUnitId;
 	}
 
-	// 🔴 **E il campo della v10 spareggia come tutti gli altri.** Questa riga e' stata scritta **subito**, e
-	// non e' merito: e' che il commento qui sopra racconta la stessa svista fatta con la v9 — un campo
-	// SCRITTO da `SerializeTurnLog` che il confronto non guarda lascia due voci a pari merito, e `TArray::Sort`
-	// non e' stabile. Il file lo aveva gia' pagato una volta, e questa sarebbe stata la seconda.
+	// 🔴 **E il campo della v10 spareggia come tutti gli altri**, per la stessa ragione: un campo SCRITTO da
+	// `SerializeTurnLog` che il confronto non guarda lascia due voci a pari merito, e `TArray::Sort` non e'
+	// stabile.
 	//
-	// 🔴 **`Compare(..., CaseSensitive)` e NON `operator<`**, ed e' una correzione di una prima stesura che
-	// aveva rifatto il difetto di `FName::FastLess` descritto in cima a questa funzione — in un'altra forma.
-	// Misurato nel sorgente dell'engine: `FString::UEOpLessThan` e' `FPlatformString::Stricmp(...) < 0`, con
-	// un `@note case insensitive` esplicito (`UnrealString.h.inl:873`). Quindi `operator<` **non e' un ordine
-	// totale** sui byte: due token che differiscono solo per il caso pareggerebbero in entrambi i versi,
-	// resterebbero a pari merito, e `TArray::Sort` — che non e' stabile — deciderebbe secondo l'ordine
-	// d'inserimento. I byte del file e il suo checksum ne dipenderebbero: esattamente il buco di `D-SR-1` che
-	// questa riga esiste per chiudere.
+	// 🔴 **`Compare(..., CaseSensitive)` e NON `operator<`**: `operator<` ripeterebbe, in un'altra forma, il
+	// difetto di `FName::FastLess` descritto in cima a questa funzione. Nel sorgente dell'engine
+	// `FString::UEOpLessThan` e' `FPlatformString::Stricmp(...) < 0`, con un `@note case insensitive`
+	// esplicito (`UnrealString.h.inl:873`). Quindi `operator<` **non e' un ordine totale** sui byte: due token
+	// che differiscono solo per il caso pareggerebbero in entrambi i versi, resterebbero a pari merito, e
+	// `TArray::Sort` — che non e' stabile — deciderebbe secondo l'ordine d'inserimento. I byte del file e il
+	// suo checksum ne dipenderebbero: esattamente il buco di `D-SR-1` che questa riga esiste per chiudere.
 	//
 	// ⚠️ E il resto della pipeline confronta le risposte **case-sensitive** — `IsResponseAllowed` e
-	// `ClassifyChosenResponse` passano entrambe `ESearchCase::CaseSensitive`: con `operator<` due token che
-	// il resolver tratta come risposte DIVERSE sarebbero uguali per l'ordine canonico, cioe' due verita' sullo
+	// `FireResponseTarget` passano entrambe `ESearchCase::CaseSensitive`: con `operator<` due token che il
+	// resolver tratta come risposte DIVERSE sarebbero uguali per l'ordine canonico, cioe' due verita' sullo
 	// stesso dato.
 	//
-	// ⚠️ **Oggi il caso non e' raggiungibile, e la ragione va detta bene perche' la prima stesura la aveva
-	// scritta al contrario**: due voci che pareggiassero fin qui condividono l'`OpportunityId`, che porta
-	// l'`OwnerId` e il micro-step — quindi sono della stessa unita' nello stesso istante, e la `SrcCell` e'
-	// **identica**, non diversa. A separarle e' `ReactionInstanceId` per l'Overwatch; il produttore del
-	// `Brace` lo lascia a `INDEX_NONE`, quindi per lui nemmeno quello. Cio' che rende il caso irraggiungibile
-	// e' un'altra cosa, gia' scritta in `ResolveReactionBoundary`: un'unita' pianifica **una sola** abilita'
-	// per turno. La riga esiste per il giorno in cui quella premessa cadesse.
+	// ⚠️ **Oggi il caso non e' raggiungibile, e la ragione non e' la `SrcCell`**: due voci che pareggiassero
+	// fin qui condividono l'`OpportunityId`, che porta l'`OwnerId`, il micro-step e la reazione — quindi sono
+	// della stessa unita' nello stesso istante, con la stessa reazione, e la `SrcCell` e' **identica**, non
+	// diversa. A separarle e' `ReactionInstanceId` per l'Overwatch; il produttore del `Brace` lo lascia a
+	// `INDEX_NONE`, quindi per lui nemmeno quello. Cio' che rende il caso irraggiungibile e' un'altra cosa:
+	// un'azione con ricarica entra al piu' una volta nel piano di un'unita' ([D-614]), e l'Overwatch e il
+	// `Brace` ne hanno una. La riga esiste per il giorno in cui quella premessa cadesse.
 	const int32 Risposta = A.ReactionResponse.Compare(B.ReactionResponse, ESearchCase::CaseSensitive);
 	if (Risposta != 0)
 	{
@@ -178,8 +174,7 @@ bool URTTurnLogLibrary::IsEnvironmentalDamage(const FRTTurnLogEntry& Entry)
 
 	// 1) La CAUSA dichiarata. `Status.Burning` arriva dal tag e non da un letterale: il produttore scrive
 	//    `TAG_Status_Burning.GetTag().GetTagName()`, e due stringhe uguali per abitudine divergono al primo
-	//    rename (`D-098`). La prima stesura di questa funzione aveva tolto il letterale del prefisso e
-	//    lasciato questo — meta' del difetto corretta. Trovato in code review.
+	//    rename (`D-098`).
 	//
 	//    ⚠️ Il confronto e' CASE-INSENSITIVE in entrambi i rami. `FName::ToString()` non e' stabile nel caso
 	//    fuori dall'editor (`WITH_CASE_PRESERVING_NAME`): restituisce il caso della PRIMA registrazione di
@@ -193,18 +188,17 @@ bool URTTurnLogLibrary::IsEnvironmentalDamage(const FRTTurnLogEntry& Entry)
 		return true;
 	}
 
-	// 2) La RETE, e serve perche' l'elenco qui sopra fallisce APERTO. Una causa ambientale nuova — `#1077`
-	//    sta portando gli stati nel TurnLog — che nessuno aggiungesse a (1) verrebbe classificata come danno
-	//    INFLITTO, cioe' accreditata a chi la subisce: il verso pericoloso, e senza che niente lo segnali.
-	//    Trovato in code review.
+	// 2) La RETE, e serve perche' l'elenco qui sopra fallisce APERTO. Una causa ambientale nuova che nessuno
+	//    aggiungesse a (1) verrebbe classificata come danno INFLITTO, cioe' accreditata a chi la subisce: il
+	//    verso pericoloso, e senza che niente lo segnali.
 	//
 	//    La forma di una voce ambientale e' che le due celle COINCIDONO: chi subisce e' anche il «soggetto».
 	//    Un attacco non puo' averle uguali — `SrcCell` e' la cella di chi colpisce, `TgtCell` quella di chi
 	//    e' colpito.
 	//
 	//    ⛔ **NON e' il discriminante primario, ed e' importante che resti secondo.** `AppendLogEntry`
-	//    dichiara che `SrcCell` non identifica l'unita', con tre controesempi; costruirci sopra la regola
-	//    sarebbe l'inferenza che il formato ha smesso di sostenere quando `UnitId` e' nato (`D-063`). Qui
+	//    dichiara che `SrcCell` non identifica l'unita', con i suoi controesempi; costruirci sopra la regola
+	//    sarebbe un'inferenza che il formato non sostiene: l'unita' la identifica `UnitId` (`D-063`). Qui
 	//    serve solo a far fallire CHIUSO cio' che l'elenco non conosce.
 	//
 	//    ⚠️ **Un falso positivo noto**: un'area con fuoco amico che investa la cella di chi la lancia
@@ -218,17 +212,17 @@ bool URTTurnLogLibrary::IsDamageInflictedByActor(const FRTTurnLogEntry& Entry)
 {
 	// «Nessuna unita' dichiarata» non e' un attore: `AppendLogEntry` scrive `0` quando l'attore e' `nullptr`,
 	// e diversi siti di combattimento possono passarlo. Senza questa guardia un'aggregazione per unita'
-	// produce un'unita' fantasma `0` che regge danno vero. Trovato in code review.
+	// produrrebbe un'unita' fantasma `0` che regge danno vero.
 	if (Entry.UnitId == 0 || IsEnvironmentalDamage(Entry))
 	{
 		return false;
 	}
 
-	// 🔴 **Il danno inflitto NON vive solo in `Combat`, e la prima stesura lo assumeva.** Overwatch lo scrive
-	// come `ReactionDecision` (`Entry.Amount = Armed.Damage`, attore `WatchOwner`) e la previsione come
-	// `Predictive` (attore `Shooter`): entrambi danno vero, inflitto dall'unita' in `UnitId`. Filtrando la
-	// sola `Combat`, chi aggrega otteneva **zero** per un `InterceptShot` andato a segno — lo stesso «numero
-	// plausibile e sbagliato» che `#1150` esiste per impedire, nel verso opposto. Trovato in code review.
+	// 🔴 **Il danno inflitto NON vive solo in `Combat`.** Overwatch lo scrive come `ReactionDecision`
+	// (`Amount` e' il danno effettivo, attore `WatchOwner`) e la previsione come `Predictive` (attore
+	// `Shooter`): entrambi danno vero, inflitto dall'unita' in `UnitId`. Filtrando la sola `Combat`, chi
+	// aggrega otterrebbe **zero** per un `InterceptShot` andato a segno — lo stesso «numero plausibile e
+	// sbagliato» che `#1150` esiste per impedire, nel verso opposto.
 	//
 	// ⚠️ **L'esito si legge per categoria, e `Amount` da solo non basta.** In `Fallback` quel campo porta un
 	// `ERTActionInvalidReason`, non un danno: un predicato «`Amount > 0`» sommerebbe codici di errore.
@@ -259,7 +253,7 @@ bool URTTurnLogLibrary::IsDamageInflictedByActor(const FRTTurnLogEntry& Entry)
 		//
 		// ⚠️ **Si chiede alla RISPOSTA e non all'esito** (`#1118`): `Chosen` dice che qualcuno ha deciso, non
 		// che abbia sparato. `FireResponseTarget` e' lo stesso predicato che il resolver usa per applicare il
-		// colpo, quindi le due letture non possono divergere — prima erano due criteri per la stessa domanda.
+		// colpo, quindi le due letture non possono divergere.
 		return URTReactionOpportunityLibrary::FireResponseTarget(Entry.ReactionResponse) != INDEX_NONE;
 
 	default:
@@ -305,9 +299,8 @@ namespace
 	/**
 	 * L'identita' dell'azione, o cio' che si dice quando non c'e'.
 	 *
-	 * In un posto solo perche' l'idioma era ricopiato in cinque rami di `DescribeEntry`, ognuno con la sua
-	 * guardia — ed e' esattamente per questo che il sesto (`Fallback`) se l'era dimenticato: non c'era
-	 * niente di centrale da scordarsi di chiamare (`#1412`). Una categoria nuova eredita il comportamento
+	 * In un posto solo (`#1412`): ricopiato in ogni ramo di `DescribeEntry`, ognuno con la sua guardia, l'idioma
+	 * lascerebbe a ogni ramo nuovo la possibilita' di dimenticarla. Una categoria nuova eredita il comportamento
 	 * invece di doverlo ricordare.
 	 */
 	FString ActionIdentityOr(const FRTTurnLogEntry& Entry, const TCHAR* Missing)
@@ -332,16 +325,16 @@ namespace
 	/**
 	 * **Le categorie in cui `UnitId` e' anche il SOGGETTO GRAMMATICALE della frase.**
 	 *
-	 * 🔑 **E' la regola che #1932 aveva applicato a una categoria sola, estesa dove vale** (`#1412`). Non e'
-	 * una preferenza di stile: decide se prefissare il nome dica il vero. Dove `UnitId` porta chi SUBISCE,
-	 * *«Gadget: colpisce»* sarebbe falso, e la riga mentirebbe su chi ha fatto cosa.
+	 * 🔑 **E' una regola sulla categoria, non un elenco di casi** (`#1932`, `#1412`). Non e' una preferenza di
+	 * stile: decide se prefissare il nome dica il vero. Dove `UnitId` porta chi SUBISCE, *«Gadget: colpisce»*
+	 * sarebbe falso, e la riga mentirebbe su chi ha fatto cosa.
 	 *
 	 * | categoria | `UnitId` e' | prefisso |
 	 * |---|---|---|
-	 * | `Move` | chi si muove | ✅ da `#1932` |
+	 * | `Move` | chi si muove (`#1932`) | ✅ |
 	 * | `Fallback` | l'unita' la cui azione e' stata annullata | ✅ |
 	 * | `Reaction` | **chi reagisce** — `AppendLogEntry(Entry, Unit)` lo dichiara, e nell'interposizione `SrcCell` e' la cella del PROTETTO: dedurre l'unita' dalla cella darebbe quella sbagliata ([D-063]) | ✅ |
-	 * | `Facing` | l'unita' **il cui orientamento la voce sta raccontando** — la regola e' scritta accanto a `MakeFacingEntry` e a `RearHitBypassedGuard`, dove `#1418` l'ha corretta da «attaccante» a «chi subisce» | ✅ |
+	 * | `Facing` | l'unita' **il cui orientamento la voce sta raccontando** — la regola sta accanto a `MakeFacingEntry` e a `RearHitBypassedGuard`: per un colpo alle spalle e' chi subisce (`#1418`) | ✅ |
 	 * | `Combat` | **ambiguo**, e per questo escluso | ⛔ |
 	 * | le altre | non deciso qui | ⛔ |
 	 *
@@ -352,10 +345,10 @@ namespace
 	 * categoria. ∴ chi volesse chiuderla deve prima decidere **chi** e' il soggetto di una voce `Combat`,
 	 * che e' una domanda sul vocabolario del log e non su questa funzione.
 	 *
-	 * ⚠️ **Le categorie non elencate non sono «escluse»: non sono state guardate.** `Environment`,
-	 * `Predictive`, `ReactionDecision`, `ReactionClash`, `Status`, `Objective` non avevano una riga
-	 * duplicata da togliere, quindi `#1412` non le tocca. Aggiungerne una richiede la stessa verifica fatta
-	 * qui — chi e' `UnitId` per quel produttore — non un'estensione per simmetria.
+	 * ⚠️ **Le categorie non elencate non sono «escluse»: per loro la verifica non e' fatta.** `Environment`,
+	 * `Predictive`, `ReactionDecision`, `ReactionClash`, `Status`, `Objective` non hanno una riga duplicata da
+	 * togliere, quindi `#1412` non le tocca. Aggiungerne una richiede la stessa verifica fatta qui — chi e'
+	 * `UnitId` per quel produttore — non un'estensione per simmetria.
 	 */
 	bool CategoriaDichiaraIlProprioSoggetto(ERTLogCategory Categoria)
 	{
@@ -393,12 +386,10 @@ TArray<FRTDescribedLine> URTTurnLogLibrary::DescribeTurnLogWithSubjects(TArray<F
 		// ⚠️ **Non tutte le categorie**: solo quelle in cui `UnitId` e' anche il soggetto grammaticale. La
 		// regola, con la tabella di chi entra e perche', sta su `CategoriaDichiaraIlProprioSoggetto`.
 		//
-		// ⌫ **Fino a `#1412` era il solo `Move`**, e non perche' le altre non lo meritassero: `#1932` aveva
-		// convertito quella categoria e la condizione era rimasta scritta sul caso invece che sulla regola.
-		// La conseguenza era una riga scritta a mano accanto a sei voci — *«Nome: <DescribeEntry>»* — che
-		// arrivava al giocatore INSIEME alla copia derivata, che il nome non ce l'aveva. Due righe per lo
-		// stesso evento, e quella scritta a mano usava `GetName()` (`RTUnit_0`) mentre questa usa il nome
-		// risolto (`Wraith`): non si leggevano nemmeno come la stessa unita'.
+		// ⚠️ **Il soggetto si mette qui, non accanto alla voce** (`#1412`). Una riga *«Nome: <DescribeEntry>»*
+		// scritta a mano arriverebbe al giocatore INSIEME a questa: due righe per lo stesso evento, e con
+		// `GetName()` (`RTUnit_0`) contro il nome risolto non si leggerebbero nemmeno come la stessa unita'. Il
+		// duplicato che resta, quello della voce `NoLineOfSight` nel Blast, e' dichiarato dove nasce.
 		if (CategoriaDichiaraIlProprioSoggetto(Entry.Category) && Entry.UnitId != 0)
 		{
 			// Il nome quando il chiamante l'ha risolto, l'id stabile quando no: `u12` non e' bello ma e'
@@ -447,18 +438,17 @@ FString URTTurnLogLibrary::DescribeInvalidReason(ERTActionInvalidReason Reason)
 	// [D-594]: la somma dei costi AP del piano supera il budget del turno. Nomina il BUDGET e non l'azione, perche'
 	// il rimedio e' togliere qualcosa dal piano, non cambiare questa voce.
 	case ERTActionInvalidReason::OverBudget:     return TEXT("il piano supera il budget di Action Point");
-	// [D-614] (E38 CP 38.13): nomina la causa, la ricarica, e non lo slot. Senza questo caso cadeva in «non eseguibile».
+	// [D-614] (E38 CP 38.13): nomina la causa, la ricarica, e non lo slot. Senza questo caso cadrebbe in
+	// «non eseguibile».
 	case ERTActionInvalidReason::RepeatedWithCooldown: return TEXT("l'azione ha una ricarica ed e' gia' nel piano");
 	// [D-625] (4) (E38 CP 38.16): nomina la regola, uno scatto per piano, e non lo slot.
 	case ERTActionInvalidReason::SecondDash:     return TEXT("c'e' gia' uno scatto nel piano");
 	// CP 13.2: la squadra non sa dove sia, e non ne ha un ricordo su cui ripiegare. Senza questo caso
-	// cadeva nel generico «non eseguibile», che e' la forma di riga che questo ramo esiste per non produrre.
+	// cadrebbe nel generico «non eseguibile», che e' la forma di riga che questo ramo esiste per non produrre.
 	//
 	// ⚠️ Il testo dice «alla squadra» e non e' pleonastico: la conoscenza e' di SQUADRA (E13), quindi un
 	// bersaglio puo' essere ignoto a chi agisce e noto a un compagno. «Bersaglio ignoto» lascerebbe
 	// intendere che nessuno lo veda, che e' una frase piu' forte di quella che il dato autorizza.
-	// (Entrambi i rami del merge del 2026-08-28 avevano aggiunto questo case, in punti diversi dello
-	// switch: git non ha visto un conflitto e ne ha prodotti DUE. Il compilatore l'ha fermato — C2196.)
 	case ERTActionInvalidReason::TargetUnknown:  return TEXT("bersaglio ignoto alla squadra");
 	case ERTActionInvalidReason::Interrupted:    return TEXT("interrotta");
 	case ERTActionInvalidReason::NoEffect:       return TEXT("nessun effetto da applicare");
@@ -476,9 +466,9 @@ FString URTTurnLogLibrary::DescribeInvalidReason(ERTActionInvalidReason Reason)
 	// cose — che la via c'e', e che a piedi la si fa.
 	case ERTActionInvalidReason::TerrainDeniesDash:
 		return TEXT("il terreno sulla traiettoria non si attraversa di corsa");
-	// ⚠️ Il nome del motivo e' rimasto (viaggia come intero nel TurnLog) ma il testo no: da [D-524] l'allineamento
-	// non e' un vincolo, e dire «non allineata» manderebbe a cercare un asse che non serve. Restano due cause: un
-	// altro piano, o oltre la portata.
+	// ⚠️ Il nome del motivo resta (viaggia come intero nel TurnLog), il testo no: per [D-524] l'allineamento non e'
+	// un vincolo, e dire «non allineata» manderebbe a cercare un asse che non serve. Le cause sono due: un altro
+	// piano, o oltre la portata.
 	case ERTActionInvalidReason::DashNotAligned:
 		return TEXT("destinazione su un altro piano, o oltre la portata dello scatto");
 	case ERTActionInvalidReason::DashPathBlocked:
@@ -504,14 +494,13 @@ FRTCellId URTTurnLogLibrary::SightBlockerForLog(const FRTLineOfSightResult& Los,
 		return FRTTurnLogEntry::NoSightBlocker();
 	}
 
-	// 🔴 **Si nomina SOLO il `CellBlocker`, ed e' la correzione di un difetto che mentiva.** La prima
-	// stesura rendeva `BlockedAt` come «muro in X» per qualunque ragione di blocco. `BlockedAt` pero' non e'
-	// il muro: e' *«la cella in cui la linea stava ENTRANDO quando il blocco e' scattato»*, e le tre ragioni
-	// ci mettono cose diverse (`RTHexVisionLibrary.cpp`):
+	// 🔴 **Si nomina SOLO il `CellBlocker`.** Rendere `BlockedAt` come «muro in X» per qualunque ragione di
+	// blocco mentirebbe: `BlockedAt` non e' il muro, e' *«la cella in cui la linea stava ENTRANDO quando il
+	// blocco e' scattato»*, e le tre ragioni ci mettono cose diverse (`RTHexVisionLibrary.cpp`):
 	//
 	//   `CellBlocker`       BlockedAt = la cella con `bBlocksLineOfSight`  → E' il muro. Si nomina.
 	//   `EdgeBlocker`       BlockedAt = `Line[I]`, e l'ostacolo sta sul BORDO `Line[I-1] -> Line[I]`.
-	//                       All'ultimo passo quella cella e' il BERSAGLIO: la riga avrebbe detto «muro in
+	//                       All'ultimo passo quella cella e' il BERSAGLIO: la riga direbbe «muro in
 	//                       <cella del nemico>». E puo' essere una PORTA CHIUSA, che muro non e'.
 	//   `InteriorGeometry`  BlockedAt = `Line[I-1]`, e con `I == 1` e' la cella del TIRATORE — il caso che
 	//                       piu' facilmente supera il filtro di conoscenza, perche' la propria cella la si
@@ -519,8 +508,8 @@ FRTCellId URTTurnLogLibrary::SightBlockerForLog(const FRTLineOfSightResult& Los,
 	//
 	// ⛔ **Meglio tacere che nominare la cella sbagliata**: una riga di log che indica il bersaglio come
 	// ostacolo manda il giocatore a cercare un muro che non c'e'. Le altre due ragioni restano senza
-	// dettaglio — la riga torna a essere quella di prima — finche' qualcuno non porta nella voce anche
-	// `Block` e `BlockedFrom`, che e' l'unico modo per dire «la porta fra A e B» invece di «il muro in B».
+	// dettaglio finche' qualcuno non porta nella voce anche `Block` e `BlockedFrom`, che e' l'unico modo per
+	// dire «la porta fra A e B» invece di «il muro in B».
 	if (Los.Block != ERTLineOfSightBlock::CellBlocker)
 	{
 		return FRTTurnLogEntry::NoSightBlocker();
@@ -596,9 +585,8 @@ FString URTTurnLogLibrary::DescribeEntry(const FRTTurnLogEntry& Entry)
 			default:                                         Reason = TEXT("spinta annullata"); break;
 			}
 			break;
-		// L'esito piu' FREQUENTE di tutti, e finche' e' stato un `default` era indistinguibile da un valore
-		// che nessuno ha tradotto: dodici turni di autobattle producevano solo righe «resta», e non si poteva
-		// sapere se fosse una scelta o un esito ignoto (#79, misurato il 2026-08-23).
+		// Un esito FREQUENTE, e ha un ramo suo perche' come `default` sarebbe indistinguibile da un valore che
+		// nessuno ha tradotto: una riga «resta» non direbbe se si tratta di una scelta o di un esito ignoto (#79).
 		case ERTMoveOutcome::Stayed:            Reason = TEXT("resta"); break;
 		// Il terreno l'ha portata OLTRE la destinazione (#2253). «scivola» e non «si muove»: la coppia
 		// `SrcCell -> TgtCell` che il ramo lungo stampa e' la stessa di `Moved`, e senza una parola diversa la
@@ -627,32 +615,32 @@ FString URTTurnLogLibrary::DescribeEntry(const FRTTurnLogEntry& Entry)
 		// FERMA» e qui sono tutte in movimento, `BlockedByImpact` e' lo scontro frontale fra due mobilita'
 		// lineari. Cio' che e' successo e' che nessuno puo' partire per primo.
 		case ERTMoveOutcome::BlockedByCycle:    Reason = TEXT("fermo: scambio o catena chiusa"); break;
-		// LE QUATTRO CADUTE (#2402/#2403, `spec-caduta-e-bordi.md` §4). Hanno quattro testi e non uno perche'
-		// hanno quattro valori, e i valori esistono perche' [D-352] ha misurato che la differenza fra loro e'
-		// dichiarata dalla spec: fonderle qui renderebbe illeggibile proprio cio' che l'enum e' stato
-		// allargato per distinguere. Nessuna delle quattro apre con «fermo»: chi cade si e' mosso eccome.
+		// LE CADUTE (#2402/#2403, `spec-caduta-e-bordi.md` §4). Ognuna ha il suo testo perche' ha il suo valore,
+		// e i valori esistono perche' la differenza fra loro e' dichiarata dalla spec ([D-352]): fonderle qui
+		// renderebbe illeggibile proprio cio' che l'enum distingue. Nessuna apre con «fermo»: chi cade si e'
+		// mosso eccome.
 		case ERTMoveOutcome::Fell:              Reason = TEXT("cade"); break;
 		case ERTMoveOutcome::FellToAlternative:
 			Reason = TEXT("cade: atterraggio occupato, finisce di lato"); break;
-		// Le ULTIME DUE finiscono entrambe su `LastStableCell`, e il testo deve dire PERCHE': sotto c'era
-		// qualcuno e non c'erano alternative (§4.3), oppure sotto non c'era niente affatto (§4). La `spec` §4
-		// chiama la seconda *«un quarto caso che non e' un esito di atterraggio»*, e due righe uguali
-		// rimetterebbero il lettore davanti alla distinzione che [D-352] ha creato il valore per dargli.
+		// `FellToLastStable` e `FellWithoutLanding` finiscono entrambe su `LastStableCell`, e il testo deve dire
+		// PERCHE': sotto c'e' qualcuno e non ci sono alternative (§4.3), oppure sotto non c'e' niente affatto (§4).
+		// La `spec` §4 chiama la seconda *«un quarto caso che non e' un esito di atterraggio»*, e due righe uguali
+		// rimetterebbero il lettore davanti alla distinzione che il valore esiste per dargli ([D-352]).
 		case ERTMoveOutcome::FellToLastStable:
 			Reason = TEXT("cade: sotto e' occupato e non c'e' alternativa, resta sul ciglio"); break;
 		case ERTMoveOutcome::FellWithoutLanding:
 			Reason = TEXT("cade: sotto non c'e' nessuna cella, resta sul ciglio"); break;
-		// PARAPETTO (#2401/#2403, [D-354]): il bordo dava sul vuoto ed era protetto. Non e' una caduta e non
-		// e' un muro, ed e' l'unica delle quattro qualifiche di bordo che sia AUTORATA invece che derivata —
-		// renderla illeggibile toglieva senso all'averla autorata.
+		// PARAPETTO (#2401/#2403, [D-354]): il bordo da' sul vuoto ed e' protetto. Non e' una caduta e non e' un
+		// muro, ed e' la sola qualifica di bordo AUTORATA invece che derivata (`spec-caduta-e-bordi.md` §2):
+		// renderla illeggibile toglierebbe senso all'averla autorata.
 		case ERTMoveOutcome::StoppedByEdgeGuard:
 			Reason = TEXT("fermo sul ciglio: il bordo e' protetto"); break;
 		// Un valore aggiunto in coda all'enum e non tradotto qui: si legge lo stesso e DICE di non essere
 		// tradotto, invece di travestirsi da «resta». Chi lo incontra sa dove guardare.
 		//
-		// ⛔ **Il ramo RESTA anche ora che nessun valore vivo ci cade** (#2628): e' la rete che ha reso
-		// visibili i sette che ci cadevano, e toglierla perche' oggi e' vuota la renderebbe indisponibile
-		// esattamente quando servira' — al prossimo valore aggiunto in coda. Che sia vuota lo tiene
+		// ⛔ **Il ramo RESTA anche se nessun valore vivo ci cade** (#2628): e' la rete che rende visibile un valore
+		// non tradotto, e toglierla perche' oggi e' vuota la renderebbe indisponibile esattamente quando
+		// servira' — al prossimo valore aggiunto in coda. Che sia vuota lo tiene
 		// `TurnLog.EveryMoveOutcomeIsDescribed`, non questo commento.
 		default:
 			return FString::Printf(TEXT("esito di movimento non tradotto (%d) %s"),
@@ -685,8 +673,8 @@ FString URTTurnLogLibrary::DescribeEntry(const FRTTurnLogEntry& Entry)
 		// tronco del proprio percorso: promuoverlo e' una decisione sul vocabolario dei blocchi, non la
 		// traduzione che `#2628` chiede, e si prende dove si prendono le decisioni.
 
-		// 🔑 **`BlockedByUnit` sceglie la forma dai propri dati, e non per eccezione** (`#2627`). E' l'unico
-		// esito con DUE semantiche di `TgtCell`, misurate prima di scrivere questa riga:
+		// 🔑 **`BlockedByUnit` sceglie la forma dai propri dati, e non per eccezione** (`#2627`). Ha DUE
+		// semantiche di `TgtCell`:
 		//
 		//   * il DINIEGO in pianificazione (`#79`) mette in `TgtCell` la destinazione **richiesta e negata**.
 		//     La riga breve stampa solo `SrcCell`, cioe' dove l'unita' gia' si trova: dice che un passaggio
@@ -699,9 +687,8 @@ FString URTTurnLogLibrary::DescribeEntry(const FRTTurnLogEntry& Entry)
 		// invariate le voci del resolver che coincidono, e resta leggibile per un blocco a meta' percorso —
 		// `Src -> dove si e' fermata (N celle)`, la stessa lettura di `SlideBlocked`.
 		//
-		// ⛔ **Non e' un valore d'enum nuovo** e non tocca il TurnLog: `ERTMoveOutcome` e i campi della voce
-		// sono quelli di prima, cambia cosa il RENDERING ne fa. I corpus golden sono byte serializzati e
-		// `DescribeEntry` non entra nel digest.
+		// ⛔ **Non e' un valore d'enum** e non tocca il TurnLog: la forma la sceglie il RENDERING dai campi della
+		// voce. I corpus golden sono byte serializzati e `DescribeEntry` non entra nel digest.
 		if (Outcome == ERTMoveOutcome::BlockedByUnit && Entry.TgtCell != Entry.SrcCell)
 		{
 			return FString::Printf(TEXT("%s %s -> %s (%d celle)%s"),
@@ -730,11 +717,11 @@ FString URTTurnLogLibrary::DescribeEntry(const FRTTurnLogEntry& Entry)
 
 	// Fallback: cosa e' successo all'azione che non era piu' eseguibile. Il motivo per cui non lo era viaggia
 	// in `Amount` (ERTActionInvalidReason): una riga che dice «annullata» senza dire da cosa non insegna nulla.
-	// 🔴 **Senza questo ramo una voce `Status` cadeva nell'interpretazione di combattimento** (#1077,
-	// trovato in code review): `Outcome` e' un `uint8` il cui significato lo decide la CATEGORIA, quindi
-	// `AppliedWhileOnCell` (2) veniva letto come `ERTCombatOutcome::Lethal` e un'unita' che si era solo
-	// bagnata compariva nel referto come *«0 danni, eliminata (Status.Wet)»*. Un rapporto di divergenza del
-	// corpus golden che mente e' peggio di uno che tace.
+	// 🔴 **Senza questo ramo una voce `Status` cadrebbe nell'interpretazione di combattimento** (#1077):
+	// `Outcome` e' un `uint8` il cui significato lo decide la CATEGORIA, quindi `AppliedWhileOnCell` (2) si
+	// leggerebbe come `ERTCombatOutcome::Lethal` e un'unita' che si e' solo bagnata comparirebbe nel referto
+	// come *«0 danni, eliminata (Status.Wet)»*. Un rapporto di divergenza del corpus golden che mente e'
+	// peggio di uno che tace.
 	if (Entry.Category == ERTLogCategory::Status)
 	{
 		const FString Dove = CellText(Entry.SrcCell);
@@ -752,8 +739,8 @@ FString URTTurnLogLibrary::DescribeEntry(const FRTTurnLogEntry& Entry)
 		case ERTStatusOutcome::Expired:
 			return FString::Printf(TEXT("%s: %s scaduto"), *Dove, *Quale);
 
-		// Le tre rimozioni causate da un altro effetto (`#1314`). Ognuna dice CHI l'ha tolto, che e' la
-		// domanda a cui il replay non sapeva rispondere.
+		// Le rimozioni causate da un altro effetto (`#1314`). Ognuna dice CHI l'ha tolto, che e' la domanda a
+		// cui il replay deve saper rispondere.
 		case ERTStatusOutcome::Extinguished:
 			return FString::Printf(TEXT("%s: %s spento dall'acqua"), *Dove, *Quale);
 		case ERTStatusOutcome::Cleansed:
@@ -783,17 +770,15 @@ FString URTTurnLogLibrary::DescribeEntry(const FRTTurnLogEntry& Entry)
 
 		const FString Why = DescribeInvalidReason(static_cast<ERTActionInvalidReason>(Entry.Amount));
 
-		// 🔴 **QUALE azione** (`#1412`). Era l'unico ramo con un'azione da nominare che non la nominava:
-		// rendeva celle, esito e motivo — pura geometria. Due azioni annullate dalla stessa unita' nello
-		// stesso turno producevano righe identiche byte a byte, e [D-063] vieta di dedurre l'unita' da
-		// `SrcCell`, quindi non c'era modo di dire quale delle due fosse.
+		// 🔴 **QUALE azione** (`#1412`). Senza, la riga renderebbe celle, esito e motivo — pura geometria: due
+		// azioni annullate dalla stessa unita' nello stesso turno darebbero righe identiche byte a byte, e
+		// [D-063] vieta di dedurre l'unita' da `SrcCell`, quindi non ci sarebbe modo di dire quale delle due sia.
 		//
 		// ⚠️ Il suffisso e' CONDIZIONALE e in tondo, come `Move` e `Combat`: una riga che finisse sempre con
 		// un «non dichiarata» direbbe al giocatore una lacuna interna a ogni annullamento, e nessuna delle
-		// due cose gli serve. Dei tre produttori di questa categoria due l'azione la scrivono gia'
-		// (`RTTurnManager_Blast.cpp:294`, `RTTurnManager.cpp:3457`) e da oggi si leggono; il terzo
-		// (`FallbackEntry`, `Blast.cpp:455`) no, e riempirlo cambia l'hash delle tracce — `ActionId` entra
-		// in `VisitDiscriminatingFields` — quindi e' un cambio d'identita' da dichiarare a parte.
+		// due cose gli serve. Far scrivere l'azione a un produttore che non la scrive cambia l'hash delle
+		// tracce — `ActionId` entra in `VisitDiscriminatingFields` — quindi e' un cambio d'identita' da
+		// dichiarare, come [D-196] ha fatto per `FallbackEntry`.
 		return FString::Printf(TEXT("%s -> %s: azione %s (%s)%s"),
 			*CellText(Entry.SrcCell), *CellText(Entry.TgtCell), What, *Why,
 			*ActionIdentitySuffix(Entry));
@@ -822,7 +807,7 @@ FString URTTurnLogLibrary::DescribeEntry(const FRTTurnLogEntry& Entry)
 			case ERTOverwatchSilenceReason::ZoneEmpty:
 				Why = TEXT("la linea non controlla nessuna cella, la chiude"); break;
 			case ERTOverwatchSilenceReason::ChargeSpent:
-				// Non «il colpo era gia' partito»: un disarmo ([D-319]) spende la carica senza sparare (review della PR #3778).
+				// Non «il colpo era gia' partito»: un disarmo ([D-319]) spende la carica senza sparare (PR #3778).
 				Why = TEXT("un nemico e' entrato nella linea, ma la carica era gia' spesa:"); break;
 			case ERTOverwatchSilenceReason::OwnerDown:
 				Why = TEXT("un nemico e' entrato nella linea, ma chi la teneva e' a terra:"); break;
@@ -880,18 +865,16 @@ FString URTTurnLogLibrary::DescribeEntry(const FRTTurnLogEntry& Entry)
 	{
 		const FString Who = ActionIdentityOr(Entry, TEXT("overwatch"));
 
-		// 🔴 **«la reazione» e non «overwatch», dal 2026-08-20.** Ogni arma di questo `switch` diceva
-		// *overwatch* alla lettera, ed era vero finche' quello era l'unico produttore di decisioni. Con
-		// [D-047] le finestre le apre anche `Action.Brace`, e il testo avrebbe raccontato un Overwatch che non
-		// c'e' — «overwatch tiene il colpo» per un'unita' che si e' irrigidita. Il nome vero e' gia' in `Who`,
-		// che porta l'`ActionId`: il soggetto qui torna neutro e lascia parlare quello.
+		// 🔴 **«la reazione» e non «overwatch».** Le finestre non le apre solo l'Overwatch: con [D-047] le apre
+		// anche `Action.Brace`, e un testo che dicesse *overwatch* racconterebbe un Overwatch che non c'e' —
+		// «overwatch tiene il colpo» per un'unita' che si e' irrigidita. Il nome vero e' gia' in `Who`, che
+		// porta l'`ActionId`: il soggetto qui resta neutro e lascia parlare quello.
 		const TCHAR* const Soggetto = TEXT("la reazione");
 
 		switch (static_cast<ERTReactionDecisionOutcome>(Entry.Outcome))
 		{
-		// ⚠️ **Un ramo solo per i tre esiti che erano `FireChosen`, `HoldChosen` e `ResponseChosen`, e la
-		// distinzione si legge dal TOKEN** (`#1118`). Il testo che ne esce e' lo stesso di prima, parola per
-		// parola: cambia da dove viene la discriminante — la risposta invece di un `uint8` che la nominava.
+		// ⚠️ **Un ramo solo per ogni risposta scelta, e la distinzione si legge dal TOKEN** (`#1118`): la
+		// discriminante e' la risposta, non un `uint8` che la nomini.
 		//
 		// ✅ **E il token e' classificato `AuditOnly`, eppure qui si stampa: e' corretto** — `#3308`.
 		// [D-276] vincola i campi audit-only verso *«la replica live al nemico, l'export pubblico o la
@@ -913,7 +896,7 @@ FString URTTurnLogLibrary::DescribeEntry(const FRTTurnLogEntry& Entry)
 					Entry.Amount, *Who);
 			}
 			// ⚠️ **Il vuoto vale `HOLD`**, e non e' un ripiego: le tracce v2..v10 non portano il token, e per
-			// loro «ha scelto e non ha sparato» significava esattamente la scelta sicura. Una traccia v11 il
+			// loro «ha scelto e non ha sparato» e' esattamente la scelta sicura. Una traccia v11 il
 			// token ce l'ha sempre, quindi qui non passa mai col campo vuoto.
 			if (Entry.ReactionResponse.IsEmpty()
 				|| Entry.ReactionResponse.Equals(URTReactionOpportunityLibrary::HoldResponse(), ESearchCase::CaseSensitive))
@@ -942,9 +925,7 @@ FString URTTurnLogLibrary::DescribeEntry(const FRTTurnLogEntry& Entry)
 			return FString::Printf(TEXT("%s: nessuna scelta possibile, %s resta armata (%s)"),
 				*CellText(Entry.SrcCell), Soggetto, *Who);
 		// ⚠️ Distinto da `Immediate` perche' dice la CAUSA e non solo la constatazione (#583, [D-109]):
-		// la' non c'era scelta, qui non c'e' perche' la condizione dichiarata ha escluso i bersagli.
-		// Il testo vecchio di `Immediate` — «nessun bersaglio ammesso» — descriveva in realta' QUESTO caso,
-		// ed e' passato a «nessuna scelta possibile», che e' cio' che quell'esito significa davvero.
+		// la' non c'e' scelta, qui non c'e' perche' la condizione dichiarata ha escluso i bersagli.
 		case ERTReactionDecisionOutcome::CollapsedByCondition:
 			return FString::Printf(TEXT("%s: nessun bersaglio soddisfa la condizione, %s resta armata (%s)"),
 				*CellText(Entry.SrcCell), Soggetto, *Who);
@@ -1034,30 +1015,28 @@ FString URTTurnLogLibrary::DescribeEntry(const FRTTurnLogEntry& Entry)
 	// CON CHE COSA (CP 11.3, #79): il nome dell'azione si accoda fra parentesi quando la voce lo porta, con la
 	// stessa forma «base · profilo» delle reazioni. Va in coda e non in testa perche' cio' che il giocatore
 	// cerca per primo e' l'esito — «22 danni, eliminata» — e il nome e' la risposta alla domanda successiva.
-	// Le voci senza identita' restano ESATTAMENTE la stringa di prima: le righe gia' verificate non cambiano.
+	// Le voci senza identita' non portano la coda.
 	// Con che cosa, e **con quale precedenza** (CP 11.3, formato v7). La priorita' compare solo quando la
 	// voce la dichiara: `p0` su ogni riga sarebbe rumore su tracce scritte prima della v7, dove lo zero
 	// significa «non dichiarata» e non «priorita' zero».
 	const FString Tail = ActionIdentitySuffix(Entry);
 
-	// ➕ **Le voci AMBIENTALI hanno la loro guardia, e prima non l'avevano** (`#3110`).
+	// ➕ **Le voci AMBIENTALI hanno la loro guardia** (`#3110`).
 	//
 	// 🔴 `Entry.Outcome` e' un `uint8` CONDIVISO il cui enum dipende dalla CATEGORIA — lo dichiara
-	// `OutcomeEnumFor`, che per `Environment` restituisce `StaticEnum<ERTEnvironmentOutcome>()`. Senza questa
-	// guardia una voce ambientale cadeva nello switch qui sotto e veniva reinterpretata **per posizione**:
-	// `SurfaceChanged` (0) letta come `Hit` (0) usciva come *«N danni»*, e `SurfaceRejected` (2) come
-	// `Lethal` (2) usciva come *«N danni, eliminata»* — per una trasformazione che NON era avvenuta.
-	// Trovato leggendo il TurnLog di una partita vera: sette righe di danno per `Hero.Muiren.MistVeil`, che
-	// non dichiara danno.
+	// `OutcomeEnumForCategory`, che per `Environment` restituisce `StaticEnum<ERTEnvironmentOutcome>()`. Senza questa
+	// guardia una voce ambientale cadrebbe nello switch qui sotto e verrebbe reinterpretata **per posizione**:
+	// `SurfaceChanged` (0) letta come `Hit` (0) uscirebbe come *«N danni»*, e `SurfaceRejected` (2) come
+	// `Lethal` (2) come *«N danni, eliminata»* — per una trasformazione che NON e' avvenuta.
 	//
 	// ⚠️ **E `Amount` non e' un danno**: per le superfici e' la DURATA in turni (`ApplyDynamicSurface`,
 	// `Entry.Amount = Turns`), per `CoverDamaged` e `BridgeDamaged` l'INTEGRITA' RESIDUA, come dichiara il
-	// commento dell'enum. Stamparlo come danno diceva un numero vero col nome sbagliato, che e' peggio che
+	// commento dell'enum. Stamparlo come danno direbbe un numero vero col nome sbagliato, che e' peggio che
 	// non dirlo.
 	//
 	// ⛔ **Nessun `default:` qui, ed e' deliberato**: un esito ambientale nuovo deve far scattare `-Wswitch`,
-	// non uscire in silenzio raccontato come un attacco. E' esattamente il modo in cui questo difetto e'
-	// nato — una caduta silenziosa — e chiuderlo con un `default:` lo riaprirebbe di lato.
+	// non uscire in silenzio raccontato come un attacco. Una caduta silenziosa e' il difetto che questa
+	// guardia chiude, e un `default:` lo riaprirebbe di lato.
 	if (Entry.Category == ERTLogCategory::Environment)
 	{
 		switch (static_cast<ERTEnvironmentOutcome>(Entry.Outcome))
@@ -1112,7 +1091,7 @@ FString URTTurnLogLibrary::DescribeEntry(const FRTTurnLogEntry& Entry)
 	// `ERTCombatOutcome::Lethal` valgono entrambi 2, e `Amount` porta i PUNTI assegnati.
 	//
 	// ⛔ **La rete dell'esaustivita' NON e' `-Wswitch`.** La build non promuove i warning a errori -- nessun
-	// `bWarningsAsErrors` nei `.Build.cs` ne' nei `.Target.cs`, misurato -- e nessun gate legge il log di
+	// `bWarningsAsErrors` nei `.Build.cs` ne' nei `.Target.cs` -- e nessun gate legge il log di
 	// compilazione. Cio' che fa cadere un esito aggiunto e non tradotto e'
 	// `RefactorTactics.TurnLog.ObjectiveEntriesAreDescribed`, che **riflette** `StaticEnum<ERTObjectiveOutcome>()`
 	// invece di elencare i valori a mano. Chi toglie quel ciclo toglie la rete, e il `default:` che manca qui
@@ -1128,8 +1107,8 @@ FString URTTurnLogLibrary::DescribeEntry(const FRTTurnLogEntry& Entry)
 			return FString::Printf(TEXT("%s: obiettivo conteso, nessuno avanza%s"),
 				*CellText(Entry.TgtCell), *Tail);
 		// I due esiti che segnano condividono il ramo, e il numero di squadra si LEGGE dall'esito: scritti
-		// separati, l'unico modo in cui potevano rompersi era una copia-incolla che lasciava «squadra 0» nel
-		// ramo della squadra 1 -- un difetto che nessuna asimmetria del codice avrebbe reso visibile.
+		// separati, si romperebbero con una copia-incolla che lasciasse «squadra 0» nel ramo della squadra 1 --
+		// un difetto che nessuna asimmetria del codice renderebbe visibile.
 		case ERTObjectiveOutcome::Team0Scores:
 		case ERTObjectiveOutcome::Team1Scores:
 		{
@@ -1140,7 +1119,7 @@ FString URTTurnLogLibrary::DescribeEntry(const FRTTurnLogEntry& Entry)
 			// anche su tracce deserializzate e su log di scenario, dove `Outcome` e `Amount` sono campi
 			// indipendenti: `(+0)` sarebbe una riga che dichiara un punto mai assegnato, e `(+-1)` una frase
 			// malformata. E' la stessa scelta di `HitCameFromSide`, che rifiuta un `Amount` fuori intervallo
-			// invece di clamparlo -- «una frase sicura e sbagliata» e' il modo in cui `#3110` e' nato.
+			// invece di clamparlo -- «una frase sicura e sbagliata» e' il difetto di `#3110`.
 			if (Entry.Amount <= 0)
 			{
 				return FString::Printf(TEXT("%s: la squadra %d controlla l'obiettivo, punti non tradotti (%d)%s"),
@@ -1154,8 +1133,8 @@ FString URTTurnLogLibrary::DescribeEntry(const FRTTurnLogEntry& Entry)
 	}
 
 	// ⛔ **Una categoria senza descrittore si DICHIARA, non si racconta come un attacco.** E' la riga che
-	// impedisce il ritorno di `#3110` da un altro lato: lo switch qui sotto non e' piu' raggiungibile per
-	// CADUTA, e chi aggiunge una categoria vede una frase che lo dice invece di leggere danni inventati.
+	// impedisce `#3110` da un altro lato: lo switch qui sotto non e' raggiungibile per CADUTA, e chi aggiunge
+	// una categoria vede una frase che lo dice invece di leggere danni inventati.
 	//
 	// ⚠️ **`ReactionClash` passa di qui, ed e' MISURATO** (`#3110`, criterio 2). I soli chiamanti di
 	// `MakeClashLogEntries` stanno in `Tests/Turn/Reaction/RTOverwatchTriggerTests.cpp` -- il nome, non il conteggio, che
@@ -1165,8 +1144,8 @@ FString URTTurnLogLibrary::DescribeEntry(const FRTTurnLogEntry& Entry)
 	//
 	// `ScenarioHarness/RTScenarioSession.cpp` lo dichiara a sua volta -- *«nessun punto del resolver le
 	// chiama»* -- ed e' la capability BLOCCATA di `#314`. Il suo descrittore nasce col chiamante: scriverlo
-	// adesso sarebbe la guardia a tappeto che il criterio vieta, cioe' la stessa scorciatoia che ha prodotto
-	// questo difetto. `Objective` non passa piu' di qui: ha il suo, qui sopra.
+	// prima sarebbe la guardia a tappeto che il criterio vieta, cioe' la stessa scorciatoia da cui nasce
+	// questo difetto. `Objective` non passa di qui: ha il suo, qui sopra.
 	if (Entry.Category != ERTLogCategory::Combat)
 	{
 		return FString::Printf(TEXT("%s: voce di categoria %s senza descrittore%s"),
@@ -1180,12 +1159,12 @@ FString URTTurnLogLibrary::DescribeEntry(const FRTTurnLogEntry& Entry)
 	case ERTCombatOutcome::NoLineOfSight:
 		// CIO' CHE FERMA IL TIRO, quando la squadra dell'attaccante lo conosceva (`#2534`).
 		//
-		// 🔴 **Senza, questa riga era l'unica traccia di un colpo che non parte, e non nominava la causa.**
-		// Nomina origine, destinazione, azione e le due unita' — non il muro. E il bersaglio e' VELATO
-		// proprio perche' il muro blocca la vista: il giocatore vede la propria unita' sparare verso il
+		// 🔴 **Senza, questa riga sarebbe l'unica traccia di un colpo che non parte, e non nominerebbe la
+		// causa.** Nominerebbe origine, destinazione, azione e le due unita' — non il muro. E il bersaglio e'
+		// VELATO proprio perche' il muro blocca la vista: il giocatore vede la propria unita' sparare verso il
 		// nulla, senza vedere ne' il nemico ne' l'ostacolo, e conclude che l'attacco e' rotto. La
-		// comprensibilita' dipendeva INTERAMENTE dal fatto che il muro si vedesse a schermo, e la seduta
-		// `U46` ha misurato che alla camera del giocatore non si vede.
+		// comprensibilita' dipenderebbe INTERAMENTE dal fatto che il muro si veda a schermo, e alla camera
+		// del giocatore non si vede (seduta `U46`).
 		//
 		// ⚠️ **Il dettaglio si ACCODA alla frase e precede `Tail`**: la causa appartiene alla proposizione
 		// che parla di linea di tiro, mentre `Tail` e' l'identita' dell'azione e resta l'ultima cosa —
@@ -1219,17 +1198,16 @@ FString URTTurnLogLibrary::DescribeEntry(const FRTTurnLogEntry& Entry)
 		return FString::Printf(TEXT("%s -> %s: %d danni%s"),
 			*CellText(Entry.SrcCell), *CellText(Entry.TgtCell), Entry.Amount, *Tail);
 
-	// 🔴 **Una cura non e' un colpo** (`#3601`). Fino a qui `Healed` cadeva nel `default`, che era il testo del
-	// colpo: la seduta `U70` leggeva *«18 danni (Hero.Muiren.CircularTide)»* per una cura, e la stessa riga
-	// arrivava al giocatore nel combat log, che `ConcludeTurn` deriva da qui. Il feed dell'HUD diceva il
-	// giusto («Curata — 18») perche' ha un suo testo.
+	// 🔴 **Una cura non e' un colpo** (`#3601`). Letta col testo del colpo, una cura direbbe *«18 danni»*, e la
+	// stessa riga arriverebbe al giocatore nel combat log, che `ConcludeTurn` deriva da qui. Il feed dell'HUD
+	// ha un suo testo («Curata — 18»).
 	case ERTCombatOutcome::Healed:
 		return FString::Printf(TEXT("%s -> %s: %d punti vita curati%s"),
 			*CellText(Entry.SrcCell), *CellText(Entry.TgtCell), Entry.Amount, *Tail);
 
 	// ⛔ **Un esito senza descrittore si DICHIARA, non si racconta come un colpo** — la stessa regola che,
-	// qui sopra, vale per le categorie (`#3110`). Un `default` col testo del colpo e' cio' che ha prodotto
-	// `#3601`: un esito aggiunto in coda all'enum ereditava «danni» senza che nessuno lo scegliesse.
+	// qui sopra, vale per le categorie (`#3110`). Un `default` col testo del colpo farebbe ereditare «danni» a
+	// un esito aggiunto in coda all'enum, senza che nessuno lo scelga (`#3601`).
 	default:
 		return FString::Printf(TEXT("%s -> %s: esito di combattimento %d senza descrittore%s"),
 			*CellText(Entry.SrcCell), *CellText(Entry.TgtCell), static_cast<int32>(Entry.Outcome), *Tail);
@@ -1246,10 +1224,10 @@ namespace
 	 *
 	 * Un campo e' NUMERICO (`Nums`) oppure TESTUALE (`Chars`, che si mescola char per char). La distinzione
 	 * non e' estetica: questo percorso e' anche quello dell'hash, e copiare una stringa in un buffer di
-	 * interi solo per darla al mixer sarebbe un costo che prima non c'era.
+	 * interi solo per darla al mixer sarebbe un costo in piu' sull'hash.
 	 *
 	 * `Display` e' **pigro**: l'hash non lo chiama mai, quindi non paga nessuna formattazione. Cio' che
-	 * l'hash paga comunque e' `FName::ToString()` per `ActionId`, esattamente come prima di questo elenco.
+	 * l'hash paga comunque e' `FName::ToString()` per `ActionId`.
 	 */
 	using FDiscriminatingFieldVisitor = TFunctionRef<void(const TCHAR* Name, TArrayView<const uint32> Nums,
 		const FString* Chars, TFunctionRef<FString()> Display)>;
@@ -1258,9 +1236,9 @@ namespace
 	 * L'elenco UNICO dei campi che DISCRIMINANO una voce di TurnLog.
 	 *
 	 * Lo percorrono in due: `MixEntryFields`, che li mescola nell'hash, e `DescribeFirstDivergence`, che
-	 * nomina quello cambiato quando due tracce divergono. Erano due elenchi, ed e' la ragione per cui la
-	 * diagnosi ha taciuto il campo che diverge **tre volte** — `ActionId` (trovato in mutazione), `TgtCell`,
-	 * e da ultimo `GraphRevision` (`#1423`), che produceva «atteso [X], trovato [X]» su ogni campo stampato.
+	 * nomina quello cambiato quando due tracce divergono. Con due elenchi, un campo mescolato e non nominato
+	 * farebbe tacere alla diagnosi proprio il campo che diverge, con «atteso [X], trovato [X]» su ogni campo
+	 * stampato (`#1423`).
 	 *
 	 * ⚠️ **L'ORDINE E' L'HASH.** FNV-1a e' sensibile alla sequenza: spostare una riga qui sotto cambia
 	 * l'hash di ogni voce del progetto, quindi il corpus golden, gli `OrderedHashPerTurn` degli archivi di
@@ -1275,12 +1253,6 @@ namespace
 	 * differissero solo per lui differirebbero gia' per l'`OpportunityId`), `OriginalTargetUnitId` (gia'
 	 * discriminato da `SrcCell`). Un campo che non entra qui non fa divergere due tracce, quindi non ha
 	 * niente da nominare in una diagnosi: sono lo stesso elenco letto da due lati.
-	 *
-	 * 🔴 **`ReactionResponse` stava in quell'elenco fino al 2026-08-29**, con la motivazione *«gia'
-	 * discriminata da `Outcome` e `SelectedTargetUnitId`»*. Era vera finche' l'esito nominava la risposta;
-	 * `#1118` ha separato i due assi, e la stessa frase e' diventata falsa nello stesso commit. E' il caso
-	 * che la nota su `BaseActionId` qui sotto descrive in astratto — «la condizione da ricontrollare, non
-	 * una proprieta' per sempre» — capitato per davvero.
 	 *
 	 * ⚠️ `BaseActionId` sta fuori per una proprieta' che puo' SMETTERE di valere: e' una FUNZIONE di
 	 * `ActionId`, che qui c'e' gia', quindi due tracce non possono differire solo per quel campo e
@@ -1319,22 +1291,19 @@ namespace
 			//
 			// ⚠️ Un `FName` NON impostato NON e' una stringa vuota: `FName().ToString()` rende `None`, e
 			// quei quattro caratteri li mescola. Il serializzatore lo sa e mette la guardia
-			// (`E.ActionId.IsNone() ? FString() : ...`); qui la guardia NON c'e', ed e' cosi' da prima di
-			// questo elenco. Toglierla o metterla cambia l'hash di ogni voce senza azione, quindi e' un
-			// cambio dell'identita' delle tracce: va deciso, non corretto di passaggio.
+			// (`E.ActionId.IsNone() ? FString() : ...`); qui la guardia NON c'e'. Metterla cambierebbe l'hash
+			// di ogni voce senza azione, quindi e' un cambio dell'identita' delle tracce: va deciso, non
+			// corretto di passaggio.
 			auto Display = [&S] { return FString::Printf(TEXT("'%s'"), *S); };
 			Visit(Name, TArrayView<const uint32>(), &S, Display);
 		};
 
 		Named(TEXT("phase"), static_cast<int32>(E.Phase), RTReflection::EnumName(E.Phase));
 		Named(TEXT("category"), static_cast<int32>(E.Category), RTReflection::EnumName(E.Category));
-		// ⚠️ `outcome` resta un numero: il suo significato dipende dalla categoria, e a risolverlo c'e' gia'
-		// `URTScenarioLoader::OutcomeEnumForCategory` — che pero' vive in `ScenarioHarness`, il quale dipende
-		// da `Turn` e non viceversa. Portarla qui e' il lavoro giusto e non e' questo (`#1427`).
 		// ⚠️ `outcome` e' l'unico campo il cui significato dipende dalla CATEGORIA, ed e' per questo che si
-		// rende per nome (`#1427`): «atteso 2, trovato 5» mandava chi legge a cercare in `RTTurnLog.h` se
-		// `2` fosse `Lethal`, `AppliedWhileOnCell` o `BlockedByUnit` — il viaggio di ritorno che questo
-		// report esiste per togliere. Il valore mescolato resta il numero: cambia la resa, non l'identita'.
+		// rende per nome (`#1427`): «atteso 2, trovato 5» manderebbe chi legge a cercare in `RTTurnLog.h` se
+		// `2` sia `Lethal`, `AppliedWhileOnCell` o `BlockedByUnit` — il viaggio di ritorno che questo report
+		// esiste per togliere. Il valore mescolato e' il numero: per nome e' la resa, non l'identita'.
 		Named(TEXT("outcome"), E.Outcome, URTTurnLogLibrary::DescribeOutcome(E.Category, E.Outcome));
 		Cell(TEXT("src"), E.SrcCell);
 		Cell(TEXT("tgt"), E.TgtCell);
@@ -1355,11 +1324,8 @@ namespace
 			// giocatore ha sparato e l'altro ha tenuto sono due partite diverse. Solo DENTRO il ramo: mescolare
 			// `INDEX_NONE` incondizionatamente cambierebbe l'hash di **ogni** voce del progetto.
 			Number(TEXT("selectedTarget"), E.SelectedTargetUnitId);
-			// 🔴 **`reactionResponse` ENTRA dalla v11** (`#1118`), e la ragione e' scritta accanto a
-			// `BaseActionId` qui sopra: quel campo sta fuori *«per una proprieta' che puo' SMETTERE di
-			// valere»*. La proprieta' di `ReactionResponse` era «gia' discriminata da `Outcome`», e ha
-			// smesso di valere nel momento in cui `FireChosen` e `HoldChosen` sono diventati lo stesso
-			// `Chosen`: senza questa riga, una partita in cui si e' sparato e una in cui si e' tenuto
+			// 🔴 **`reactionResponse` ENTRA dalla v11** (`#1118`): l'esito `Chosen` non dice se si e' sparato
+			// o tenuto, quindi senza questa riga una partita in cui si e' sparato e una in cui si e' tenuto
 			// avrebbero lo **stesso hash**. E' il campo che porta la distinzione, quindi e' il campo che
 			// deve mescolarla.
 			//
@@ -1368,7 +1334,7 @@ namespace
 			Text(TEXT("reactionResponse"), E.ReactionResponse);
 		}
 		// E38 CP 38.13, [D-615] (2): l'ordine di dichiarazione, mescolato solo quando c'e'. Una voce che nessuna voce del
-		// piano produce conserva il suo hash di prima.
+		// piano produce non lo mescola, e il suo hash non dipende dal campo.
 		if (E.DeclarationIndex != INDEX_NONE)
 		{
 			Number(TEXT("declarationIndex"), E.DeclarationIndex);
@@ -1383,7 +1349,7 @@ namespace
 	 * elenchi di campi divergessero, i due hash risponderebbero a domande diverse da quelle documentate e
 	 * nessun test se ne accorgerebbe.
 	 *
-	 * L'elenco non e' piu' qui: sta in `VisitDiscriminatingFields`, che lo condivide con la diagnosi.
+	 * L'elenco sta in `VisitDiscriminatingFields`, che lo condivide con la diagnosi.
 	 */
 	void MixEntryFields(uint32& Hash, const FRTTurnLogEntry& E)
 	{
@@ -1449,7 +1415,7 @@ namespace
 	 * valori diversi possono scriversi uguali — un `Outcome` fuori dall'enum, una categoria che questa build
 	 * non conosce — e confrontare il display li dichiarerebbe identici. Cioe' esattamente il difetto che
 	 * questa funzione esiste per chiudere, riaperto un livello piu' sotto. «Uguale» qui significa «uguale
-	 * per l'hash», che e' la stessa regola con cui `GoldenEntriesMatch` ha dichiarato la divergenza.
+	 * per l'hash», che e' la stessa regola con cui `GoldenEntriesMatch` dichiara la divergenza.
 	 */
 	FString DescribeDivergingFields(const FRTTurnLogEntry& A, const FRTTurnLogEntry& B)
 	{
@@ -1633,16 +1599,15 @@ TArray<uint8> URTTurnLogLibrary::SerializeTurnLog(const TArray<FRTTurnLogEntry>&
 
 	TArray<uint8> Out;
 	// 31 byte fissi + 2+2 di lunghezza per ActionId e BaseActionId + 12 per i tre interi della v6.
-	// 89 byte e' la voce v16 MINIMA (83 della v13 + 4 di `DeclarationIndex` + 2 del conteggio degli interruttori) — la stessa aritmetica di
-	// `MinEntryBytes` nel lettore, e va tenuta con quella. Era ferma a `47`, cioe' alla v6: da allora la voce ha guadagnato `Priority`, la terna della
-	// v8, `OriginalTargetUnitId`, `ReactionResponse`, il micro-step e ora `SightBlockerCell`, e un turno da
-	// undici voci riservava 531 byte per oltre 1100 di output, facendo ricrescere il buffer piu' volte
-	// dentro il ciclo. E' una stima per difetto, non un limite: le stringhe la superano e va bene cosi'.
+	// 89 byte e' la voce v16 MINIMA (83 della v13 + 4 di `DeclarationIndex` + 2 del conteggio degli interruttori) — la
+	// stessa aritmetica di `MinEntryBytes` nel lettore, e va tenuta con quella: una stima ferma a una versione vecchia
+	// farebbe ricrescere il buffer piu' volte dentro il ciclo. E' una stima per difetto, non un limite: le stringhe la
+	// superano e va bene cosi'.
 	Out.Reserve(14 + Canonical.Num() * 89);
 
 	// Header: magic + versione + flags(topologia) + identita' del formato + conteggio (little-endian).
 	// Il FormatId sta DOPO i flags e prima del conteggio: le posizioni dei campi precedenti non si spostano,
-	// cosi' un lettore che ispeziona magic/versione/flags continua a trovarli dove sono sempre stati.
+	// cosi' un lettore che ispeziona magic/versione/flags li trova allo stesso posto in ogni versione.
 	AppendU32LE(Out, RT_TURNLOG_MAGIC);
 	AppendU16LE(Out, static_cast<uint16>(ERTTurnLogFormatVersion::WithInterrupterList));
 	AppendU16LE(Out, static_cast<uint16>(Topology));
@@ -1679,10 +1644,9 @@ TArray<uint8> URTTurnLogLibrary::SerializeTurnLog(const TArray<FRTTurnLogEntry>&
 		AppendI32LE(Out, E.SelectedTargetUnitId);
 		// v9: chi era il bersaglio PRIMA di un redirect (#1060). In coda, i campi precedenti non si spostano.
 		AppendI32LE(Out, E.OriginalTargetUnitId);
-		// v10: il token della risposta, quando non e' derivabile dall'esito (E14.7, [D-047]). Stringa con lo
-		// schema di `ActionId`, in coda: i campi precedenti non si spostano. **Vuota** per ogni finestra
-		// dell'Overwatch — la sua risposta si deduce, e una traccia scritta prima della v10 significa la
-		// stessa cosa di una scritta dopo.
+		// v10: il token della risposta (E14.7, [D-047]). Stringa con lo schema di `ActionId`, in coda: i campi
+		// precedenti non si spostano. Dalla v11 (`#1118`) si scrive per ogni decisione, Overwatch compreso; nelle
+		// tracce v10 e' vuoto per le finestre dell'Overwatch, e `MigrateReactionDecisionToV11` lo ricostruisce.
 		AppendStringUtf8(Out, E.ReactionResponse);
 		// v12 (`#1880`): il micro-step, in coda — i campi precedenti non si spostano, come per ogni
 		// estensione dalla v7 in poi.
@@ -1690,17 +1654,15 @@ TArray<uint8> URTTurnLogLibrary::SerializeTurnLog(const TArray<FRTTurnLogEntry>&
 		// v13 (`#2534`): la cella che ha fermato il tiro, in coda come ogni estensione dalla v7 in poi.
 		//
 		// ⚠️ **Si scrivono tre interi sempre, anche quando non c'e' muro, e il prezzo va detto**: sono 12
-		// byte su OGNI voce per un campo che ha senso solo sulle righe `Combat`/`NoLineOfSight`, e il corpus
-		// golden e' cresciuto del 13-16% (`Movement.Basic`: 182 → 206 byte per due voci che un muro non
-		// possono portarlo).
+		// byte su OGNI voce per un campo che ha senso solo sulle righe `Combat`/`NoLineOfSight` (il costo sul
+		// corpus golden e' misurato in `edd7ce107`).
 		//
-		// ⛔ **La prima stesura giustificava la scelta con un passo fisso che questo formato non ha**: il
-		// record porta gia' quattro stringhe a lunghezza variabile (`ActionId`, `BaseActionId`,
-		// `OpportunityId`, `ReactionResponse`), il lettore deve interpretare ogni campo per avanzare `Pos`,
-		// ed `EntryLess` lavora su struct deserializzate e i byte non li vede mai. La ragione vera e' piu'
-		// modesta: un campo condizionale aggiungerebbe un ramo al lettore per risparmiare 12 byte su voci
-		// che stanno gia' fra i 67 e i 100. Se il corpus crescesse al punto da contare, la forma giusta e'
-		// un flag di presenza, non un passo fisso da difendere con un argomento falso.
+		// ⛔ **La ragione non e' un passo fisso, che questo formato non ha**: il record porta gia' stringhe a
+		// lunghezza variabile (`ActionId`, `BaseActionId`, `OpportunityId`, `ReactionResponse`), il lettore
+		// deve interpretare ogni campo per avanzare `Pos`, ed `EntryLess` lavora su struct deserializzate e i
+		// byte non li vede mai. La ragione e' piu' modesta: un campo condizionale aggiungerebbe un ramo al
+		// lettore per risparmiare 12 byte su voci che ne occupano gia' molti di piu'. Se il corpus crescesse
+		// al punto da contare, la forma giusta e' un flag di presenza, non un passo fisso.
 		AppendI32LE(Out, E.SightBlockerCell.X);
 		AppendI32LE(Out, E.SightBlockerCell.Y);
 		AppendI32LE(Out, E.SightBlockerCell.Layer);
@@ -1728,20 +1690,20 @@ namespace
 	 * Porta una voce `ReactionDecision` scritta PRIMA della v11 alla forma nuova: ragione pura in `Outcome`,
 	 * token in `ReactionResponse`.
 	 *
-	 * 🔴 **I numeri sono scritti a mano, e devono restarci.** Sono i valori STORICI di
-	 * `ERTReactionDecisionOutcome`, e i nomi che li descrivevano — `FireChosen`, `HoldTimeout`, ... — non
-	 * esistono piu' nel codice: scriverli come simboli e' impossibile, e reintrodurre l'enum vecchio solo
-	 * per questa tabella significherebbe tenere in vita la conflazione che `#1118` toglie. Un numero nudo
-	 * con accanto il nome che aveva e' l'unica forma onesta: dice cosa c'era nei byte, non cosa c'e' oggi.
+	 * 🔴 **I numeri sono scritti a mano, e devono restarci.** Sono i valori di `ERTReactionDecisionOutcome`
+	 * nelle tracce fino alla v10, e i loro nomi — `FireChosen`, `HoldTimeout`, ... — non sono simboli del
+	 * codice: reintrodurre quell'enum solo per questa tabella terrebbe in vita la conflazione che `#1118`
+	 * toglie. Un numero nudo con accanto il suo nome e' l'unica forma onesta: dice cosa c'e' nei byte della
+	 * traccia, non cosa significa oggi quel numero.
 	 *
-	 * ⚠️ **La ricostruzione del token e' esatta, non un'indovinello**: fino alla v10 il vocabolario delle
-	 * finestre era chiuso — `FIRE:<bersaglio>` per il fuoco, `HOLD` per tutto il resto — ed e' la stessa
-	 * deduzione che `ArmRecordedReactionDecisions` faceva a ogni lettura. Qui si fa **una volta sola**, e il
-	 * campo che ne esce e' indistinguibile da quello che una traccia v11 avrebbe scritto.
+	 * ⚠️ **La ricostruzione del token e' esatta, non un'indovinello**: nelle tracce fino alla v10 il
+	 * vocabolario delle finestre e' chiuso — `FIRE:<bersaglio>` per il fuoco, `HOLD` per tutto il resto. Qui
+	 * la deduzione si fa **una volta sola**, alla lettura, e il campo che ne esce e' indistinguibile da quello
+	 * che una traccia v11 avrebbe scritto.
 	 *
 	 * ⚠️ **Tranne quando il token c'e' gia'**: una v10 con `ResponseChosen` (6) porta il proprio
 	 * `SIDESTEP`/`Hold Ground` nel campo, e sovrascriverlo con `HOLD` cancellerebbe la sola informazione che
-	 * quella versione aveva aggiunto.
+	 * quella versione aggiunge.
 	 */
 	void MigrateReactionDecisionToV11(FRTTurnLogEntry& E)
 	{
@@ -1802,22 +1764,22 @@ bool URTTurnLogLibrary::DeserializeTurnLog(const TArray<uint8>& Bytes, TArray<FR
 	uint32 Magic = 0;
 	if (!ReadU32LE(Bytes, Pos, Magic) || Magic != RT_TURNLOG_MAGIC) { return false; }
 
-	// Versioni LEGGIBILI: la corrente e le quattro precedenti. La 2 non porta l'ActionId, la 3 non porta il
-	// FormatId, la 4 non porta il BaseActionId, la 5 non porta UnitId/TurnNumber, e in ogni caso il posto
-	// resta vuoto — leggerle e' onesto (quei byte non contenevano quell'informazione), inventarla no. Ogni
-	// altro valore e' rifiutato: interpretare byte di un formato ignoto produce un replay sbagliato in silenzio.
+	// Versioni LEGGIBILI: da `WithChecksum` (2) a quella che `SerializeTurnLog` scrive; `Initial` non e' mai stata
+	// persistita. Una versione non porta i campi aggiunti dopo di lei — la 2 non porta l'ActionId, la 3 il FormatId,
+	// la 4 il BaseActionId, la 5 UnitId/TurnNumber — e il posto resta vuoto: leggerle e' onesto (quei byte non
+	// contenevano quell'informazione), inventarla no. Ogni altro valore e' rifiutato: interpretare byte di un formato
+	// ignoto produce un replay sbagliato in silenzio.
 	uint16 Version = 0;
 	if (!ReadU16LE(Bytes, Pos, Version)) { return false; }
-	// v11 (`#1118`): risposta e ragione separate. Non aggiunge byte — il campo c'era gia' dalla v10 — ma
-	// cambia il SIGNIFICATO dei valori di `Outcome` sulle voci `ReactionDecision`, quindi va distinta.
-	// v12 (`#1880`): la voce porta il micro-step. Sta in cima alla catena perche' e' la piu' recente, e
-	// come ogni versione implica tutte quelle sotto.
-	// v13 (`#2534`): la voce `NoLineOfSight` porta la cella che ha fermato il tiro. Sta in cima perche' e'
-	// la piu' recente; da qui in giu' la catena e' invariata.
+	// La catena parte dalla versione piu' recente, e ogni versione implica tutte quelle sotto, tranne la v16.
+	// v11 (`#1118`): risposta e ragione separate. Non aggiunge byte — il campo c'e' dalla v10 — ma cambia il
+	// SIGNIFICATO dei valori di `Outcome` sulle voci `ReactionDecision`, quindi va distinta.
+	// v12 (`#1880`): la voce porta il micro-step.
+	// v13 (`#2534`): la voce `NoLineOfSight` porta la cella che ha fermato il tiro.
 	// v14 (E38 CP 38.13): l'ordine di dichiarazione della voce del piano.
 	// v15 (`#4000`): chi ha interrotto, uno solo.
-	// v16 ([D-624] (1)): chi ha interrotto, come lista. In cima, perche' e' la piu' recente. ⚠️ **Non implica la v15**: la
-	// lista prende il posto dei quattro byte della v15, non si aggiunge. Le due implicano entrambe la v14.
+	// v16 ([D-624] (1)): chi ha interrotto, come lista. ⚠️ **Non implica la v15**: la lista prende il posto dei quattro
+	// byte della v15, non si aggiunge. Le due implicano entrambe la v14.
 	const bool bHasInterrupterList =
 		(Version == static_cast<uint16>(ERTTurnLogFormatVersion::WithInterrupterList));
 	const bool bHasInterruptedBy =
@@ -1884,17 +1846,12 @@ bool URTTurnLogLibrary::DeserializeTurnLog(const TArray<uint8>& Bytes, TArray<FR
 	// + 2 byte di lunghezza per ogni stringa presente nel formato: ActionId da v3, BaseActionId da v5.
 	// + 12 byte fissi per UnitId, TurnNumber e GraphRevision da v6, + 4 per Priority da v7.
 	// + 2 di lunghezza per `OpportunityId` e 8 per i due interi della decisione, da v8.
-	// + 4 per `OriginalTargetUnitId` da v9, + 2 di lunghezza per `ReactionResponse` da v10. ⚠️ Va aggiornato
-	// a OGNI versione che allunga la voce, o il guard sottostima e lascia passare un `Count` piu' grande di
-	// quanto il buffer regga — che e' esattamente cio' che questo calcolo esiste per impedire. La prima
-	// stesura della v9 l'aveva dimenticato: 61 byte dichiarati contro 65 reali, il 6% di margine in meno su un
-	// controllo fail-closed. Trovato da una code review, ed e' il motivo per cui la v10 lo aggiorna **nello
-	// stesso commit** che allunga la voce, invece di lasciarlo a un giro successivo.
-	// ⚠️ **La v12 aveva saltato il proprio aggiornamento, e la v13 lo ha scoperto** (`#2534`): mancavano i 4
-	// byte di `MicroStepIndex` oltre ai 12 di `SightBlockerCell`, cioe' 16 su una voce v13 minima di 83 —
-	// il 19% di margine in meno, tre volte il buco della v9 che questo commento gia' racconta. Le due righe
-	// sotto chiudono **entrambi** i debiti: correggere solo il proprio avrebbe lasciato il guard sbagliato
-	// per una ragione diversa.
+	// + 4 per `OriginalTargetUnitId` da v9, + 2 di lunghezza per `ReactionResponse` da v10.
+	// + 4 per `MicroStepIndex` da v12, + 12 per `SightBlockerCell` da v13, + 4 per `DeclarationIndex` da v14,
+	// + 4 per l'interruttore della v15 oppure 2 per il conteggio della lista della v16.
+	// ⚠️ Va aggiornato a OGNI versione che allunga la voce, **nello stesso commit**, o il guard sottostima e lascia
+	// passare un `Count` piu' grande di quanto il buffer regga — che e' esattamente cio' che questo calcolo esiste
+	// per impedire (`#2534`).
 	const int32 MinEntryBytes = FixedEntryBytes + (bHasActionId ? 2 : 0) + (bHasBaseActionId ? 2 : 0)
 		+ (bHasUnitId ? 12 : 0) + (bHasPriority ? 4 : 0) + (bHasReactionDecision ? 10 : 0)
 		+ (bHasRedirectOrigin ? 4 : 0) + (bHasReactionResponse ? 2 : 0)
@@ -2073,11 +2030,9 @@ bool URTTurnLogLibrary::DeserializeTurnLog(const TArray<uint8>& Bytes, TArray<FR
 				E.InterruptedByUnitIds.Add(Chi);
 			}
 		}
-		// 🔴 **Sotto la v11 la voce si MIGRA, e fino a ieri si lasciava com'era.** La riga che stava qui
-		// diceva che ricostruire il token *«sarebbe peggio che lasciarlo vuoto»*, e aveva ragione: finche'
-		// l'esito nominava la risposta, un campo vuoto significava «deducila», e la deduzione era possibile
-		// a ogni consumo. `#1118` ha tolto il nome dall'esito, quindi lo stesso campo vuoto oggi sarebbe una
-		// risposta **persa** — e la deduzione si fa qui, una volta, invece che in ogni lettore.
+		// 🔴 **Sotto la v11 la voce si MIGRA.** Dalla v11 l'esito non nomina la risposta (`#1118`), quindi un
+		// campo vuoto sarebbe una risposta **persa** — e la deduzione si fa qui, una volta, invece che in ogni
+		// lettore.
 		if (!bIsResponseAndReasonSplit)
 		{
 			MigrateReactionDecisionToV11(E);
@@ -2152,22 +2107,6 @@ ERTTraceComparison URTTurnLogLibrary::CompareSerializedTraces(const TArray<uint8
 		: ERTTraceComparison::Divergence;
 }
 
-/**
- * Uguaglianza secondo i campi che entrano nell'HASH, non campo per campo a mano.
- *
- * Cosi' la diagnosi considera divergenza esattamente cio' che `HashTurnLog` considera, che e' l'unica
- * regola con cui ha senso confrontarsi: `DescribeFirstDivergence` viene chiamata *dopo* che l'hash ha
- * dichiarato una divergenza, e deve indicare **dove** quell'hash e' cambiato.
- *
- * ⚠️ Confrontava con `EntryLess`, ed era corretto finche' i campi dell'ordinamento coincidevano con
- * quelli dell'hash. Non e' piu' vero: `UnitId` e `TurnNumber` sono entrati in `EntryLess` per chiudere
- * la forma canonica della serializzazione (D-067) e restano fuori dall'hash (D-063). Con `EntryLess`
- * questa funzione discriminerebbe **piu'** dell'hash e si fermerebbe su una voce identica per l'hash —
- * per giunta mostrando due descrizioni uguali, perche' quei campi nessuno li stampa.
- *
- * Passa dalla `HashTurnLogOrdered` di una voce sola invece di elencare i campi a mano: cosi' l'elenco
- * resta uno solo (`MixEntryFields`) e non puo' divergere in silenzio da quello vero.
- */
 const UEnum* URTTurnLogLibrary::OutcomeEnumForCategory(ERTLogCategory Category)
 {
 	switch (Category)
@@ -2182,13 +2121,10 @@ const UEnum* URTTurnLogLibrary::OutcomeEnumForCategory(ERTLogCategory Category)
 	case ERTLogCategory::Predictive:       return StaticEnum<ERTPredictiveOutcome>();
 	case ERTLogCategory::ReactionDecision: return StaticEnum<ERTReactionDecisionOutcome>();
 	case ERTLogCategory::ReactionClash:    return StaticEnum<ERTClashLogEvent>();
-	// 🔴 **`Objective` mancava, e l'ha trovata il suo stesso messaggio d'errore** (`#170`). La categoria
-	// esiste nell'enum dal 2026-09-02 (`#75`) e `ARTTurnManager` ne scrive una voce a ogni Cleanup su una
-	// mappa con obiettivo — ma nessuno poteva ASSERIRLA: `ParseScenarioLogEvent` chiede l'enum degli esiti a
-	// questa funzione e, non trovandolo, rifiutava il CARICAMENTO dello scenario dicendo *«la categoria
-	// Objective non e' asseribile — non e' un errore dello scenario: manca un caso nel loader, e va aggiunto
-	// li'»*. Quella frase e' stata scritta per il caso di `Predictive` e ha indicato da sola il proprio
-	// secondo caso: un evento prodotto e non asseribile e' osservabilita' a meta'.
+	// 🔴 **Ogni categoria prodotta ha il suo caso, `Objective` compresa** (`#170`). `ARTTurnManager` ne scrive
+	// una voce a ogni Cleanup su una mappa con obiettivo, e `ParseScenarioLogEvent` chiede l'enum degli esiti a
+	// questa funzione: senza il caso rifiuterebbe il CARICAMENTO di uno scenario che la asserisce. Un evento
+	// prodotto e non asseribile e' osservabilita' a meta'.
 	case ERTLogCategory::Objective:        return StaticEnum<ERTObjectiveOutcome>();
 	default:                               return nullptr;
 	}
@@ -2215,15 +2151,15 @@ bool URTTurnLogLibrary::IsStatusBirth(ERTStatusOutcome Outcome)
 	case ERTStatusOutcome::AppliedInstantly:
 		return true;
 
-	// MORTI, e sono CINQUE perche' la causa e' informazione: `#1077` separa `Revoked` da `Expired` (una
-	// mossa del giocatore contro il tempo che passa) e `#1314` separa `Spent` dalle altre (lo stato ha
-	// fatto il suo lavoro). Ridurle a «finito» butterebbe cio' che il TurnLog registra apposta.
+	// MORTI, distinte perche' la causa e' informazione: `#1077` separa `Revoked` da `Expired` (una mossa
+	// del giocatore contro il tempo che passa) e `#1314` separa `Spent` dalle altre (lo stato ha fatto il
+	// suo lavoro). Ridurle a «finito» butterebbe cio' che il TurnLog registra apposta.
 	case ERTStatusOutcome::Revoked:
 	case ERTStatusOutcome::Expired:
 	case ERTStatusOutcome::Extinguished:
 	case ERTStatusOutcome::Cleansed:
 	case ERTStatusOutcome::Spent:
-	// `ShakenOff` e' una MORTE come le altre quattro, e la sotto-causa che porta — «l'ha pagata la
+	// `ShakenOff` e' una MORTE come le altre, e la sotto-causa che porta — «l'ha pagata la
 	// vittima» — vive nel valore, non nel verso: `IsStatusBirth` risponde alla sola domanda «l'icona si
 	// apre o si chiude?», e qui si chiude (`#2253`).
 	case ERTStatusOutcome::ShakenOff:
@@ -2317,12 +2253,29 @@ bool URTTurnLogLibrary::IsSubjectTheSufferer(const FRTTurnLogEntry& Entry)
 		return true;
 	}
 	// L'azione cancellata da un `Action.Interrupt`: `UnitId` porta chi l'ha SUBITA, non chi ha interrotto
-	// — chi ha interrotto sta in `InterruptedByUnitIds` da `#4000`, non in `UnitId` (`#1437`, [D-196]). Senza questo caso, chi conta le
-	// azioni compiute da un'unita' le accrediterebbe una cancellazione che ha solo subito.
+	// — chi ha interrotto sta in `InterruptedByUnitIds` (`#4000`), non in `UnitId` (`#1437`, [D-196]). Senza
+	// questo caso, chi conta le azioni compiute da un'unita' le accrediterebbe una cancellazione che ha solo
+	// subito.
 	return Entry.Category == ERTLogCategory::Fallback
 		&& Entry.Amount == static_cast<int32>(ERTActionInvalidReason::Interrupted);
 }
 
+/**
+ * Uguaglianza secondo i campi che entrano nell'HASH, non campo per campo a mano.
+ *
+ * Cosi' la diagnosi considera divergenza esattamente cio' che `HashTurnLog` considera, che e' l'unica
+ * regola con cui ha senso confrontarsi: `DescribeFirstDivergence` viene chiamata *dopo* che l'hash ha
+ * dichiarato una divergenza, e deve indicare **dove** quell'hash e' cambiato.
+ *
+ * ⚠️ **Non con `EntryLess`**: i campi dell'ordinamento non coincidono con quelli dell'hash. `UnitId` e
+ * `TurnNumber` stanno in `EntryLess` per chiudere la forma canonica della serializzazione (D-067) e restano
+ * fuori dall'hash (D-063). Con `EntryLess` questa funzione discriminerebbe **piu'** dell'hash e si
+ * fermerebbe su una voce identica per l'hash — per giunta mostrando due descrizioni uguali, perche' quei
+ * campi nessuno li stampa.
+ *
+ * Passa dalla `HashTurnLogOrdered` di una voce sola invece di elencare i campi a mano: cosi' l'elenco
+ * resta uno solo (`MixEntryFields`) e non puo' divergere in silenzio da quello vero.
+ */
 bool URTTurnLogLibrary::GoldenEntriesMatch(const FRTTurnLogEntry& A, const FRTTurnLogEntry& B)
 {
 	return URTTurnLogLibrary::HashTurnLogOrdered({ A }) == URTTurnLogLibrary::HashTurnLogOrdered({ B });
@@ -2342,10 +2295,6 @@ FString URTTurnLogLibrary::DescribeFirstDivergence(int32 TurnNumber, const TArra
 		// Turno, fase e ActionId sono cio' che il DoD di CP 12.6 chiede per nome; la descrizione delle due
 		// voci evita il viaggio di ritorno al codice per capire cosa sia cambiato.
 		//
-		// L'ActionId si nomina DA ENTRAMBE le parti quando differisce, e non e' un dettaglio estetico:
-		// `DescribeEntry` non lo stampa per le voci `Move`, quindi una regressione che cambia SOLO l'azione
-		// produceva «atteso [X], trovato [X]» — due stringhe identiche accanto alla parola «diverge». Trovato
-		// con la verifica di mutazione, che e' esattamente il caso per cui serve.
 		// L'azione si nomina come il DoD di CP 12.6 chiede per nome. Forma BREVE anche quando diverge: se e'
 		// lei a cambiare lo dice l'elenco dei campi qui sotto, che la tratta come ogni altro campo — dirlo
 		// due volte nella stessa riga e' la riga piu' letta del report che ripete se stessa.
@@ -2360,9 +2309,8 @@ FString URTTurnLogLibrary::DescribeFirstDivergence(int32 TurnNumber, const TArra
 		//
 		// L'elenco da cui questo nasce e' lo STESSO che alimenta l'hash (`VisitDiscriminatingFields`), e non
 		// e' un dettaglio di implementazione: `GoldenEntriesMatch` confronta gli hash, quindi l'insieme dei
-		// campi che possono far divergere due voci **e' per costruzione** quello. Finche' erano due elenchi
-		// separati la diagnosi ha taciuto tre volte il campo che divergeva — `ActionId`, `TgtCell`,
-		// `GraphRevision` — e ogni volta si e' chiuso il caso singolo. Qui si chiude la classe.
+		// campi che possono far divergere due voci **e' per costruzione** quello. Con due elenchi separati la
+		// diagnosi tacerebbe il campo che diverge; con uno solo e' chiusa la classe del difetto, non un caso.
 		//
 		// Si nominano SOLO i campi diversi: elencarli tutti rimetterebbe chi legge a cercare.
 		const FString RawDetail = DescribeDivergingFields(Golden[i], Actual[i]);

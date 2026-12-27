@@ -7,7 +7,7 @@
  * La riga del Registro per un'attivazione che il playback ha mostrato (#4033, [D-600] (1)).
  *
  * 🔴 **Solo presentazione: nessun hash.** Non entra in `FRTTurnLogEntry`, nello snapshot, nel replay, in `StateHash`
- * ne' nella replicazione. Nasce da un fatto gia' risolto (`ARTTurnManager::ShowActivation`) e vive quanto il turno.
+ * ne' nella replicazione. Nasce da un fatto gia' risolto (`FRTPlaybackDirector::ShowActivation`) e vive quanto il turno.
  *
  * 🔑 **Il testo e' composto quando la riga nasce**, perche' li' c'e' l'unita': dopo, la riga non legge piu' il mondo.
  * Il feed la fonde con le righe d'esito (`URTHudViewModel::MergeActivationLines`) senza rifare nessun giudizio di

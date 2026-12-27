@@ -10,11 +10,10 @@ class ARTUnit;
  * Cosa ha spostato un'unita' contro la sua volonta' (`#307`), raccolto durante il Blast e consumato quando la
  * spinta o la trazione si applicano.
  *
- * **Una struct e non tre mappe parallele**, e la ragione e' un difetto vero: la prima stesura teneva
- * `ActionId` e `BaseActionId` in due `TMap` distinte **condivise fra spinta e trazione**, e con entrambe sullo
- * stesso bersaglio la seconda `Add` sovrascriveva la prima — una voce finiva per dichiarare l'attaccante
- * sbagliato. Trovato in code review, corretto separando le mappe per effetto. Tenere i campi INSIEME toglie
- * la classe di errore a monte: non esiste piu' un modo di disallinearli fra loro.
+ * **Una struct e non tre mappe parallele**: con `ActionId` e `BaseActionId` in due `TMap` distinte
+ * **condivise fra spinta e trazione**, e con entrambe sullo stesso bersaglio, la seconda `Add` sovrascriverebbe
+ * la prima — una voce finirebbe per dichiarare l'attaccante sbagliato. Tenere i campi INSIEME toglie la classe
+ * di errore a monte: non c'e' un modo di disallinearli fra loro.
  */
 struct FRTDisplacementCause
 {
@@ -29,15 +28,14 @@ struct FRTDisplacementCause
 /**
  * UN colpo di ritorno, con tutto cio' che lo qualifica.
  *
- * **Un record e non sei array paralleli** (`#2587`), e la ragione e' la stessa che ha prodotto
- * `FRTDisplacementCause` qui sopra: sei `Add` in fila sono sei occasioni di scriverne cinque, e il primo
- * `continue` infilato in mezzo attribuirebbe il contrattacco all'unita' sbagliata. Fino al 2026-09-06 il
- * commento della struct qui sotto DICHIARAVA il rischio e lo lasciava in piedi; tenere i campi insieme lo
- * toglie a monte — non esiste piu' un modo di disallinearli fra loro.
+ * **Un record e non array paralleli** (`#2587`), per la stessa ragione di `FRTDisplacementCause` qui
+ * sopra: una `Add` per array, una dopo l'altra, sono altrettante occasioni di saltarne una, e il primo
+ * `continue` infilato in mezzo attribuirebbe il contrattacco all'unita' sbagliata. Tenere i campi insieme toglie il
+ * rischio a monte: non c'e' un modo di disallinearli fra loro.
  *
  * ⚠️ **Non e' una `USTRUCT`**, come il resto di questo header: e' un dato transiente della risoluzione, non
- * entra in serializzazione ne' in replica, e `Actor` resta un puntatore grezzo esattamente com'era quando
- * viveva in `TArray<ARTUnit*>`. Il refactor non cambia il lifetime: lo sposta.
+ * entra in serializzazione ne' in replica, e `Actor` e' un puntatore grezzo con il lifetime degli altri
+ * `ARTUnit*` della risoluzione.
  */
 struct FRTCounterAttack
 {
@@ -59,8 +57,8 @@ struct FRTCounterAttack
  * Cio' che il pass delle reazioni RACCOGLIE e che il chiamante applica insieme al resto della propria fase
  * (CP 5.1, `#505`).
  *
- * Una struct e non sette variabili locali perche' il pass smette di essere uno solo: con `D-092` diventa
- * richiamabile per fase, e sette parametri d'uscita separati sono sette occasioni di passarne uno in meno.
+ * Una struct e non variabili locali perche' il pass non e' uno solo: con `D-092` e' richiamabile per fase, e
+ * ogni parametro d'uscita separato e' un'occasione di passarne uno in meno.
  *
  * Non contiene le FUGHE (`SelfReposition`): quelle il pass le raccoglie e le applica al proprio interno, dopo
  * aver valutato tutte le reazioni sullo snapshot congelato (`D-094`). Uscire di qui con delle destinazioni da
@@ -115,8 +113,8 @@ struct FRTReactionPassResult
 	 * Lista separata dalle fughe del Blast, e non e' una duplicazione: quelle hanno una direzione — via da chi
 	 * ha innescato — e il pass le applica al proprio interno con la geometria della spinta. Qui la direzione
 	 * non esiste: c'e' una cella diventata pericolosa e basta, quindi **dove** si va lo decide il chiamante
-	 * (`URTTerrainLibrary::FindEscapeCell`, che guarda il facing). Un solo array per entrambe avrebbe
-	 * costretto il pass a conoscere due geometrie.
+	 * (`URTTerrainLibrary::FindEscapeCell`, che guarda il facing). Un solo array per entrambe costringerebbe
+	 * il pass a conoscere due geometrie.
 	 */
 	TArray<int32> HazardFlees;
 	TArray<int32> HazardFleeDistance;
