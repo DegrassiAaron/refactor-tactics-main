@@ -348,7 +348,7 @@ FRTPlanningOverlayInputs FRTPlanningOverlayArbiter::Resolve(const FRTPlanningOve
 		if (HoverOwner != Unit && !bOwnedByInspected)
 		{
 			// La selezione e' cambiata con il cursore fermo sulla barra (`N`). Se il dock ricostruisce gli slot con il kit dell'unita'
-			// nuova, Slate manda un ingresso al nuovo slot e `SetSkillHover` riscrive l'hover (visto in PIE il 2026-10-29, evidenza
+			// nuova, Slate manda un ingresso al nuovo slot e `SetSkillHover` riscrive l'hover (evidenza PIE in
 			// `docs/technical/evidence/3750`); se riassegna lo stesso slot l'ingresso puo' non arrivare, e l'hover di una skill
 			// dell'unita' di prima riapparirebbe alla prossima selezione di quella unita'. Si scarta qui in ogni caso.
 			SkillHoverUnit = nullptr;

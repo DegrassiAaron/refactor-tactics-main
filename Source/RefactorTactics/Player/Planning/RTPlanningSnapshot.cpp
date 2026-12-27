@@ -19,13 +19,13 @@ bool RTPlanningSnapshot::For(const UObject* WorldContext, const ARTUnit* Unit, F
 	}
 	// 🔴 **La fotografia della PIANIFICAZIONE si chiede dalla posizione di chi pianifica** ([D-371]).
 	//
-	// Fino al 2026-09-21 qui si chiedeva quella onnisciente, e l'anteprima ne ereditava l'occupazione:
-	// il ventaglio perdeva **esattamente** le celle dei nemici ignoti — 61 celle, 60 con un nascosto,
-	// 59 con due — e il costo del percorso passava da 4 a 5 deviando attorno a un corpo che il
-	// giocatore non poteva vedere. Non «un'anteprima imprecisa»: una lettura di POSIZIONE.
+	// Con quella onnisciente l'anteprima ne erediterebbe l'occupazione: il ventaglio perderebbe
+	// **esattamente** le celle dei nemici ignoti — una per nascosto — e il costo del percorso crescerebbe
+	// deviando attorno a un corpo che il giocatore non puo' vedere. Non «un'anteprima imprecisa»: una
+	// lettura di POSIZIONE.
 	//
 	// ⚠️ **Il client continua a NON costruirsi uno stato parallelo** (invariante #5): lo snapshot resta
-	// chiesto all'autorita', che ora lo compone per l'osservatore invece di consegnarlo intero.
+	// chiesto all'autorita', che lo compone per l'osservatore invece di consegnarlo intero.
 	TArray<ARTUnit*> Units;
 	OutSnapshot = TurnManager->MakeCurrentSnapshot(Units, Unit->TeamId);
 	// 🔴 **Il Move del giocatore si pianifica sulla mappa che il giocatore conosce** ([D-372], `#2794`): una cella
@@ -55,13 +55,12 @@ bool RTPlanningSnapshot::For(const UObject* WorldContext, const ARTUnit* Unit, F
 
 		// 🔴 **Il tetto SOSTITUISCE il budget, non lo alza soltanto.**
 		//
-		// ⏱️ *Fino al 2026-09-17 questa riga era `FMath::Max(Planner.MoveBudget, ...)`*, scritta per
-		// non scavalcare i modificatori. Era sbagliata, e il difetto e' arrivato da PIE: con `Max` il
-		// tetto diventa un **pavimento**, quindi dichiarare `Sneak` — che lo DIMEZZA — non toglieva
-		// niente all'anteprima. Le celle verdi restavano quelle del movimento pieno mentre il piano si
-		// troncava davvero: l'anteprima mentiva sul budget con cui il turno si sarebbe risolto.
+		// ⛔ **Non e' un `FMath::Max(Planner.MoveBudget, ...)`**: con `Max` il tetto diventa un
+		// **pavimento**, quindi dichiarare `Sneak` — che lo DIMEZZA — non toglierebbe niente all'anteprima.
+		// Le celle verdi resterebbero quelle del movimento pieno mentre il piano si tronca davvero:
+		// l'anteprima mentirebbe sul budget con cui il turno si risolve.
 		//
-		// 🔑 **E il timore che aveva motivato il `Max` non regge, misurato**: `Base` e'
+		// 🔑 **E il timore che motiverebbe il `Max`, scavalcare i modificatori, non regge**: `Base` e'
 		// `GetEffectiveMoveRange()`, cioe' lo STESSO valore da cui `MakeSimUnit` deriva il budget —
 		// `Root` e `Prone` sono gia' dentro. Cio' che il tetto potrebbe scavalcare non esiste: `Slow`
 		// non e' una riduzione di budget ma un costo PER CELLA (`MoveCostModifier`), e questa riga non
@@ -73,7 +72,7 @@ bool RTPlanningSnapshot::For(const UObject* WorldContext, const ARTUnit* Unit, F
 	if (OutUnits)
 	{
 		// Gli stessi indici dello snapshot: servono a distinguere i NEMICI (che una carica colpisce) dagli
-		// ostacoli (che la fermano). ⚠️ La si legge dagli Actor anche ora che `FRTHexSimUnit::TeamId`
+		// ostacoli (che la fermano). ⚠️ La si legge dagli Actor anche se `FRTHexSimUnit::TeamId`
 		// esiste (`#2984`): quel campo serve al resolver e sta FUORI da ogni hash, e leggerlo qui
 		// legherebbe una decisione di presentazione a un dato che lo snapshot non promette di portare.
 		*OutUnits = MoveTemp(Units);

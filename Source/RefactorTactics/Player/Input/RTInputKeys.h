@@ -6,10 +6,9 @@
 /**
  * **LE TABELLE DEI TASTI DEL GIOCATORE**, e le etichette che l'HUD ne scrive (#4065, S1).
  *
- * Stavano nel controller come funzioni statiche. Non toccano il mondo, e le leggono in quattro: la mappatura
- * (`ARTPlayerController::BuildInputMappings`), i binding (`ARTPlayerController::BindInputActions`), l'HUD e i test.
- * Una sede sola fa si' che il tasto mostrato e il tasto che risponde non possano dire due cose diverse: e' la
- * ragione di quasi ogni commento qui sotto, scritta quando la sede era il controller.
+ * Non toccano il mondo, e le leggono la mappatura (`ARTPlayerController::BuildInputMappings`), i
+ * binding (`ARTPlayerController::BindInputActions`), l'HUD e i test. Una sede sola fa si' che il tasto mostrato e
+ * il tasto che risponde non possano dire due cose diverse: e' la ragione di quasi ogni commento qui sotto.
  *
  * ⚠️ **Cosa NON c'e'.** Le `UInputAction` e il mapping context restano sul controller: sono `UObject` con `Outer` il
  * controller, e la loro vita e' la sua.
@@ -33,10 +32,9 @@ namespace RTInputKeys
 	 * L'ETICHETTA del tasto che arma questa voce di kit, o testo **vuoto** se nessun tasto la raggiunge
 	 * (`#2987`, estesa da [D-397] §4).
 	 *
-	 * 🔴 **Esiste perche' quell'etichetta veniva CALCOLATA invece che letta, e per l'ultima posizione era
-	 * falsa.** `ARTHUD::ComposeAbilityLine` scriveva `AbilityIndex + 1`, quindi per la posizione `9` — che
-	 * `AbilityHotkeys()` chiude con `EKeys::Zero` — la riga diceva **«10.»** mentre il tasto e' **`0`**.
-	 * L'aritmetica e la tabella erano due verita', e divergevano proprio dove il giocatore non ha un
+	 * 🔴 **L'etichetta si LEGGE dalla tabella, non si calcola.** Un `AbilityIndex + 1` per la posizione `9` —
+	 * che `AbilityHotkeys()` chiude con `EKeys::Zero` — scriverebbe **«10.»** mentre il tasto e' **`0`**:
+	 * l'aritmetica e la tabella sarebbero due verita', e divergerebbero proprio dove il giocatore non ha un
 	 * secondo modo di scoprirlo.
 	 *
 	 * ⚠️ **Il vuoto e' un risultato, non un errore.** Il commento di `GenericHotkeys()` dichiara il caso:
@@ -74,9 +72,9 @@ namespace RTInputKeys
 	 * cinque stanno a `5..9`, con sei a `6..10`. Un tasto legato a una posizione fissa punterebbe a cose
 	 * diverse su eroi diversi — e su quello che ne ha una in piu' punterebbe a un'abilita' d'eroe.
 	 *
-	 * ⚠️ **Perche' esistono**: dieci posizioni non bastano piu'. Un eroe con sei azioni porta il kit a
+	 * ⚠️ **Perche' esistono**: dieci posizioni non bastano al kit intero. Un eroe con sei azioni porta il kit a
 	 * **undici** voci contro i dieci tasti numerici, e `PlayerInput.EveryKitEntryIsReachable` lo dichiara.
-	 * Togliendo le cinque generiche dalla fila dei numeri, quella fila torna a servire i soli eroi.
+	 * Con le generiche fuori dalla fila dei numeri, quella fila serve i soli eroi.
 	 */
 	REFACTORTACTICS_API const TArray<TPair<FName, FKey>>& GenericHotkeys();
 

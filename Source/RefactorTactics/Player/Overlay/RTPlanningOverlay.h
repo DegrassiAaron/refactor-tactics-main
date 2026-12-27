@@ -37,12 +37,12 @@ enum class ERTPreviewSource : uint8
  * Gli ingressi da cui dipendono le aree di pianificazione, **in una sola struct con uguaglianza** — `#3511`
  * (CX-2 di `aree-di-contesto-spec-panel-2026-10-06.md`).
  *
- * 🔴 **Perche' esiste.** Le aree si accendevano per EVENTI, uno a uno: ogni setter nuovo era un innesco in piu' e un
- * punto in piu' da ricordarsi di spegnere. Il commento di `RTPlanningPreview::Refresh` registra tre difetti della stessa
- * classe — la rotta rimasta a schermo durante la risoluzione (`#2390`), il ventaglio riacceso dietro i risultati
- * (`#2555`), il tratto di LOS rimasto indefinitamente (`#3064`) — e ognuno era un'uscita che nessuno aveva elencato.
+ * 🔴 **Perche' esiste.** Con le aree accese per EVENTI, uno a uno, ogni setter nuovo sarebbe un innesco in piu' e un
+ * punto in piu' da ricordarsi di spegnere. Sono difetti di questa classe la rotta rimasta a schermo durante la
+ * risoluzione (`#2390`), il ventaglio riacceso dietro i risultati (`#2555`) e il tratto di LOS rimasto indefinitamente
+ * (`#3064`): ognuno un'uscita che nessuno ha elencato.
  *
- * 🔑 **Con gli ingressi in una struct la domanda cambia**: non piu' «chi deve spegnere l'anteprima quando succede X»,
+ * 🔑 **Con gli ingressi in una struct la domanda e' un'altra**: non «chi deve spegnere l'anteprima quando succede X»,
  * ma «dato lo stato di adesso, le aree si mostrano?» — `ShowsAreas()`, una funzione pura. L'uscita dimenticata si
  * corregge da sola al tick successivo, perche' lo stato che la produce ha cambiato un campo di questa struct.
  *

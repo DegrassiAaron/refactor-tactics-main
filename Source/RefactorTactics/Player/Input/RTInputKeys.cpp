@@ -4,12 +4,13 @@ namespace RTInputKeys
 {
 	const TArray<FKey>& AbilityHotkeys()
 	{
-		// `1`..`9` piu' `0`: dieci posizioni, che e' quanto basta al kit di oggi — cinque voci d'eroe piu' le
-		// cinque generiche di D-025. Non e' un numero scelto per stare largo: e' la dimensione misurata del kit,
-		// e il test che la difende confronta le due cose invece di fidarsi di questo commento.
+		// `1`..`9` piu' `0`: dieci posizioni per le abilita' d'eroe, che stanno in testa al kit e si raggiungono
+		// per posizione; le generiche di D-025 hanno ciascuna il proprio tasto in `GenericHotkeys()`. Non e' un
+		// numero scelto per stare largo, e il test che lo difende, `PlayerInput.EveryKitEntryIsReachable`,
+		// confronta per ogni eroe le posizioni con le sue abilita' invece di fidarsi di questo commento.
 		//
-		// ⚠️ Nessuno di questi tasti collide: mappati altrove sono A D E F Q R S T V W, Home, Escape, BackSpace,
-		// Spazio e i pulsanti del mouse. Verificato sull'elenco completo dei `MapKey` di `BuildInputMappings`.
+		// ⚠️ Nessuno di questi tasti collide con un altro `MapKey` di `BuildInputMappings`: lo prova
+		// `PlayerInput.HotkeysDoNotCollide`, che legge il contesto vero e non un elenco scritto qui.
 		static const TArray<FKey> Hotkeys = {
 			EKeys::One,  EKeys::Two,   EKeys::Three, EKeys::Four, EKeys::Five,
 			EKeys::Six,  EKeys::Seven, EKeys::Eight, EKeys::Nine, EKeys::Zero };
@@ -44,17 +45,17 @@ namespace RTInputKeys
 
 	const FKey& CycleSelectionHotkey()
 	{
-		// `N` per «next». Libero in `BuildInputMappings` quando D-488 l'ha scelto (misurato su `ae805683a`), e
-		// a tenerlo libero non e' questa riga ma `PlayerInput.HotkeysDoNotCollide`, che legge il contesto vero.
+		// `N` per «next» (D-488). A tenerlo libero in `BuildInputMappings` non e' questa riga ma
+		// `PlayerInput.HotkeysDoNotCollide`, che legge il contesto vero.
 		static const FKey Tasto = EKeys::N;
 		return Tasto;
 	}
 
 	const FKey& UnitFramingHotkey()
 	{
-		// `T` era la rotazione dichiarata di #291, tolta quando il secondo click sull'esagono finale ha preso il suo
-		// posto (`65d083e58`): libero in `BuildInputMappings` quando D-618 l'ha scelto. A tenerlo libero e'
-		// `PlayerInput.HotkeysDoNotCollide`, che legge il contesto vero.
+		// `T` per l'inquadratura dell'unita' (D-618). La rotazione dichiarata di #291 non ha un tasto: e' il secondo
+		// click sull'esagono finale. A tenerlo libero in `BuildInputMappings` e' `PlayerInput.HotkeysDoNotCollide`,
+		// che legge il contesto vero.
 		static const FKey Tasto = EKeys::T;
 		return Tasto;
 	}
@@ -127,18 +128,17 @@ namespace RTInputKeys
 		// Le cinque generiche di D-025 che entrano nel kit, ognuna col suo tasto STABILE: non cambiano da eroe
 		// a eroe, quindi non hanno ragione di occupare una posizione della fila dei numeri.
 		//
-		// 🔴 **Questa tabella e' la ragione per cui un eroe puo' portare una sesta azione.** Prima le generiche
-		// stavano nei numeri, il kit faceva undici voci contro dieci tasti, e la sesta abilita' finiva in una
-		// posizione che il giocatore non poteva premere: raggiungibile per il gate del catalogo — che conta i
-		// kit, non i tasti — e impremibile in partita. Un verde che mente.
+		// 🔴 **Questa tabella e' la ragione per cui un eroe puo' portare una sesta azione.** Con le generiche nei
+		// numeri il kit farebbe undici voci contro dieci tasti, e la sesta abilita' finirebbe in una posizione che
+		// il giocatore non puo' premere: raggiungibile per il gate del catalogo — che conta i kit, non i tasti — e
+		// impremibile in partita. Un verde che mente.
 		//
 		// ⚠️ **I tasti sono scelti per la MANO, non per l'iniziale.** `O` sarebbe mnemonico per Overwatch e `I`
 		// per Interact, ma stanno dall'altra parte della tastiera: queste si premono mentre la sinistra guida
 		// la camera su `WASD`. `G` e `B` cadono bene e sono anche mnemonici; `C`, `X` e `Z` sono vicini e liberi.
 		//
-		// ⚠️ **Nessuno di questi collide**: mappati altrove sono `A D E F Q R S T V W`, `Home`, `Escape`,
-		// `BackSpace`, `Spazio`, i pulsanti del mouse e le dieci cifre. Verificato sull'elenco completo dei
-		// `MapKey` di `BuildInputMappings`, ed e' un controllo che `PlayerInput.HotkeysDoNotCollide` rifa'.
+		// ⚠️ **Nessuno di questi collide** con un altro `MapKey` di `BuildInputMappings`, cifre comprese: lo
+		// prova `PlayerInput.HotkeysDoNotCollide`, che legge il contesto vero e non un elenco scritto qui.
 		static const TArray<TPair<FName, FKey>> Hotkeys = {
 			{ TEXT("Action.Guard"),     EKeys::G },
 			{ TEXT("Action.Brace"),     EKeys::B },
