@@ -272,15 +272,14 @@ ERTMapEditOutcome URTMapEditLibrary::DeleteElement(URTHexMapAsset* Map, const FR
 
 	// --- Arco di transizione: chiave naturale `(From, To)`, letta NON ORDINATA ---------------------
 	//
-	// 🔴 **Fino al 2026-09-23 questo ramo era un rifiuto**, con la ragione scritta: *«`Transition`
-	// non ha ancora un gesto che la selezioni»*. Il gesto ora c'e' — `URTHexArchTool` possiede da
-	// sempre il hit-test di viewport che la spec §13.3 gli assegna — e quel rifiuto era l'unica cosa
-	// che mancava perche' l'arco fosse un elemento autorato come gli altri.
+	// 🔴 **L'arco e' un elemento autorato come gli altri, e questo ramo lo cancella invece di rifiutarlo**:
+	// il gesto che lo seleziona e' il hit-test di viewport di `URTHexArchTool`, quello che la spec §13.3 gli
+	// assegna.
 	//
 	// ⚠️ **Si tolgono ENTRAMBE le direzioni.** L'asset tiene andata e ritorno come due `FRTHexEdge`
 	// distinti; per chi guarda sono un arco solo, e lasciarne una meta' produrrebbe un passaggio a senso
 	// unico che nessuno ha chiesto. E' la stessa scelta che `RemoveTransitionData(..., bBothDirections)`
-	// fa da sempre dal lato dell'actor.
+	// fa dal lato dell'actor.
 	if (Handle.Kind == ERTMapElementKind::Transition)
 	{
 		const auto Corrisponde = [&Handle](const FRTHexEdge& E)
@@ -581,16 +580,15 @@ FString URTMapEditLibrary::DescribeOutcome(ERTMapEditOutcome Outcome)
 	// ⛔ **Nessun `default`, ed e' deliberato.** Un ramo generico e' precisamente il difetto che questa
 	// funzione esiste per togliere: fa sembrare coperto un valore che non lo e', e nessuno se ne accorge.
 	//
-	// 🔑 **Misurato, perche' la prima stesura di questo commento diceva il falso.** Sosteneva che un
-	// valore scoperto «accende un warning»: i warning promossi a errore in questa build sono
-	// `4456 4458 4459 4668 4702` — letti nei `.rsp` di `Intermediate/Build` — e `C4061`/`C4062`, che sono
+	// 🔑 **Misurato: un valore scoperto NON accende un warning.** I warning promossi a errore in questa build
+	// sono `4456 4458 4459 4668 4702` — letti nei `.rsp` di `Intermediate/Build` — e `C4061`/`C4062`, che sono
 	// quelli dello `switch` che non copre un enum, **non ci sono**. ∴ il compilatore NON protegge questo
 	// lato, e l'unica protezione e' `DescribeOutcomeNamesEveryRefusal`, che itera l'enum per RIFLESSIONE
 	// proprio per accorgersi di un valore che nessuno ha tradotto.
 	//
 	// ⚠️ Cio' che il compilatore copre davvero e' l'altra meta', e anche quella e' misurata: aggiungere
 	// un `default` rende IRRAGGIUNGIBILE il `return` in coda, e la build cade con `C4702`, che e' fra i
-	// cinque promossi.
+	// promossi.
 	switch (Outcome)
 	{
 	case ERTMapEditOutcome::Applied:

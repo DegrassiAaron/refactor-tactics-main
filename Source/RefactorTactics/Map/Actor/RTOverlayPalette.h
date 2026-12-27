@@ -8,36 +8,25 @@
 /**
  * **La sede unica** della grammatica visiva degli overlay semantici (OVL-01, #1941).
  *
- * 🔑 **Il difetto che questa classe chiude non e' «manca un overlay»: e' che i significati non avevano una
- * sede.** Colore, scala concentrica e ordine di disegno vivevano dentro `ARTHexMapActor::DrawPlanningPreview`
- * — i primi due come letterali, il terzo come **commento**:
+ * 🔑 **Il difetto che questa classe chiude non e' «manca un overlay»: e' che i significati non avrebbero una
+ * sede.** Senza di lei colore, scala concentrica e ordine di disegno starebbero dentro
+ * `ARTHexMapActor::DrawPlanningPreview`, i primi due come letterali e il terzo come commento (#1941). Un ordine
+ * scritto in un commento non e' un dato: nessuno lo puo' leggere, nessun test lo puo' verificare, e il prossimo
+ * significato lo cambia spostando una riga. Qui e' `PriorityFor`.
  *
- * > *«Ordine di disegno: dal meno al piu' urgente … 1) dove POSSO andare 2) dove VADO 3) chi COLPISCO
- * > 4) cosa sto indicando.»*
+ * ⛔ **La palette di base e' quella di [D-368]**: la spec v0.2, ritoccata dove la spec non passa il proprio
+ * gate. I significati venuti dopo portano accanto, in `ColorFor`, la decisione da cui vengono (dove la decisione
+ * sceglie la famiglia di colore, il valore lo fissa il gate). Questa classe e' la sede dei valori, non la
+ * decisione: ogni ritocco passa dal Decision Log.
  *
- * Un ordine scritto in un commento non e' un dato: nessuno lo puo' leggere, nessun test lo puo' verificare, e
- * il prossimo significato lo cambia spostando una riga. Qui e' `PriorityFor`.
+ * 🔴 **Il gate e' `RefactorTactics.AreaOverlay.PaletteIsDistinguishable`**, con la formula e la soglia di
+ * `RefactorTactics.Hex.SurfaceColorsAreDistinguishable` (Manhattan RGB, `>= 60`): ogni significato contro gli
+ * altri, contro le superfici e contro `URTHexLibrary::BlockedCellColor()`, senza esenzioni.
  *
- * ⛔ **I VALORI sono quelli gia' in produzione, e questo e' deliberato.** La spec v0.2 propone un'altra
- * palette (`#35C759` · `#32ADE6` · `#AF52DE` · `#FF453A` · `#FF9F0A` · `#FFD60A` · `#8E8E93`), ma #1941
- * dichiara che le collisioni *«non [vanno] risolte in silenzio nel codice»* e il maintainer ha ribadito il
- * 2026-09-02 che la collisione ciano *«resta interamente vostra da decidere»*. ∴ questa classe **consolida
- * cio' che esiste** e non muove un pixel: la migrazione ai valori v0.2 appartiene alla decisione di palette,
- * non a chi costruisce la sede.
- *
- * 🔴 **Due collisioni MISURATE sulla palette spedita, che nessun documento della famiglia registrava.** Con la
- * formula e la soglia gia' in uso in `RefactorTactics.Hex.SurfaceColorsAreDistinguishable` (Manhattan RGB,
- * `>= 60`):
- *
- * | Coppia | Distanza | Perche' conta |
- * |---|---|---|
- * | `Attack (230,60,50)` vs `URTHexLibrary::BlockedCellColor() (230,40,40)` | **30** | due rossi, entrambi «pericolo», a un terzo della soglia |
- * | `FriendlyFire (255,150,30)` vs superficie `Fire (255,130,40)` | **30** | l'avviso di fuoco amico su una cella di fuoco |
- *
- * ⚠️ La seconda e' peggio di quanto sembri: l'arancione del fuoco amico ha una voce PIE **verde firmata**
- * (`PIE-PREVIEW-AREA`, 2026-08-09, *«si capisce»*) — ma quella verifica non puo' essere passata su una cella
- * di fuoco, perche' li' i due arancioni distano `30`. Le due coppie sono **pinnate** da
- * `RefactorTactics.AreaOverlay.PaletteIsDistinguishable`, che le conosce e vieta che se ne aggiungano altre. ⌫ **Questa riga diceva `…PaletteRatchet`, e quel test non esiste piu': corretta il 2026-10-03.** `git grep -c PaletteRatchet -- Source/` rispondeva **1**, ed era il commento stesso — cioe' un presidio citato che nessuno poteva eseguire. 🔑 Il test nuovo porta dentro di se' la storia del rename, *«perche' un ratchet era, e perche' non lo e' piu'»*, e pinna le stesse due coppie: verificato leggendolo, non dedotto dal nome.
+ * ⚠️ **Stanno esattamente sulla soglia**, a `60`, `FriendlyFire` contro la superficie `Fire`, `PathTrace` contro
+ * `Conductive` e `AttackOriginAim` contro `Ice`. La prima la dichiara [D-368] con la sua ragione — il fuoco amico
+ * e' un AVVISO e deve restare arancione acceso, nella stessa regione cromatica della superficie. Un ritocco che
+ * avvicini i due colori di una di queste coppie rompe il gate.
  */
 UCLASS()
 class REFACTORTACTICS_API URTOverlayPalette : public UBlueprintFunctionLibrary

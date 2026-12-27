@@ -9,38 +9,28 @@
 /**
  * `rt.Debug.Los <fromQ> <fromR> <toQ> <toR> [layer]` — **perche'** una linea di tiro e' bloccata.
  *
- * Perche' esiste: la LOS decide nel bot, nel combattimento, nei criteri d'arena e nella percezione, e fino a
- * qui l'unico modo di sapere *perche'* un tiro non passa era leggere il codice. `#1712`.
+ * Perche' esiste: la LOS decide nel bot, nel combattimento, nei criteri d'arena e nella percezione, e senza
+ * questo comando l'unico modo di sapere *perche'* un tiro non passa sarebbe leggere il codice. `#1712`.
  *
  * ─────────────────────────────────────────────────────────────────────────────────────────────────────
- * 🔴 **STAMPA, e non disegna — la scelta che il DoD chiedeva di scrivere, col costo dell'alternativa.**
+ * 🔴 **STAMPA, e non disegna.** Il comando dice *perche'* una linea qualunque non passa. In pianificazione,
+ * quando il tiro verso il bersaglio e' interrotto, `ARTHexMapActor::DrawPlanningPreview` disegna dove la linea
+ * si ferma, nel colore `ERTOverlayMeaning::Vision` (`#2742`). La scelta, col costo dell'alternativa scartata,
+ * sta in `#1712`.
  *
- * Disegnare avrebbe voluto dire un **sesto** blocco dentro `ARTHexMapActor::DrawPlanningPreview`, dove
- * cinque significati — reachable, percorso, colpo, fuoco amico, hover — convivono gia' ciascuno col proprio
- * `FColor` letterale (`RTHexMapActor.cpp:1023-1110`). Il modello che dica *cosa* significa un'area, *chi*
- * l'ha prodotta e *quanto* e' certa e' il lavoro di **#1941**, e la LOS e' il caso che ne ha piu' bisogno:
- * la sua informazione ha una certezza vera — cio' che vedo ora contro cio' che ricordo — mentre le altre
- * cinque no. Un sesto colore letterale avrebbe chiuso questa issue **allargando** quel difetto.
- *
- * ⚠️ E c'e' una collisione di palette gia' dichiarata: la spec v0.2 assegna il ciano-blu a Vision/LOS,
- * mentre in questo repository quel ciano e' **gia'** la traccia del percorso — il valore vive ora in una
- * sede sola, `URTOverlayPalette::ColorFor(ERTOverlayMeaning::PathTrace)` (#1941), e questa riga non lo
- * ricopia apposta. Non e'
- * una scelta da fare mentre si scrive un comando: e' una delle collisioni che #1941 porta a un `D-nnn`.
- *
- * ∴ si stampa, come fanno gia' `DrawPaths`, `DrawCover` e `DrawResolution` — e come `RTDebugConsole.cpp:163`
- * dichiara col suo debito, che appartiene a **#80** e resta suo. Il nome dice `Los` e non `DrawVision`
- * apposta: **non promette un disegno che non c'e'**, che e' la meta' del difetto registrato in quell'avviso.
+ * Si stampa come fanno `DrawPaths`, `DrawCover` e `DrawResolution` — e come dichiara, col suo debito, il
+ * paragrafo «Conseguenza dichiarata» in testa ai comandi d'ispezione di `RTDebugConsole.cpp`: il debito
+ * appartiene a **#80** e resta suo. Il nome dice `Los` e non `DrawVision` apposta: **non promette un disegno
+ * che non c'e'**, che e' la meta' del difetto registrato in quell'avviso.
  *
  * ─────────────────────────────────────────────────────────────────────────────────────────────────────
- * 🏠 **Vive in `Map/` e non in `Debug/`**, accanto al proprio produttore. E' il precedente che
- * `RTDebugConsole.cpp:7` conta *«cinque file su cinque»*: `rt.Debug.DrawCells` sta in
- * `Map/Actor/RTHexOverlayConsole.cpp`, `rt.Debug.Pacing` in `Turn/Pacing/RTPacingConsole.cpp`. Il namespace e' comune,
- * il dominio decide il file.
+ * 🏠 **Vive in `Map/` e non in `Debug/`**, accanto al proprio produttore. E' il precedente che l'intestazione di
+ * `RTDebugConsole.cpp` dichiara: `rt.Debug.DrawCells` sta in `Map/Actor/RTHexOverlayConsole.cpp`,
+ * `rt.Debug.Pacing` in `Turn/Pacing/RTPacingConsole.cpp`. Il namespace e' comune, il dominio decide il file.
  *
- * ⛔ **Sola lettura**: nessuna scrittura di stato, nessun targeting, nessun `Tick`. La regola sta in
- * `RTDebugConsole.cpp:13` — *«uno strumento d'ispezione che muove cio' che ispeziona produce sessioni di
- * debug che non si possono confrontare fra loro»*.
+ * ⛔ **Sola lettura**: nessuna scrittura di stato, nessun targeting, nessun `Tick`. La regola sta nel paragrafo
+ * «Sola lettura» in testa a `RTDebugConsole.cpp` — *«Uno strumento d'ispezione che muove cio' che ispeziona
+ * produce sessioni di debug che non si possono confrontare fra loro»*.
  */
 
 TArray<FString> URTHexLosConsoleLibrary::DescribeVerdict(const FRTLineOfSightResult& Result,

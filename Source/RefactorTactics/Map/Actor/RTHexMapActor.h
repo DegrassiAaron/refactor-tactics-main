@@ -54,9 +54,9 @@ enum class ERTLayerViewMode : uint8
 /**
  * Quali famiglie di istanze una ricostruzione deve rifare — `#1865`, punto 3.
  *
- * 🔑 **La granularita' e' la FAMIGLIA e non la cella, ed e' una decisione** (2026-09-05). Per cella
+ * 🔑 **La granularita' e' la FAMIGLIA e non la cella, ed e' una decisione** (`#1865`). Per cella
  * soddisferebbe l'AC alla lettera e costerebbe il rischio piu' alto del rendering: `RemoveInstance`
- * rimescola gli indici, e su quelli poggiano dodici array paralleli — `InstanceCells`, `GlyphCells[4]`,
+ * rimescola gli indici, e su quelli poggiano gli array paralleli — fra cui `InstanceCells`, `GlyphCells[4]`,
  * `Relief`/`Blocker`/`Border`/`EdgeFeature` per `Cells`/`BaseScale`/`LastVeilState` — con
  * `ApplyKnowledgeVeil` che ha un `ensure` proprio sugli indici stantii.
  *
@@ -67,21 +67,18 @@ enum class ERTLayerViewMode : uint8
  * ⚠️ **Non promette la proporzionalita' alla modifica**: il costo resta lineare nella mappa, su meno
  * famiglie.
  *
- * ## ⌫ E dal 2026-09-10 la ricostruzione non e' piu' l'unica strada (`#2761`)
+ * ## E la ricostruzione non e' l'unica strada (`#2761`)
  *
- * Questo blocco diceva anche: *«`HexMapActor.RebuildCostScalesWithTheMapNotTheEdit` continua a misurarlo, e
- * non cade»*. Quel test **e' caduto**, per costruzione: `RepaintCells` riallinea le celle una per una senza
- * ricostruire nessuna famiglia, e il suo opposto — `HexMapActor.EditCostScalesWithTheEditNotTheMap` — porta
- * i numeri nuovi accanto alla baseline vecchia.
+ * `RepaintCells` riallinea le celle una per una senza ricostruire nessuna famiglia, e il costo di una modifica
+ * lo misura `HexMapActor.EditCostScalesWithTheEditNotTheMap`.
  *
- * 🔑 **La decisione del 2026-09-05 non era sbagliata: era senza presidio.** Il rischio che nominava —
- * *«`RemoveInstance` rimescola gli indici»* — e' reale ed e' rimasto reale; cio' che e' cambiato e' che ora
- * ha tre guardiani invece di zero:
+ * 🔑 **Il rischio della granularita' per cella — *«`RemoveInstance` rimescola gli indici»* — resta reale, e
+ * sulla strada incrementale ha i suoi guardiani:**
  *
  *  - `RemoveInstanceMirrored` **chiede al motore** quale semantica di indice sta usando invece di
- *    assumerne una — e sono due, con una **console variable** fra i tre modi di sceglierla;
+ *    assumerne una — e sono due, con una **console variable** fra i modi di sceglierla;
  *  - `VerifyMappingIdentity` confronta le POSIZIONI e non i soli conteggi, cioe' coglie la permutazione che
- *    l'`ensureMsgf` storico lasciava passare;
+ *    un `ensureMsgf` sui soli conteggi lascerebbe passare;
  *  - `HexMapActor.IncrementalRepaintEqualsFullRebuild` confronta la board incrementale con quella di un
  *    rebuild totale, cella per cella e colore per colore.
  *
@@ -216,11 +213,11 @@ public:
 	 * La trasformazione del pannello di un muro interno, dai due estremi del segmento in coordinate LOCALI
 	 * alla cella.
 	 *
-	 * 🔴 Sta qui, pura e statica, perche' la prima stesura era dentro `RebuildInstances` e sbagliava di
-	 * **90 gradi**: metteva lo yaw LUNGO il muro, mentre nella convenzione dei pannelli (cubo engine da
-	 * 100 uu) la X e' lo SPESSORE e la Y la lunghezza — quindi il muro veniva disegnato di traverso rispetto
-	 * al gesto. L'errore e' della stessa famiglia di tutti gli altri di `#712`: due convenzioni che devono
-	 * accordarsi e nessuna asserzione che le tenga insieme.
+	 * 🔴 Sta qui, pura e statica, e non dentro `RebuildInstances`, perche' e' facile sbagliarla di **90
+	 * gradi**: con lo yaw LUNGO il muro, nella convenzione dei pannelli (cubo engine da 100 uu, X lo SPESSORE e
+	 * Y la lunghezza) il muro verrebbe disegnato di traverso rispetto al gesto. L'errore e' della stessa
+	 * famiglia di tutti gli altri di `#712`: due convenzioni che devono accordarsi e nessuna asserzione che le
+	 * tenga insieme.
 	 *
 	 * `EdgeRotation` fa la stessa cosa per i bordi e la fa gia' giusta — il suo asse X punta al VICINO, cioe'
 	 * perpendicolare al bordo — ma non e' riusabile qui: deriva l'angolo dai due centri di cella, e un muro
@@ -465,8 +462,8 @@ public:
 	 *
 	 * ## Cosa riallinea
 	 *
-	 * Le due famiglie che [D-183] accoppia sulla superficie, che sono anche le due che il percorso runtime
-	 * ricostruiva per intero a ogni cambio di terreno:
+	 * Le due famiglie che [D-183] accoppia sulla superficie (il volume no: vedi la guardia
+	 * `SurfaceVolumeFor`):
 	 *
 	 *  - il **disco**, di cui la superficie decide il colore. Si riscrive il colore GIA' moltiplicato per il
 	 *    fattore di attenuazione corrente, e `LastVeilState` non si tocca: scrivere il colore pieno darebbe
@@ -591,7 +588,7 @@ public:
 	 * velo, `URTKnowledgeVeilPresenter`, negli stessi due punti e con la stessa conoscenza: la linea e il velo
 	 * non possono raccontare due viste diverse.
 	 *
-	 * ⏱️ **Il CONTENUTO e' lo stesso, il tempo no.** Il velo converge verso il nuovo stato con la dissolvenza di
+	 * ⚠️ **Il CONTENUTO e' lo stesso, il tempo no.** Il velo converge verso il nuovo stato con la dissolvenza di
 	 * `#2875`; la linea passa subito al confine nuovo. Per la durata della dissolvenza la linea chiude gia' le celle
 	 * che il velo sta ancora accendendo, o non chiude piu' quelle che sta spegnendo.
 	 *
@@ -732,7 +729,7 @@ public:
 	/**
 	 * Quante istanze il velo ha lasciato accese, ricordate e nascoste. Diagnostica e test.
 	 *
-	 * ⏱️ **Da `#2875` e' un oracolo A CONVERGENZA, e la precisazione non e' pedanteria.** Fra accesa e
+	 * ⚠️ **E' un oracolo A CONVERGENZA (`#2875`), e la precisazione non e' pedanteria.** Fra accesa e
 	 * ricordata questa funzione distingue **leggendo il colore scritto**, ed e' la scelta giusta — *«un
 	 * contatore proverebbe che la funzione sa contare, non che ha disegnato»*. Ma con il filtro il colore di
 	 * una cella che passa da ricordata a osservata **attraversa** i valori intermedi: contata a meta'
@@ -768,14 +765,14 @@ public:
 	 * 🔑 **Le costanti di tempo con cui il velo ATTENUA invece di saltare** (`#2875`, filtro di `#2874`).
 	 *
 	 * ⚠️ **Il contenuto continua a seguire i punti di refresh; solo la CONVERGENZA verso quel contenuto
-	 * segue il tempo.** E' la precisazione che la DoD di `#1535` chiedeva — quella riga diceva «⛔ nessun
-	 * `Tick`» e va letta per cio' che il suo test misura: `Veil.FollowsRefreshPoints` conta le emissioni di
-	 * `OnTeamKnowledgeRefreshed` contro i tick spesi, cioe' garantisce che la **conoscenza** segua i turni.
-	 * Un filtro che interpola verso un target gia' deciso non emette e non ricalcola niente.
+	 * segue il tempo.** E' la precisazione che la DoD di `#1535` chiede: il suo «⛔ nessun `Tick`» va letto per
+	 * cio' che il suo test misura. `Veil.FollowsRefreshPoints` conta le emissioni di `OnTeamKnowledgeRefreshed`
+	 * contro i tick spesi, cioe' garantisce che la **conoscenza** segua i turni. Un filtro che interpola verso
+	 * un target gia' deciso non emette e non ricalcola niente.
 	 *
-	 * ➕ E il precedente esisteva gia': `ARTHUD::Tick` chiama `UpdateObserverVeil()` a ogni fotogramma per
-	 * decidere `ARTUnit::bKnownToObserver`, con `RefactorTactics.Veil.DriverRunsOnTick` a tenerlo fermo. Le
-	 * due meta' della stessa fog of war — board e unita' — seguono ora la stessa regola.
+	 * ➕ E ha un precedente: `ARTHUD::Tick` chiama `UpdateObserverVeil()` a ogni fotogramma per decidere
+	 * `ARTUnit::bKnownToObserver`, con `RefactorTactics.Veil.DriverRunsOnTick` a tenerlo fermo. Le due meta'
+	 * della stessa fog of war — board e unita' — seguono la stessa regola.
 	 *
 	 * 🔑 **`FRTVeilTransitionParams::Instant()` spegne il filtro**, e serve come ramo di confronto: con quello
 	 * la board e' identica a quella di prima di `#2875`, e un test puo' dimostrarlo senza rimuovere il codice.
@@ -842,8 +839,9 @@ public:
 	 *
 	 * 🔑 **#3632 — e' il contesto della PRESENTAZIONE.** La quota dei piani e' quella con cui la board e' posata
 	 * (`GetPosedLayerHeight()`): in vista strategica quella dell'asset moltiplicata per `StrategicLayerSeparation`.
-	 * Puo' farlo perche' la simulazione non usa la quota: misurato il 2026-10-11, nessun codice di `Turn/`,
-	 * `Combat/`, `Perception/`, `Pathfinding/` o `Bot/` trasforma una posizione di mondo in una cella, e quando
+	 * Puo' farlo perche' la simulazione non usa la quota: nessun codice di `Turn/`, `Combat/`, `Perception/`,
+	 * `Pathfinding/` o `Bot/` trasforma una posizione di mondo in una cella (`git grep -E
+	 * 'WorldToAxial|WorldToCell|WorldToLayer'` su quelle cartelle, test esclusi, non risponde nulla), e quando
 	 * trasforma una cella in una posizione lo fa per POSARE un modello su una cella gia' decisa. ⛔ Chi trasforma
 	 * una posizione di mondo in una cella AUTOREVOLE (lo spawn da marker, i template) usa `GetAuthoringHexContext`.
 	 */
@@ -1699,18 +1697,14 @@ protected:
 	 * provare che non e' stato spedito. Il dettaglio, con il suo controllo di sanita', sta in
 	 * `Map/Vision/RTKnowledgeDebugConsole.cpp`.
 	 *
-	 * ⌫ **QUESTA RIGA DICEVA CHE «NON partecipa a `RebuildInstances`», e dal 2026-09-04 e' falsa.** `#2222`
-	 * (`81ef73d4`) ha aggiunto a `RebuildInstances` il ramo che **azzera** questi volumi, perche' erano
-	 * l'unica famiglia che sopravviveva alla ricostruzione e lasciava appesi i prismi della board
-	 * precedente. Il `.cpp` lo dichiara — *«l'OTTAVA famiglia, ed era l'unica che sopravviveva a questa
-	 * funzione»* — e per cinque giorni ha detto il contrario di questa intestazione. Corretto il 2026-09-09
-	 * durante `#2395`. **Cio' che resta vero e' il seguito**: non vengono RICOSTRUITI, e la ragione e'
-	 * quella scritta qui sotto.
+	 * 🔑 **`RebuildInstances` AZZERA questi volumi** (`#2222`, `81ef73d4`): un componente che sopravvivesse
+	 * alla ricostruzione lascerebbe appesi i prismi della board precedente. Non li RICOSTRUISCE, e la ragione
+	 * e' quella scritta qui sotto.
 	 *
-	 * ⚠️ **Non viene RIPOPOLATO da `RebuildInstances`, ed e' una scelta contro un difetto noto.** Le altre cinque
+	 * ⚠️ **Non viene RIPOPOLATO da `RebuildInstances`, ed e' una scelta contro un difetto noto.** Le altre
 	 * famiglie hanno array paralleli (`InstanceCells`, `…BaseScale`, `Last…VeilState`) che un
-	 * `RebuildInstances` di mezzo lascia stantii — l'header di `ApplyKnowledgeVeil` lo dichiara: *«celle
-	 * velate SBAGLIATE, un difetto che si legge come "problema grafico" per settimane»*. Questo componente si
+	 * `RebuildInstances` di mezzo lascia stantii — l'header di `ApplyKnowledgeVeil` lo dichiara: celle velate
+	 * sbagliate, un difetto che si legge come «problema grafico» per settimane. Questo componente si
 	 * **ricostruisce da zero** a ogni chiamata, quindi non ha indici da tenere allineati e non puo' entrare
 	 * in quello stato. Costa piu' CPU di un aggiornamento incrementale: e' debug, e la correttezza vale piu'
 	 * della frequenza.
@@ -1837,25 +1831,20 @@ protected:
 	TArray<uint8> LastEdgeFeatureVeilState;
 
 	/**
-	 * 🔴 **La mappatura del CORPO STRUTTURALE, che mancava** (`#2731`).
+	 * 🔴 **La mappatura del CORPO STRUTTURALE** (`#2731`).
 	 *
-	 * Fino al 2026-09-10 `StructuralBodies` era **l'unica famiglia visiva che `ApplyKnowledgeVeil` non
-	 * poteva nascondere**, e la ragione era strutturale invece che una dimenticanza di una riga: il suo sito
-	 * di `AddInstance` non registrava niente, quindi non esisteva nessun indice da velare. `BodyCells` non
-	 * compariva da nessuna parte nel repository.
+	 * E' cio' che permette ad `ApplyKnowledgeVeil` di nascondere `StructuralBodies`: senza una cella registrata
+	 * per ogni istanza dal suo sito di `AddInstance`, non esisterebbe nessun indice da velare.
 	 *
-	 * ⛔ **La conseguenza era un leak, non un difetto estetico**: su una mappa le cui celle dichiarano
-	 * `BodyFill != None`, un giocatore vedeva il **volume solido sotto celle che la sua squadra non aveva
-	 * mai osservato** — la geometria che [D-225] dichiara di non disegnare. E' la forma esatta del difetto
-	 * che il commento in `ApplyKnowledgeVeil` chiama *«il piu' grave che questa funzione poteva avere»* per
-	 * le tre famiglie corrette allora; questa non c'era ancora.
+	 * ⛔ **La conseguenza sarebbe un leak, non un difetto estetico**: su una mappa le cui celle dichiarano
+	 * `BodyFill != None`, un giocatore vedrebbe il **volume solido sotto celle che la sua squadra non ha mai
+	 * osservato** — la geometria che [D-225] dichiara di non disegnare.
 	 *
-	 * ⚠️ **E nessun test poteva vederlo**: `GetVeilCounts` legge il solo `Cells`, quindi la copertura era
-	 * cieca per costruzione su tutte le famiglie tranne la prima. Il guardiano che lo prende ora non e' una
-	 * lista di famiglie da tenere aggiornata — sarebbe la stessa dimenticanza un livello piu' su — ma
-	 * `Veil.EveryInstanceFamilyDisappearsUnderAnEmptyKnowledge`, che **enumera i componenti** e chiede a
-	 * ciascuno quante istanze restino disegnate sotto una conoscenza vuota. Una decima famiglia si presenta
-	 * da sola.
+	 * ⚠️ **`GetVeilCounts` legge il solo `Cells`**, quindi un oracolo costruito su di lui sarebbe cieco a
+	 * ogni altra famiglia. Il guardiano non e' una lista di famiglie da tenere aggiornata — sarebbe la stessa
+	 * dimenticanza un livello piu' su — ma `Veil.EveryInstanceFamilyDisappearsUnderAnEmptyKnowledge`, che
+	 * **enumera i componenti** e chiede a ciascuno quante istanze restino disegnate sotto una conoscenza
+	 * vuota. Una famiglia nuova si presenta da sola.
 	 */
 	TArray<FRTCellId> BodyCells;
 	TArray<FVector> BodyBaseScale;
@@ -2047,7 +2036,7 @@ protected:
 	 *
 	 * ∴ un array parallelo che ricopiasse **una** delle due semantiche resterebbe allineato finche' nessuno
 	 * tocca quella CVar, e si disallineerebbe in silenzio il giorno in cui qualcuno la accende — con l'esito
-	 * che il commento di `VeilInstances` gia' descrive: *«non un crash ma celle velate SBAGLIATE»*. Questa
+	 * che il commento di `VeilInstances` gia' descrive: nessun crash, ma celle velate in modo SBAGLIATO. Questa
 	 * funzione **chiede al componente** invece di assumere, e `HexMapActor.PerCellRemovalMirrorsTheEngine` la
 	 * misura sotto entrambe.
 	 */
@@ -2149,10 +2138,9 @@ protected:
 	 * | `PlanFade` | sfuma verso il fondo della pianta e smette di disegnarsi. I glifi |
 	 * | `PlanVolume` | resta un volume, tinto col colore della pianta e semitrasparente. Muri, coperture, porte, celle che bloccano, corpi |
 	 *
-	 * 🔑 **Fino a #3760 il ricordo era «Attenuate» per tutte.** La prima stesura della pianta faceva `Plan` l'anello e
-	 * `Hide` tutto il resto, coi muri ridisegnati a linee. La seduta `U89` l'ha respinta: il solo anello si leggeva come
-	 * «mai visto», il cambio secco disturbava, e i muri non andavano ne' a terra ne' in cima. Le scelte dell'autore stanno
-	 * in [D-520].
+	 * 🔑 **Il trattamento del ricordo segue le scelte dell'autore in [D-520]** (#3760, seduta `U89`): il solo
+	 * anello si leggerebbe come «mai visto», un cambio secco disturba, e i muri ridisegnati a linee non stanno ne' a
+	 * terra ne' in cima.
 	 *
 	 * 🔑 **Per la pianta il fattore di `#2875` e' quanto l'istanza e' osservata**, 1 vista e 0 ricordata, e il colore e'
 	 * l'interpolazione fra il colore della pianta e quello vero: e' la dissolvenza fra osservato e ricordato, di nuovo.
@@ -2193,9 +2181,8 @@ protected:
 		TFunctionRef<bool(const FRTCellId&, FLinearColor&)> BaseColor);
 
 	/**
-	 * Il velo su UNA famiglia di istanze. Esiste perche' le famiglie sono cinque e la regola e' una sola:
-	 * scritta cinque volte, la sesta famiglia nascerebbe scoperta e nessun conteggio se ne accorgerebbe — che
-	 * e' esattamente come `Relief`, `Blockers` ed `EdgeFeatures` erano rimasti fuori dalla prima stesura.
+	 * Il velo su UNA famiglia di istanze. Esiste perche' le famiglie sono piu' d'una e la regola e' una sola:
+	 * scritta per ciascuna, una famiglia nuova nascerebbe scoperta e nessun conteggio se ne accorgerebbe.
 	 *
 	 * `BaseColor` riempie il colore PIENO della cella e risponde `false` se quella famiglia non ha un canale
 	 * colore per istanza: in quel caso il velo agisce sulla sola scala, e ricordato e osservato restano

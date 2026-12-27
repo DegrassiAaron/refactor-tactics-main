@@ -21,11 +21,10 @@ extern TAutoConsoleVariable<float> CVarRTMapStrategicLayerSeparation; // #3632: 
 #include "UObject/ConstructorHelpers.h"
 #include "RefactorTactics.h"
 // Prisma esagonale generato (`GetCellPrismMesh`).
-// 🔴 `MeshDescription` e `StaticMeshDescription` sono dipendenze DIRETTE in `RefactorTactics.Build.cs`, e la
-// riga qui prima diceva il contrario: «sono in `PublicDependencyModuleNames` di `Engine.Build.cs`, quindi
-// arrivano per transitivita'». La premessa e' vera — ci sono davvero, righe 105-106 — e la conclusione e'
-// falsa: quell'elenco propaga gli **include path**, non risolve i simboli di un modulo a valle. La build lo
-// ha detto in nove `LNK2019`. Verificare l'elenco sbagliato assomiglia molto a verificare.
+// 🔴 `MeshDescription` e `StaticMeshDescription` sono dipendenze DIRETTE in `RefactorTactics.Build.cs`. Che
+// stiano anche in `PublicDependencyModuleNames` di `Engine.Build.cs` non basta: quell'elenco propaga gli
+// **include path**, non risolve i simboli di un modulo a valle, e senza la dipendenza diretta il link fallisce
+// con `LNK2019`. Verificare l'elenco sbagliato assomiglia molto a verificare.
 #include "Engine/StaticMesh.h"
 #include "MeshDescription.h"
 #include "StaticMeshAttributes.h"
@@ -54,23 +53,17 @@ extern TAutoConsoleVariable<float> CVarRTMapStrategicLayerSeparation; // #3632: 
  * 🔴 **`BuildFromMeshDescriptions` accoppia sezione e slot PER NOME**, confrontando il
  * `PolygonGroupMaterialSlotName` del `MeshDescription` col `MaterialSlotName` di `FStaticMaterial`. Se non
  * combaciano, la sezione esce con `MaterialIndex = -1`: geometria completa, nessun materiale da usare, e
- * **niente a schermo**. Misurato il 2026-08-30 nel pacchetto (#1665) — `tri=20 idx=60 matIdx=-1/1` sul
- * prisma, contro `matIdx=0/1` del Cube d'engine nella stessa run, che si vedeva.
+ * **niente a schermo** — nel pacchetto `matIdx=-1/1` sul prisma, contro `matIdx=0/1` del Cube del motore (#1665).
  *
- * ⚠️ Le due estremita' del legame stanno **200 righe lontane** l'una dall'altra in tre coppie diverse, ed e'
- * il motivo per cui il disallineamento e' sopravvissuto: qui c'e' una costante, cosi' cambiarne una senza
- * l'altra non e' piu' possibile — ed e' l'unica difesa che il legame ha.
+ * ⚠️ Le due estremita' del legame stanno lontane l'una dall'altra, in coppie diverse, ed e' cio' che rende
+ * facile il disallineamento: con una costante, cambiarne una senza l'altra non e' possibile — ed e' l'unica
+ * difesa che il legame ha.
  *
- * ⌫ **Qui si leggeva *«Presidiato da
- * `RefactorTactics.HexMapActor.ProceduralMeshSectionsHaveAMaterialSlot`»*, e quel test non esiste:
- * tolto il 2026-10-03.** `git grep -c <nome> -- Source/` rispondeva **1**, il commento stesso.
- * 🔴 **E non c'e' un sostituto da citare al suo posto**, misurato: nessun test nomina
- * `RTProceduralMeshSlotName`, che in produzione compare in **otto** punti di questo file.
- * `HexMapActor.ProceduralMeshesAreRenderable` verifica una cosa VICINA e non questa — asserisce
- * *«ha render data con vertici»* — e ripuntare la riga la' avrebbe rimesso un presidio falso
- * con un nome che esiste, che e' peggio di uno con un nome che non esiste.
- * ⚠️ Il legame resta difeso dalla sola **costante condivisa** qui sotto: chi la tocca rompe
- * entrambe le estremita' insieme, ed e' per questo che esiste. Un gate automatico non c'e'.
+ * 🔴 **Nessun test presidia questo legame**: `git grep RTProceduralMeshSlotName -- Source/RefactorTactics/Tests`
+ * non risponde nulla. `RefactorTactics.HexMapActor.ProceduralMeshesAreRenderable` verifica una cosa VICINA e
+ * non questa — asserisce *«ha render data con vertici»* — e citarlo qui sarebbe un presidio falso con un nome
+ * che esiste, che e' peggio di uno con un nome che non esiste. Il legame resta difeso dalla sola **costante
+ * condivisa** qui sotto: chi la tocca muove entrambe le estremita' insieme, ed e' per questo che esiste.
  */
 static const FName RTProceduralMeshSlotName(TEXT("Default"));
 
@@ -120,11 +113,10 @@ namespace
 	 * sostituito, deliberatamente: con `RTCellFlatScale` la sua faccia superiore sta a `RTCellTopZ` sopra il
 	 * centro della cella.
 	 *
-	 * 🔴 **Le tre costanti sono uscite da questo namespace anonimo con #983**, e ora vivono in
-	 * `Map/Actor/RTMapVisuals.h`: qui non le vedeva nessun altro modulo, quindi chi doveva posarci sopra qualcosa
-	 * ricopiava il numero. Il commento che spiegava perche' sono condivise — le linee di debug disegnate
-	 * SOTTO `RTCellTopZ` finiscono dentro il disco e diventano invisibili, ed **e' successo davvero** — e'
-	 * andato con loro, che e' il posto in cui serve a chi le include.
+	 * 🔴 **Le costanti di quota vivono in `Map/Actor/RTMapVisuals.h`, non in questo namespace anonimo**
+	 * (#983): qui non le vedrebbe nessun altro modulo, e chi deve posarci sopra qualcosa ricopierebbe il
+	 * numero. Il perche' sono condivise — le linee di debug disegnate SOTTO `RTCellTopZ` finiscono dentro il
+	 * disco e diventano invisibili — sta accanto a loro, che e' il posto in cui serve a chi le include.
 	 *
 	 * Legare i lift a `RTCellTopZ` continua a fare si' che cambiare lo spessore del disco non riapra il
 	 * difetto: le tre quote qui sotto non cambiano di una unita'.
@@ -220,9 +212,9 @@ namespace
 	// parete e diventerebbe un sesto contorno, che e' precisamente il difetto che OVL-02 chiude.
 	//
 	// ⚠️ Il confronto e' con lo **spessore** della pila (`RTLiftPreview - RTCellTopZ`, cioe' `2.5`), non con
-	// la sua quota assoluta: una prima stesura di questo assert confrontava `base + altezza` con
-	// `RTLiftPreview * 4` ed e' uscita **falsa per zero** — `40.0 > 40.0`. Un fattore scelto a occhio su una
-	// quota assoluta non dice nulla; su uno spessore dice quello che si intende.
+	// la sua quota assoluta: `base + altezza` contro `RTLiftPreview * 4` lega l'esito a dove sta la faccia
+	// della cella, e puo' uscire **falso per zero**. Un fattore scelto a occhio su una quota assoluta non dice
+	// nulla; su uno spessore dice quello che si intende.
 	static_assert(RTBoundaryRibbonHeight > (RTLiftPreview - RTCellTopZ) * 4.f,
 		"La ribbon di perimetro deve TORREGGIARE sulla pila dei lift, non infilarcisi dentro (#1942).");
 
@@ -296,8 +288,8 @@ UStaticMesh* ARTHexMapActor::GetCellGlyphMesh(int32 RingCount)
 		const float OuterScale = RTGlyphOuterScale - Ring * (RTGlyphThickness + RTGlyphGap);
 		const float InnerScale = OuterScale - RTGlyphThickness;
 
-		// ⚠️ I vertici vengono da `HexCorners`, NON da un secondo `cos(60k-30)` scritto qui: e' il vincolo
-		// che `#712` ha pagato a schermo, dove il bordo era un esagono e il pieno un cerchio.
+		// ⚠️ I vertici vengono da `HexCorners`, NON da un secondo `cos(60k-30)` scritto qui: con due formule
+		// il bordo puo' uscire a schermo un esagono e il pieno un cerchio (`#712`).
 		const TArray<FVector> OuterCorners = URTHexLibrary::HexCorners(FVector::ZeroVector, RTCellPrismRadius * OuterScale);
 		const TArray<FVector> InnerCorners = URTHexLibrary::HexCorners(FVector::ZeroVector, RTCellPrismRadius * InnerScale);
 		if (OuterCorners.Num() != 6 || InnerCorners.Num() != 6)
@@ -378,8 +370,8 @@ UStaticMesh* ARTHexMapActor::GetCellBorderMesh()
 	const FPolygonGroupID Group = Description.CreatePolygonGroup();
 	Attributes.GetPolygonGroupMaterialSlotNames()[Group] = RTProceduralMeshSlotName;
 
-	// ⚠️ I vertici vengono da `HexCorners`, NON da un secondo `cos(60k-30)` scritto qui: e' il vincolo che
-	// `#712` ha pagato a schermo, dove il bordo era un esagono e il pieno un cerchio. Un confine che non
+	// ⚠️ I vertici vengono da `HexCorners`, NON da un secondo `cos(60k-30)` scritto qui: con due formule il
+	// bordo puo' uscire a schermo un esagono e il pieno un cerchio (`#712`). Un confine che non
 	// segue la stessa convenzione della cella che delimita e' peggio di nessun confine.
 	const TArray<FVector> OuterCorners = URTHexLibrary::HexCorners(
 		FVector::ZeroVector, RTCellPrismRadius * RTCellBorderOuterScale);
@@ -510,21 +502,19 @@ UStaticMesh* ARTHexMapActor::GetCellPrismMesh()
 
 	// 🔴 **Lo slot si INIZIALIZZA, e un `FStaticMaterial()` nudo non lo e'** (#1665). Il default lascia
 	// `MaterialSlotName = NAME_None` e `UVChannelData.bInitialized = false`; in Editor la pipeline di build
-	// lo sistema da se', ma quel codice e' `WITH_EDITOR` e nel cotto non gira nessuno. Misurato il
-	// 2026-08-30 su un pacchetto Development: un secondo dopo il caricamento parte
+	// lo sistema da se', ma quel codice e' `WITH_EDITOR` e nel cotto non gira nessuno. Senza questi campi, su
+	// un pacchetto Development un secondo dopo il caricamento parte
 	// `Ensure condition failed: GetStaticMaterials()[MaterialIndex].UVChannelData.bInitialized`, da
-	// `UInstancedStaticMeshComponent::GetMaterialStreamingData()`. Le celle avevano istanze, mesh,
-	// materiale, bounds e custom data tutti corretti — e non arrivavano a schermo.
+	// `UInstancedStaticMeshComponent::GetMaterialStreamingData()`: le celle hanno istanze, mesh, materiale,
+	// bounds e custom data tutti corretti — e non arrivano a schermo.
 	//
 	// `FMeshUVChannelInfo(1.f)` e' l'unico costruttore che mette `bInitialized = true` (densita' 1 su tutti
 	// i canali): gli altri due azzerano o non inizializzano. Vale per tutte e tre le mesh procedurali di
 	// questo file, che passano per la stessa `BuildFromMeshDescriptions` con `bFastBuild`.
-	// 🔑 **E il nome DEVE essere quello del `PolygonGroup`** (riga 294: `"Default"`), perche' e' cosi' che
-	// `BuildFromMeshDescriptions` lega la sezione allo slot. Se non combaciano, la sezione esce con
-	// `MaterialIndex = -1` — misurato il 2026-08-30 nel pacchetto: `tri=20 idx=60 matIdx=-1/1`, cioe'
-	// geometria completa e nessun materiale da usare. Il Cube d'engine, nella stessa run, dava `matIdx=0/1`
-	// e si vedeva. E' l'unica differenza rimasta fra i due, dopo che bounds, custom data, materiale,
-	// `ScreenSize` e visibilita' erano risultati identici.
+	// 🔑 **E il nome DEVE essere quello del `PolygonGroup`** (`RTProceduralMeshSlotName`), perche' e' cosi'
+	// che `BuildFromMeshDescriptions` lega la sezione allo slot. Se non combaciano, la sezione esce con
+	// `MaterialIndex = -1`: geometria completa e nessun materiale da usare, mentre bounds, custom data,
+	// materiale, `ScreenSize` e visibilita' restano identici a quelli di una mesh che si vede (#1665).
 	FStaticMaterial CellSlot;
 	CellSlot.MaterialSlotName = RTProceduralMeshSlotName;
 	CellSlot.UVChannelData = FMeshUVChannelInfo(1.f);
@@ -702,15 +692,14 @@ void ARTHexMapActor::SetKnowledgeDebugEnabled(bool bEnabled, const FRTTeamKnowle
 	{
 		const bool bVisible = Visible.Contains(Cell.Id);
 		const bool bKnown = bVisible || Explored.Contains(Cell.Id);
-		// 🔴 **Le celle MAI VISTE non si disegnano** (`#2250`), ed e' il difetto che questo overlay
-		// aveva: il velo le toglie — `VeilInstances` posa `FVector::ZeroVector`, il vuoto che [D-225]
-		// prescrive — e questo le rimetteva, un prisma per ognuna. Misurato in PIE il 2026-09-04: **267 su
-		// 331**, l'81% dei prismi. Acceso il debug, la partizione che si voleva ispezionare spariva.
+		// 🔴 **Le celle MAI VISTE non si disegnano** (`#2250`): il velo le toglie — `VeilInstances` posa
+		// `FVector::ZeroVector`, il vuoto che [D-225] prescrive — e un overlay che le rimettesse, un prisma per
+		// ognuna, nasconderebbe sotto il debug proprio la partizione che si vuole ispezionare.
 		//
 		// ⚠️ **Non e' una scelta di leggibilita', e' una contraddizione tolta**: uno strumento
-		// d'ispezione che ridisegna cio' che il suo oggetto nasconde non puo' misurarlo. E' la regola che
-		// `RTDebugConsole.cpp:13` gia' dichiara — *«uno strumento d'ispezione che muove cio' che ispeziona
-		// produce sessioni di debug che non si possono confrontare fra loro»*.
+		// d'ispezione che ridisegna cio' che il suo oggetto nasconde non puo' misurarlo. E' la regola che il
+		// paragrafo «Sola lettura» in testa a `RTDebugConsole.cpp` dichiara — *«Uno strumento d'ispezione che
+		// muove cio' che ispeziona produce sessioni di debug che non si possono confrontare fra loro»*.
 		//
 		// ➕ Il conteggio delle mai viste NON si perde: `GetKnowledgeDebugCounts` lo ricava come
 		// complemento, e resta il numero che `rt.Debug.Knowledge` stampa.
@@ -809,8 +798,8 @@ FTransform ARTHexMapActor::InteriorWallPanel(const FVector2D& LocalA, const FVec
 	// 🔴 **+90 gradi, e togliendoli il muro esce di traverso.** Il cubo engine e' 100 uu per lato e la
 	// convenzione dei pannelli — quella che `EdgeRotation` gia' segue — mette lo SPESSORE sulla X e la
 	// LUNGHEZZA sulla Y. Lo yaw deve quindi puntare la X **perpendicolare** al muro, non lungo di esso.
-	// La prima stesura usava l'angolo del muro e basta: a schermo i muri interni comparivano ruotati di un
-	// angolo retto rispetto al gesto, ed e' cosi' che l'autore se n'e' accorto.
+	// Con l'angolo del muro e basta, a schermo i muri interni comparirebbero ruotati di un angolo retto
+	// rispetto al gesto.
 	const double AlongDegrees = FMath::RadiansToDegrees(FMath::Atan2(Along.Y, Along.X));
 	const FRotator Rotation(0.0, AlongDegrees + 90.0, 0.0);
 
@@ -831,16 +820,16 @@ ARTHexMapActor::ARTHexMapActor()
 	Cells->SetCollisionEnabled(ECollisionEnabled::QueryOnly); // per il raycast di selezione (H2)
 	Cells->SetCollisionResponseToAllChannels(ECR_Block);
 
-	// Tre float per istanza: il colore della superficie, che `RebuildInstances` scrive per ogni cella.
+	// I primi tre float per istanza: il colore della superficie, che `RebuildInstances` scrive per ogni cella.
 	// ⚠️ Da soli non si vedono. Servono a un materiale che legga `PerInstanceCustomData`; in `M_HexCell` il
-	// canale e' l'**Emissive**, non il Base Color — verificato nel grafo del materiale il 2026-08-23 (#956).
+	// canale e' l'**Emissive**, non il Base Color — lo dice il grafo del materiale (#956).
 	// La differenza si vede a schermo: un emissive e' auto-illuminato, quindi la board si legge uguale con
 	// qualunque luce di scena, ed e' il motivo per cui `PIE-DEBUG-CELLS` non dipende dall'illuminazione;
 	// col materiale di default della mesh engine le celle restano grigie e questi float sono inerti.
+	// ➕ **I canali 3..5** (#3679) sono il trattamento del piano rispetto a quello attivo
+	// (`RTLayerPresentation`), neutro a zero. Glifi e griglia li portano anche loro; i fantasmi del piano no.
 	// Sta qui e non in `RebuildInstances` perche' `AddInstance` alloca i float alla creazione dell'istanza:
 	// impostarlo dopo lascerebbe le istanze gia' aggiunte senza spazio dove scrivere.
-	// ➕ **Sei e non piu' tre, da #3679**: i canali 3..5 sono il trattamento del piano rispetto a quello attivo
-	// (`RTLayerPresentation`), neutro a zero. Glifi e griglia li portano anche loro; i fantasmi del piano no.
 	Cells->NumCustomDataFloats = RTLayerPresentation::NumCustomDataFloats;
 
 	// Segnaposto di COSTRUZIONE, sostituito dal prisma esagonale al primo `RebuildInstances` — che
@@ -1697,11 +1686,10 @@ namespace
 	/**
 	 * 🔑 **Una linea dell'anteprima di pianificazione, nel line batcher del MONDO** (`#3508`).
 	 *
-	 * Fino a `#3508` l'anteprima usava `DrawDebugLine`, che in Shipping e' una funzione vuota
-	 * (`UE_ENABLE_DEBUG_DRAWING` vale 0). Misurato sul pacchetto il 2026-10-06: il Development mostrava
-	 * ventaglio, portata e percorso, lo Shipping nessuno dei tre. Il line batcher del mondo esiste in ogni
-	 * build che non sia un server dedicato (`UWorld::UpdateWorldComponents`), e in Shipping scrive sul PDI
-	 * della scena invece che su quello di debug — quindi colore e spessore li conferma solo il pacchetto.
+	 * Non `DrawDebugLine`, che in Shipping e' una funzione vuota (`UE_ENABLE_DEBUG_DRAWING` vale 0): con lei lo
+	 * Shipping non mostrerebbe ventaglio, portata e percorso. Il line batcher del mondo esiste in ogni build che
+	 * non sia un server dedicato (`UWorld::UpdateWorldComponents`), e in Shipping scrive sul PDI della scena
+	 * invece che su quello di debug — quindi colore e spessore li conferma solo il pacchetto.
 	 *
 	 * ⚠️ **Le regole sono quelle di `DrawDebugLine`, ricopiate apposta**, perche' in Development l'anteprima
 	 * resti identica: batcher `Foreground` per `SDPG_Foreground` e `World` altrimenti, durata di UN
@@ -1845,8 +1833,8 @@ void ARTHexMapActor::DrawEdgeLines(const TArray<FRTExposedEdge>& Lati, const FCo
 		const FVector Lungo = FVector::CrossProduct(Verso, FVector::UpVector) * (Size * 0.5f);
 		// 🔑 **Davanti al pannello, se sul lato ce n'e' uno.** Il pannello di un muro, di una copertura o di una porta
 		// sta CENTRATO sul lato e sale dalla cima della cella: sul lato la linea gli starebbe dentro, e non si
-		// vedrebbe da nessuna parte. Si sposta verso il centro della cella vista. Scelta dell'autore del 2026-10-15
-		// («visibile anche li'»), dopo la review: nella tavola V1 il confine correva solo su terreno aperto.
+		// vedrebbe da nessuna parte. Si sposta verso il centro della cella vista, per scelta dell'autore
+		// («visibile anche li'»): altrimenti il confine correrebbe solo su terreno aperto.
 		const FVector Dentro = URTHexCoverLibrary::EdgeHasPanel(MapAsset, Lato.Cell, Lato.Direction)
 			? -Verso * RTVisionBorderPanelInset : FVector::ZeroVector;
 		DisegnaLineaAnteprima(World, Medio - Lungo + Su + Dentro, Medio + Lungo + Su + Dentro, Colore, SDPG_World,
@@ -1945,9 +1933,10 @@ void ARTHexMapActor::WriteVolumeAppearance(UInstancedStaticMeshComponent* Famigl
 	const FRTLayerTreatment T = RTLayerPresentation::Treatment(Cell.Layer, PresentedActiveLayer,
 		bPresentationMultiLayer, AppliedLayerTuning);
 	const float Ricordo = 1.f - FMath::Clamp(Osservata, 0.f, 1.f);
-	// Osservata, l'istanza ha esattamente i valori del piano, come prima della pianta: a un piano tutti zero
-	// (`HexMap.SingleLayerMapHasNoVolumeTint`). Appena e' un po' ricordo, e senza tinta del piano, il colore della tinta
-	// e' gia' quello della pianta: la forza sale da zero, e partire dal nero scurirebbe il pannello a meta' dissolvenza.
+	// Osservata, l'istanza ha esattamente i valori del piano: a un piano tutti zero
+	// (`HexMap.SingleLayerMapHasNoVolumeTint`). Appena e' un po' ricordo, e senza tinta del piano, il colore della
+	// tinta e' gia' quello della pianta: la forza sale da zero, e partire dal nero scurirebbe il pannello a meta'
+	// dissolvenza.
 	const FLinearColor Colore = Ricordo <= 0.f ? Tinta.Color
 		: (Tinta.Strength > 0.f ? FMath::Lerp(Tinta.Color, PlanColor(), Ricordo) : PlanColor());
 	const float Forza = FMath::Lerp(Tinta.Strength, 1.f, Ricordo);
@@ -2062,9 +2051,9 @@ void ARTHexMapActor::DrawPlanningPreview() const
 	// Contorno di una cella, dai vertici condivisi con il marker dell'editor (stesso orientamento).
 	// `bThroughUnits`: disegna il contorno in FOREGROUND, cioe' senza test di profondita'.
 	//
-	// #4192: le aree di pianificazione e il cursore non passano piu' da qui, sono istanze delle famiglie delle aree a bordo. Resta
-	// a contorno l'impronta dei colpi risolti in playback, che puo' cadere su una cella OCCUPATA: da camera dall'alto il
-	// cilindro di chi sta sulla cella coprirebbe il contorno per intero (osservato in PIE il 2026-08-08, `PIE-PREVIEW-AREA`), e
+	// #4192: le aree di pianificazione e il cursore non passano da qui, sono istanze delle famiglie delle aree a bordo.
+	// Resta a contorno l'impronta dei colpi risolti in playback, che puo' cadere su una cella OCCUPATA: da camera
+	// dall'alto il cilindro di chi sta sulla cella coprirebbe il contorno per intero (voce PIE `PIE-PREVIEW-AREA`), e
 	// per questo il significato dice se attraversa le unita'.
 	const auto DrawCellOutline = [World, &Origin, Size, LayerH, &CellLift](const FRTCellId& Cell, const FColor& Color, float Scale, bool bThroughUnits = false)
 	{
@@ -2213,7 +2202,6 @@ void ARTHexMapActor::DrawPlanningPreview() const
 			// lato che i due esagoni hanno in comune: sta a meta' strada e giace di traverso. Un segmento
 			// tracciato SULL'asse — anche corto, anche centrato — punta da una cella verso l'altra e si legge
 			// come una traiettoria, che e' un'altra frase.
-			// ⏱️ *La prima stesura faceva esattamente quello, e il commento accanto dichiarava di evitarlo.*
 			//
 			// La mezza lunghezza e' `d / (2√3)` perche' in una griglia esagonale il lato vale `d/√3`, con `d`
 			// la distanza fra centri adiacenti: cosi' il segno copre il lato intero e non lo sborda.
@@ -2321,8 +2309,8 @@ float ARTHexMapActor::GetPresentationLayerHeight() const
 
 float ARTHexMapActor::GetPosedLayerHeight() const
 {
-	// La BASE e' quella corrente — asset, o actor se l'asset manca — come prima di #3632: si conserva solo il
-	// fattore con cui la board e' stata posata, cioe' la scelta di presentazione, non una quota che invecchia.
+	// La BASE e' quella corrente — asset, o actor se l'asset manca: si conserva solo il fattore con cui la board
+	// e' stata posata (#3632), cioe' la scelta di presentazione, non una quota che invecchia.
 	const float Fattore = AppliedLayerSeparation > 0.f ? AppliedLayerSeparation : GetPresentationSeparation();
 	return (MapAsset ? MapAsset->LayerHeight : LayerHeight) * Fattore;
 }
@@ -2465,7 +2453,7 @@ void ARTHexMapActor::ApplyLayerPresentation()
 		const TArray<float>* Fattori = VolumeDisplayFactorFor(Famiglia);
 		for (int32 I = 0; I < Volume.Cells->Num(); ++I)
 		{
-			// Un fattore negativo e' «mai scritto»: l'istanza si scrive come osservata, come prima della pianta.
+			// Un fattore negativo e' «mai scritto»: l'istanza si scrive come osservata, coi valori del piano.
 			const float Osservata = (Fattori && Fattori->IsValidIndex(I) && (*Fattori)[I] >= 0.f) ? (*Fattori)[I] : 1.f;
 			WriteVolumeAppearance(Famiglia, (*Volume.Cells)[I], I, Osservata);
 		}
@@ -2651,8 +2639,8 @@ void ARTHexMapActor::ApplyPlanGhostBorderColors()
 	{
 		return;
 	}
-	// Su una mappa a un piano, e prima che chi guarda dica il suo piano, i fantasmi si vedono come prima di #3704: senza
-	// contorno. Il contorno serve a dire il piano, e su un piano solo non c'e' niente da dire.
+	// Su una mappa a un piano, e prima che chi guarda dica il suo piano, i fantasmi si vedono senza il contorno di
+	// #3704. Il contorno serve a dire il piano, e su un piano solo non c'e' niente da dire.
 	PlanGhostBorders->SetVisibility(bLayerPresentationApplied && bPresentationMultiLayer);
 	if (PlanGhostBorders->GetInstanceCount() != PlanGhostCells.Num())
 	{
@@ -2717,24 +2705,19 @@ void ARTHexMapActor::RebuildInstances(ERTRebuildFamily Families)
 	// l'override senza dirlo. Solo `Cells` — gli altri tre ISM non portano custom data, e tingerli col
 	// colore della superficie direbbe una cosa falsa (il rilievo non e' terreno, e' il costo).
 	//
-	// ⚠️ Conseguenza VISTA a schermo e accettata il 2026-08-15, non un effetto collaterale non notato:
-	// in Unlit il materiale di default rende i blocchi di `Relief` **la cosa piu' luminosa della scena**,
-	// piu' delle celle colorate che stanno sotto. Le alternative erano tingerli come la cella (piu' scuri)
-	// o dargli un grigio neutro; si e' scelto di lasciarli cosi', perche' il sovrapprezzo di movimento
-	// DEVE saltare all'occhio. Se un giorno sembrera' un difetto, e' una decisione di leggibilita' e si
-	// riapre in M8 / U9 — non si "corregge" qui.
-	// ➕ **Riaperta il 2026-10-15, nella seduta `U89` di #3760**: in luce piena quel materiale e' un grigio scuro, e
-	// l'autore ha letto come «nere» le celle viste che portano un rilievo, chiedendo di schiarirle. Il rilievo prende ora
-	// un grigio chiaro neutro, in `ApplyVolumeMaterial`: resta un oggetto che sporge, e continua a non tingersi come la
-	// cella.
+	// ⚠️ **Il rilievo NON si tinge come la cella, ed e' una scelta di leggibilita'**: il sovrapprezzo di
+	// movimento DEVE saltare all'occhio, e il rilievo e' un oggetto che sporge, non terreno. Prende un grigio
+	// chiaro neutro, in `ApplyVolumeMaterial`, per scelta dell'autore nella seduta `U89` di #3760: in luce
+	// piena il materiale di default e' un grigio scuro, e le celle viste che portano un rilievo si leggerebbero
+	// come nere. Cambiarlo e' una decisione di leggibilita', non un difetto da "correggere" qui.
 	if (UMaterialInterface* Mat = CellMaterial.LoadSynchronous())
 	{
 		Cells->SetMaterial(0, Mat);
 	}
 
-	// ⚠️ **Ogni azzeramento sta con la sua famiglia**, e non piu' tutti insieme: una famiglia fuori dalla
-	// maschera conserva istanze E array paralleli, che restano allineati fra loro perche' nessuno li tocca.
-	// Separarli e' cio' che rende sicura la ricostruzione parziale.
+	// ⚠️ **Ogni azzeramento sta con la sua famiglia**: una famiglia fuori dalla maschera conserva istanze E array
+	// paralleli, che restano allineati fra loro perche' nessuno li tocca. Separarli e' cio' che rende sicura la
+	// ricostruzione parziale.
 	if (bDoCells)
 	{
 		Cells->ClearInstances();
@@ -2850,13 +2833,12 @@ void ARTHexMapActor::RebuildInstances(ERTRebuildFamily Families)
 	}
 	if (bDoBodies && StructuralBodies)
 	{
-		// La NONA famiglia. Sta nell'elenco perche' l'ottava — `KnowledgeVolumes` — ci e' finita solo dopo
-		// aver lasciato prismi appesi su una board che non esisteva piu' (`#2222`): un componente che non si
-		// azzera qui sopravvive alla mappa che descrive.
+		// Sta nell'elenco perche' un componente che non si azzera qui sopravvive alla mappa che descrive, e
+		// lascerebbe prismi appesi su una board che non esiste piu' (`#2222`).
 		if (CellShape != nullptr) { StructuralBodies->SetStaticMesh(CellShape); }
 		StructuralBodies->ClearInstances();
 		// La mappatura cella->istanza e lo stato del velo si azzerano con gli indici a cui si riferiscono,
-		// come per le altre otto: sopravvivergli significherebbe velare istanze diventate altre celle.
+		// come per le altre famiglie: sopravvivergli significherebbe velare istanze diventate altre celle.
 		BodyCells.Reset();
 		BodyBaseScale.Reset();
 		LastBodyVeilState.Reset();
@@ -2895,12 +2877,12 @@ void ARTHexMapActor::RebuildInstances(ERTRebuildFamily Families)
 			FTransform& Out) { return PoseAreaBorderCell(Cell, Layer, Out); });
 	}
 
-	// 🔴 **L'OTTAVA famiglia, ed era l'unica che sopravviveva a questa funzione** (`#2222`).
+	// 🔴 **Anche i volumi di conoscenza si azzerano qui** (`#2222`).
 	//
 	// `KnowledgeVolumes` e' la sola vista che NON deriva dall'asset: la posa `SetKnowledgeDebugEnabled` a
-	// partire da una conoscenza che questo actor non conserva. Finche' non veniva azzerata qui, ricostruire
-	// la board lasciava appesi i prismi della board PRECEDENTE, sopra celle che nel frattempo erano diventate
-	// altre celle — e in PIE si vedeva come geometria che si accumula a ogni scenario.
+	// partire da una conoscenza che questo actor non conserva. Senza l'azzeramento, ricostruire la board
+	// lascerebbe appesi i prismi della board PRECEDENTE, sopra celle che nel frattempo sono diventate altre
+	// celle — e in PIE si vedrebbe come geometria che si accumula a ogni scenario.
 	//
 	// ⚠️ **Si spegne anche il flag, e non e' pignoleria.** `bKnowledgeDebug` rimasto `true` con il
 	// componente vuoto farebbe divergere lo stato interno da cio' che si vede, **in silenzio**. E' la stessa
@@ -2911,19 +2893,18 @@ void ARTHexMapActor::RebuildInstances(ERTRebuildFamily Families)
 	// ⛔ **Non si RICOSTRUISCONO, e la scelta e' dichiarata**: l'actor non ha la conoscenza da cui rifarli,
 	// e conservarne una copia farebbe di un componente di presentazione una seconda sede della conoscenza di
 	// squadra — cio' che [D-242] esiste per impedire. Si rilancia il comando, che e' gia' la sua semantica.
-	// ⚠️ **Questo ramo NON porta un `#if`, ed e' una scelta** (`#2395`). `bKnowledgeDebug` era dichiarato
-	// sotto `#if !UE_BUILD_SHIPPING` mentre **due** righe di questo blocco lo toccano fuori da quella
-	// guardia — la condizione qui sotto lo **legge**, il corpo lo **scrive** (`bKnowledgeDebug = false`) —
-	// e stanno nel percorso di ricostruzione condiviso: la Shipping non compilava (`C2065` su ENTRAMBE, e a
-	// cascata `C2088` sull'`&&`, perche' con un operando inesistente l'espressione non si forma).
-	// ⛔ **Due, non una**: un audit che cercasse le sole letture mancherebbe la scrittura, che e' la riga da
-	// cui il compilatore ha riportato il primo errore.
+	// ⚠️ **Questo ramo NON porta un `#if`, ed e' una scelta** (`#2395`). **Due** righe di questo blocco
+	// toccano `bKnowledgeDebug` — la condizione qui sotto lo **legge**, il corpo lo **scrive**
+	// (`bKnowledgeDebug = false`) — e stanno nel percorso di ricostruzione condiviso: con il campo dichiarato
+	// sotto `#if !UE_BUILD_SHIPPING` la Shipping non compilerebbe (`C2065` su ENTRAMBE, e a cascata `C2088`
+	// sull'`&&`, perche' con un operando inesistente l'espressione non si forma).
+	// ⛔ **Due, non una**: un audit che cercasse le sole letture mancherebbe la scrittura.
 	//
-	// 🔑 **La guardia e' stata tolta dalla DICHIARAZIONE, non aggiunta qui.** Il confine di questo strumento
+	// 🔑 **La guardia non sta sulla DICHIARAZIONE, e non si aggiunge qui.** Il confine di questo strumento
 	// *«passa dall'API, non dal componente»* — lo dichiara l'intestazione di `KnowledgeVolumes` — e cio' che
 	// in Shipping non esiste e' il modo di **accenderlo**, non il byte che ne ricorda lo stato. E' la stessa
-	// forma di `LastRebuildCreated`: campo nudo, accessore guardato. Un `#if` qui avrebbe spezzato in due il
-	// rendering per un `bool` sempre `false`, e — non ovvio — avrebbe tolto alla Shipping l'**unico** punto
+	// forma di `LastRebuildCreated`: campo nudo, accessore guardato. Un `#if` qui spezzerebbe in due il
+	// rendering per un `bool` sempre `false`, e — non ovvio — toglierebbe alla Shipping l'**unico** punto
 	// che azzera `KnowledgeVolumes`, che e' un default subobject i cui dati d'istanza si serializzano col
 	// livello: una `.umap` salvata con istanze non avrebbe piu' nulla che le pulisca.
 	if (KnowledgeVolumes && (bKnowledgeDebug || KnowledgeVolumes->GetInstanceCount() > 0))
@@ -2949,7 +2930,7 @@ void ARTHexMapActor::RebuildInstances(ERTRebuildFamily Families)
 	const float UseLayerH = GetPosedLayerHeight();
 
 	// Filtro layer (H4): `PassesLayerFilter` (sopra) e' l'unica regola, condivisa con
-	// `RebuildCoordinateLabels` — non piu' una lambda locale, per non avere due formule dello stesso filtro.
+	// `RebuildCoordinateLabels`, per non avere due formule dello stesso filtro.
 	TArray<FRTCellId> CellIds;
 	TArray<int32> Heights;
 	TArray<int32> MoveCosts;
@@ -3031,9 +3012,8 @@ void ARTHexMapActor::RebuildInstances(ERTRebuildFamily Families)
 			// disegna l'anello dell'overlay e il marker dell'editor: una cella non puo' avere due colori a seconda
 			// di chi la guarda.
 			// ⚠️ `SurfaceColor` restituisce un `FColor` sRGB a 8 bit, il materiale legge **lineare** — sul canale
-			// **Emissive** di `M_HexCell`, non sul Base Color come questo commento ha dichiarato fino al 2026-08-23.
-			// `FromSRGBColor` fa la conversione; dividere per 255 darebbe tinte slavate, e lo sbaglio si vedrebbe
-			// solo mettendo la mesh accanto al proprio anello.
+			// **Emissive** di `M_HexCell`, non sul Base Color. `FromSRGBColor` fa la conversione; dividere per 255
+			// darebbe tinte slavate, e lo sbaglio si vedrebbe solo mettendo la mesh accanto al proprio anello.
 			const FLinearColor CellColor = FLinearColor::FromSRGBColor(URTHexLibrary::SurfaceColor(Surfaces[I]));
 			Cells->SetCustomDataValue(InstanceIndex, 0, CellColor.R);
 			Cells->SetCustomDataValue(InstanceIndex, 1, CellColor.G);
@@ -3178,15 +3158,10 @@ void ARTHexMapActor::RebuildInstances(ERTRebuildFamily Families)
 		// (`EdgeMidpointWorld`, `EdgeRotation`), che li deriva dai due centri di cella: se la convenzione dei
 		// sei lati cambiasse, la geometria seguirebbe invece di mentire.
 		//
-		// 🔴 **`bDoEdges` mancava da questa guardia, e la ricostruzione PARZIALE le duplicava** (`#2894`).
-		// Il `ClearInstances` di questa famiglia e' condizionato al flag (`if (bDoEdges)` piu' su), questo
-		// ciclo non lo era: una `RebuildInstances(Cells | Glyphs)` non le puliva e le **riaggiungeva**.
-		// Misurato dal rosso di `Veil.CoversEveryInstanceFamily`: le ausiliarie passavano da **148** a
-		// **222**, cioe' esattamente i 74 pannelli di bordo contati due volte.
-		//
-		// ⚠️ **Il difetto era latente, non teorico**: fino a `#2894` `RebuildInstances` aveva **un solo**
-		// chiamante non-`All` — nessuno — quindi la famiglia si ripuliva sempre insieme alle altre e il buco
-		// non poteva manifestarsi. Il primo uso parziale l'ha trovato al primo test.
+		// 🔴 **`bDoEdges` sta in questa guardia perche' la ricostruzione PARZIALE non duplichi i pannelli**
+		// (`#2894`). Il `ClearInstances` di questa famiglia e' condizionato al flag (`if (bDoEdges)` piu' su):
+		// senza il flag anche qui, una `RebuildInstances(Cells | Glyphs)` non li pulirebbe e li **riaggiungerebbe**,
+		// e lo vedrebbe il rosso di `Veil.CoversEveryInstanceFamily` — i pannelli di bordo contati due volte.
 		if (bDoEdges && EdgeFeatures && EdgeSources[I])
 		{
 			const FRTHexCellData& Data = *EdgeSources[I];
@@ -3232,11 +3207,11 @@ void ARTHexMapActor::RebuildInstances(ERTRebuildFamily Families)
 	// ⚠️ Il pannello NON e' orientato con `EdgeRotation`, che deriva l'angolo dai due centri di cella:
 	// qui non c'e' nessun vicino da guardare, la giacitura e' quella del segmento e basta.
 	//
-	// 🔴 **`bDoEdges` mancava anche qui** (`#2894`), ed e' il SECONDO blocco che scrive in `EdgeFeatures`:
-	// il primo sono coperture e porte dentro il ciclo delle celle, questo sono i muri interni, che leggono
+	// 🔴 **`bDoEdges` vale anche qui** (`#2894`): questo e' il SECONDO blocco che scrive in `EdgeFeatures`.
+	// Il primo sono coperture e porte dentro il ciclo delle celle, questo sono i muri interni, che leggono
 	// l'asset direttamente. Entrambi condividono un solo `ClearInstances`, quindi **entrambi** devono
-	// condividerne la condizione: correggerne uno solo avrebbe lasciato la duplicazione a meta', cioe' un
-	// difetto piu' difficile da vedere di quello di partenza.
+	// condividerne la condizione: con la condizione su uno solo la duplicazione resterebbe a meta', un
+	// difetto piu' difficile da vedere di una duplicazione intera.
 	if (bDoEdges && EdgeFeatures && MapAsset)
 	{
 		for (const FRTHexInteriorWall& Wall : MapAsset->InteriorWalls)
@@ -3315,11 +3290,10 @@ void ARTHexMapActor::RebuildInstances(ERTRebuildFamily Families)
 				FVector(PlanarScale, PlanarScale, AltezzaZ));
 			StructuralBodies->AddInstance(CorpoXf, /*bWorldSpace=*/ true);
 
-			// 🔴 **La registrazione che mancava, ed e' cio' che rendeva questa famiglia INVELABILE** (`#2731`).
-			// Ogni altra famiglia registra `<Famiglia>Cells` / `<Famiglia>BaseScale` al proprio sito di
-			// `AddInstance`; questo non registrava niente, quindi `ApplyKnowledgeVeil` non aveva indici da
-			// velare e il volume solido restava visibile **sotto celle mai osservate** — cioe' esattamente
-			// la geometria che [D-225] dichiara di non disegnare.
+			// 🔴 **La registrazione e' cio' che rende questa famiglia VELABILE** (`#2731`). Come ogni altra
+			// famiglia, registra `<Famiglia>Cells` / `<Famiglia>BaseScale` al proprio sito di `AddInstance`:
+			// senza, `ApplyKnowledgeVeil` non avrebbe indici da velare e il volume solido resterebbe visibile
+			// **sotto celle mai osservate** — cioe' esattamente la geometria che [D-225] dichiara di non disegnare.
 			//
 			// ⚠️ **Una cella produce al piu' un corpo**, a differenza dei `Blockers` che possono passare due
 			// volte (lastra e colonna): la mappatura resta comunque **per istanza** e non per cella, perche'
@@ -3352,11 +3326,11 @@ void ARTHexMapActor::RebuildInstances(ERTRebuildFamily Families)
 		if (bDoEdges)   { LastRebuildCreated += Conta(EdgeFeatures); }
 		if (bDoBorders) { LastRebuildCreated += Conta(CellBorders); }
 		if (bDoBodies)  { LastRebuildCreated += Conta(StructuralBodies); }
-		// `#3893`: i volumi di superficie sono una famiglia come le altre. Entrati nella maschera del pennello con `#2732`,
-		// dopo questo metro, non c'erano: una ricostruzione dei soli volumi rispondeva zero.
+		// `#3893`: i volumi di superficie sono una famiglia come le altre, nella maschera del pennello (`#2732`):
+		// fuori da questo metro, una ricostruzione dei soli volumi risponderebbe zero.
 		if (bDoSurfaceVolumes) { LastRebuildCreated += Conta(SurfaceVolumes); }
 		// E la nebbia (`#3760`): una colonna per cella, che nasce e si azzera con le celle (`bDoCells`) e quindi costa quanto loro.
-		// La trovo' la review di `#3893`, stessa classe dei volumi: una famiglia di istanze che il metro non sommava.
+		// Stessa classe dei volumi (`#3893`): una famiglia che il metro non sommasse ne nasconderebbe il costo.
 		if (bDoCells) { LastRebuildCreated += Conta(FogVolumes); }
 		if (bDoGlyphs)
 		{
@@ -3442,8 +3416,8 @@ void ARTHexMapActor::RebuildCoordinateLabels()
 	// set chiuso costa da 1 segmento (virgola) a 7 ('8'). Serve solo a risparmiare le prime riallocazioni
 	// quando si trascina il pennello (RebuildInstances gira a ogni cella toccata) — se la stima e' bassa
 	// `TArray` continua comunque a crescere.
-	// ⌫ Era `* 90` quando le run erano tre: da una sola, un terzo. La stima resta larga di proposito —
-	// costa memoria una volta, e sbagliarla in difetto costa riallocazioni a ogni cella del pennello.
+	// La stima resta larga di proposito — costa memoria una volta, e sbagliarla in difetto costa
+	// riallocazioni a ogni cella del pennello.
 	Lines.Reserve(MapAsset->Cells.Num() * 30);
 	for (const FRTHexCellData& Cell : MapAsset->Cells)
 	{
@@ -3661,10 +3635,10 @@ void ARTHexMapActor::AddTransitionData(const FRTCellId& From, const FRTCellId& T
 	// ⛔ RIFIUTO AL GESTO (#3348): in v0.1 una scala collega solo layer adiacenti.
 	//
 	// 🔑 Sta QUI e non nel bottone, perche' questa e' la primitiva di scrittura e ha due chiamanti di authoring:
-	// il tool Arch, che controlla gia' prima per non distruggere il gizmo pendente, e `AddVerticalTransition`,
-	// che non controllava niente. E' la stessa funzione che `ValidateMapDetailed` applica alla collezione: i due
-	// strati sono due momenti — qui si impedisce di scriverla, la' si segnala quella che c'e' gia' — e una
-	// seconda stesura della soglia sarebbe il modo in cui le due divergono.
+	// il tool Arch, che controlla gia' prima per non distruggere il gizmo pendente, e `AddVerticalTransition`.
+	// E' la stessa funzione che `ValidateMapDetailed` applica alla collezione: i due strati sono due momenti —
+	// qui si impedisce di scriverla, la' si segnala quella che c'e' gia' — e una seconda stesura della soglia
+	// sarebbe il modo in cui le due divergono.
 	if (!URTHexArcLibrary::IsTransitionLayerSpanLegal(From, To, Kind))
 	{
 		UE_LOG(LogRT, Warning,
@@ -3837,7 +3811,8 @@ int32 ARTHexMapActor::VeilInstances(UInstancedStaticMeshComponent* Component,
 		const uint8 Precedente = LastState[I];
 
 		// 🔴 Il salto. `UpdateInstanceTransform` e `SetCustomDataValue` costano anche quando riscrivono lo
-		// stesso valore, ed e' li' che finiva la misura del velo ingenuo — 2,2 s su arena piena.
+		// stesso valore, ed e' li' che un velo che riscrivesse ogni istanza spenderebbe il suo tempo — 2,2 s su
+		// arena piena.
 		//
 		// ⚠️ **Resta corretto col filtro di `#2875`**: se lo stato non cambia, non cambia nemmeno il target, e
 		// una transizione gia' in volo la porta avanti `AdvanceVeilTransition` per conto suo. Questo salto
@@ -3884,18 +3859,19 @@ int32 ARTHexMapActor::VeilInstances(UInstancedStaticMeshComponent* Component,
 		LastState[I] = State;
 		++Toccate;
 
-		// 🔑 **Per la pianta il fattore e' QUANTO la cella e' osservata**: 1 vista, 0 ricordata, e il colore disegnato e'
-		// l'interpolazione fra il colore della pianta e quello vero. E' cio' che riporta la dissolvenza di `#2875` fra
-		// osservato e ricordato, che la prima stesura della pianta aveva tolto: nella seduta `U89` l'autore ha scelto «Il
-		// cambio secco disturba». Per l'attenuazione di prima resta il moltiplicatore del colore vero.
+		// 🔑 **Per la pianta il fattore e' QUANTO la cella e' osservata**: 1 vista, 0 ricordata, e il colore disegnato
+		// e' l'interpolazione fra il colore della pianta e quello vero. E' la dissolvenza di `#2875` fra osservato e
+		// ricordato, che la pianta tiene per scelta dell'autore nella seduta `U89` («Il cambio secco disturba»). Per
+		// `Attenuate` resta il moltiplicatore del colore vero.
 		const bool bPianta = Ricordo == ERTVeilMemory::Plan || Ricordo == ERTVeilMemory::PlanFloor
 			|| Ricordo == ERTVeilMemory::PlanFade || Ricordo == ERTVeilMemory::PlanVolume;
 		const float Target = bVisible ? 1.f : (bPianta ? 0.f : RTVeilExploredFactor);
 
 		if (!bDrawn)
 		{
-			// Il fattore segue lo stato anche senza disegno: un glifo arrivato al ricordo senza sfumare teneva il `-1` di
-			// nascita, e tornando in vista la dissolvenza partiva da li', con un colore fuori dalla pianta (review della PR).
+			// Il fattore segue lo stato anche senza disegno: altrimenti un glifo arrivato al ricordo senza sfumare
+			// terrebbe il `-1` di nascita, e tornando in vista la dissolvenza partirebbe da li', con un colore fuori
+			// dalla pianta.
 			if (DisplayFactor)
 			{
 				(*DisplayFactor)[I] = Target;
@@ -4096,13 +4072,11 @@ bool ARTHexMapActor::UsesRemoveAtSwap(const UInstancedStaticMeshComponent* Compo
 	//     bool UInstancedStaticMeshComponent::SupportsRemoveSwap() const
 	//     { return bSupportRemoveAtSwap || CVarISMForceRemoveAtSwap.GetValueOnGameThread() != 0; }
 	//
-	// ⌫ **Una prima stesura leggeva la CVar da sé**, con accanto un commento che diceva *«e la CVar, che il
-	// flag non copre»*. Era **falso**: il flag la copre, quel ramo era irraggiungibile, e la ricerca per nome
-	// nel registro globale delle CVar girava a ogni rimozione di glifo per un valore che non poteva
-	// differire. Rimosso il 2026-09-10.
+	// ⛔ **La CVar non si legge da se'**: `SupportsRemoveSwap` la copre gia', e una ricerca per nome nel
+	// registro globale delle CVar girerebbe a ogni rimozione di glifo per un valore che non puo' differire.
 	//
-	// ⚠️ **Resta vero cio' che rendeva la CVar interessante**: la semantica degli indici e' modificabile
-	// dalla console in qualunque momento, quindi si rilegge a ogni rimozione invece di memorizzarla.
+	// ⚠️ **Conta pero' che la CVar esista**: la semantica degli indici e' modificabile dalla console in
+	// qualunque momento, quindi si rilegge a ogni rimozione invece di memorizzarla.
 	return Component->SupportsRemoveSwap();
 }
 
@@ -4119,12 +4093,11 @@ bool ARTHexMapActor::RemoveInstanceMirrored(UInstancedStaticMeshComponent* Compo
 	// `RemoveInstanceInternal` decide con `bValidInstance` se rimuovere, poi cade su un `return true`
 	// **incondizionato**: su un indice fuori dalle sue istanze non rimuove niente e risponde comunque `true`.
 	//
-	// ⌫ Una prima stesura si fidava di quel valore di ritorno. L'esito sarebbe stato il peggiore possibile:
-	// con `CellsOfInstance` piu' lungo del componente — cioe' proprio il disallineamento contro cui tutto
-	// questo codice esiste — la chiamata al motore sarebbe stata un nulla di fatto e lo specchio avrebbe
-	// accorciato **solo** gli array paralleli. I conteggi sarebbero tornati a combaciare, l'`ensureMsgf` di
-	// `VeilInstances` sarebbe passato, e la mappatura sarebbe rimasta traslata per sempre: questa funzione
-	// avrebbe FABBRICATO la corruzione che ha il compito di impedire.
+	// ⚠️ Fidarsi di quel valore di ritorno darebbe l'esito peggiore possibile: con `CellsOfInstance` piu'
+	// lungo del componente — cioe' proprio il disallineamento contro cui tutto questo codice esiste — la
+	// chiamata al motore sarebbe un nulla di fatto e lo specchio accorcerebbe **solo** gli array paralleli. I
+	// conteggi tornerebbero a combaciare, l'`ensureMsgf` di `VeilInstances` passerebbe, e la mappatura
+	// resterebbe traslata per sempre: questa funzione FABBRICHEREBBE la corruzione che ha il compito di impedire.
 	if (!Component->IsValidInstance(Index))
 	{
 		return false;
@@ -4270,12 +4243,12 @@ bool ARTHexMapActor::RepaintCells(const TArray<FRTCellId>& Ids)
 
 		// ── Il DISCO: il colore ────────────────────────────────────────────────────────────────────────
 		//
-		// 🔴 **Si scrive il colore GIA' ATTENUATO, e non si tocca `LastVeilState`.** Una prima stesura
-		// scriveva il colore pieno e marcava l'istanza `Unwritten` perche' il velo la riscrivesse. Funzionava,
-		// e costava una cosa che non si vede in un conteggio: `Unwritten` non e' ne' `Lit` ne' `Remembered`,
-		// quindi `VeilInstances` non attenua e **fa uno SNAP** — una dissolvenza di `#2875` gia' in volo
-		// veniva buttata via, e la cella scattava al suo valore finale proprio nel momento in cui il terreno
-		// cambia sotto lo sguardo, che e' quello per cui la transizione esiste.
+		// 🔴 **Si scrive il colore GIA' ATTENUATO, e non si tocca `LastVeilState`.** Scrivere il colore pieno e
+		// marcare l'istanza `Unwritten` perche' il velo la riscriva funzionerebbe, e costerebbe una cosa che non
+		// si vede in un conteggio: `Unwritten` non e' ne' `Lit` ne' `Remembered`, quindi `VeilInstances` non
+		// attenua e **fa uno SNAP** — una dissolvenza di `#2875` gia' in volo andrebbe buttata via, e la cella
+		// scatterebbe al suo valore finale proprio nel momento in cui il terreno cambia sotto lo sguardo, che e'
+		// quello per cui la transizione esiste.
 		//
 		// Moltiplicando qui per il fattore corrente, il velo puo' saltare l'istanza — il suo stato non e'
 		// cambiato — e cio' che si vede resta coerente: colore nuovo, attenuazione di prima, dissolvenza viva.
@@ -4466,10 +4439,10 @@ void ARTHexMapActor::ApplyKnowledgeVeil(const FRTTeamKnowledge& Knowledge)
 
 	// ➕ **LE ISTANZE SI ALLINEANO AL DATO PRIMA DI VELARLO** (`#2894`).
 	//
-	// 🔴 **Il difetto che chiude**: una superficie creata in partita non cambiava niente a schermo. Il colore
-	// vive nel `CustomData` delle istanze e lo scrive `RebuildInstances`, che aveva **due chiamanti, entrambi
-	// `OnConstruction`** — quindi `Action.Ignite`, `Action.CreateWater` e `Hero.Muiren.MistVeil` mutavano il
-	// terreno e la board restava quella del primo fotogramma.
+	// 🔴 **Senza questo allineamento** una superficie creata in partita non cambierebbe niente a schermo. Il
+	// colore vive nel `CustomData` delle istanze e lo scrive `RebuildInstances`: se la chiamasse solo
+	// `OnConstruction`, `Action.Ignite`, `Action.CreateWater` e `Hero.Muiren.MistVeil` muterebbero il terreno
+	// e la board resterebbe quella del primo fotogramma.
 	//
 	// 🔑 **Sta QUI e non in un canale nuovo, ed e' una conseguenza di cio' che questa funzione gia' dichiara
 	// di sé**: `VeilInstances` porta un `ensureMsgf` che sorveglia gli indici stantii — sa di dipendere dalla
@@ -4480,30 +4453,24 @@ void ARTHexMapActor::ApplyKnowledgeVeil(const FRTTeamKnowledge& Knowledge)
 	// ⛔ **Non e' una cache**: `SurfaceForCell` continua a rileggere dall'asset. Qui si confronta un numero di
 	// versione — `Revision`, che `AddOrUpdateCell` incrementa gia' — e la copia del dato non esiste.
 	//
-	// ⚠️ **Due famiglie e non `All`**, perche' sono i due canali che [D-183] accoppia: `Cells` porta il
-	// COLORE, `Glyphs` la FORMA (`SurfaceRingCount`: il fumo ha un anello). Ricostruirne una sola darebbe una
-	// cella col colore nuovo e il segno inciso vecchio, cioe' due canali che si contraddicono su un criterio
-	// — «colore **e** forma, mai solo il colore» (`#956`) — che esiste per non dipendere dal colore.
-	// Le altre cinque famiglie non dipendono dalla superficie e non si toccano.
+	// ⚠️ **Tre famiglie e non `All`**: sono i canali che dipendono dalla superficie (`#2936`). `Cells` porta
+	// il COLORE, `Glyphs` la FORMA INCISA (`SurfaceRingCount`: il fumo ha un anello) e `SurfaceVolumes` il
+	// VOLUME (`SurfaceVolumeFor`). Ricostruirne una parte darebbe una cella con canali che si contraddicono —
+	// colore nuovo e forma vecchia — su un criterio, «colore **e** forma, mai solo il colore» (`#956`,
+	// [D-183]), che esiste per non dipendere da uno solo. Le altre famiglie non dipendono dalla superficie e
+	// non si toccano.
 	//
-	// ➕ **E dal 2026-09-10 si riallinea PER CELLA quando l'asset sa dire quali** (`#2761`).
+	// ➕ **E si riallinea PER CELLA quando l'asset sa dire quali** (`#2761`).
 	//
-	// 🔴 **Il difetto che chiude, misurato**: una pennellata su UNA cella costava **14** istanze su una board
-	// di raggio 1 (7 celle) e **122** su una di raggio 4 (61 celle) — il costo seguiva la MAPPA, non la
-	// modifica, e questo blocco lo pagava due volte per turno su ogni cambio di terreno.
-	// `HexMapActor.EditCostScalesWithTheEditNotTheMap` porta i numeri di oggi.
+	// 🔴 **Il costo segue la modifica, non la MAPPA**: ricostruire tutta la board per una pennellata su UNA
+	// cella costerebbe istanze in proporzione alle celle della board, e questo blocco lo pagherebbe due volte
+	// per turno su ogni cambio di terreno. `HexMapActor.EditCostScalesWithTheEditNotTheMap` porta i numeri.
 	//
 	// ⚠️ **Il fallback resta e non e' un ripiego**: `GetCellsChangedSince` risponde `false` quando l'asset
 	// non sa dire cosa e' cambiato — svuotamento, sostituzione integrale, traboccamento del registro, primo
 	// giro dopo un caricamento — e `RepaintCells` risponde `false` quando la modifica non e' un
-	// riallineamento ma una costruzione. In entrambi i casi si ricostruiscono le due famiglie, cioe' si fa
-	// esattamente cio' che si faceva prima.
-	//
-	// ➕ **E i canali che dipendono dalla superficie sono TRE dal `#2936`**, non due: `Cells` porta il
-	// COLORE, `Glyphs` la FORMA INCISA (`SurfaceRingCount`) e `SurfaceVolumes` il VOLUME
-	// (`SurfaceVolumeFor`). Il fallback li ricostruisce insieme, perche' ricostruirne una parte darebbe una
-	// cella con canali che si contraddicono — colore nuovo e forma vecchia — su un criterio, «colore **e**
-	// forma, mai solo il colore» (`#956`), che esiste proprio per non dipendere da uno solo.
+	// riallineamento ma una costruzione. In entrambi i casi si ricostruiscono per intero le famiglie che
+	// dipendono dalla superficie.
 	//
 	// 🔴 **E il percorso PER CELLA non conosce il volume, ed e' dichiarato qui invece che scoperto dopo.**
 	// `RepaintCells` riscrive colore e presenza del glifo; il volume no. Una cella che diventa fumo per quella
@@ -4512,7 +4479,7 @@ void ARTHexMapActor::ApplyKnowledgeVeil(const FRTTeamKnowledge& Knowledge)
 	//
 	// 🔑 **Chi aggiunge un quarto canale derivato dalla superficie deve toccare ENTRAMBE le strade**, o quel
 	// canale resterebbe indietro su una delle due — il difetto di `#2894`, ristretto a un percorso solo e
-	// quindi piu' difficile da vedere di quanto lo fosse allora.
+	// quindi piu' difficile da vedere.
 	if (MapAsset && MapAsset->Revision != LastSyncedMapRevision)
 	{
 		const int32 SinceRevision = LastSyncedMapRevision;
@@ -4527,10 +4494,10 @@ void ARTHexMapActor::ApplyKnowledgeVeil(const FRTTeamKnowledge& Knowledge)
 				| ERTRebuildFamily::SurfaceVolumes);
 		}
 
-		// 🔴 **E i BORDI, che fino a `#3687` questo blocco non guardava.** Un muro abbattuto nel Blast, una
-		// copertura eretta in Prep, una porta aperta: la simulazione li applica alla copia di lavoro e muove
-		// `Revision`, ma le tre famiglie qui sopra sono quelle della SUPERFICIE. I pannelli restavano quelli
-		// della costruzione fino alla prossima ricostruzione completa, cioe' fino al `Tab`.
+		// 🔴 **E i BORDI** (`#3687`). Un muro abbattuto nel Blast, una copertura eretta in Prep, una porta
+		// aperta: la simulazione li applica alla copia di lavoro e muove `Revision`, ma le famiglie qui sopra
+		// sono quelle della SUPERFICIE. Senza questo ramo i pannelli resterebbero quelli della costruzione fino
+		// alla prossima ricostruzione completa, cioe' fino al `Tab`.
 		//
 		// ⚠️ **Solo se cio' che i bordi dichiarano e' cambiato**, non a ogni revisione: una pennellata di superficie
 		// muove `Revision` e non tocca nessun bordo, e ricostruire `EdgeFeatures` per lei riporterebbe il
@@ -4552,11 +4519,11 @@ void ARTHexMapActor::ApplyKnowledgeVeil(const FRTTeamKnowledge& Knowledge)
 	// ➕ **Il guardiano caro si paga qui, e una volta per mappatura VERIFICATA** (`#2761`). Sta DOPO il blocco
 	// di riallineamento qui sopra, che e' l'unico punto capace di muovere la mappatura durante un velo.
 	//
-	// 🔴 **La revisione si segna solo se il guardiano PASSA, e la prima stesura la segnava sempre.** Segnarla
-	// prima trasformava un allarme permanente in un allarme che suona una volta sola: al giro successivo
-	// `VeilMappingRevision == LastVerifiedMappingRevision`, il controllo veniva saltato, e la mappatura
-	// rimescolata sarebbe stata velata per sempre — cioe' esattamente le «celle velate SBAGLIATE» che questo
-	// guardiano esiste per rendere impossibili, con la spia spenta di suo pugno.
+	// 🔴 **La revisione si segna solo se il guardiano PASSA.** Segnarla prima trasformerebbe un allarme
+	// permanente in un allarme che suona una volta sola: al giro successivo `VeilMappingRevision ==
+	// LastVerifiedMappingRevision`, il controllo verrebbe saltato, e la mappatura rimescolata resterebbe
+	// velata per sempre — cioe' esattamente le «celle velate SBAGLIATE» che questo guardiano esiste per
+	// rendere impossibili, con la spia spenta di suo pugno.
 	//
 	// ⚠️ **E se fallisce si ESCE, invece di velare le famiglie superstiti.** Le mappature derivano tutte dallo
 	// stesso giro di costruzione: se una e' rimescolata, le altre non sono «probabilmente a posto», sono non
@@ -4581,9 +4548,9 @@ void ARTHexMapActor::ApplyKnowledgeVeil(const FRTTeamKnowledge& Knowledge)
 			return true;
 		});
 
-	// La corona segue il disco, e con lo STESSO fattore. Una prima stesura della spec la lasciava a piena
-	// luminosita': una cella NON osservata sarebbe risultata piu' appariscente di una osservata. Lo stesso
-	// moltiplicatore su entrambi i canali e' anche cio' che preserva il contrasto fra glifo e superficie.
+	// La corona segue il disco, e con lo STESSO fattore: a piena luminosita' una cella NON osservata
+	// risulterebbe piu' appariscente di una osservata. Lo stesso moltiplicatore su entrambi i canali e' anche
+	// cio' che preserva il contrasto fra glifo e superficie.
 	//
 	// Stessa costante scura di `RebuildInstances` ([D-183]): il glifo non ha una tavolozza propria.
 	const FLinearColor GlyphBase = FLinearColor::FromSRGBColor(FColor(25, 25, 25));
@@ -4594,15 +4561,15 @@ void ARTHexMapActor::ApplyKnowledgeVeil(const FRTTeamKnowledge& Knowledge)
 			[&GlyphBase](const FRTCellId&, FLinearColor& Out) { Out = GlyphBase; return true; });
 	}
 
-	// 🔴 Le TRE famiglie che la prima stesura aveva lasciato fuori, ed e' il difetto piu' grave che questa
-	// funzione poteva avere: velare il disco e lasciare in piedi rilievo, volumi di blocco e pannelli di
-	// bordo fa leggere muri, coperture e porte dell'INTERA board prima di averla esplorata. Sulla graybox non
-	// si vede — `MakeFlatArena` non ne produce nessuno — quindi nemmeno `GetVeilCounts` se ne accorgerebbe.
+	// 🔴 Rilievo, volumi di blocco e pannelli di bordo, ed e' il difetto piu' grave che questa funzione potrebbe
+	// avere: velare il disco e lasciarli in piedi fa leggere muri, coperture e porte dell'INTERA board prima di
+	// averla esplorata. Sulla graybox non si vedrebbe — `MakeFlatArena` non ne produce nessuno — quindi nemmeno
+	// `GetVeilCounts` se ne accorgerebbe.
 	//
 	// Su queste il velo NASCONDE e basta: non portano custom data per istanza, quindi `false` e nessun colore.
 	// La griglia segue il disco con lo STESSO fattore, e porta custom data apposta per poterlo fare: se il
 	// bordo restasse a piena luminosita' sul ricordo, una cella NON osservata avrebbe il confine piu' marcato
-	// di una osservata — lo stesso rovesciamento che la corona dei glifi aveva nella prima stesura della spec.
+	// di una osservata — lo stesso rovesciamento che la corona dei glifi avrebbe a piena luminosita'.
 	// ➕ #3704: il colore di base del bordo dipende dal piano della cella rispetto all'attivo (D-508), quindi si chiede per
 	// cella. Su una mappa a un piano, e prima che chi guarda dica il suo piano, e' il grigio scuro di sempre.
 	VeilInstances(CellBorders, BorderCells, BorderBaseScale, LastBorderVeilState, &BorderDisplayFactor,
@@ -4629,9 +4596,9 @@ void ARTHexMapActor::ApplyKnowledgeVeil(const FRTTeamKnowledge& Knowledge)
 	VeilInstances(EdgeFeatures, EdgeFeatureCells, EdgeFeatureBaseScale, LastEdgeFeatureVeilState,
 		VolumeDisplayFactorFor(EdgeFeatures), Visible, Explored, SenzaColore, &EdgeFeatureOtherCells);
 
-	// 🔴 **La NONA famiglia, che fino a `#2731` non passava di qui** — e non per una riga dimenticata: il
-	// suo sito di `AddInstance` non registrava nessuna cella, quindi non c'era niente da velare. Su una
-	// mappa con `BodyFill != None` il volume solido restava visibile sotto celle mai osservate.
+	// 🔴 **Anche `StructuralBodies` passa di qui** (`#2731`), e per farlo il suo sito di `AddInstance` registra
+	// la cella di ogni istanza: senza, non ci sarebbe niente da velare, e su una mappa con `BodyFill != None` il
+	// volume solido resterebbe visibile sotto celle mai osservate.
 	//
 	// Come i pannelli: nel ricordo e' il volume traslucido della pianta (#3760).
 	VeilInstances(StructuralBodies, BodyCells, BodyBaseScale, LastBodyVeilState,
@@ -4775,7 +4742,7 @@ int32 ARTHexMapActor::AdvanceVeilFamily(UInstancedStaticMeshComponent* Component
 		}
 
 		// #3760: un glifo che ha finito di sfumare nel ricordo smette di disegnarsi, come se ci fosse arrivato senza
-		// dissolvenza. Fino a qui aveva il colore del fondo: toglierlo adesso non cambia cio' che si vede.
+		// dissolvenza. A questo punto ha gia' il colore del fondo: toglierlo non cambia cio' che si vede.
 		if (Ricordo == ERTVeilMemory::PlanFade && State == RTVeilRemembered && Prossimo == Target)
 		{
 			FTransform Xf;
@@ -4904,8 +4871,8 @@ void ARTHexMapActor::GetAuxiliaryVeilCounts(int32& OutDrawn, int32& OutHidden) c
 	Count(SurfaceVolumes, SurfaceVolumeCells.Num());
 	Count(Blockers, BlockerCells.Num());
 	Count(EdgeFeatures, EdgeFeatureCells.Num());
-	// ➕ Il corpo strutturale entra qui da `#2731`: prima non compariva in **nessun** oracolo, ed e' il
-	// motivo per cui il leak e' vissuto fino a una code review invece che fino al primo test rosso.
+	// ➕ Il corpo strutturale entra qui (`#2731`): fuori da ogni oracolo, un suo leak lo scoprirebbe una code
+	// review invece del primo test rosso.
 	Count(StructuralBodies, BodyCells.Num());
 }
 

@@ -1,8 +1,10 @@
 #include "Map/Actor/RTOverlayPalette.h"
 
-// ⛔ I valori sono quelli GIA' IN PRODUZIONE, ricopiati qui una volta sola dal corpo di
-// `ARTHexMapActor::DrawPlanningPreview` e cancellati di la'. Non e' la palette della spec v0.2: quella
-// richiede la decisione di palette che #1941 tiene aperta. Vedi il commento della classe.
+// ⛔ I valori vivono solo qui: `ARTHexMapActor::DrawPlanningPreview` li chiede a `ColorFor`. La palette di base e'
+// quella di [D-368], la spec v0.2 ritoccata dove non passa il proprio gate; [D-368] lascia invariati `PathTrace` e
+// `AttackOriginAim`, e il valore di `Hover` oggi lo decide [D-635] (il cursore neutro, #4192). I significati venuti
+// dopo portano accanto la decisione da cui vengono; per `MovementSilent` e `MovementRun` [D-635] (3) decide la
+// famiglia di colore e il valore lo fissa il gate. Vedi il commento della classe.
 
 FColor URTOverlayPalette::ColorFor(const ERTOverlayMeaning Meaning)
 {
@@ -28,7 +30,7 @@ FColor URTOverlayPalette::ColorFor(const ERTOverlayMeaning Meaning)
 	case ERTOverlayMeaning::MovementOverBudget:      return FColor(139, 30, 63);   // #8B1E3F [D-627]
 	// [D-635] (3), #4199: le famiglie di colore sono dell'autore, i valori li fissa il gate. Il giallo dista 64 dal piu' vicino
 	// (`FriendlyFire`); il blu 85 dalla superficie `ShallowWater` e 128 dall'azzurro della vista, che la spec chiede di tenere lontano.
-	case ERTOverlayMeaning::MovementSilent:          return FColor(255, 214, 10);  // #FFD60A, il giallo che era del cursore
+	case ERTOverlayMeaning::MovementSilent:          return FColor(255, 214, 10);  // #FFD60A [D-635] (3)
 	case ERTOverlayMeaning::MovementRun:             return FColor(20, 100, 255);  // #1464FF
 	}
 	// Nessun default nello switch: cosi' un significato nuovo rompe la COMPILAZIONE invece di cadere in

@@ -71,9 +71,9 @@ public:
 	 * ⛔ **Chi la usa deve restare una chiamata a questa funzione, mai una stesura propria**: la cottura
 	 * (`BakeCell`, `AddSegmentsToCell`), `URTHexMapAsset::ValidateMap` (regola 4 dei muri interni),
 	 * `URTMapEditLibrary::MoveInteriorWall` e il ghost del tool Geometry (tramite
-	 * `RTHexEditor::GhostPieceIsInteriorWall`, che la chiama e si prova headless). Fino a `#3326` la regola
-	 * aveva tre stesure, e due non concordavano con la cottura su un diametro `lato -> lato`: l'autore vedeva
-	 * un ghost che promette una copertura, otteneva un muro interno, e si ritrovava `ValidateMap` in errore.
+	 * `RTHexEditor::GhostPieceIsInteriorWall`, che la chiama e si prova headless). Una stesura che non
+	 * concordasse con la cottura su un diametro `lato -> lato` mostrerebbe all'autore un ghost che promette una
+	 * copertura, gli darebbe un muro interno, e lo lascerebbe con `ValidateMap` in errore (`#3326`).
 	 *
 	 * ⚠️ `EdgesTouchedBy` NON cambia: risponde correttamente alla propria domanda — *«si passa da questo
 	 * lato?»* —, e in produzione il suo solo chiamante e' questa funzione; i test la interrogano direttamente.
@@ -162,11 +162,10 @@ public:
 	 * (`bMovementBlockGenerated == false`) resta suo — anche quando la geometria chiude la cella. E' la
 	 * regola che `DeriveStandability` applica, e che `ValidateMap` REGOLA 4 rispetta non segnalandola.
 	 *
-	 * ⏱️ **La regola c'era e il ramo che BLOCCA la violava**, scrivendo `bMovementBlockGenerated = true`
-	 * senza guardare il valore precedente: la marcatura d'autore veniva etichettata come derivata, e il
-	 * gesto successivo — tolta la geometria — la spegneva. Invisibile finche' la cottura la chiamava il
-	 * solo disegno; raggiungibile in due mosse da quando la chiamano anche il move e la cancellazione.
-	 * Corretto insieme a questa funzione, e pinnato da
+	 * 🔴 **Vale anche nel ramo che BLOCCA**: scrivere `bMovementBlockGenerated = true` senza guardare il valore
+	 * precedente etichetterebbe come derivata la marcatura d'autore, e il gesto successivo — tolta la geometria
+	 * — la spegnerebbe. Il move e la cancellazione chiamano questa funzione quanto il disegno, quindi il caso e'
+	 * raggiungibile in due mosse; lo pinna
 	 * `RefactorTactics.Map.Edit.AnAuthoredBlockSurvivesEvenWhenGeometryClosesTheCell`.
 	 *
 	 * `false` se la mappa o la cella non esistono: una cella cancellata non ha piu' niente da ricuocere, e
@@ -187,10 +186,10 @@ public:
 	 * interrogare l'appartenenza su una degenerazione darebbe una risposta arbitraria invece di nessuna.
 	 *
 	 * 🔴 **Decide sul RETICOLO INTERO** (`URTGeometryGrammarLibrary::RingContainsPoint`), e non in
-	 * `FVector2D`: fino al 2026-09-25 passava da `PointInPolygon`, il cui confronto sul bordo non e'
-	 * simmetrico — e **invertire il verso dell'anello cambiava quali celle la regione chiude**. I centri di
-	 * cella stanno sul bordo per costruzione, quindi non era un caso limite; e `bBlocksMovement` entra in
-	 * `ComputeHash`, quindi il difetto arrivava fino al digest.
+	 * `FVector2D`: in `PointInPolygon` il confronto sul bordo non e' simmetrico, e **invertire il verso
+	 * dell'anello cambierebbe quali celle la regione chiude**. I centri di cella stanno sul bordo per
+	 * costruzione, quindi non e' un caso limite; e `bBlocksMovement` entra in `ComputeHash`, quindi il difetto
+	 * arriverebbe fino al digest.
 	 *
 	 * La regola di appartenenza e' il **centro** della cella dentro il poligono — la stessa che
 	 * `URTHexOccupancyLibrary::ComputeMask` usa per `bCoreBlocked`, e non una seconda.

@@ -191,16 +191,13 @@ namespace RTGeometryBakeInternal
 		// vertice -> vertice ADIACENTE       1 copertura, su quel lato (giace SUL bordo, Offset != 0)
 		// ```
 		//
-		// ⚠️ **Le righe 2 e 4 dicevano «NIENTE, e il ghost lo mostra rosso», e il formato v10 le ha rese
-		// false nello stesso giorno in cui erano state scritte.** Una linea per due vertici opposti non
-		// giace su nessun bordo — quello resta vero, ed e' un limite del modello delle COPERTURE — ma da
-		// `#712` esiste `URTHexMapAsset::InteriorWalls`, dove quel muro viene conservato invece di sparire.
-		// Aggiornata invece di lasciata li': un commento che rassicura sulla meta' sbagliata e' il difetto
-		// che questa seduta ha gia' pagato due volte.
+		// ⚠️ **Le righe 2 e 4 non spariscono.** Una linea per due vertici opposti non giace su nessun bordo
+		// — ed e' un limite del modello delle COPERTURE — ma `URTHexMapAsset::InteriorWalls` (`#712`, formato
+		// v10) conserva quel muro invece di lasciarlo sparire.
 		//
 		// 🔵 **La condizione e' UNA SOLA, e il vertice e' escluso da `D1 * D2 < 0`** — non da un controllo
-		// «strettamente dentro il lato» sulla posizione dell'estremo. La prima stesura ne aveva anche uno,
-		// e la verifica di mutazione ha dimostrato che era morto: rimosso il vincolo, **nessun test cadeva**.
+		// «strettamente dentro il lato» sulla posizione dell'estremo. Un controllo cosi' sarebbe morto:
+		// rimuovendolo, **nessun test cadrebbe**.
 		// Il motivo e' geometrico e vale sempre: se un estremo del muro giace sulla retta del bordo, quel
 		// punto E' l'intersezione fra le due rette; e se i due vertici stanno da parti strettamente opposte
 		// del muro, l'intersezione cade strettamente fra loro. Un estremo su un vertice, invece, mette quel
@@ -392,20 +389,19 @@ int32 RTGeometryBakeInternal::Bake(URTHexMapAsset* Map, const FRTCellId& CellId,
 				continue;
 			}
 
-			// ⚠️ Il confronto e' `operator==`, non una copia scritta a mano dei suoi campi. La prima stesura
-			// li elencava uno per uno e confrontava `AlongStart` con `AlongStart`: ma quell'operatore usa
-			// `Min`/`Max` sugli estremi, e il suo commento dice perche' — *«un segmento e' lo STESSO
-			// segmento anche percorso al contrario»*. Tracciando `V1→V2` e poi `V2→V1` il duplicato
-			// passava. Riscrivere a mano un confronto che esiste gia' e' esattamente il difetto che questa
-			// seduta ha inseguito otto volte.
-			// 🔴 **`WallType` NON si confronta**, e la riga che lo faceva e' caduta con `GEO-9` di `D-288`.
-			// Diceva *«due muri sulla stessa giacitura ma di tipo diverso sono due muri»*, e produceva un
-			// asset che i due validator dichiaravano invalido: `operator==` il tipo non lo include, quindi
-			// `ValidateMap` e `DuplicateSegment` segnalavano entrambi i muri che questo ramo aveva appena
-			// scritto. Il bake si contraddiceva con la validazione nello stesso commit.
+			// ⚠️ Il confronto e' `operator==`, non una copia scritta a mano dei suoi campi. Una copia campo per
+			// campo confronterebbe `AlongStart` con `AlongStart`: ma quell'operatore usa `Min`/`Max` sugli
+			// estremi, e il suo commento dice perche' — *«un segmento e' lo STESSO segmento anche percorso al
+			// contrario»*. Tracciando `V1→V2` e poi `V2→V1` il duplicato passerebbe. Riscrivere a mano un
+			// confronto che esiste gia' e' esattamente il difetto da evitare.
+			// 🔴 **`WallType` NON si confronta** (`GEO-9` di `D-288`). Considerare *«due muri sulla stessa
+			// giacitura ma di tipo diverso»* due muri produrrebbe un asset che i due validator dichiarano
+			// invalido: `operator==` il tipo non lo include, quindi `ValidateMap` e `DuplicateSegment`
+			// segnalerebbero entrambi i muri che questo ramo ha appena scritto: il bake contraddirebbe la
+			// validazione.
 			//
 			// **Uscita: un segmento per giacitura e intervallo, e vince `High` su `Low`** — la stessa regola
-			// deterministica gia' applicata sui bordi sedici righe piu' in basso, invece di «vince l'ultimo
+			// deterministica gia' applicata sui bordi piu' in basso, invece di «vince l'ultimo
 			// arrivato». Cosi' l'ordine dei segmenti non decide il tipo del muro.
 			//
 			// ⚠️ La regola e' l'IDENTITA' GEOMETRICA, non la giacitura: due muri sullo stesso asse e offset
@@ -552,19 +548,17 @@ bool URTGeometryBakeLibrary::AreaCoversCell(const FRTNoWalkArea& Area, const FRT
 	}
 
 	// 🔴 **IN INTERI, e non e' un'ottimizzazione: e' la correzione di un difetto misurato** (`#1868`).
-	// Fino al 2026-09-25 questa funzione costruiva il poligono in `FVector2D` e chiamava
-	// `URTHexOccupancyLibrary::PointInPolygon`. Quel ray casting **non ha una regola per il bordo**, e il
-	// suo confronto non e' simmetrico nello scambio dei due estremi del lato: **invertire il verso
-	// dell'anello cambiava quali celle la regione chiude.**
+	// Non `URTHexOccupancyLibrary::PointInPolygon` su un poligono in `FVector2D`: quel ray casting **non ha
+	// una regola per il bordo**, e il suo confronto non e' simmetrico nello scambio dei due estremi del lato
+	// — **invertire il verso dell'anello cambierebbe quali celle la regione chiude.**
 	//
-	// ⛔ Non era un caso di laboratorio. L'idioma No-Walk mette i vertici sui **centri** delle celle, e i
-	// centri di cella cadono sul bordo per costruzione — sul triangolo di prova di questo repository sei
-	// centri ci stanno esattamente sopra, e tre cambiano verdetto invertendo la lista. Da li' il difetto
-	// arrivava fino in fondo: `bBlocksMovement` entra in `ComputeHash`, quindi due mappe identiche
-	// disegnate in versi opposti avevano hash diversi.
+	// ⛔ Non e' un caso di laboratorio. L'idioma No-Walk mette i vertici sui **centri** delle celle, e i
+	// centri di cella cadono sul bordo per costruzione. E il difetto arriverebbe fino in fondo:
+	// `bBlocksMovement` entra in `ComputeHash`, quindi due mappe identiche disegnate in versi opposti
+	// avrebbero hash diversi.
 	//
 	// `RingContainsPoint` decide sul reticolo intero, dove il bordo e' un caso **esatto** con una
-	// convenzione dichiarata — il bordo appartiene alla regione — e il verso non conta piu'.
+	// convenzione dichiarata — il bordo appartiene alla regione — e il verso non conta.
 	//
 	// ⚠️ `HexSize` non serve piu' e resta nella firma: e' l'unita' del reticolo, si semplifica, e toglierlo
 	// cambierebbe i chiamanti per un guadagno che non c'e'.

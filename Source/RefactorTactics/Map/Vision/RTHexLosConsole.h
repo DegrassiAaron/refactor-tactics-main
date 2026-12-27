@@ -27,9 +27,9 @@ public:
 	 *
 	 * ⚠️ **Il layer si dichiara sempre, anche quando e' zero**, ed e' il caveat che `#1712` chiede
 	 * esplicitamente: `HasLineOfSight` **non guarda il layer** — la linea resta su quello del tiratore, ed e'
-	 * la regola d'elevazione dichiarata in `RTHexVisionLibrary.h:27` (*«da terra si spara sotto un ponte»*).
-	 * Su una mappa multilivello una risposta che tace sul layer si legge come se valesse per tutti, e non e'
-	 * vero. Tacerlo sarebbe il difetto piu' facile da introdurre e il piu' difficile da vedere.
+	 * la regola d'elevazione del commento di `URTHexVisionLibrary::HasLineOfSight` (*«da terra si spara sotto
+	 * un ponte»*). Su una mappa multilivello una risposta che tace sul layer si legge come se valesse per tutti,
+	 * e non e' vero. Tacerlo sarebbe il difetto piu' facile da introdurre e il piu' difficile da vedere.
 	 *
 	 * @param Result   il verdetto prodotto da `URTHexVisionLibrary::DescribeLineOfSight`
 	 * @param From     la cella del tiratore, il cui layer governa l'intera linea

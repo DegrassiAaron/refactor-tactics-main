@@ -33,7 +33,7 @@
  * esiste per definizione, quindi nessuna asserzione puo' parlare di Shipping. L'oracolo e' il gate `G1` del
  * DoD v0.1.
  *
- * ✅ **Misurato il 2026-08-29**, e non solo compilando: cercate le stringhe nei due binari,
+ * ✅ **Misurato sui binari del commit `50036a253`**, e non solo compilando: cercate le stringhe nei due binari,
  * `RefactorTactics-Win64-Shipping.exe` **non contiene** ne' `rt.Debug.Knowledge` ne' `RT_KnowledgeVolume`,
  * mentre `UnrealEditor-RefactorTactics.dll` porta entrambe. ⚠️ E il controllo di sanita' e' la meta' che
  * conta: `rt.Debug.DrawCells` e' **presente** nello stesso binario Shipping — quindi l'assenza qui e' il
