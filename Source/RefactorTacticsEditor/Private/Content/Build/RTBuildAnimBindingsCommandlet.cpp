@@ -69,9 +69,9 @@ TMap<FName, FRTHeroPresentationClips> URTBuildAnimBindingsCommandlet::BuildClips
 /**
  * Il catalogo SOPRA il default, un pool alla volta (#3563, `Ruling` di §2.3).
  *
- * 🔴 **Prima di questa funzione il commandlet SOSTITUIVA l'intera mappa**: con la classe autorata cablata (#3562),
- * un eroe senza binding avrebbe perso ogni clip. Qui ogni `(eroe, ruolo)` e ogni `(eroe, azione, ruolo)` che il
- * catalogo nomina sostituisce il pool di `Base` per intero; eroi e pool che non nomina restano quelli di `Base`.
+ * 🔴 **Il commandlet non SOSTITUISCE l'intera mappa**: con la classe autorata cablata (#3562), un eroe senza
+ * binding perderebbe ogni clip. Qui ogni `(eroe, ruolo)` e ogni `(eroe, azione, ruolo)` che il catalogo nomina
+ * sostituisce il pool di `Base` per intero; eroi e pool che non nomina restano quelli di `Base`.
  * ⚠️ Pura e separata da `BuildClipsPerHero`, che resta la traduzione del solo catalogo (`Anim.Bindings.MapToCdo`).
  */
 TMap<FName, FRTHeroPresentationClips> URTBuildAnimBindingsCommandlet::MergeClipsPerHero(
@@ -137,8 +137,8 @@ int32 URTBuildAnimBindingsCommandlet::Main(const FString& Params)
 		return 1;
 	}
 
-	// ⛔ **Si rifiuta di generare da un catalogo non valido.** Due attive nello stesso POOL — `(eroe, ruolo)` o,
-	// da #3563, `(eroe, ruolo, azione)` — sono rappresentabili nel testo e non a runtime: generare comunque
+	// ⛔ **Si rifiuta di generare da un catalogo non valido.** Due attive nello stesso POOL — `(eroe, ruolo)` o
+	// `(eroe, ruolo, azione)` (#3563) — sono rappresentabili nel testo e non a runtime: generare comunque
 	// significherebbe sceglierne una per posizione nell'array, cioe' far dipendere la clip che suona dall'ordine
 	// delle righe di un file. Lo stesso vale per un `actionId` che non suonerebbe mai.
 	// ➕ #3596: e per un GESTO attivo con una clip additiva, che in partita il runtime rifiuterebbe.

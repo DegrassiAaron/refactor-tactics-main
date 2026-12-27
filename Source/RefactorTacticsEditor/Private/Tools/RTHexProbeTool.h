@@ -134,10 +134,10 @@ private:
 	/**
 	 * Rilegge il budget dal catalogo e lo MEMORIZZA in `Properties->Budget`.
 	 *
-	 * 🔴 **Si chiama quando l'eroe CAMBIA, mai a ogni hover.** `GetHeroRoster()` costruisce il roster da
-	 * zero — quattro `URTHeroData` piu' una `NewObject` per ciascuna delle loro azioni — e la prima stesura
-	 * di questo tool lo pagava **due volte per cella sorvolata**, dentro `MakeProbeSnapshot`. Il game thread
-	 * si saturava e l'Editor smetteva di seguire il mouse.
+	 * 🔴 **Si chiama quando l'eroe CAMBIA, mai a ogni hover.** `GetHeroRoster()` costruisce il roster da zero
+	 * — un `URTHeroData` per eroe piu' una `NewObject` per ciascuna delle loro azioni — e pagarlo dentro
+	 * `MakeProbeSnapshot` vorrebbe dire pagarlo per ogni cella sorvolata: il game thread si satura e
+	 * l'Editor smette di seguire il mouse.
 	 */
 	void RefreshBudgetFromCatalog();
 

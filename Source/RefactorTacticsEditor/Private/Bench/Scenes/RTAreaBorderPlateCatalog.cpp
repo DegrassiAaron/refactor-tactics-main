@@ -13,7 +13,8 @@ FLinearColor RTAreaBorderPlates::UnitColor(const ERTPlateUnitKind Kind)
 	{
 	case ERTPlateUnitKind::Friend:  return FLinearColor(0.10f, 0.28f, 1.00f);
 	case ERTPlateUnitKind::Enemy:   return FLinearColor(1.00f, 0.20f, 0.15f);
-	// Un grigio medio: col grigio chiaro di prima il cilindro usciva quasi bianco, e in `A` e `I` si confondeva col cursore.
+	// Un grigio medio: con un grigio chiaro il cilindro uscirebbe quasi bianco, e in `A` e `I` si confonderebbe col
+	// cursore.
 	case ERTPlateUnitKind::Neutral: return FLinearColor(0.09f, 0.09f, 0.09f);
 	}
 	return FLinearColor::Black;

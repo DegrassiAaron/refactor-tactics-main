@@ -43,12 +43,12 @@ namespace RTHexVolumeMaterial
 	 * Una tinta messa prima della desaturazione perderebbe il suo viola su un piano sotto; messa dopo la luce
 	 * dominerebbe un corpo scurito e lo renderebbe piu' chiaro di un volume non tinto.
 	 *
-	 * 🔴 **La luce di un piano sotto vale anche per il riflesso**, che esce dall'uscita `Specular` del nodo. D-501 (3)
-	 * chiede di attenuare l'USCITA del materiale, e su una superficie illuminata l'uscita non e' il solo colore di
-	 * base. Misurato il 2026-10-13 su `Visual.Map.LayerVolumes`, in strategica, col riflesso lasciato a 0,5: un
-	 * blocco due piani sotto era PIU' CHIARO di uno un piano sotto (90/84/113 contro 74/66/104), perche' il riflesso
-	 * non scuriva e l'esposizione automatica lo riportava su. Con lo show flag `Specular` spento l'ordine tornava
-	 * giusto (50/42/88 contro 52/44/91). Sopra il piano attivo il riflesso resta quello di base.
+	 * 🔴 **La luce di un piano sotto vale anche per il riflesso**, che esce dall'uscita `Specular` del nodo. D-501
+	 * (3) chiede di attenuare l'USCITA del materiale, e su una superficie illuminata l'uscita non e' il solo colore
+	 * di base. Su `Visual.Map.LayerVolumes`, in strategica, col riflesso lasciato a 0,5, un blocco due piani sotto
+	 * risulta PIU' CHIARO di uno un piano sotto (90/84/113 contro 74/66/104): il riflesso non scurisce e
+	 * l'esposizione automatica lo riporta su. Con lo show flag `Specular` spento l'ordine torna giusto (50/42/88
+	 * contro 52/44/91). Sopra il piano attivo il riflesso resta quello di base.
 	 */
 	FString CustomCode();
 

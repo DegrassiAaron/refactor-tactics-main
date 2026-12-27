@@ -24,9 +24,8 @@ namespace
 	/**
 	 * I due denominatori del contratto (§6), letti dal CDO invece che ricopiati.
 	 *
-	 * 🔴 Ricopiare `150` e `250` qui sarebbe la terza copia dello stesso numero, e il repository ha gia'
-	 * pagato quel difetto: `RTMapVisuals.h` esiste perche' le quote del disco vivevano in un namespace
-	 * anonimo e chi doveva posarci sopra qualcosa le riscriveva a mano.
+	 * 🔴 Ricopiare `150` e `250` qui sarebbe la terza copia dello stesso numero: e' il difetto per cui
+	 * esiste `RTMapVisuals.h`, cioe' quote del disco riscritte a mano da chi deve posarci sopra qualcosa.
 	 */
 	struct FRTGrayboxBudget
 	{
@@ -367,9 +366,8 @@ namespace
 	/**
 	 * Le sei mesh di §8.1, e sono tutte.
 	 *
-	 * ⚠️ Per un tempo questa tabella ne ha avuta UNA, e non era incompletezza: `D-229` prescrive di
-	 * generarne una sola, verificarne le normali e poi continuare — la verifica ha un esito
-	 * (`RefactorTactics.Graybox.MeshesHaveFaceNormals`), quindi le altre cinque sono entrate.
+	 * ⚠️ Sono tutte perche' la verifica che `D-229` chiede prima di continuare — generarne una sola e
+	 * verificarne le normali — ha un esito: `RefactorTactics.Graybox.MeshesHaveFaceNormals`.
 	 */
 	const FRTGrayboxAsset GGrayboxAssets[] = {
 		{ TEXT("SM_Graybox_Cover_Low"),     TEXT("Cover"),    &BuildCoverLow     },
@@ -430,10 +428,9 @@ namespace
 		}
 
 		// 🔴 Lo slot NON resta vuoto (`#1714`): `BeginDescription` nomina `Default` il polygon group, e il
-		// nome dello slot deve coincidere o il binding non regge. Uno slot vuoto lasciava le sei mesh col
-		// grigio di default dell'engine — e il progetto aveva gia' pagato un test
-		// (`Graybox.MeshesHaveFaceNormals`) per garantire che fossero OMBREGGIABILI, senza dare loro nulla
-		// che le ombreggiasse in modo distinguibile.
+		// nome dello slot deve coincidere o il binding non regge. Uno slot vuoto lascerebbe le mesh col
+		// grigio di default dell'engine: `Graybox.MeshesHaveFaceNormals` le garantisce OMBREGGIABILI, ma
+		// senza materiale niente le ombreggerebbe in modo distinguibile.
 		Mesh->GetStaticMaterials().Add(FStaticMaterial(Material, TEXT("Default"), TEXT("Default")));
 		Mesh->Build(false);
 		Mesh->PostEditChange();
@@ -483,8 +480,8 @@ int32 URTBuildGrayboxMeshesCommandlet::Main(const FString& Params)
 
 	// I materiali PRIMA delle mesh, e nello stesso commandlet: `#1714` chiede che l'assegnazione avvenga
 	// qui e non a mano in Editor, perche' un materiale assegnato fuori da questo percorso si perderebbe
-	// alla prima rigenerazione. Un fallimento qui non ferma le mesh — nascerebbero senza materiale, che e'
-	// lo stato precedente, e il log lo dice invece di tacerlo.
+	// alla prima rigenerazione. Un fallimento qui non ferma le mesh — nascerebbero senza materiale, e il
+	// log lo dice invece di tacerlo.
 	TMap<FString, UMaterialInterface*> KitMaterials;
 	Failed += RTGraybox::BuildKitMaterials(Root, bDryRun, KitMaterials);
 

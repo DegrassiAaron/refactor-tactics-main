@@ -82,10 +82,10 @@ public:
 	/**
 	 * Perche' l'elenco visibile e' come e' -- e in particolare perche' e' **vuoto** (`#3461`).
 	 *
-	 * 🔑 **Esiste perche' `GetHeroReadout` risponde `false` a DUE domande diverse**: «nessun filtro» e
-	 * «un filtro che non matcha nessun eroe». Il pannello le rendeva con la stessa frase, e nel secondo
-	 * caso quella frase -- *«catalogo canonico intero»* -- era il **contrario** di cio' che accadeva:
-	 * `VisibleAbilities()` ha preso il ramo filtrato e ha reso un elenco vuoto.
+	 * 🔑 **Esiste perche' `GetHeroReadout` risponde `false` a DUE domande diverse**: «nessun filtro» e «un
+	 * filtro che non matcha nessun eroe». Con la stessa frase per entrambe, nel secondo caso *«catalogo
+	 * canonico intero»* direbbe il **contrario** di cio' che accade: `VisibleAbilities()` prende il ramo
+	 * filtrato e rende un elenco vuoto.
 	 *
 	 * ⛔ **Sta qui e non nel widget** per la ragione in testa a questo file: Slate non lo misura nessuno.
 	 * La decisione e' del modello, la frase e' del pannello.
@@ -169,7 +169,7 @@ public:
 	 *
 	 * 🔑 **La riga di stato mostra una cosa sola: l'ultimo gesto.** Per questo l'Id vive qui e non in un
 	 * campo del widget: un campo del widget non si azzera da solo, e dopo lo stop del PIE il pannello
-	 * continuava a dire «PIE richiesto per X» su un PIE che non c'era piu'. Nel modello e' misurabile,
+	 * continuerebbe a dire «PIE richiesto per X» su un PIE che non c'e' piu'. Nel modello e' misurabile,
 	 * nel widget no.
 	 */
 	const FString& LaunchedScenarioId() const { return LaunchedId; }

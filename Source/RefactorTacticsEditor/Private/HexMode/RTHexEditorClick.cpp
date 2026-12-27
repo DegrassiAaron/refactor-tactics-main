@@ -64,7 +64,7 @@ ARTHexMapActor* FindTargetMapActor(UWorld* World)
 	// ⚠️ **Gli actor dell'anteprima di scenario (#1753) non contano.** `URTScenarioPreviewSubsystem`
 	// posa un `ARTHexMapActor` TRANSIENTE per mostrare l'arena dello scenario selezionato: senza questo
 	// salto, aprire un'anteprima accanto a una mappa d'autore farebbe trovare DUE actor a questa
-	// ricerca, che risponde `nullptr` quando sono piu' d'uno — e i cinque tool di disegno si
+	// ricerca, che risponde `nullptr` quando sono piu' d'uno — e i tool di disegno si
 	// spegnerebbero senza un messaggio. L'anteprima si riconosce dal tag e non dalla classe, perche'
 	// `TActorIterator` trova anche le sottoclassi.
 	ARTHexMapActor* Found = nullptr;
@@ -202,9 +202,9 @@ bool ShouldShowSurfaceOverlay(const UContextObjectStore* Store)
 	// ⚠️ **Lo store dei tool E' quello in cui il mode pubblica, e non serve nessuna risalita.**
 	// `UEdMode::GetDefaultToolScope()` vale `EToolsContextScope::EdMode`, quindi sia `RegisterTool` sia il
 	// `GetToolManager()` del mode lavorano sul ModeToolsContext: il settings viene messo esattamente nello
-	// store che i sette `Render` interrogano. La risalita all'outer che `FindContext` fa serve al caso
+	// store che i `Render` dei tool interrogano. La risalita all'outer che `FindContext` fa serve al caso
 	// opposto — raggiungere un oggetto pubblicato dal ModeManager, uno scope piu' LARGO — e qui non e' in
-	// gioco. Il commento precedente diceva il contrario, e insegnava un modello sbagliato del ciclo di vita.
+	// gioco.
 	const URTHexEditorModeSettings* Settings =
 		const_cast<UContextObjectStore*>(Store)->FindContext<URTHexEditorModeSettings>();
 
@@ -367,8 +367,8 @@ void DrawSelectedElement(FPrimitiveDrawInterface* PDI, const ARTHexMapActor* Act
 		return;
 	}
 
-	// Le stesse due costanti che il disegno aveva quando viveva dentro `URTHexSelectTool`: sollevare il
-	// tratto lo tiene sopra la faccia del prisma, e lo spessore lo distingue dal contorno di una cella.
+	// Due costanti: sollevare il tratto lo tiene sopra la faccia del prisma, e lo spessore lo distingue dal
+	// contorno di una cella.
 	const FVector Lift(0.f, 0.f, 4.f);
 	constexpr float Thick = 4.0f;
 
@@ -437,9 +437,8 @@ void DrawSelectedElement(FPrimitiveDrawInterface* PDI, const ARTHexMapActor* Act
 		// bordo e non sta dentro una cella — collega due celle su LAYER diversi, e disegnarne un simbolo
 		// su una delle due nasconderebbe proprio la cosa che lo distingue da tutto il resto.
 		//
-		// ⚠️ Prima del 2026-09-23 questo ramo non c'era e si cadeva su `default: break`: una transizione
-		// selezionata non si sarebbe vista. Il `Kind` era dichiarato, nessuno lo produceva, e il buco
-		// sarebbe uscito al primo produttore.
+		// ⚠️ Senza questo ramo si cadrebbe su `default: break`, e una transizione selezionata non si
+		// vedrebbe: un `Kind` dichiarato che nessuno produce nasconde il buco fino al primo produttore.
 		const FVector A = URTHexLibrary::AxialToWorld(Handle.Cell, Origin, HexSize, LayerHeight);
 		const FVector B = URTHexLibrary::AxialToWorld(Handle.To, Origin, HexSize, LayerHeight);
 		PDI->DrawLine(A + Lift, B + Lift, FColor::Magenta, SDPG_Foreground, Thick);
@@ -584,10 +583,10 @@ void DrawSharedSelection(FPrimitiveDrawInterface* PDI, const ARTHexMapActor* Act
  * geometrico della cottura di tutta la mappa. E `RefreshMapReadout` gira da `ModeTick`, **una volta per
  * fotogramma**.
  *
- * ⚠️ La guardia che c'era gia' confronta `Revision`, e basta a chi legge un conteggio: durante un
- * trascinamento del **pennello** pero' la mappa cambia a *ogni* fotogramma, quindi quella guardia lascia
- * passare tutto e la validazione girerebbe sessanta volte al secondo su una mappa intera. Un readout che
- * rallenta il gesto che deve descrivere e' peggio di nessun readout.
+ * ⚠️ La guardia su `Revision` basta a chi legge un conteggio: durante un trascinamento del **pennello**
+ * pero' la mappa cambia a *ogni* fotogramma, quindi quella guardia lascia passare tutto e la validazione
+ * girerebbe sessanta volte al secondo su una mappa intera. Un readout che rallenta il gesto che deve
+ * descrivere e' peggio di nessun readout.
  *
  * 🔑 **La regola e' «un tick di quiete»**: finche' la revisione si muove non si valida; il primo
  * fotogramma in cui NON si e' mossa, e c'e' del lavoro in attesa, si valida una volta sola. Durante una

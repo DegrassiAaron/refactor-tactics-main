@@ -6,21 +6,19 @@
 // avrebbe evitato l'include e imposto al chiamante di tenerla viva: per un aggregato che si costruisce
 // sullo stack a ogni ridisegno, e' il baratto sbagliato.
 //
-// ⛔ **Ed e' la ragione per cui questo header sta in `Private/` dal 2026-09-12** (#2836). `RefactorTactics`
-// e' dichiarato `PrivateDependencyModuleName` in `RefactorTacticsEditor.Build.cs`: un header PUBBLICO che
-// include `Replay/Viewer/RTReplayViewModel.h` promette a un modulo terzo un percorso di include che quella
-// dichiarazione non gli concede. Qui il costo e' zero: chi lo include sta tutto sotto `Private/` — questo
-// header, il suo `.cpp`, `SRTLauncherScenarioPanel.h`, `Tests/Launcher/RTLauncherScenarioBrowserTests.cpp` e
-// `Tests/Launcher/RTScenarioPerspectiveTests.cpp`. Si rimisura con:
+// ⛔ **Ed e' la ragione per cui questo header sta in `Private/`** (#2836). `RefactorTactics` e' dichiarato
+// `PrivateDependencyModuleName` in `RefactorTacticsEditor.Build.cs`: un header PUBBLICO che include
+// `Replay/Viewer/RTReplayViewModel.h` prometterebbe a un modulo terzo un percorso di include che quella
+// dichiarazione non gli concede. Qui il costo e' zero: chi lo include sta tutto sotto `Private/`, e si
+// rimisura con:
 //
 //     git grep -l 'RTLauncherScenarioBrowser.h' -- Source/
 //
-// ⚠️ **Quel comando conta anche QUESTA riga**, perche' il nome del file compare nel proprio commento: chi
-// lo esegue vede un file in piu' di quelli che includono davvero. E' anche la ragione per cui qui non c'e'
-// un numero — `CLAUDE.md` §15 vieta i totali che cambiano da soli, e un conteggio di chi-include e'
-// esattamente uno di quelli. ⚠️ **Non e' un difetto isolato**: altri header di
-// `RefactorTacticsEditor/Public/` includono header di `RefactorTactics` allo stesso modo. Quelli hanno un
-// owner diverso e restano dove sono; spostare questo non li corregge e non pretende di farlo.
+// ⚠️ **Quel comando elenca anche QUESTO file**, perche' il nome compare nel proprio commento. Qui non
+// c'e' un elenco di chi include: cambia da solo, e un elenco scritto invecchia (`CLAUDE.md` §15). ⚠️
+// **Non e' un caso isolato**: altri header di `RefactorTacticsEditor/Public/` includono header di
+// `RefactorTactics` allo stesso modo. Quelli hanno un owner diverso e restano dove sono; spostare questo
+// non li corregge e non pretende di farlo.
 #include "Replay/Viewer/RTReplayViewModel.h" // FRTReplayPosition
 
 struct FRTScenarioRunReport;
@@ -71,11 +69,11 @@ enum class ERTLauncherListState : uint8
  * sue attese ha comunque prodotto una traccia da riprodurre, e sono due letture diverse dello stesso
  * gesto.
  *
- * 🔴 **Ma `Blocked` e `Error` SI'** (#2836), ed e' la distinzione che mancava. `Ran` copriva tutti e
- * quattro gli esiti del referto, e con `TurnsPlayed == 0` la riga diceva *«Corsa eseguita: nessun turno da
- * riprodurre.»* — cioe' affermava un successo — su uno scenario **bloccato** da una capability mancante o
- * andato in **errore**. Il difetto che #2788 correggeva era muto; questo era assertivo, che e' peggio: una
- * riga che non dice niente lascia a cercare, una che dichiara il falso manda altrove con una certezza.
+ * 🔴 **Ma `Blocked` e `Error` SI'** (#2836). Con un solo `Ran` per tutti e quattro gli esiti del referto, a
+ * `TurnsPlayed == 0` la riga direbbe *«Corsa eseguita: nessun turno da riprodurre.»* — cioe' affermerebbe
+ * un successo — su uno scenario **bloccato** da una capability mancante o andato in **errore**. Un difetto
+ * assertivo e' peggio di uno muto: una riga che non dice niente lascia a cercare, una che dichiara il
+ * falso manda altrove con una certezza.
  */
 enum class ERTLauncherRunState : uint8
 {
@@ -108,17 +106,17 @@ enum class ERTLauncherRunState : uint8
 	/**
 	 * L'esecuzione e' avvenuta e si e' fermata su una **capability non ancora costruita** (`ERTTestOutcome::Blocked`).
 	 *
-	 * 🔴 Aggiunto da #2836. Prima cadeva in `Ran`, e a zero turni — che e' il caso in cui
-	 * `RTScenarioSession` lo definisce — diventava indistinguibile da uno scenario legittimamente senza
-	 * turni. `FRTScenarioRunReport::BlockedReason` dice quale capability manca, e senza questo valore
-	 * nessuno lo andava a leggere.
+	 * 🔴 Distinto da `Ran` (#2836): a zero turni — che e' il caso in cui `RTScenarioSession` lo definisce —
+	 * sarebbe indistinguibile da uno scenario legittimamente senza turni.
+	 * `FRTScenarioRunReport::BlockedReason` dice quale capability manca, e senza questo valore nessuno lo
+	 * andrebbe a leggere.
 	 */
 	Blocked,
 
 	/**
 	 * L'esecuzione e' avvenuta e lo scenario non ha potuto giocare (`ERTTestOutcome::Error`).
 	 *
-	 * 🔴 Aggiunto da #2836, per la stessa ragione di `Blocked`: e' un difetto **del test**, non del gioco,
+	 * 🔴 Distinto da `Ran` (#2836) per la stessa ragione di `Blocked`: e' un difetto **del test**, non del gioco,
 	 * e `FRTScenarioRunReport::ErrorMessage` dice quale. Presentarlo come una corsa riuscita manda a
 	 * cercare un bug di gioco che non c'e'.
 	 */
@@ -145,9 +143,9 @@ struct FRTLauncherTransportStatus
 	 * `FRTScenarioRunReport::bHasTrace`, e va letto per quello che e'.
 	 *
 	 * ⚠️ **Non dice «la traccia si riproduce»**, e credere il contrario sarebbe la stessa deduzione
-	 * sbagliata girata di un passo: `FRTScenarioDraft::Run` lo scrive come `Scenario.Variants.Num() == 0`
-	 * (`RTScenarioDraft.cpp:1126`), cioe' risponde a *«questa corsa e' un aggregato a varianti?»*. Un
-	 * aggregato non porta ne' hash ne' TurnLog, quindi `false` significa **con certezza** che non c'e'
+	 * sbagliata girata di un passo: `FRTScenarioDraft::Run` lo scrive come `Scenario.Variants.Num() == 0`,
+	 * cioe' risponde a *«questa corsa e' un aggregato a varianti?»*. Un aggregato non porta ne' hash ne'
+	 * TurnLog, quindi `false` significa **con certezza** che non c'e'
 	 * niente da riprodurre; `true` significa che una traccia e' stata prodotta, non che si decodifichi.
 	 *
 	 * 🔴 **Serve comunque, perche' `!bPlaybackOpen` non e' un sinonimo di «traccia assente»** (#2836).
@@ -230,10 +228,10 @@ public:
 	 * un readout che li appiattisse su «mappa: media» toglierebbe di mezzo proprio l'informazione per cui
 	 * si guarda il readout prima di aprire.
 	 *
-	 * ⚠️ Il corpus li ha entrambi — **misurato il 2026-08-30**: 90 scenari, 21 con una fixture e 69 con un
-	 * raggio — quindi nessuno dei due rami e' teorico. Se un giorno uno scenario non dichiarasse nessuno
-	 * dei due, questa funzione lo dice invece di scegliere un default: un raggio `0` inventato sarebbe
-	 * indistinguibile da un raggio `0` vero.
+	 * ⚠️ Il corpus li ha entrambi — si rimisura contando `fixture` e `mapRadius` sotto `Scenarios/` —
+	 * quindi nessuno dei due rami e' teorico. Se uno scenario non dichiarasse nessuno dei due, questa
+	 * funzione lo dice invece di scegliere un default: un raggio `0` inventato sarebbe indistinguibile da
+	 * un raggio `0` vero.
 	 */
 	static FString DescribeTerrain(const FRTScenarioSummary& Summary);
 
@@ -293,21 +291,18 @@ public:
 	 * significano niente — prima dell'inizio e a fine partita — e stamparli comunque direbbe «turno 0, fase
 	 * Planning» come se fosse un istante della partita.
 	 *
-	 * 🔑 **Sta qui e non nel pannello dal 2026-09-10** (#2788). Ci viveva come funzione libera in un
-	 * anonimo, dove nessun automation test la raggiungeva — e il commento nel suo corpo lo dichiarava,
-	 * accanto a un difetto che solo una seduta in Editor aveva potuto vedere. La stessa frase, dallo stesso
-	 * posto, ora ha un test.
+	 * 🔑 **Sta qui e non nel pannello** (#2788): in un anonimo del pannello nessun automation test la
+	 * raggiungerebbe, e qui la stessa frase ha un test.
 	 */
 	static FText DescribePlaybackPosition(const FRTReplayPosition& Position);
 
 	/**
 	 * Quale stato di corsa il REFERTO descrive (#2836).
 	 *
-	 * 🔴 **E' la traduzione che il pannello faceva per omissione**, e che sbagliava: qualunque
-	 * `Run() == Success` diventava `Ran`, mentre `Success` significa soltanto che *«l'esecuzione e'
-	 * avvenuta»* — `RTScenarioAuthoring.h` lo dichiara a parole. L'esito del gioco sta in
-	 * `FRTScenarioRunReport::Outcome`, e a zero turni `Blocked` ed `Error` sono proprio i casi che
-	 * `RTScenarioSession` produce.
+	 * 🔴 **E' la traduzione che il pannello non deve fare per omissione**: `Run() == Success` significa
+	 * soltanto che *«l'esecuzione e' avvenuta»* — `RTScenarioAuthoring.h` lo dichiara a parole — e
+	 * tradurlo sempre in `Ran` sbaglierebbe. L'esito del gioco sta in `FRTScenarioRunReport::Outcome`, e a
+	 * zero turni `Blocked` ed `Error` sono proprio i casi che `RTScenarioSession` produce.
 	 *
 	 * ⛔ **`Fail` torna `Ran`, deliberatamente.** Un `FAIL` e' un difetto del GIOCO su una partita che si e'
 	 * giocata: ha i suoi turni e la sua traccia, e travestirlo da guasto dello strumento butterebbe via
@@ -322,17 +317,16 @@ public:
 	 * La riga `referto:` sotto il readout: il motivo che il referto porta, piu' la nota del viewport quando
 	 * il campo non e' stato posato (#2836). Vuota quando non c'e' niente da dire.
 	 *
-	 * 🔑 **Serve a far arrivare al readout il campo che il pannello scartava.** Senza, il designer legge
-	 * *«Corsa BLOCCATA»* e non sa **quale** capability manchi — che e' l'unica cosa da sapere per andare
-	 * avanti, e che il referto gia' contiene.
+	 * 🔑 **Porta al readout il motivo che il referto contiene.** Senza, il designer leggerebbe *«Corsa
+	 * BLOCCATA»* senza sapere **quale** capability manchi — che e' l'unica cosa da sapere per andare
+	 * avanti.
 	 *
 	 * ⛔ **Non ripete l'esito**, che l'intestazione della riga di trasporto ha gia' detto: porta il MOTIVO e
 	 * basta. Un *«corsa BLOCCATA:»* premesso qui lo direbbe una terza volta nella stessa schermata.
 	 *
-	 * ⚠️ **`bFieldPlaced` e' un parametro e non una seconda frase scritta nel pannello.** Comporla li'
-	 * l'avrebbe messa fuori da ogni automation test, che e' proprio cio' che l'intestazione di
-	 * `SRTLauncherScenarioPanel.h` vieta — e sarebbe stata l'unica frase nuova senza copertura, oltre che
-	 * quella che parla quando il viewport ha gia' un problema.
+	 * ⚠️ **`bFieldPlaced` e' un parametro e non una seconda frase scritta nel pannello.** Composta li',
+	 * sarebbe fuori da ogni automation test, che e' proprio cio' che l'intestazione di
+	 * `SRTLauncherScenarioPanel.h` vieta — e parlerebbe proprio quando il viewport ha gia' un problema.
 	 *
 	 * ⚠️ `FText` e non `FString`: il pannello la incornicia in un `LOCTEXT`, e restituire testo grezzo
 	 * produrrebbe una frase mezza tradotta sotto una locale non italiana.
@@ -350,12 +344,11 @@ public:
 	/**
 	 * La riga di stato del trasporto: cosa il campo sta mostrando, e da quale gesto viene (#2788).
 	 *
-	 * 🔴 **La domanda a cui risponde non e' «dove sono nella traccia», e' «cosa sto guardando».** Prima
-	 * rispondeva solo alla prima, e le tre risposte che contano collassavano: una posa d'authoring senza
+	 * 🔴 **La domanda a cui risponde non e' «dove sono nella traccia», e' «cosa sto guardando».**
+	 * Rispondendo solo alla prima, le tre risposte che contano collasserebbero: una posa d'authoring senza
 	 * corsa, una corsa che non ha prodotto turni e una corsa la cui traccia comincia dalla posa si
-	 * leggevano tutte come *«Posa iniziale.»* oppure come *«Nessun playback: esegui uno scenario.»* — cioe'
-	 * come un pulsante che non fa niente. Misurato in Editor il 2026-09-09 su `AutoBattle.ArenaV01`: il
-	 * click e' stato classificato non funzionante per due tentativi consecutivi.
+	 * leggerebbero tutte come *«Posa iniziale.»* oppure come *«Nessun playback: esegui uno scenario.»* —
+	 * cioe' come un pulsante che non fa niente.
 	 *
 	 * ⛔ **Non decide se il playback e' apribile.** Riceve `bPlaybackOpen` gia' misurato dal sottosistema:
 	 * una funzione pura che provasse a dedurlo dai turni direbbe «aperto» per una traccia che non si e'
@@ -363,8 +356,7 @@ public:
 	 *
 	 * 🔴 **E non afferma un esito che il referto non conferma** (#2836). La frase si compone di due
 	 * proposizioni — cosa il gesto ha prodotto, e cosa c'e' da guardare — e ogni valore di
-	 * `ERTLauncherRunState` ha la sua: `Blocked` ed `Errored` si leggono come tali anche a zero turni,
-	 * dove prima diventavano *«Corsa eseguita»*.
+	 * `ERTLauncherRunState` ha la sua: `Blocked` ed `Errored` si leggono come tali anche a zero turni.
 	 */
 	static FText DescribeTransport(const FRTLauncherTransportStatus& Status);
 };

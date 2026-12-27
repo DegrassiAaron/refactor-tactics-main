@@ -149,10 +149,9 @@ void URTScenarioPreviewSubsystem::ClearPreview()
 	PlaybackScenarioIds.Reset();
 
 	// 🔴 **Qui la corsa uscente si PROMUOVE, non si butta.** Il pulsante Run del pannello chiama
-	// `ShowScenario()` — che comincia proprio con questa funzione — e subito dopo `OpenPlayback()`. Una
-	// stesura che azzerasse qui perderebbe il paragone a OGNI corsa, e il verdetto di divergenza non
-	// partirebbe mai: e' il difetto trovato in review, e il test
-	// `DevSandboxLauncher.PlaybackComparesWithThePreviousRun` percorre esattamente questa via.
+	// `ShowScenario()` — che comincia proprio con questa funzione — e subito dopo `OpenPlayback()`.
+	// Azzerare qui perderebbe il paragone a OGNI corsa, e il verdetto di divergenza non partirebbe mai: il
+	// test `DevSandboxLauncher.PlaybackComparesWithThePreviousRun` percorre esattamente questa via.
 	PromoteRunToComparison(bCeraUnaCorsa);
 }
 

@@ -42,13 +42,13 @@ private:
 	 * Rilegge l'INDICE: vocabolario dei tag e id che passano i due filtri. Poi ricalcola cio' che si vede.
 	 *
 	 * ⚠️ **Si chiama solo quando cambia un filtro, mai mentre si digita.** `URTScenarioIndex::ListIds`
-	 * passa da `Scan`, che percorre `Scenarios/` e fa il parse di ogni file: novanta letture e novanta
-	 * parse, sul game thread. Rifarle a ogni battuta di tasto e' precisamente il guardrail che #1705 vieta
-	 * — «nessun asse che richieda di aprire tutti gli scenari a ogni ridisegno» — e nemmeno il ritardo di
-	 * 0,25 s di `SSearchBox` lo rende accettabile: rallenta la frequenza, non elimina il costo.
+	 * passa da `Scan`, che percorre `Scenarios/` e fa il parse di ogni file, sul game thread. Rifarlo a
+	 * ogni battuta di tasto e' precisamente il guardrail che #1705 vieta — «nessun asse che richieda di
+	 * aprire tutti gli scenari a ogni ridisegno» — e nemmeno il ritardo di 0,25 s di `SSearchBox` lo rende
+	 * accettabile: rallenta la frequenza, non elimina il costo.
 	 *
-	 * Il vocabolario si rilegge qui insieme agli id: erano gia' due letture separate, e tenerne una sola
-	 * ferma al `Construct` faceva offrire alle tendine dei tag che l'elenco non conosceva piu'.
+	 * Il vocabolario si rilegge qui insieme agli id: tenerlo fermo al `Construct` farebbe offrire alle
+	 * tendine dei tag che l'elenco non conosce piu'.
 	 */
 	void RefreshFilters();
 
@@ -61,21 +61,19 @@ private:
 	/**
 	 * Dimentica la selezione, il readout, **la corsa e l'anteprima** insieme. Sempre insieme: vedi `SelectedId`.
 	 *
-	 * 🔴 La corsa e' entrata in questo elenco con #2836: prima restava, e la riga di trasporto continuava a
-	 * descriverla sopra un readout vuoto e senza nessuno scenario a schermo.
+	 * 🔴 La corsa sta in questo elenco (#2836): senza, la riga di trasporto continuerebbe a descriverla
+	 * sopra un readout vuoto e senza nessuno scenario a schermo.
 	 *
-	 * 🔴 **E l'anteprima subito dopo, nello stesso giro.** Questa funzione non la chiudeva e non chiamava
-	 * `RefreshReadout()`, che e' l'unica sede che lo fa: dopo `Esegui` e un clic nel vuoto il playback
-	 * restava APERTO — i pulsanti di trasporto abilitati, i marcatori che si muovono — sotto un pannello che
-	 * dichiarava nessuna selezione. La prima stesura di #2836 rendeva la contraddizione peggiore invece di
-	 * toglierla: la riga smetteva di dire dove si era, e i comandi continuavano a funzionare.
+	 * 🔴 **E l'anteprima, nello stesso giro.** `RefreshReadout()` la chiude, ma da qui non viene chiamata:
+	 * senza, dopo `Esegui` e un clic nel vuoto il playback resterebbe APERTO — i pulsanti di trasporto
+	 * abilitati, i marcatori che si muovono — sotto un pannello che dichiara nessuna selezione.
 	 */
 	void ClearSelection();
 
 	/**
 	 * Dimentica la corsa e basta: i quattro campi `LastRun*` tornano al loro default.
 	 *
-	 * 🔑 **Esiste perche' il difetto di #2836 era esattamente «una sede se n'e' dimenticata».** Con
+	 * 🔑 **Esiste contro il difetto di #2836, «una sede se n'e' dimenticata».** Con
 	 * l'azzeramento scritto a mano in ogni punto, aggiungere un quinto campo domani significherebbe
 	 * ricordarselo in tutti — ed e' la stessa forma di errore, un giro dopo. Qui c'e' un posto solo.
 	 */
@@ -106,9 +104,8 @@ private:
 	/**
 	 * Esegue lo scenario selezionato e **apre il playback** sulla corsa appena fatta (`#1625`).
 	 *
-	 * 🔑 E' il soggetto che ai controlli di trasporto mancava: prima di questo pulsante nessuna via
-	 * umana eseguiva uno scenario dall'editor — `Run()` viveva solo negli automation test — e un playback
-	 * senza una corsa da mostrare non si apre mai.
+	 * 🔑 E' il soggetto dei controlli di trasporto: senza questo pulsante nessuna via umana eseguirebbe uno
+	 * scenario dall'editor, e un playback senza una corsa da mostrare non si apre mai.
 	 *
 	 * ⚠️ **Il draft si riapre e si richiude qui**, come fa gia' la selezione: `OpenPlayback` copia cio' che
 	 * gli serve — tracce decodificate e ponte degli id — e non tiene un riferimento alla facade. Il pannello
@@ -294,17 +291,17 @@ private:
 	 * Cosa ha prodotto l'ultima pressione di `Esegui` sullo scenario ora a schermo (#2788).
 	 *
 	 * 🔴 **E' l'unica cosa che il sottosistema d'anteprima non puo' dire.** Lui sa se un playback e'
-	 * aperto; non sa se qualcuno ha eseguito. Le due domande divergono nel caso che ha ingannato un
-	 * lettore: una corsa che non produce turni non apre nessun playback, e la riga di stato invitava a
-	 * eseguire uno scenario a chi lo aveva appena eseguito.
+	 * aperto; non sa se qualcuno ha eseguito. Le due domande divergono: una corsa che non produce turni
+	 * non apre nessun playback, e la riga di stato inviterebbe a eseguire uno scenario a chi lo ha appena
+	 * eseguito.
 	 *
 	 * ⚠️ **Vale per la posa corrente e non oltre.** `RefreshReadout()` la dimentica, perche' quella
 	 * funzione richiude il playback e rimette a schermo lo schieramento d'authoring: la memoria di una corsa
 	 * non deve sopravvivere alla traccia che descriveva.
 	 *
-	 * 🔴 **E `ClearSelection()` la dimentica dal 2026-09-12** (#2836). Non lo faceva, e `RefreshReadout()`
-	 * — l'unica sede che azzerava questi campi — da li' non viene chiamata: dopo `Esegui` e un clic nel
-	 * vuoto la riga annunciava una corsa sopra un readout vuoto, senza nessuno scenario selezionato.
+	 * 🔴 **E `ClearSelection()` la dimentica** (#2836): `RefreshReadout()` da li' non viene chiamata, e
+	 * senza dopo `Esegui` e un clic nel vuoto la riga annuncerebbe una corsa sopra un readout vuoto, senza
+	 * nessuno scenario selezionato.
 	 *
 	 * ⛔ **Porta l'esito del REFERTO, non un successo dedotto.** `Blocked` ed `Errored` esistono perche'
 	 * `URTScenarioAuthoring::Run` restituisce `Success` anche quando lo scenario si e' fermato su una
@@ -369,15 +366,15 @@ public:
 	 * L'affaccio per gli automation test della SEQUENZA (#3074) — e la ragione per cui non e' nessuna delle
 	 * altre due forme che quella issue elencava.
 	 *
-	 * 🔑 **Cio' che qui manca a un test non e' lo stato: e' il GESTO.** I cinque difetti corretti da #2788 e
-	 * #2836 stavano tutti nell'ordine in cui questo guscio chiama le sue funzioni — `RefreshReadout()` in
-	 * fondo a `OnRunScenarioClicked` che richiudeva il playback appena aperto, `ClearSelection()` che non
-	 * passava di li' e quindi non chiudeva niente. Un test che non attraversa quelle funzioni non li vede,
+	 * 🔑 **Cio' che qui manca a un test non e' lo stato: e' il GESTO.** Difetti della forma di #2788 e
+	 * #2836 stanno nell'ordine in cui questo guscio chiama le sue funzioni: un `RefreshReadout()` in fondo a
+	 * `OnRunScenarioClicked` richiuderebbe il playback appena aperto, un `ClearSelection()` che non chiamasse
+	 * `ClearScenarioPreview()` lo lascerebbe aperto. Un test che non attraversa quelle funzioni non li vede,
 	 * per quanto bene osservi il risultato.
 	 *
-	 * ⛔ **Per questo lo stato NON e' stato estratto in una `struct` che un test costruisce.** Era la seconda
-	 * opzione di `DEC-2`, e sposta l'aggregato senza spostare la sequenza: il test continuerebbe a comporre a
-	 * mano i fatti che il pannello compone da solo, che e' esattamente cio' che
+	 * ⛔ **Per questo lo stato NON e' estratto in una `struct` che un test costruisce** (la seconda opzione
+	 * di `DEC-2`): sposterebbe l'aggregato senza spostare la sequenza, e il test continuerebbe a comporre
+	 * a mano i fatti che il pannello compone da solo, che e' esattamente cio' che
 	 * `DevSandboxLauncher.TransportForgetsTheRunOnDeselect` gia' fa — e che #2836 dichiara insufficiente.
 	 *
 	 * ⛔ **E non e' un `friend`**, la prima opzione: obbligherebbe questo header a nominare una classe di
