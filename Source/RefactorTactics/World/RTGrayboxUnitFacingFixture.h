@@ -10,23 +10,21 @@
  * Un corpo graybox con il suo **facing visibile da fermo**: l'oggetto della Station 01 (#1992, Epic #1990,
  * `D-304`).
  *
- * 🔑 **Perche' esiste.** `Facing` e' stato logico autorevole dal 2026-08-09 (`E16`) — sta in snapshot,
- * `TurnLog` e hash del replay — ma non esisteva **nessun oggetto che lo mostrasse fermo**. Per vedere dove
- * guarda un'unita' bisognava far partire una partita, quindi ogni domanda sulla leggibilita' del facing si
- * rispondeva muovendo qualcosa in PIE e guardandolo per un istante. Un laboratorio serve a guardare le
- * cose **ferme**.
+ * 🔑 **Perche' esiste.** `Facing` e' stato logico autorevole (`E16`) — sta in snapshot, `TurnLog` e hash
+ * del replay — e questo oggetto lo mostra **fermo**. Senza di lui, ogni domanda sulla leggibilita' del
+ * facing si risponde facendo partire una partita, muovendo qualcosa in PIE e guardandolo per un istante.
+ * Un laboratorio serve a guardare le cose **ferme**.
  *
- * ## 🔴 Perche' C++ e non un Blueprint puro, contro il `D003` che la issue dichiarava
+ * ## 🔴 Perche' C++ e non un Blueprint puro (#1992)
  *
- * La spec di #1992 prescriveva un Blueprint puro, sul precedente di `BP_Graybox_CellPlacementVolume`, e
- * dichiarava un buco noto: *«sei test coprono la formula, non che il Blueprint la chiami; un fixture che
- * calcolasse l'origine per conto proprio li lascerebbe tutti verdi»*. Quel buco era la parte piu' fragile
- * dell'intera issue, e con la geometria qui **si chiude**: `MarkerTransform` e' pura e chiamabile headless,
- * e `RefactorTactics.Graybox.FixtureMarkerComesFromTheLibrary` spawna davvero l'attore e confronta il
- * componente posato con `URTHexLibrary::FacingMarkerOrigin`. Il legame non e' piu' una promessa d'authoring.
+ * I test della formula non provano che chi posa il marker la chiami: un Blueprint che calcolasse l'origine
+ * per conto proprio li lascerebbe tutti verdi. Con la geometria qui, `MarkerTransform` e' pura e chiamabile
+ * headless, e `RefactorTactics.Graybox.FixtureMarkerComesFromTheLibrary` spawna davvero l'attore e confronta
+ * il componente posato con `URTHexLibrary::FacingMarkerOrigin`: il legame e' un test, non una promessa
+ * d'authoring.
  *
  * Il Blueprint resta — `/Game/RT/World/Graybox/Fixtures/BP_Graybox_UnitFacingFixture` — ma e' una
- * sottoclasse **senza grafo**: serve a posare e a tarare i cinque parametri, non a fare geometria.
+ * sottoclasse **senza grafo**: serve a posare e a tarare i parametri, non a fare geometria.
  *
  * ## Il contratto geometrico
  *
@@ -65,8 +63,8 @@ public:
 	 * Raggio del corpo. Default `60` — **derivato, non scelto**: il cilindro engine ha raggio `50` a scala
 	 * `1` e `ARTUnit::BaseMeshScale.X` vale `1.2`.
 	 *
-	 * ⛔ Non e' un numero canonico nuovo: `GBX-5` — l'ingombro dell'unita' rispetto alla cella — resta
-	 * aperta e di #1094, e si chiude a `U25`. Questo e' la fotografia del presente.
+	 * ⛔ Non e' un numero canonico nuovo: `GBX-5` — l'ingombro dell'unita' rispetto alla cella — e' aperta
+	 * (`docs/decisions/open/gbx-5.md`) e si chiude a `U25` ([D-283]). Questo e' la fotografia del presente.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RefactorTactics|Graybox")
 	float BodyRadius = 60.f;
@@ -78,20 +76,17 @@ public:
 	/**
 	 * Quota della faccia da cui parte il marker. Default `120` = **due terzi** di `BodyHeight`.
 	 *
-	 * 🔴 **Era `24`, e il numero veniva dal posto sbagliato.** L'avevo preso da `WedgeLocalZ` di
-	 * `RTScenarioPreviewActor` chiamandolo «derivato» — ma li' il cuneo sta a `WedgeForward = 78`, cioe'
-	 * FUORI dal corpo, in un'anteprima con un'altra camera. Trasferito qui, su un corpo alto `180`, quella
-	 * quota cade **alla base**: il marker finiva schiacciato fra il disco a terra e il pavimento, dove
-	 * nessun contrasto lo salva.
-	 *
-	 * ⚠️ **Un default «derivato» da un contesto diverso non e' derivato: e' copiato.** La quota giusta si
-	 * misura sul corpo che il marker veste, non su un altro.
+	 * ⚠️ **La quota si misura sul corpo che il marker veste, non su un altro.** Non la `WedgeLocalZ = 24` di
+	 * `RTScenarioPreviewActor`: li' il cuneo sta a `WedgeForward = 78`, FUORI dal corpo, in un'anteprima con
+	 * un'altra camera, e su un corpo alto `180` quella quota cadrebbe **alla base** — il marker finirebbe
+	 * schiacciato fra il disco a terra e il pavimento, dove nessun contrasto lo salva. Un default «derivato» da
+	 * un contesto diverso non e' derivato: e' copiato.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RefactorTactics|Graybox")
 	float FaceHeight = 120.f;
 
 	/**
-	 * Lunghezza del marker. Default `40` = il cuneo del preview (`WedgeScale.X * 100`).
+	 * Lunghezza del marker. Default `70`, tarato sulla camera tattica come lo spessore.
 	 *
 	 * ⚠️ **Non entra in `MarkerTransform` come origine**: l'origine sta sulla superficie del corpo e non
 	 * dipende da questa. E' cio' che rende la lunghezza una **misura** invece della somma di due cose.
@@ -108,8 +103,8 @@ public:
 	 *
 	 * 🔴 **Non un `ConstructorHelpers::FObjectFinder`, e la ragione e' misurata**: il CDO si costruisce al
 	 * caricamento del modulo, cioe' PRIMA che `RTBuildGrayboxFixtures` crei i materiali. Alla prima
-	 * esecuzione il finder falliva — *«Failed to find MI_Graybox_Fixture_Body»* — e il fixture nasceva col
-	 * grigio di default: esattamente il difetto che questi materiali esistono per chiudere.
+	 * esecuzione un finder fallisce — *«Failed to find MI_Graybox_Fixture_Body»*, misurato in `217d77fb1` — e
+	 * il fixture nasce col grigio di default: esattamente il difetto che questi materiali esistono per chiudere.
 	 *
 	 * ➕ Effetto collaterale che vale: essendo `UPROPERTY` si vedono e si sostituiscono dal Details, quindi
 	 * chi vuole provare un contrasto diverso non tocca il codice.
@@ -146,11 +141,11 @@ public:
 	 * 🔑 **Il riferimento contro cui il facing si giudica.** Punta sempre a `ERTHexDirection::E`, che in
 	 * coordinate-mondo e' **+X** — e resta fermo mentre `Facing` gira.
 	 *
-	 * 🔴 **Perche' esiste**: nella seduta `U41` il marker seguiva la direzione scelta, ma il verdetto e'
-	 * stato *«non so se e' corretto perche' non so qual e' il nord»*. Senza un riferimento **indipendente**
-	 * nella scena, «il marker guarda dove dico io» non e' falsificabile: ogni orientamento sembra giusto
-	 * se si sceglie il nord dopo averlo visto. E' lo stesso difetto che `PIE-FACING` ha risolto sulle
-	 * unita' con `FacingArrow`, e per la stessa ragione: separare *«sbagliato»* da *«non so»*.
+	 * 🔴 **Perche' esiste**: senza un riferimento **indipendente** nella scena, «il marker guarda dove dico
+	 * io» non e' falsificabile — ogni orientamento sembra giusto se si sceglie il nord dopo averlo visto, e il
+	 * verdetto resta *«non so se e' corretto perche' non so qual e' il nord»* (la seduta `U41`). Sulle unita'
+	 * `FacingArrow` (`PIE-FACING`) lavora a un altro livello: segue l'attore, e separa due difetti che a
+	 * schermo si assomigliano — una mesh ruotata (`MeshYawOffset`) e un facing logico sbagliato. Il riferimento contro cui si giudica il facing stesso e' questo.
 	 *
 	 * ⚠️ **Rotazione ASSOLUTA**: se ereditasse quella dell'attore ruoterebbe con lui e smetterebbe di
 	 * essere un riferimento nell'istante in cui servirebbe di piu'.
