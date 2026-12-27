@@ -23,10 +23,10 @@ public:
 	/**
 	 * Dichiara **dove** vive il tab del launcher (#2168).
 	 *
-	 * ⚠️ **Registrare un tab e dargli un posto sono due cose diverse, e il difetto nasceva da questo.**
+	 * ⚠️ **Registrare un tab e dargli un posto sono due cose diverse.**
 	 * `URTDevSandboxLauncherSubsystem::Initialize` chiama `RegisterNomadTabSpawner`, che dice al motore
 	 * *come* costruire il pannello — non *dove* metterlo. Senza una posizione nel layout, `TryInvokeTab`
-	 * apre il tab in una **finestra propria**: e' cio' che la seduta `U31` ha visto il 2026-09-02.
+	 * apre il tab in una **finestra propria** (la seduta `U31`).
 	 * Content Browser e Output Log non hanno il problema perche' il layout di default del Level Editor li
 	 * dichiara (`SLevelEditor.cpp:1755-1758`) — sono nomad esattamente come il nostro, e si dockano.
 	 *
@@ -52,7 +52,7 @@ public:
 	 * ⚠️ Stessa ragione di `IsLayoutExtensionRegistered`: senza, cancellare le due iscrizioni in
 	 * `StartupModule` lascerebbe **verdi** tutti i test della validazione, che misurano le regole e non il
 	 * fatto che qualcuno le esegua. E' precisamente il difetto che questo aggancio esiste per chiudere —
-	 * una validazione corretta che non veniva mai invocata.
+	 * una validazione corretta che nessuno invocherebbe.
 	 */
 	bool IsValidationHooked() const { return WorldSavedHandle.IsValid() && MapOpenedHandle.IsValid(); }
 

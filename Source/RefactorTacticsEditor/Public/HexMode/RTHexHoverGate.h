@@ -6,11 +6,10 @@
 /**
  * Il cancello dell'hover, condiviso da chi risponde a una cella sorvolata nel viewport.
  *
- * 🔴 **Estratto, non inventato.** La regola nasce con l'ispettore LOS (#1755) come `RTHexLos::ShouldRequery`
- * e ha i suoi test; la sonda di movimento (#711) ne aveva bisogno identica. Ricopiarla avrebbe dato due
- * cancelli con la stessa regola — che divergono, e il giorno in cui divergono se ne accorge chi vede il
- * framerate cadere, non un test. `RTHexLos::ShouldRequery` resta al suo posto e **delega qui**: la firma
- * pubblica non cambia e i test di #1755 restano l'oracolo di questa estrazione.
+ * 🔴 **Una regola sola per due consumatori.** L'ispettore LOS (#1755) e la sonda di movimento (#711) ne
+ * hanno bisogno identica. Ricopiarla darebbe due cancelli con la stessa regola — che divergono, e il giorno
+ * in cui divergono se ne accorge chi vede il framerate cadere, non un test. `RTHexLos::ShouldRequery`
+ * **delega qui**, e i suoi test (#1755) sono l'oracolo di questo cancello.
  *
  * ⚠️ Non e' un'ottimizzazione: e' cio' che tiene una query event-driven dall'essere una query per
  * fotogramma. Il mouse produce eventi anche quando si muove DENTRO la stessa cella.

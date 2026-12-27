@@ -61,11 +61,10 @@ namespace RTScenarioViewport
 	/**
 	 * Il raggio dell'anello a terra che distingue una squadra, nella scala ASSOLUTA di `ARTUnit::TeamRing`.
 	 *
-	 * 🔴 **Distingue per DIMENSIONE e non per colore, e non e' una preferenza estetica.** Il kit graybox
-	 * esce con lo **slot materiale vuoto** (#1714): un colore per squadra oggi non arriverebbe a schermo, e
-	 * il viewport mostrerebbe due squadre identiche restando verde in ogni test. Una differenza di raggio si
-	 * legge senza materiali. Quando #1714 chiude, il colore si **aggiunge** a questa — non la sostituisce:
-	 * una lettura che dipende dal solo colore esclude chi non lo distingue.
+	 * 🔴 **Distingue per DIMENSIONE, e non e' una preferenza estetica.** Una differenza di raggio si legge
+	 * anche senza materiali (#1714). Il colore del corpo (`TeamBodyColor`) le si **aggiunge** senza
+	 * sostituirla, perche' una lettura che dipende dal solo colore esclude chi non lo distingue. Il codice lo
+	 * scrive; che arrivi a schermo lo verifica #3104 (vedi `ARTScenarioPreviewActor::BodyMaterial`).
 	 *
 	 * `1.6` per la squadra `0` e' il valore di `ARTUnit::TeamRing`, riusato perche' il marcatore di
 	 * authoring e l'unita' in partita si somiglino invece di essere due convenzioni.
@@ -81,10 +80,9 @@ namespace RTScenarioViewport
 	/**
 	 * Il colore con cui il CORPO di una unita' dichiara la propria squadra (#3104).
 	 *
-	 * 🔴 **Esiste perche' la seduta `U44` del 2026-09-12 e' stata giudicata ❌**, verbatim: *«si vedono dei
-	 * cilindri grigi che si muovono nell'editor, non si capisce»*. L'anteprima posava per ogni unita' istanze
-	 * di mesh engine **senza alcun materiale**, e l'unica cosa che distingueva due squadre era il RAGGIO
-	 * dell'anello: chi guardava non aveva modo di sapere da che parte stesse cio' che si muoveva.
+	 * 🔴 **Esiste perche' il raggio dell'anello da solo non basta** (seduta `U44`): con mesh engine **senza
+	 * alcun materiale**, chi guarda vede *«cilindri grigi che si muovono»* e non ha modo di sapere da che
+	 * parte stia cio' che si muove.
 	 *
 	 * ⛔ **La regola id -> colore non nasce qui**: la possiede `ARTUnit::TeamColorFor`, che il HUD gia' riusa
 	 * (`RTHudViewModel.cpp:235`). Questa funzione sceglie la COPPIA e delega a quella. Una seconda tabella

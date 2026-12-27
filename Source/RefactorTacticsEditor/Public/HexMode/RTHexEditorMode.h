@@ -117,7 +117,7 @@ private:
 	 * DOVE l'insieme era posato, all'ultima posa.
 	 *
 	 * 🔑 **Separato dalla chiave perche' trascinare l'actor non cambia le celle.** Con un'unica chiave, un
-	 * gizmo trascinato per tre secondi rifaceva sessanta volte al secondo la dilatazione, la `TSet` e la
+	 * gizmo trascinato per tre secondi rifarebbe sessanta volte al secondo la dilatazione, la `TSet` e la
 	 * ricostruzione di migliaia di istanze, per un insieme identico traslato.
 	 */
 	RTHexWorkGrid::FPlacement WorkGridPlacement;

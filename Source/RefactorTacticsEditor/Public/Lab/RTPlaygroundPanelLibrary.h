@@ -11,14 +11,10 @@ class ARTGrayboxUnitFacingFixture;
 /**
  * Una stazione, nella forma che un **Blueprint** puo' leggere.
  *
- * 🔴 **Esiste perche' `RTPlayground::FStation` NON e' raggiungibile da un Blueprint** — e' una `struct` C++
- * nuda in un namespace, e `RTPlaygroundLayout.h` dichiarava comunque, nella propria doc, che *«e' anche
- * cio' che il pannello (#1993) consuma»*. Quella frase descriveva un'intenzione, non una capacita':
- * `grep -cE "UCLASS|UFUNCTION|USTRUCT"` su quell'header dava **0**.
- *
- * ⚠️ E' lo stesso difetto di #1992, dove `EdgeRotation` esisteva ma era una `static` nuda. Li' il Blueprint
- * avrebbe dovuto incidersi sei angoli; qui avrebbe dovuto ricopiare **otto rettangoli** nel grafo — cioe'
- * `#1459`, *«tre posti che elencavano le fixture e nessuno dei tre coincideva col codice»*.
+ * 🔴 **Esiste perche' `RTPlayground::FStation` NON e' raggiungibile da un Blueprint** (il pannello, #1993):
+ * e' una `struct` C++ nuda in un namespace. Senza questa vista il Blueprint dovrebbe ricopiare **otto
+ * rettangoli** nel grafo — il difetto di `#1459`, *«tre posti che elencavano le fixture e nessuno dei tre
+ * coincideva col codice»*.
  *
  * ⛔ Questa struct **non e' una seconda planimetria**: e' una vista. I valori vengono da
  * `RTPlayground::Stations()`, e `StationsMatchTheLayout` lo verifica confrontandoli uno per uno.
@@ -154,8 +150,8 @@ public:
 	 * L'etichetta con cui una station compare nella combo.
 	 *
 	 * 🔴 **Il `Name` da solo NON identifica la station.** Sono descrizioni — *«Scenario / Resolution /
-	 * Playback»* — e nella tendina si leggevano come voci di un menu qualsiasi: la station 08 sembrava un
-	 * comando. Il numero e' la sua identita', e va davanti.
+	 * Playback»* — e nella tendina si leggerebbero come voci di un menu qualsiasi: la station 08 sembrerebbe
+	 * un comando. Il numero e' la sua identita', e va davanti.
 	 *
 	 * ⚠️ Vive qui e non nel commandlet perche' il test lo confronta: un formato scritto due volte diverge,
 	 * e il test si allineerebbe alla copia sbagliata invece di sorvegliare quella giusta.
@@ -193,9 +189,9 @@ public:
 	/**
 	 * 🔴 **Scrive il `Facing` E ricostruisce, in un gesto solo.**
 	 *
-	 * ⚠️ **Senza questa funzione il pannello riprodurrebbe la trappola per cui la issue esiste.** La sua
-	 * sezione *Why* apre proprio su quella: *«si scriveva a mano nel Details, e poi andava forzato il
-	 * ridisegno toccando `ActiveLayer 0 -> 1 -> 0`: senza quel gesto si guardava la geometria vecchia»*.
+	 * ⚠️ **Senza questa funzione il pannello riprodurrebbe la trappola per cui la issue esiste**: scrivere a
+	 * mano nel Details, e poi forzare il ridisegno toccando `ActiveLayer 0 -> 1 -> 0`, senza il quale si
+	 * guarda la geometria vecchia.
 	 *
 	 * Il fixture posiziona il marker in `OnConstruction`, e `AActor::RerunConstructionScripts` **non e' una
 	 * `UFUNCTION`** (`Actor.h:3417`): un Blueprint puo' scrivere i cinque `UPROPERTY` — sono
@@ -248,9 +244,9 @@ public:
 	 *
 	 * 🔴 **`DisplayName` esplicito, e non e' cosmesi.** Il `type_id` che il DSL usa per creare il nodo
 	 * deriva dal **DisplayName**, che UHT genera "prettificando" il nome C++ — e nel farlo
-	 * **minuscolizza le preposizioni**: senza questa meta il nodo si chiama
-	 * `RefactorTactics|Playground|PushFixtureParameterstoSpinBoxes`, con la `t` minuscola. Misurato il
-	 * 2026-09-05 con `find_node_types`, dopo che `write_graph_dsl` aveva rifiutato il nome ovvio.
+	 * **minuscolizza le preposizioni**: senza questa meta il nodo si chiamerebbe
+	 * `RefactorTactics|Playground|PushFixtureParameterstoSpinBoxes`, con la `t` minuscola, e `write_graph_dsl`
+	 * rifiuterebbe il nome ovvio.
 	 * ⚠️ Vale per **qualunque** funzione che il grafo chiami e il cui nome contenga `To`, `From`, `In`,
 	 * `Of`: fissare il `DisplayName` rende il `.dsl` stabile invece di dipendere da una regola di
 	 * formattazione del motore.
@@ -265,9 +261,10 @@ public:
 	 * Accende o spegne le **etichette** della scena, e restituisce quante ne ha toccate.
 	 *
 	 * 🔑 **Per CLASSE, non per nome.** Le etichette del laboratorio sono `ATextRenderActor`, e questo e'
-	 * l'unico aggancio che la mappa offre: misurato il 2026-09-05, `L_GrayKitPlayground` non dichiara
-	 * **nessun** `Tags`, `ComponentTags` o `Layers` — i suoi 25 attori si distinguono solo per
-	 * `ActorLabel`, che e' una stringa d'editor, e `grep -rn "GKP_" Source/ tools/` da' **zero**.
+	 * l'unico aggancio che la mappa offre: `L_GrayKitPlayground` non dichiara **nessun** `Tags`,
+	 * `ComponentTags` o `Layers` — i suoi attori si distinguono solo per `ActorLabel`, che e' una stringa
+	 * d'editor, e nessun `.cpp` nomina un `GKP_` (`grep -rln "GKP_" Source/ tools/ --include=*.cpp` da'
+	 * **zero**).
 	 * Elencare qui `GKP_Num_01`..`GKP_Name_08` sarebbe la prima copia in codice di nomi che vivono solo
 	 * nel `.umap`: il giorno che #1991 ne rinomina uno, il toggle smette di vederlo **in silenzio**. E'
 	 * esattamente `#1459`.

@@ -63,11 +63,11 @@ enum class ERTLauncherActivationKind : uint8
 /**
  * Una superficie del workspace: dove il designer atterra dopo `Start Session`.
  *
- * ⚠️ **Una superficie e' dichiarata solo se esiste.** Le due che ancora non esistono restano nel registro
+ * ⚠️ **Una superficie e' dichiarata solo se esiste.** Quelle che ancora non esistono restano nel registro
  * come `Pending` con il numero della issue che le porta, e questo NON e' un dettaglio di presentazione: e'
- * cio' che rende il criterio di #1682 chiudibile oggi senza mentire su cio' che c'e'. Un elenco fisso di
- * cinque voci avrebbe imposto o di aspettare due issue altrui, o di dichiarare raggiungibile qualcosa che
- * non si puo' raggiungere.
+ * cio' che rende il criterio di #1682 chiudibile senza mentire su cio' che c'e'. Un elenco fisso
+ * imporrebbe o di aspettare le issue altrui, o di dichiarare raggiungibile qualcosa che non si puo'
+ * raggiungere.
  */
 struct FRTLauncherSurface
 {
