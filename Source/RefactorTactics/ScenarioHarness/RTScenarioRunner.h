@@ -18,7 +18,7 @@ class UWorld;
  * verde non direbbe nulla sul codice che gira davvero in partita.
  *
  * Il turn manager e il resolver **non sanno** di essere sotto test: nessun ramo `if (IsTest)` nel gameplay.
- * L'unico appiglio e' `ARTTurnManager::PlanBotsForTest()`, che esisteva gia' per i test d'integrazione.
+ * L'unico appiglio e' `ARTTurnManager::PlanBotsForTest()`, che serve anche ai test d'integrazione.
  */
 UCLASS()
 class REFACTORTACTICS_API URTScenarioRunner : public UBlueprintFunctionLibrary
@@ -82,24 +82,23 @@ public:
 	/**
 	 * Numero massimo di tick di risoluzione per turno: tetto di sicurezza, non una regola di gioco.
 	 *
-	 * ⚠️ **I due consumatori lo spendono in valute diverse, e il cambio del 2026-09-03 riguarda solo uno.**
+	 * ⚠️ **I due consumatori lo spendono in valute diverse.**
 	 *  - `URTScenarioRunner::RunSingle` avanza a passo fisso di `0,05 s`, quindi `900` valgono **45 s** di
 	 *    tempo simulato: abbondante, e insensibile alla velocita' di playback.
 	 *  - `FRTScenarioSession::Tick` incrementa una volta per **FRAME** renderizzato (`bPumpTurnManager =
 	 *    false`), quindi a 60 fps `900` valgono **15 s** di tempo reale — ed e' questo il vincolo stretto.
 	 *
-	 * 🔑 **Perche' non e' piu' `400`.** Con `PlaybackCellsPerSecond` a `1.44` (`#1878`) un round 2v2 pieno
-	 * costa circa **8,5 s**: a 60 fps sono ~**513 frame**, cioe' oltre il vecchio tetto di `400` (6,7 s).
-	 * La sessione live sarebbe abortita con *«il turno N non ha finito di risolvere entro 400 passi»* — la
-	 * stessa diagnosi che `Scenarios/AutoBattle/ArenaV01.json` documenta gia' per il frame rate scatenato.
+	 * 🔑 **Perche' `900`.** Con `PlaybackCellsPerSecond` a `1.44` (`#1878`) un round 2v2 pieno costa circa
+	 * **8,5 s**: a 60 fps sono ~**513 frame**, oltre un tetto di `400` (6,7 s), e la sessione live abortirebbe con
+	 * *«il turno N non ha finito di risolvere entro 400 passi»* — la stessa diagnosi che
+	 * `Scenarios/AutoBattle/ArenaV01.json` documenta per il frame rate scatenato.
 	 *
-	 * ⛔ **La suite non avrebbe visto il difetto**: gira dal percorso a passo fisso, che aveva 20 s di
-	 * budget e ne usava 3. Il tetto e' stato ricalcolato sul consumatore stretto, non su quello comodo.
+	 * ⛔ **La suite non vede questo vincolo**: gira dal percorso a passo fisso, che ha budget in abbondanza. Il
+	 * tetto si calcola sul consumatore stretto, non su quello comodo.
 	 *
-	 * ⚠️ **I passi a playback FERMO non lo consumano** (`#3488`): con `rt.Debug.PlaybackStartPaused` o `K` un
-	 * turno guardato passo per passo durava, contro questo tetto, circa nove secondi di tempo reale. In
-	 * `RunSingle` una sessione ferma che nessuno riprende la chiude il tetto ESTERNO (`MaxSteps`), e il
-	 * referto lo dice.
+	 * ⚠️ **I passi a playback FERMO non lo consumano** (`#3488`): un turno guardato passo per passo con
+	 * `rt.Debug.PlaybackStartPaused` o `K` non si chiude per tetto mentre e' fermo. In `RunSingle` una sessione
+	 * ferma che nessuno riprende la chiude il tetto ESTERNO (`MaxSteps`), e il referto lo dice.
 	 */
 	static constexpr int32 MaxResolveTicks = 900;
 
@@ -107,11 +106,11 @@ public:
 	 * Il tetto di `FRTScenarioSession`, in frame, per una scena che chi guarda ha RALLENTATO: `MaxResolveTicks` diviso
 	 * per la velocita' del banco Ability Lab ([D-607] (1), `#4071`), e `MaxResolveTicks` fuori dal banco.
 	 *
-	 * 🔑 **Il tetto della sessione si spende in frame, e a x0,5 lo stesso turno ne consuma il doppio.** Misurato su un
-	 * log PIE del 2026-10-18: `AbilityLab.Hero.Ivrin.PassingBlade` risolveva in 247 frame per ~3,6 s di playback a x1,
-	 * circa 68 fps. A quel ritmo `900` frame sono ~13 s reali, e a x0,5 una scena da piu' di ~6,6 s a x1 chiuderebbe in
-	 * ERROR a meta' playback; a un frame rate piu' alto, prima. E' la ragione di `#3488`: un turno che chi guarda
-	 * rallenta non e' appeso.
+	 * 🔑 **Il tetto della sessione si spende in frame, e a x0,5 lo stesso turno ne consuma il doppio.** Misurato
+	 * su un log PIE: `AbilityLab.Hero.Ivrin.PassingBlade` risolveva in 247 frame per ~3,6 s di playback a x1,
+	 * circa 68 fps. A quel ritmo `900` frame sono ~13 s reali, e a x0,5 una scena da piu' di ~6,6 s a x1
+	 * chiuderebbe in ERROR a meta' playback; a un frame rate piu' alto, prima. E' la ragione di `#3488`: un
+	 * turno che chi guarda rallenta non e' appeso.
 	 * ⚠️ **Si allunga, non sparisce**: una risoluzione bloccata nel banco chiude ancora in ERROR, al doppio dei frame.
 	 * ⛔ Solo sotto `1`: il banco non accelera, e un valore non positivo vuol dire «fuori dal banco».
 	 */
@@ -120,12 +119,11 @@ public:
 	/**
 	 * Tetto di turni che un FILE non puo' superare: uno scenario non deve poter girare all'infinito.
 	 *
-	 * 🔴 **Questo commento diceva «oltre il quale il runner si ferma dichiarando `Error`», ed era falso**:
-	 * ne' `Run` ne' `RunSingle` hanno mai letto questa costante — `git grep MaxTurnsHardCap -- Source` dava un
-	 * solo risultato, la sua stessa dichiarazione. Il consumatore esiste da `#957` ed e'
-	 * `URTScenarioLoader::Validate`, che rifiuta un `maxTurns` piu' grande: e' un tetto sul FORMATO, non un
-	 * comportamento del runner. La differenza conta per chi costruisce uno scenario **in memoria** senza
-	 * passare dal loader — i test lo fanno — perche' li' nessuno lo applica.
+	 * 🔴 **Il runner non legge questa costante**: ne' `Run` ne' `RunSingle` la consultano, e non si fermano
+	 * dichiarando `Error`. Il consumatore e' `URTScenarioLoader::Validate` (`#957`), che rifiuta un `maxTurns`
+	 * piu' grande: e' un tetto sul FORMATO, non un comportamento del runner. La differenza conta per chi
+	 * costruisce uno scenario **in memoria** senza passare dal loader — i test lo fanno — perche' li' nessuno lo
+	 * applica.
 	 */
 	static constexpr int32 MaxTurnsHardCap = 100;
 

@@ -134,8 +134,8 @@ ERTScenarioAuthoringResult FRTScenarioDraft::SaveToFile(const FString& FilePath,
 	}
 
 	// ⚠️ Da qui in poi lo scenario HA una fonte, e `Reset` sa dove tornare. Senza questa riga uno scenario
-	// creato nell'editor non ne aveva mai una, e `Reset` era un no-op silenzioso per l'intero flusso di
-	// `#1115`: crea, modifica, salva, modifica ancora, RESET — e non tornava niente.
+	// creato nell'editor non ne avrebbe mai una, e `Reset` sarebbe un no-op silenzioso per l'intero flusso
+	// di `#1115`: crea, modifica, salva, modifica ancora, RESET — e non torna niente.
 	SourcePath = FilePath;
 	return ERTScenarioAuthoringResult::Success;
 }
@@ -292,8 +292,8 @@ ERTScenarioAuthoringResult FRTScenarioDraft::RemoveUnit(const FString& UnitId, F
 		{
 			// ⚠️ **Anche il TRIGGER del selettore conta come riferimento appeso**, e non e' ridondante col
 			// reactor: `on.triggerUnit` nomina il MOVER che apre la finestra, cioe' un'unita' che non
-			// risponde e non e' bersagliata. Senza questa riga, ritirare quel mover lasciava una decisione
-			// che `Validate` rifiuta al salvataggio mentre il messaggio di ritiro diceva che non restava
+			// risponde e non e' bersagliata. Senza questa riga, ritirare quel mover lascerebbe una decisione
+			// che `Validate` rifiuta al salvataggio mentre il messaggio di ritiro direbbe che non resta
 			// niente — il vicolo cieco che questo conteggio esiste per rendere visibile.
 			if (Decision.Unit == UnitId || Decision.Target == UnitId
 				|| (Decision.bHasSelector && Decision.On.TriggerUnit == UnitId))
@@ -408,9 +408,9 @@ ERTScenarioAuthoringResult FRTScenarioDraft::AddTurn(int32& OutTurnIndex, FStrin
 	OutTurnIndex = INDEX_NONE;
 
 	// L'esito tipizzato e non un `int32` con sentinella: e' la convenzione che l'header di questo file
-	// dichiara come regola, e la prima stesura la violava proprio qui. Un `-1` non spiegato finiva dritto in
-	// `SetMoveIntent(-1, ...)`, che rispondeva «turno -1 inesistente» — un errore sul problema sbagliato, a
-	// una chiamata di distanza da quello vero.
+	// dichiara come regola. Un `-1` non spiegato finirebbe dritto in `SetMoveIntent(-1, ...)`, che
+	// risponderebbe «turno -1 inesistente» — un errore sul problema sbagliato, a una chiamata di distanza da
+	// quello vero.
 	if (!bOpen)
 	{
 		OutError = TEXT("nessuno scenario aperto");
@@ -436,9 +436,9 @@ ERTScenarioAuthoringResult FRTScenarioDraft::RemoveTurn(int32 TurnIndex, FString
 		return ERTScenarioAuthoringResult::NotFound;
 	}
 
-	// Senza questa, un turno aggiunto per sbaglio non si toglieva piu': `Validate` accetta un turno vuoto,
-	// quindi il file si salvava e il runner lo GIOCAVA — un turno che nessuno ha scritto. L'unica uscita era
-	// modificare il JSON a mano, in uno strumento che esiste per non farlo.
+	// Senza questa, un turno aggiunto per sbaglio non si toglierebbe piu': `Validate` accetta un turno
+	// vuoto, quindi il file si salverebbe e il runner lo GIOCHEREBBE — un turno che nessuno ha scritto.
+	// L'unica uscita sarebbe modificare il JSON a mano, in uno strumento che esiste per non farlo.
 	Scenario.Turns.RemoveAt(TurnIndex);
 	return ERTScenarioAuthoringResult::Success;
 }
@@ -530,10 +530,10 @@ ERTScenarioAuthoringResult FRTScenarioDraft::SetMoveIntent(int32 TurnIndex, cons
 
 	// 🔴 Si scrive **solo il campo del movimento**, non l'intero intent.
 	//
-	// La prima stesura costruiva un `FRTScenarioIntent` nuovo e lo assegnava sopra quello esistente: un
-	// intent che portava anche `ability`, `target`, `reaction` o una `condition` li perdeva tutti, in
-	// silenzio, per un click che voleva solo cambiare il percorso. E' la stessa cancellazione muta del lavoro
-	// altrui che `RemoveUnit` si rifiuta di fare tre funzioni piu' su — trovata dalla review di `#1116`.
+	// Un `FRTScenarioIntent` nuovo assegnato sopra quello esistente farebbe perdere a un intent che porta
+	// anche `ability`, `target`, `reaction` o una `condition` tutti quei campi, in silenzio, per un click che
+	// voleva solo cambiare il percorso. E' la stessa cancellazione muta del lavoro altrui che `RemoveUnit` si
+	// rifiuta di fare tre funzioni piu' su (`#1116`).
 	//
 	// Un intent per unita' per turno resta la regola: un editor in cui la stessa unita' porta due piani nello
 	// stesso turno e' un editor che mente, e il resolver ne applicherebbe uno solo senza dire quale.
@@ -595,8 +595,8 @@ ERTScenarioAuthoringResult FRTScenarioDraft::SetWaitIntent(int32 TurnIndex, cons
 	{
 		// ⚠️ Qui sostituire e' il SIGNIFICATO dell'operazione — «non fa nulla» vuol dire che non fa nemmeno
 		// cio' che faceva prima — ma non deve essere muto: se c'era un piano, chi ha cliccato deve sapere che
-		// l'ha tolto. Un editor che cancella in silenzio il lavoro di qualcun altro e' il difetto che la
-		// review di `#1116` ha trovato su `SetMoveIntent`, e questa e' la stessa domanda con un'altra risposta.
+		// l'ha tolto. Un editor che cancella in silenzio il lavoro di qualcun altro e' la domanda di
+		// `SetMoveIntent` (`#1116`), qui con un'altra risposta.
 		const FRTScenarioIntent& Previous = Turn.Intents[Existing];
 		TArray<FString> Cleared;
 		if (Previous.Move.Num() > 0) { Cleared.Add(TEXT("un movimento")); }
@@ -913,11 +913,11 @@ ERTScenarioAuthoringResult FRTScenarioDraft::AddExpectationLogEventCount(ERTLogC
 
 	// 🔴 E l'esito dev'essere un valore CHE QUELL'ENUM SA NOMINARE.
 	//
-	// Manca a questo controllo, e la review di `#1116` lo ha trovato: `Outcome` arriva come `uint8` nudo — in
-	// Blueprint e' un pin Byte senza tendina — quindi un numero sbagliato e' l'errore che ci si aspetta.
-	// Senza il controllo passava `Validate`, e il writer lo serializzava con `GetNameStringByValue` che per un
-	// valore fuori scala torna stringa vuota: `"outcome": ""`. Il file finiva su disco e il loader non lo
-	// rileggeva piu' — **lo strumento d'authoring scriveva uno scenario che non sapeva riaprire.**
+	// `Outcome` arriva come `uint8` nudo — in Blueprint e' un pin Byte senza tendina — quindi un numero
+	// sbagliato e' l'errore che ci si aspetta (`#1116`). Senza il controllo passerebbe `Validate`, e il
+	// writer lo serializzerebbe con `GetNameStringByValue`, che per un valore fuori scala torna stringa
+	// vuota: `"outcome": ""`. Il file finirebbe su disco e il loader non lo rileggerebbe piu' — **lo
+	// strumento d'authoring scriverebbe uno scenario che non sa riaprire.**
 	if (OutcomeEnum->GetNameStringByValue(static_cast<int64>(Outcome)).IsEmpty())
 	{
 		TArray<FString> Known;
@@ -1098,10 +1098,10 @@ ERTScenarioAuthoringResult FRTScenarioDraft::Run(UWorld* World, FString& OutErro
 	// all'initial state invece che un undo.
 	const FRTTestResult Result = URTScenarioRunner::Run(World, Scenario);
 
-	// ⚠️ La cache del log si invalida QUI, non solo nei cambi di scenario. La prima stesura della cache lo
-	// dimenticava: chi avesse chiesto il log PRIMA di correre — un pannello che si disegna vuoto all'apertura
-	// — avrebbe fissato un risultato vuoto, e dopo `Run` avrebbe continuato a mostrarlo. Il test lo ha preso
-	// al primo giro, ed e' la ragione per cui `nessun log prima di correre` sta prima di `Run` in quel test.
+	// ⚠️ La cache del log si invalida QUI, non solo nei cambi di scenario: chi chiede il log PRIMA di correre
+	// — un pannello che si disegna vuoto all'apertura — fisserebbe un risultato vuoto, e dopo `Run`
+	// continuerebbe a mostrarlo. E' la ragione per cui `nessun log prima di correre` sta prima di `Run` nel
+	// test.
 	LastTraces = Result.TurnTraces;
 
 	// L'identita' d'authoring di ogni unita', accanto alle tracce che la nominano per intero (`#1625`).
@@ -1191,9 +1191,8 @@ ERTScenarioAuthoringResult FRTScenarioDraft::Reset(bool& bOutDiscardedEdits, FSt
 
 	// ⚠️ **Il confronto e' sul CONTENUTO, non sui conteggi.**
 	//
-	// La prima stesura confrontava `Units.Num()`, `Turns.Num()` ed `Expect.Num()`, e non vedeva la modifica
-	// piu' comune di tutte: spostare una unita' cambia una cella e nessun conteggio. Il test l'ha preso
-	// subito — ed era lo stesso difetto delle due review precedenti, un controllo che sembra funzionare
+	// Confrontare `Units.Num()`, `Turns.Num()` ed `Expect.Num()` non vedrebbe la modifica piu' comune di
+	// tutte: spostare una unita' cambia una cella e nessun conteggio. Un controllo che sembra funzionare
 	// perche' nessuno gli ha mostrato il caso normale.
 	//
 	// La forma canonica del writer e' deterministica per costruzione (`#1114`), quindi due testi diversi
@@ -1221,11 +1220,11 @@ TArray<FRTScenarioLogEntryView> FRTScenarioDraft::GetLastRunLog() const
 {
 	// ⚠️ **Decodificato una volta e messo in cache.**
 	//
-	// Le tracce restano byte finche' qualcuno non chiede il log — chi vuole solo sapere se e' PASS non paga la
-	// decodifica — ma la prima stesura la rifaceva a OGNI chiamata. Un nodo Blueprint legato a una lista viene
-	// rivalutato a ogni frame, quindi «una volta per richiesta» sarebbe diventato «una volta per frame per
-	// widget»: `DeserializeTurnLog` su tutte le tracce piu' `DescribeLogEvent` per voce, sessanta volte al
-	// secondo. La cache si azzera in `ForgetLastRun`, cioe' a ogni `Run`, `Reset`, apertura o chiusura.
+	// Le tracce restano byte finche' qualcuno non chiede il log — chi vuole solo sapere se e' PASS non paga
+	// la decodifica — e la decodifica si fa una volta. Un nodo Blueprint legato a una lista viene rivalutato
+	// a ogni frame, quindi rifarla a ogni chiamata la renderebbe «una volta per frame per widget»:
+	// `DeserializeTurnLog` su tutte le tracce piu' `DescribeLogEvent` per voce, sessanta volte al secondo. La
+	// cache si azzera in `ForgetLastRun`, cioe' a ogni `Run`, `Reset`, apertura o chiusura.
 	if (bLogDecoded)
 	{
 		return LastLog;
@@ -1297,9 +1296,9 @@ TArray<FRTCellId> FRTScenarioDraft::GetReachableCells(const FString& UnitId, UOb
 		return Result;
 	}
 
-	// Il roster UNA volta, fuori dal ciclo: `GetHeroRoster()` costruisce quattro `URTHeroData` con tutte le
-	// loro abilita' a ogni chiamata, e chiamarlo per unita' e' il costo che la review di `#1115` ha gia'
-	// trovato una volta su questo stesso percorso.
+	// Il roster UNA volta, fuori dal ciclo: `GetHeroRoster()` costruisce i `URTHeroData` con tutte le loro
+	// abilita' a ogni chiamata, e chiamarlo per unita' e' un costo gia' misurato su questo percorso
+	// (`#1115`).
 	const TArray<URTHeroData*> Roster = URTHeroCatalogLibrary::GetHeroRoster();
 
 	// Lo snapshot vuole TUTTE le unita', non solo quella interrogata: le altre occupano celle, e una preview
@@ -1313,10 +1312,10 @@ TArray<FRTCellId> FRTScenarioDraft::GetReachableCells(const FString& UnitId, UOb
 		Sim.Cell = Unit.Cell;
 		Sim.bAlive = true;
 		Sim.Facing = Unit.Facing;
-		// ➕ **La SQUADRA, o la preview smette di essere la stessa domanda** (`#2984`, [D-396]). Da quando
-		// `ReachableCells` attraversa le compagne, uno snapshot senza squadre e' uno snapshot in cui nessuno
-		// e' alleato di nessuno: l'editor mostrerebbe una regione piu' stretta di quella che il resolver
-		// concede, che e' esattamente il secondo pathfinder che `#1116` vieta.
+		// ➕ **La SQUADRA, o la preview smette di essere la stessa domanda** (`#2984`, [D-396]).
+		// `ReachableCells` attraversa le compagne, quindi uno snapshot senza squadre e' uno snapshot in cui
+		// nessuno e' alleato di nessuno: l'editor mostrerebbe una regione piu' stretta di quella che il
+		// resolver concede, che e' esattamente il secondo pathfinder che `#1116` vieta.
 		Sim.TeamId = Unit.TeamId;
 
 		// Il budget viene dall'eroe, dalla stessa fonte da cui lo prende `ARTUnit` (`MoveRange =

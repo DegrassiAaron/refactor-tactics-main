@@ -14,8 +14,9 @@ class URTHexMapAsset;
  * (`ARTTurnManager::KnowledgeForTeamPublic`). Fuori da PIE — nel Tactical Designer — **non esiste un
  * TurnManager**: la preview e' un `ARTHexMapActor` piu' un attore di marcatori nel mondo dell'Editor, e
  * `URTScenarioAuthoring::Run` un mondo lo costruisce e lo smonta subito. La via, li', e'
- * `URTTeamKnowledgeLibrary::Observe`, che e' pura ed e' **lo stesso produttore** che il TurnManager chiama a
- * `RTTurnManager.cpp:515`. Non e' una seconda verita': e' la stessa funzione con gli stessi ingressi.
+ * `URTTeamKnowledgeLibrary::Observe`, che e' pura ed e' **lo stesso produttore** che il TurnManager chiama
+ * in `ARTTurnManager::RefreshTeamKnowledgeForPlanning`. Non e' una seconda verita': e' la stessa funzione
+ * con gli stessi ingressi.
  *
  * ⛔ **E per questo non sta nel modulo Editor.** Costruire un `FRTPerceiver` significa decidere `VisionRange`
  * e `Facing`, cioe' *chi vede cosa* — e quella e' una risposta del runtime. L'Editor decide quale squadra

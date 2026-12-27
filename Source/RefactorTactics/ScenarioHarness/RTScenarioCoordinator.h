@@ -113,7 +113,6 @@ public:
 	 * `Started` in entrambi i casi, deliberatamente, perche' la partita normale non vada allestita al suo
 	 * posto. Ma una sessione nata `Finished` non arriva mai a `Tick`, quindi **nessun
 	 * `OnScenarioFinished` viene sparato** — e chi aspettasse quell'evento aspetterebbe per sempre.
-	 * Trovato in code review il 2026-09-20.
 	 */
 	FString SessionErrorMessage() const;
 

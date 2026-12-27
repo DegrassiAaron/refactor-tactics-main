@@ -208,8 +208,7 @@ ERTScenarioAuthoringResult URTScenarioAuthoring::Run(FRTScenarioRunReport& OutRe
 	// turn manager. Costruirne uno temporaneo e' la stessa cosa che fanno i test di automation, e ha una
 	// seconda proprieta' che vale piu' della prima: ogni esecuzione parte pulita. `URTScenarioRunner::Run`
 	// non smonta il mondo che riceve, quindi riusarlo lascerebbe in giro le unita' della corsa precedente e
-	// il `RUN` successivo misurerebbe il residuo — non e' un'ipotesi, e' il difetto che la review di `#1116`
-	// ha trovato nel test di mutazione di quella PR.
+	// il `RUN` successivo misurerebbe il residuo (`#1116`).
 	UWorld* World = UWorld::CreateWorld(EWorldType::Game, /*bInformEngineOfWorld=*/ false);
 	if (World == nullptr)
 	{
@@ -236,10 +235,10 @@ ERTScenarioAuthoringResult URTScenarioAuthoring::Run(FRTScenarioRunReport& OutRe
 
 	// ⚠️ Il report si copia SOLO se l'esecuzione e' avvenuta.
 	//
-	// La prima stesura lo copiava sempre, e `FRTScenarioDraft::Run` non tocca `LastReport` quando rifiuta:
-	// un RUN respinto da `Validate` restituiva quindi il report della corsa PRECEDENTE — `bHasRun` vero,
-	// `PASS`, hash vecchio, TurnLog vecchio. Il pannello mostrava un verde per una corsa mai avvenuta, che e'
-	// il modo piu' diretto di far fidare qualcuno di un risultato che non esiste.
+	// `FRTScenarioDraft::Run` non tocca `LastReport` quando rifiuta: copiato sempre, un RUN respinto da
+	// `Validate` restituirebbe il report della corsa PRECEDENTE — `bHasRun` vero, `PASS`, hash vecchio,
+	// TurnLog vecchio. Il pannello mostrerebbe un verde per una corsa mai avvenuta, che e' il modo piu'
+	// diretto di far fidare qualcuno di un risultato che non esiste.
 	if (Result == ERTScenarioAuthoringResult::Success)
 	{
 		OutReport = Draft.GetLastRunReport();

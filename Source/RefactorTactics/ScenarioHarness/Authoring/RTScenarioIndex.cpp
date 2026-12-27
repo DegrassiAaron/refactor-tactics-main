@@ -96,8 +96,9 @@ TArray<FRTScenarioEntry> URTScenarioIndex::BuildFrom(const TArray<TPair<FString,
 	// messaggio di cui non ci si fida.
 	Entries.Sort([](const FRTScenarioEntry& A, const FRTScenarioEntry& B) { return A.Path < B.Path; });
 
-	// Un ID dichiarato da due file è la classe di errore che questo indice introduce: finché l'ID era il
-	// percorso il filesystem la rendeva impossibile. Va segnalata qui, dove si vedono tutti i file insieme.
+	// Un ID dichiarato da due file è la classe di errore che questo indice introduce: con l'ID uguale al
+	// percorso il filesystem la renderebbe impossibile. Va segnalata qui, dove si vedono tutti i file
+	// insieme.
 	TMap<FString, TArray<FString>> PathsById;
 	for (const FRTScenarioEntry& Entry : Entries)
 	{

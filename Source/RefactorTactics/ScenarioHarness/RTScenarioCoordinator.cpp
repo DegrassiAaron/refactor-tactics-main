@@ -45,8 +45,8 @@ ERTScenarioStart FRTScenarioCoordinator::Start(UWorld* World, const FString& Sce
 		TurniAnnunciati, InTurnPauseSeconds);
 
 	// La sessione parte QUI ma avanza in `Tick`, un passo per frame: e' cio' che rende lo scenario
-	// osservabile. Risolvendo tutto dentro `BeginPlay` finiva prima del primo fotogramma, e quel che si
-	// vedeva muoversi erano turni fantasma — misurato in PIE, non supposto.
+	// osservabile. Risolvendo tutto dentro `BeginPlay` finirebbe prima del primo fotogramma, e quel che si
+	// vedrebbe muoversi sarebbero turni fantasma — misurato in PIE, non supposto.
 	Session = MakeShared<FRTScenarioSession>();
 	Session->TurnPauseSeconds = InTurnPauseSeconds;
 	if (!Session->Start(World, Scenario, HeroUnitClasses)) // #3586: in PIE i personaggi con la loro mesh

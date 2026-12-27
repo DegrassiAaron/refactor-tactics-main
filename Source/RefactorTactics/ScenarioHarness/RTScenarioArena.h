@@ -11,12 +11,10 @@ class URTHexMapAsset;
  * L'arena che uno scenario descrive, costruita dal dato.
  *
  * Uno scenario non porta una mappa: porta una **fixture** oppure un **raggio**, piu' gli override di cella che
- * modificano ciò che ne esce. Tradurre quelle tre cose in un `URTHexMapAsset` era un dettaglio privato della
- * sessione, e li' e' rimasto finche' l'unico consumatore era il runner.
- *
- * ⚠️ **Ha smesso di esserlo con `#1116`**: per mostrare le celle raggiungibili di un `Move` durante
- * l'authoring serve la stessa arena su cui girera' la partita — e ricostruirla nell'editor con una regola
- * propria produrrebbe una preview che mostra celle che il runner poi non concede. E' il §3 di
+ * modificano ciò che ne esce. Tradurre quelle tre cose in un `URTHexMapAsset` e' un lavoro condiviso fra la
+ * sessione e l'authoring (`#1116`): per mostrare le celle raggiungibili di un `Move` durante l'authoring
+ * serve la stessa arena su cui girera' la partita, e ricostruirla nell'editor con una regola propria
+ * produrrebbe una preview che mostra celle che il runner poi non concede. E' il §3 di
  * `spec-tactical-designer.md` applicato alla mappa: l'editor visualizza una risposta che il gioco da'.
  *
  * ⚠️ **Nessun `UWorld`, nessun `AActor`.** La sessione ne ha bisogno — deve anche piazzare un

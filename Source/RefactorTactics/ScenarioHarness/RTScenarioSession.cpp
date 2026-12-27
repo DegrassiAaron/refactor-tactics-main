@@ -13,7 +13,7 @@ namespace RTScenarioStateDiff
 	 * 🔴 **L'ordine non e' cosmetico.** `UnitsById` e' una `TMap` e la sua iterazione non e' garantita:
 	 * `HashMatchState` se ne salva perche' ordina internamente prima di mescolare, ma un elenco ESPOSTO
 	 * cambierebbe ordine fra due run, e un diff che cambia ordine non e' ne' confrontabile ne' diffabile a
-	 * vista. E' lo stesso difetto corretto in `ResolveAttacks` da `#1951`.
+	 * vista. E' la stessa regola di `ResolveAttacks` (`#1951`).
 	 */
 	REFACTORTACTICS_API TArray<FRTUnitStateDigest> Snapshot(const TMap<FString, TWeakObjectPtr<ARTUnit>>& UnitsById)
 	{
@@ -248,25 +248,14 @@ namespace
 		static const TSet<FString> Available = {
 			TEXT("FixtureReference"),  // lo scenario riferisce la geometria per nome
 			// E5: reazioni componibili che scattano o non scattano — il regime `AllowedResponses <= 1` di
-			// ADR-0004 §2, e **solo quello**.
+			// ADR-0004 §2, e **solo quello**. La DECISIONE su un'opportunity a due risposte e'
+			// `DecisionBoundary` (`#512`): la divisione e' fra due nomi che esistono gia', non con un terzo,
+			// perche' un nome nuovo costringerebbe gli scenari del regime `<= 1` a cambiare senza che cambi
+			// cio' che chiedono.
 			//
-			// ✅ **Divisa con `#512` il 2026-08-16, alla condizione che questa riga si era scritta da sola.**
-			// Diceva: *«il giorno in cui `ResolveCombat` chiamera' `BuildOverwatchTriggers`, questa riga smette
-			// di essere vera e va divisa»*. Quel giorno e' arrivato con CP 14.5. Il grep che il commento
-			// nominava — `grep -rn "BuildOverwatchTriggers" Source/ --include=*.cpp | grep -v /Tests/` — da'
-			// oggi **cinque** righe, e `RTTurnManager.cpp:5093` e' una chiamata di PRODUZIONE, non un commento.
-			// L'affermazione «nessun chiamante» era l'unica parte scaduta.
-			//
-			// La divisione e' fra i due nomi che esistono gia', non con un terzo: la DECISIONE su
-			// un'opportunity a due risposte e' `DecisionBoundary`. Misurato che gli scenari che chiedono
-			// `Reaction` — `Combat/CounterStrikesBack`, `Visual/Reaction/Deflection`,
-			// `Visual/Reaction/Interposition`, `Spec/Overwatch/ConditionCollapsesToHold` e
-			// `Spec/Reaction/DeflectionReducesByTwenty` — sono tutti nel regime `<= 1`: un nome nuovo li
-			// costringerebbe a cambiare senza che cambi cio' che chiedono.
-			//
-			// ⚠️ **La conta diceva TRE fino al 2026-09-02**, ed erano gia' cinque: un elenco in un commento
-			// invecchia a ogni scenario nuovo. Chi lo rilegge lo rimisuri con un grep invece di crederci.
-			// Cio' che non invecchia e' il criterio — il regime `<= 1` — non l'elenco.
+			// ⚠️ Il criterio e' il regime `<= 1`, non un elenco degli scenari che chiedono `Reaction`: un
+			// elenco in un commento invecchia a ogni scenario nuovo, e chi lo vuole lo rimisura sul corpus
+			// (`Scenarios/`).
 			//
 			// Pinnata da `Scenario.ReactionAndDecisionBoundaryAreDistinct`, che chiede **entrambe** le domande
 			// — noto e disponibile — perche' un nome noto e indisponibile e' precisamente l'altro caso.
@@ -276,50 +265,37 @@ namespace
 			TEXT("Structures"),        // E9 CP 9.3: porte come bordo, revisione della mappa
 			TEXT("CreateCover"),       // E9 CP 9.5: coperture erette in partita, temporanee, spostabili
 			// D-046 (#282): un EROE possiede davvero un'azione ambientale. Non basta che il resolver la sappia
-			// risolvere — per mesi la sapeva, e nessuna unita' poteva innescarla. Oggi `Gadget.ConductiveNode` e'
-			// `Action.Electrify` e `Phase.FluidTrail` e' `Action.CreateWater`.
+			// risolvere: serve un'unita' che possa innescarla. `Hero.Gadget.ConductiveNode` e' `Action.Electrify`;
+			// l'acqua (`Action.CreateWater`) la porta l'equipaggiamento `Gadget.Sprinkler`, perche'
+			// `Muiren.FluidTrail` e' uno scatto e basta (#1006).
 			//
 			// NON copre `Action.Ignite` ne' `Action.ModifyArc`: nessun eroe del roster le possiede, e D-046 ha
 			// deciso che restino senza owner in v0.1 (nessuna affinita' col fuoco; i ponti non appartengono a
 			// nessun kit). Uno scenario che chieda di accenderle deve restare BLOCKED, ed e' il motivo per cui
 			// questa capability non si chiama «Environment»: quella c'e' gia' e dice un'altra cosa.
 			//
-			// ➡️ **CHI CERCA `ModifyArc` USI `ArcModification`**, fra le indisponibili. Questa riga
-			// enunciava la regola e non offriva un nome per rispettarla, e il risultato misurato e' che
-			// `Spec.Map.BridgeBreaksThePath` ripiegava PROPRIO QUI: chiedeva `EnvironmentalActionOwner`,
-			// la trovava disponibile, e usciva `PASS 2/2` con `intents: []` (`#2549`).
-			// ⚠️ **`Action.Ignite` e' ancora in quel buco**: la regola la nomina, nessun nome la esprime.
-			// Il primo scenario che la chiedera' ripetera' lo stesso errore, e il rimedio e' lo stesso —
-			// un nome accanto ad `ArcModification`, non un ripiego su questa voce.
+			// ➡️ **CHI CERCA `ModifyArc` USI `ArcModification`**, fra le indisponibili: ripiegando su questa
+			// voce, che e' disponibile, uno scenario che chiede di rompere un ponte uscirebbe `PASS` con
+			// `intents: []` (`#2549`).
+			// ⚠️ **`Action.Ignite` non ha un nome**: la regola la nomina, nessun nome la esprime. Il primo
+			// scenario che la chiedera' vuole un nome accanto ad `ArcModification`, non un ripiego su questa
+			// voce.
 			TEXT("EnvironmentalActionOwner"),
 			// E18 CP 18.2 (D-016): `Ivrin.InterceptShot` e' una Predictive Action — cella dichiarata in
 			// Planning, verificata al boundary del Move, nessun input durante la Resolution.
 			//
-			// ✅ **La motivazione di questa riga e' tornata VERA il 2026-08-13 sera, e vale la pena dire come.**
+			// Il produttore che non e' l'harness e' il giocatore: `ARTPlayerController::HandleTargetCell`
+			// dichiara la cella da `ERTPointerContext::Targeting` con `TargetKind::Cell` (`#737`,
+			// `PlayerInput.TargetCellProducesPlannedAttackCell`), e per la predittiva
+			// `URTPointerLibrary::TargetKindForAction` chiede una cella a `InterceptShot` (`#4088`,
+			// `Predictive.PlayerLocksTheCellItClicks`). Owner:
+			// `docs/technical/systems/spec-pointer-interaction.md` §2.2 e §6.5.
 			//
-			// Diceva: «un canale che il gioco ha gia'». Misurato la mattina dello stesso giorno, era FALSO:
-			// `PlannedAttackCell` e `bAttackTargetsCell` erano letti dal `TurnManager` e scritti SOLO da
-			// questo file e dai test — il `PlayerController` sapeva dichiarare un bersaglio-UNITA' e un
-			// percorso, mai una cella. L'harness era quindi il primo produttore, esattamente l'asimmetria che
-			// tiene fuori `DeclaredRotation` piu' sotto, e il verde NON diceva qualcosa di vero sul giocatore.
-			// La capability era rimasta disponibile per SCELTA — gli scenari che la usano su regole vere li elenca
-			// `grep -rl PredictiveAction Scenarios/` — col debito tracciato su `#737`.
-			//
-			// `#737` e' atterrata: `ARTPlayerController::HandleTargetCell` scrive i due campi da
-			// `ERTPointerContext::Targeting` con `TargetKind::Cell`, coperto da
-			// `PlayerInput.TargetCellProducesPlannedAttackCell`. Il comando che lo verifica, da `#2884` in poi:
+			// Il comando che elenca i produttori:
 			//
 			//   grep -rn "DeclareAttackOnCell(" Source/ | grep -v "Tests/"
 			//
-			// Stampa il controller (`HandleTargetCell`, e `HandleTargetEdge` per un bordo), questo file e il turno (il piano
-			// del bot); in piu' la definizione in `RTUnit.h` e un commento di `RTBotPlanning.h`. ⌫ *Fino al 2026-11-12 il
-			// comando cercava le assegnazioni dei due campi, che da `#2884` vivono solo in `ARTUnit`: non stampava piu' il
-			// controller.*
-			//
-			// 🔴 **Per la predittiva il canale e' diventato vero solo con `#4088`.** Fino al 2026-11-12
-			// `URTPointerLibrary::TargetKindForAction` chiedeva un'unita' a `InterceptShot`, e il giocatore non arrivava a
-			// `HandleTargetCell`: il verde di questi scenari non diceva niente su di lui. Misurato da
-			// `Predictive.PlayerLocksTheCellItClicks`. Owner: `docs/technical/systems/spec-pointer-interaction.md` §2.2 e §6.5.
+			// Il suo esito e' la risposta: un elenco scritto qui invecchierebbe al primo produttore nuovo.
 			TEXT("PredictiveAction"),
 			// CP 13.5 (#160): un'unita' dello scenario puo' essere guidata dal BOT invece che dal file.
 			//
@@ -332,18 +308,15 @@ namespace
 			// scenario diventano tre. Qui resta uno — file per gli umani, pianificatore per i bot, che e' la
 			// composizione della v0.1.
 			TEXT("BotPlanning"),
-			// `#601`: da oggi `PlannedReactionAbility` ha un produttore che non e' un test — il giocatore lo
-			// scrive da `ARTPlayerController::SelectAbilityForCurrent` (slot proprio, nessun targeting: chi
-			// subira' la reazione lo decide il trigger) e il bot da `PlanBots`, che arma quella che ha.
+			// `#601`: `PlannedReactionAbility` ha un produttore che non e' un test — il giocatore lo scrive da
+			// `ARTPlayerController::SelectAbilityForCurrent` (slot proprio, nessun targeting: chi subira' la
+			// reazione lo decide il trigger) e il bot da `PlanBots`, che arma quella che ha.
 			//
-			// Finche' quel produttore non c'era, questa riga sarebbe stata una bugia utile a far passare gli
-			// scenari: i loro verdi avrebbero detto che il giocatore puo' preparare una parata quando non poteva.
-			// Ora dicono il vero, e il perimetro resta lo stesso — dichiarare in pianificazione, non decidere in
-			// una finestra: quella e' E14, e non passa da qui.
+			// Senza quel produttore questa riga sarebbe una bugia utile a far passare gli scenari: i loro verdi
+			// direbbero che il giocatore puo' preparare una parata quando non puo'. Il perimetro e' dichiarare
+			// in pianificazione, non decidere in una finestra: quella e' E14, e non passa da qui.
 			TEXT("ReactionPlanning"),
-			// `#291`/`#737`: dichiarare una ROTAZIONE in pianificazione (D-020). E' USCITA dall'elenco dei non
-			// disponibili il 2026-08-13 sera, ed e' l'ultima delle tre a farlo — le altre due sono
-			// `ReactionPlanning` (`#601`) e `PredictiveAction`.
+			// `#291`/`#737`: dichiarare una ROTAZIONE in pianificazione (D-020).
 			//
 			// Il criterio e' sempre lo stesso: la capability entra quando il campo ha un produttore che NON e'
 			// l'harness. Qui e' `ARTPlayerController::HandleFacingSector`, che scrive `PlannedFacing` e
@@ -356,19 +329,15 @@ namespace
 			// che non dichiara rotazioni: nessuno dei due e' un prerequisito di questa chiave, perche' il
 			// giocatore un modo di chiederla ce l'ha.
 			TEXT("DeclaredRotation"),
-			// `#512` fase B: SOSPENDERE la risoluzione a un decision boundary e far rispondere qualcuno. E'
-			// l'ultima delle quattro a uscire dai non disponibili, e per lo stesso criterio delle altre tre —
-			// il campo ha un produttore che NON e' l'harness: `ARTTurnManager::AskReactionDecision`, chiamato
-			// da `ARTTurnManager::ResolveReactionBoundary` dentro la risoluzione di ogni partita e non solo
-			// negli scenari. ⚠️ Il simbolo e non il numero di riga: la prima stesura di questo commento diceva
-			// `RTTurnManager.cpp:5093`, che e' il chiamante di `BuildOverwatchTriggers` — vero di un'altra
-			// funzione, nello stesso file, a settanta righe di distanza.
+			// `#512` fase B: SOSPENDERE la risoluzione a un decision boundary e far rispondere qualcuno. Il
+			// produttore che NON e' l'harness e' `ARTTurnManager::AskReactionDecision`, chiamato da
+			// `ARTTurnManager::ResolveReactionBoundary` dentro la risoluzione di ogni partita e non solo negli
+			// scenari.
 			//
-			// ⚠️ **La fase A l'ha tenuta fuori di proposito, e la ragione va letta prima di spostare la
-			// prossima.** Scoprirla senza i DATI che la rendono rispondibile non produce un verde: produce
-			// turni con finestre a cui nessuno risponde, cioe' `HOLD` per timeout dove lo scenario si aspetta
-			// un `FIRE`. La capability e le `decisions` dei tre scenari che la chiedono atterrano nello
-			// stesso commit — separarle sarebbe stato un rosso a giorni alterni.
+			// ⚠️ **La capability va insieme ai DATI che la rendono rispondibile.** Scoperta senza le
+			// `decisions` non produrrebbe un verde: produrrebbe turni con finestre a cui nessuno risponde,
+			// cioe' `HOLD` per timeout dove lo scenario si aspetta un `FIRE`. Capability e `decisions` degli
+			// scenari che la chiedono stanno nello stesso commit.
 			//
 			// ⚠️ Il perimetro e' la finestra a UNA risposta legale per partecipante. Restano fuori il profilo
 			// di reazione a due risposte (`ReactionProfile`) e l'opportunity contested (`ReactionClash`), che
@@ -376,63 +345,47 @@ namespace
 			// disponibile la scelta.
 			TEXT("DecisionBoundary"),
 
-			// ➕ **`InterceptRevalidation` SCENDE qui con `#1060`**, e le tre condizioni che la sua vecchia
-			// riga prescriveva sono soddisfatte tutte e tre — verificate, non assunte:
-			//   · il **runtime** esiste da `#200`: `URTHexCombatLibrary` rivalida la geometria sul bersaglio
-			//     effettivo (D-017), con tre test che la pinnano (`Cover.InterceptRecalculatesOnEffectiveTarget`,
+			// ➕ **`InterceptRevalidation` e' disponibile (`#1060`)**, con le condizioni di ogni voce:
+			//   · il **runtime**: `URTHexCombatLibrary` rivalida la geometria sul bersaglio effettivo (D-017,
+			//     `#200`), con tre test che la pinnano (`Cover.InterceptRecalculatesOnEffectiveTarget`,
 			//     `...RevalidatesFacingOnEffectiveTarget`, `...DoesNotOpenSecondOpportunity`);
-			//   · il **VOCABOLARIO** esiste da `#1196`: `OriginalTargetEquals` ed `EffectiveTargetEquals` sono
-			//     tipi di assertion, con parsing e messaggio d'errore — era il collo di bottiglia dichiarato;
-			//   · il **contenuto** del T6 atterra nello STESSO commit di questa riga, che e' la condizione che
-			//     la vecchia nota poneva: scoprirla da sola farebbe passare un turno con `intents: []`.
-			// ⚠️ E la fixture e' **discriminante**, che e' la quarta condizione e non era scritta: la copertura
-			// sul bordo `(1,0)->(2,0)` ripara Riktor e non Ivrin, quindi un resolver che conservasse la
-			// copertura del bersaglio ORIGINALE darebbe 98 invece di 108 — e il turno cadrebbe. Senza quella
-			// copertura, i due comportamenti sarebbero indistinguibili e il verde non direbbe niente.
+			//   · il **VOCABOLARIO**: `OriginalTargetEquals` ed `EffectiveTargetEquals` sono tipi di
+			//     assertion, con parsing e messaggio d'errore (`#1196`);
+			//   · il **contenuto**: il T6 dello showcase la esercita, e sta nello stesso commit di questa riga.
+			// ⚠️ E la fixture e' **discriminante**: la copertura sul bordo `(1,0)->(2,0)` ripara Riktor e non
+			// Ivrin, quindi un resolver che conservasse la copertura del bersaglio ORIGINALE darebbe 98 invece
+			// di 108 — e il turno cadrebbe. Senza quella copertura i due comportamenti sarebbero
+			// indistinguibili e il verde non direbbe niente.
 			TEXT("InterceptRevalidation"),
 
-			// ➕ **`ReactionProfile` SCENDE qui il 2026-08-19 con la fetta 4 di `#314`**, e le tre condizioni
-			// che la riga di sopra prescriveva sono soddisfatte tutte e tre — verificate, non assunte:
-			//   · il **runtime** esiste: `RTTurnManager_Blast.cpp`, ramo `Status.Braced`, costruisce
-			//     l'opportunity da `URTCatalogLibrary::BraceExecutableResponses(Unit->ReactionProfileId)` e
-			//     chiede la decisione. Pinnato da `Reactions.Brace.ProfileDecidesInPlay`;
-			//   · i **DATI per rispondere** esistono: `decisions.respond` accetta le risposte di profilo da
-			//     questa stessa fetta. E' la lezione scritta quattro righe piu' su — scoprire una capability
-			//     senza i dati che la rendono rispondibile produce finestre a cui nessuno risponde — e qui
-			//     capability e vocabolario atterrano nello **stesso commit**, come fece la fase A;
-			//   · lo scenario **esegue davvero cio' che descrive**: `Spec.Brace.ProfileChangesResponse` non ha
-			//     piu' un turno con `intents: []`, e la sua `decisions` risponde `SIDESTEP` a una finestra che
-			//     si apre per davvero. Senza questo, scoprirla avrebbe fatto passare da `Blocked` a verde un
-			//     turno vuoto — il difetto esatto che la nota di `ReactionProfile` nell'elenco di sotto
-			//     registrava, e che sarebbe stato ironico ripetere chiudendola.
-			//     🔴 **Questa riga diceva «il T2 e' pieno» e il T2 NON ESISTE PIU'**: lo stesso commit che la
-			//     scriveva ha ridotto lo scenario a **un turno solo**, perche' `Action.Brace` dura 1 turno e ha
-			//     cooldown 1 — al T2 lo stato e' scaduto e l'azione non e' ridichiarabile. Il commento
-			//     descriveva il piano, non il file; chi fosse andato a cercare quel T2 per riderivare la
-			//     condizione non avrebbe potuto dire se fosse soddisfatta o abbandonata in silenzio.
+			// ➕ **`ReactionProfile` e' disponibile (fetta 4 di `#314`)**, con le stesse condizioni:
+			//   · il **runtime**: `RTTurnManager_Blast.cpp`, ramo `Status.Braced`, costruisce l'opportunity da
+			//     `URTCatalogLibrary::BraceExecutableResponses(Unit->ReactionProfileId)` e chiede la
+			//     decisione. Pinnato da `Reactions.Brace.ProfileDecidesInPlay`;
+			//   · i **DATI per rispondere**: `decisions.respond` accetta le risposte di profilo, e capability
+			//     e vocabolario stanno nello **stesso commit**, per la regola di `DecisionBoundary` qui sopra;
+			//   · lo scenario **esegue cio' che descrive**: `Spec.Brace.ProfileChangesResponse` e' di un turno
+			//     solo — `Action.Brace` dura 1 turno e ha cooldown 1, quindi un secondo turno non potrebbe
+			//     ridichiararla — e la sua `decisions` risponde `SIDESTEP` a una finestra che si apre per
+			//     davvero. Con un turno `intents: []` lo scenario passerebbe da `Blocked` a verde senza
+			//     giocare niente.
 			//
-			// ⚠️ **`ReactionClash` NON scende, e la riga di sotto che dice «chi la chiude sposta ENTRAMBI i
-			// nomi» va letta come prescrizione, non come misura**: sposta entrambi chi chiude `#314`, e questa
-			// fetta non la chiude. Il Clash ha oggi le sue funzioni pure — `ResolveContestedBoundary`,
-			// `MakeClashLogEntries` — e **nessun punto del resolver le chiama**: un turno che chiedesse
-			// `ReactionClash` non troverebbe niente da eseguire.
+			// ⚠️ **`ReactionClash` resta fra le indisponibili** finche' `#314` e' aperta: il Clash ha le sue
+			// funzioni pure — `ResolveContestedBoundary`, `MakeClashLogEntries` — e **nessun punto del
+			// resolver le chiama**, quindi un turno che chiedesse `ReactionClash` non troverebbe niente da
+			// eseguire.
 			TEXT("ReactionProfile"),
 
-			// ➕ **`Objective` SCENDE qui con `#170`**, e le condizioni sono le stesse che questo elenco
-			// impone a chiunque — verificate, non assunte:
-			//   · il **runtime** esiste da `#75` (CP 10.2): `URTTurnRules::ResolveObjectiveControl` conta le
-			//     PRESENZE — non le azioni — ed e' chiamato da `ARTTurnManager` nel **Cleanup**, dopo gli
-			//     effetti ambientali e i KO e **prima** di `EvaluateMatchEnd`, cosi' che un punto segnato in
-			//     quel Cleanup possa chiudere la partita nello stesso Cleanup. Il produttore non e' l'harness:
-			//     e' il resolver di ogni partita;
-			//   · il **CONTENUTO** del T8 dello showcase atterra nello STESSO commit di questa riga, che e'
-			//     la regola che `#512` fase B ha speso un giro a difendere — scoprire una capability senza il
-			//     contenuto che la esercita produce un turno che si sblocca senza eseguire cio' che descrive;
-			//   · la **cella obiettivo** esiste nella fixture, ed e' la terza condizione che nessuno aveva
-			//     scritto. `MakeShowcaseRelayBasinArena` marca `(0,0,0)` — prima non lo faceva **nessun**
-			//     costruttore di arena, e su una mappa senza obiettivi il Cleanup tace di proposito
-			//     (`Objectives.SilentWithoutObjectiveCell`). Senza quella riga questa capability avrebbe
-			//     prodotto un T8 che gira, non segna e **passa**: il verde bugiardo, di nuovo.
+			// ➕ **`Objective` e' disponibile (`#170`)**, con le condizioni di ogni voce:
+			//   · il **runtime** (`#75`, CP 10.2): `URTTurnRules::ResolveObjectiveControl` conta le PRESENZE —
+			//     non le azioni — ed e' chiamato da `ARTTurnManager` nel **Cleanup**, dopo gli effetti
+			//     ambientali e i KO e **prima** di `EvaluateMatchEnd`, cosi' che un punto segnato in quel
+			//     Cleanup possa chiudere la partita nello stesso Cleanup. Il produttore e' il resolver di ogni
+			//     partita, non l'harness;
+			//   · il **CONTENUTO**: il T8 dello showcase la esercita, nello stesso commit di questa riga;
+			//   · la **cella obiettivo** nella fixture: `MakeShowcaseRelayBasinArena` marca `(0,0,0)`. Su una
+			//     mappa senza obiettivi il Cleanup tace di proposito (`Objectives.SilentWithoutObjectiveCell`),
+			//     e senza quella cella il T8 girerebbe, non segnerebbe e **passerebbe**.
 			//
 			// ⚠️ **Il perimetro e' UN obiettivo contendibile su UNA cella.** `bIsObjective` e' un `bool` e non
 			// un proprietario, e con una cella sola l'occupazione rende `Contested` **irraggiungibile**: due
@@ -459,16 +412,13 @@ namespace
 	 * L'altra meta' del VOCABOLARIO: i nomi che uno scenario puo' legittimamente chiedere e che il gioco non
 	 * sa ancora fare. Un turno che ne chiede uno resta `Blocked`, come sempre.
 	 *
-	 * ⚠️ Perche' esiste come DATO e non piu' come prosa. Fino a qui l'elenco dei non disponibili viveva nel
-	 * commento qui sotto, e nessuno poteva interrogarlo: un nome **sbagliato** — `DecisionBoundry` per
-	 * `DecisionBoundary` — produceva un `Blocked` identico a quello di un'attesa legittima, quindi uno
-	 * scenario con un refuso restava bloccato per sempre senza che nulla lo segnalasse. Con i due insiemi
-	 * separati, «non lo so ancora fare» e «questo nome non esiste» smettono di avere lo stesso esito:
-	 * `RefactorTactics.Scenario.UnknownCapabilityIsErrorNotBlocked`.
+	 * ⚠️ **Esiste come DATO e non come prosa**: un elenco in un commento non si interroga, e un nome
+	 * **sbagliato** — `DecisionBoundry` per `DecisionBoundary` — produrrebbe un `Blocked` identico a quello di
+	 * un'attesa legittima, quindi uno scenario con un refuso resterebbe bloccato per sempre senza che nulla lo
+	 * segnali. Con i due insiemi separati, «non lo so ancora fare» e «questo nome non esiste» hanno esiti
+	 * diversi: `RefactorTactics.Scenario.UnknownCapabilityIsErrorNotBlocked`.
 	 *
-	 * ⚠️ La prosa diceva **sei**, e gli scenari in repo ne chiedono **nove**. Le tre che mancavano —
-	 * `SpatialTrigger`, `SemanticTrigger`, `Teleport` — non erano un'omissione da poco: erano gli unici tre
-	 * nomi che un test non avrebbe potuto distinguere da un refuso. Il numero si rimisura, non si ricopia:
+	 * I nomi che il corpus chiede si rimisurano, non si ricopiano:
 	 *
 	 *   python - <<'PY'  (radice del repo)
 	 *   import json, os, collections
@@ -489,63 +439,23 @@ namespace
 		static const TSet<FString> KnownUnavailable = {
 			// ➖ `DecisionBoundary` e' USCITA da qui con `#512` fase B ed e' fra le disponibili, sopra.
 			TEXT("ReactionClash"),            // owner: #314
-			// ➕ **`ReactionProfile` entra con `#512` fase B, e non e' un nome nuovo inventato per comodita':
-			// e' il blocco VERO di `Spec/Brace/ProfileChangesResponse`, che fino a oggi ne dichiarava uno
-			// falso.** Quello scenario chiedeva `DecisionBoundary` scrivendo, nella propria nota, che «con la
-			// sola finestra di CP 14.5 questo file puo' diventare verde». Misurato: **non puo'**. Gli serve
-			// che `Hero.Muiren` porti `Profile.Sidestep`, cioe' un profilo di reazione con DUE risposte legali,
-			// e `grep -rn "Profile.Sidestep\|ReactionProfile" Source/` da' **zero** — il concetto non esiste
-			// in nessuna forma, non e' un rename e non e' un campo vuoto da riempire.
-			//
-			// ⚠️ Senza questa riga la fase B avrebbe prodotto il difetto che vuole impedire: scoprendo
-			// `DecisionBoundary`, il T2 di quello scenario sarebbe passato da `Blocked` a **verde** — con
-			// `intents: []`, nessuna reazione armata e nessuna finestra aperta. Un turno che si sblocca senza
-			// eseguire cio' che descrive e' peggio di un rosso, perche' nessuno va a guardarlo.
-			//
-			// L'owner e' **E14.7 (`#314`)**, che porta `Reaction Profile` e `Reaction Clash` insieme. Chi la
-			// chiude sposta ENTRAMBI i nomi, non solo questo.
-			// ➖ **USCITA il 2026-08-19 con la fetta 4: `ReactionProfile` e' fra le DISPONIBILI**, e le ragioni
-			// stanno accanto alla sua voce là sopra. Il testo qui resta come registro di ciò che ha bloccato
-			// quello scenario per tre giorni, e di come la fase B evitò di sbloccarlo per la ragione sbagliata.
-			// ⚠️ **«Chi la chiude sposta ENTRAMBI i nomi» era una prescrizione e resta vera per `#314`**, che è
-			// ancora OPEN: `ReactionClash` è tuttora qui sotto perché la sua macchina non ha chiamanti nel
-			// resolver. Chi chiude la issue sposta anche quello.
-			// 🔵 **`owner:` e' chi la SPOSTERA' fra le disponibili, non chi ha scritto la feature**, e questa
-			// riga e' il caso che ha costretto a distinguerlo. La feature esiste ed e' chiusa — `#200`,
-			// rivalidazione della geometria sul bersaglio effettivo (D-017), CLOSED 4/4, con tre test che la
-			// pinnano (`Cover.InterceptRecalculatesOnEffectiveTarget`, `...RevalidatesFacingOnEffectiveTarget`,
-			// `...DoesNotOpenSecondOpportunity`). Cio' che manca e' lo spostamento, e lo deve fare `#170`
-			// insieme al contenuto del T6 dello showcase: scoprirla da sola farebbe passare un turno con
-			// `intents: []`, cioe' il verde bugiardo che `#512` fase B ha speso un giro a impedire.
-			// ⏱️ **L'owner passa da `#170` a `#1060` il 2026-08-16**, e non e' un dettaglio di tracciamento:
-			// il T6 e' stato scorporato perche' gli manca il VOCABOLARIO — `OriginalTargetEquals` e
-			// `EffectiveTargetEquals` non esistono fra i tipi di assertion, e `ERTReactionOutcome` non ha un
-			// esito che distingua il redirect. Chi sposta questa capability deve costruirli prima, altrimenti
-			// il turno si accende e nessuno puo' verificare che rediriga sul bersaglio giusto.
-			// ⚠️ Con `owner: #200` questa riga era il difetto che `check-capability-owners.py --online` esisteva
-			// per trovare: dichiarata non disponibile con l'owner CHIUSO. Il gate la trovo' al primo giro.
-			// 🔴 **Quel gate e' uscito con D-182 il 2026-08-21**: un `owner:` che punta a una issue chiusa
-			// mentre la capability resta non disponibile oggi non lo segnala piu' nessuno. Chi tocca questi
-			// commenti controlli lo stato della issue a mano.
-			// ➖ **`Objective` e' USCITA da qui con `#170`**, ed e' fra le disponibili: le ragioni stanno
-			// accanto alla sua voce la' sopra. ⚠️ **La riga sopravvive come registro di un difetto di
-			// processo, e vale la pena tenerlo.** L'owner era `#75`, che ha chiuso il 2026-09-02 — e per
-			// **un giorno** questa riga ha dichiarato non disponibile una capability il cui owner era chiuso,
-			// che e' esattamente cio' che `check-capability-owners.py --online` trovava prima di uscire con
-			// `D-182`. Nessuno l'ha segnalato. E la ragione per cui non bastava chiudere `#75` e' piu'
-			// interessante del ritardo: **mancava una terza condizione che nessun documento nominava** — la
-			// cella obiettivo nella fixture. «La issue e' chiusa» non e' mai stato il criterio di questo
-			// elenco; il criterio e' *il campo ha un produttore che non e' l'harness*, e qui il produttore
-			// c'era ma non aveva niente su cui girare.
+			// L'owner e' **E14.7 (`#314`)**, che porta `Reaction Profile` e `Reaction Clash` insieme:
+			// `ReactionProfile` e' fra le disponibili, questa resta qui perche' la sua macchina non ha
+			// chiamanti nel resolver. Chi chiude la issue sposta anche questa.
+			// 🔵 **`owner:` e' chi SPOSTERA' il nome fra le disponibili, non chi ha scritto la feature**: una
+			// feature chiusa con la capability ancora indisponibile e' un caso legittimo, e lo spostamento lo
+			// fa chi porta i dati che la rendono giocabile.
+			// ⚠️ **Nessun gate controlla gli `owner:`** (D-182): un owner che punta a una issue chiusa mentre
+			// la capability resta indisponibile non lo segnala nessuno. Chi tocca questi commenti controlla lo
+			// stato della issue a mano.
+			// ⚠️ **«La issue e' chiusa» non e' il criterio di questo elenco**: il criterio e' *il campo ha un
+			// produttore che non e' l'harness*, e il produttore deve avere su cui girare — per `Objective`
+			// serve la cella obiettivo nella fixture, una condizione che nessun documento nominava.
 			TEXT("Perception"),               // owner: #151
-			// Le tre che la prosa non nominava, chieste da `Spec/Movement/`: `SpatialTrigger` (tripwire che
-			// scatta attraversando un bordo), `SemanticTrigger` (trigger che distingue Dash da Move) e
-			// `Teleport` (spostamento che non attraversa le celle intermedie). Restano fuori per lo stesso
-			// criterio delle altre — nessun produttore in partita.
-			// ⚠️ **Non c'e' piu' un documento che le elenchi.** Stavano in `scenariomap.shortlist.md`, una
-			// vista GENERATA dal registro degli scenari, uscita con D-181 il 2026-08-21. Verificato: i tre
-			// nomi non compaiono in nessun `.md` del repository. Da qui in poi questa lista **e'** la
-			// dichiarazione, e `Spec/Movement/` e' chi le chiede.
+			// Le tre chieste da `Spec/Movement/`: `SpatialTrigger` (tripwire che scatta attraversando un
+			// bordo), `SemanticTrigger` (trigger che distingue Dash da Move) e `Teleport` (spostamento che
+			// non attraversa le celle intermedie). Restano fuori per lo stesso criterio delle altre — nessun
+			// produttore in partita. ⚠️ **Questa lista e' la dichiarazione** che il codice legge.
 			TEXT("SpatialTrigger"),           // owner: #704
 			TEXT("SemanticTrigger"),          // owner: #704
 			TEXT("Teleport"),                 // owner: #704
@@ -553,13 +463,11 @@ namespace
 			 * **Nessuno puo' modificare la topologia della mappa**: `Action.ModifyArc` — rompere o creare
 			 * un arco fra due layer — non ha un esecutore nel gioco di oggi.
 			 *
-			 * 🔑 **Esiste perche' `AvailableCapabilities()` prescriveva questo blocco e nessun nome lo
-			 * diceva** (`#2549`). La voce `EnvironmentalActionOwner`, la' sopra, dichiara: *«NON copre
-			 * `Action.Ignite` ne' `Action.ModifyArc` […] Uno scenario che chieda di accenderle deve restare
-			 * BLOCKED»*. La regola c'era; mancava il **nome** con cui chiederla, e
-			 * `Spec.Map.BridgeBreaksThePath` ripiegava su `EnvironmentalActionOwner` — che e' DISPONIBILE,
-			 * perche' copre `Electrify` e `CreateWater`, che un owner ce l'hanno. Il turno risultava
-			 * giocabile, non trovava intents, e lo scenario usciva `PASS 2/2` senza che accadesse niente.
+			 * 🔑 **E' il nome con cui si chiede il blocco che `AvailableCapabilities()` prescrive** (`#2549`).
+			 * La voce `EnvironmentalActionOwner`, la' sopra, dichiara che non copre `Action.Ignite` ne'
+			 * `Action.ModifyArc` e che uno scenario che li chieda deve restare BLOCKED; senza questo nome
+			 * `Spec.Map.BridgeBreaksThePath` ripiegherebbe su `EnvironmentalActionOwner` — che e' DISPONIBILE,
+			 * perche' copre `Electrify` e `CreateWater` — e uscirebbe `PASS` senza che accada niente.
 			 *
 			 * ⚠️ **Il blocco e' una DECISIONE, non una lacuna**: [D-046] stabilisce che rompere e creare
 			 * ponti non appartiene a nessun kit del roster v0.1, e che darlo a Riktor per affinita'
@@ -567,11 +475,9 @@ namespace
 			 * fra le disponibili sta **riaprendo D-046**, non aggiungendo una feature — ed e' la ragione per
 			 * cui l'owner qui sotto non e' una issue.
 			 *
-			 * 🔵 **`owner: none` e non `#282`, che e' CHIUSA dal 2026-08-09.** Una riga indisponibile con
-			 * l'owner chiuso e' esattamente il difetto che questo file documenta poco piu' su —
-			 * `check-capability-owners.py --online` esisteva per trovarlo. Qui non c'e' una issue che
-			 * sposta il nome perche' non c'e' lavoro da fare: c'e' una decisione da riaprire, e finche'
-			 * regge il blocco e' corretto.
+			 * 🔵 **`owner: none` e non `#282`, che e' CHIUSA.** Qui non c'e' una issue che sposta il nome
+			 * perche' non c'e' lavoro da fare: c'e' una decisione da riaprire, e finche' regge il blocco e'
+			 * corretto.
 			 *
 			 * ⛔ **Il nome dice cosa MANCA, non chi lo possiedera'.** `_nota_perche_e_bloccato` dello
 			 * scenario tiene aperte due vie — *«un eroe della v0.2, **o una capability di scenario che
@@ -586,103 +492,39 @@ namespace
 			// 🔒 RISERVATA AI TEST, e non diventera' MAI disponibile. Non e' una feature: e' il veicolo con cui
 			// `BlockedFirstTurnStaysBlocked` prova che un turno bloccato batte le assertion finali.
 			//
-			// Quel test usava un nome inventato — `CapabilityCheNonEsistera Mai` — proprio perche' non sarebbe
-			// mai atterrato: con un nome vero, il giorno in cui la capability diventa disponibile il turno
-			// verrebbe giocato e il test misurerebbe un'altra cosa. Da quando un nome sconosciuto vale `Error`
-			// quel veicolo non funziona piu', ma la ragione per cui era inventato resta valida — quindi il
-			// nome e' dichiarato QUI invece che scomparire, ed e' l'unica riga di questo elenco che non
-			// descrive un pezzo di gioco futuro.
+			// Un nome che non atterrera' mai: con un nome vero, il giorno in cui la capability diventasse
+			// disponibile il turno verrebbe giocato e il test misurerebbe un'altra cosa. Un nome inventato
+			// fuori da questo elenco varrebbe `Error`, quindi il nome e' dichiarato QUI, ed e' l'unica riga di
+			// questo elenco che non descrive un pezzo di gioco futuro.
 			//
 			// ⚠️ Non spostarla fra le disponibili per nessun motivo: `AvailableCapabilities()` e' l'insieme di
 			// cio' che il gioco sa fare, e questo nome non e' niente.
 			TEXT("NeverAvailable"),           // owner: none
-			// E38 CP 38.13: una seconda voce di una classe che solo l'harness scrive. Entrano fra le disponibili col gesto del
-			// giocatore che la scrive. La reazione e' aperta da CP 38.15 nel piano e nella risoluzione, ma il gesto che AGGIUNGE
-			// una reazione invece di sostituirla e' un seguito di CP 38.15 (dominio 8). La principale del Blast e' entrata con
-			// CP 38.14, lo scatto con CP 38.16.
+			// E38 CP 38.13: una seconda voce di una classe che solo l'harness scrive. Entra fra le disponibili
+			// col gesto del giocatore che la scrive: la reazione e' aperta nel piano e nella risoluzione (CP
+			// 38.15), ma il gesto che AGGIUNGE una reazione invece di sostituirla e' un seguito di CP 38.15
+			// (dominio 8).
 			TEXT("ReactionListPlanning"),     // owner: #4116
 		};
-		// Le righe che mancano valgono quanto quelle che ci sono. L'elenco e' stato completato con `#582`:
-		// prima ne nominava due — e una capability che nessuno documenta produce un `BLOCKED` senza
-		// spiegazione, che e' meta' del valore.
+		// Le righe che mancano valgono quanto quelle che ci sono (`#582`): una capability che nessuno documenta
+		// produce un `BLOCKED` senza spiegazione, che e' meta' del valore.
 		//
-		//   `DecisionBoundary` e `ReactionClash` — la FINESTRA: sospendere la risoluzione e chiedere una
-		//   risposta. Sono due nomi e non uno perche' separano due cose che possono atterrare in tempi
-		//   diversi: fermarsi a un boundary, e risolvere il confronto fra due risposte contese.
+		// 🔑 **La regola di ogni spostamento fra le disponibili: il campo ha un produttore che non e'
+		// l'harness.** Un harness che dichiarasse disponibile un campo che solo lui scrive produrrebbe verdi che
+		// dicono che il giocatore puo' fare qualcosa che non ha modo di chiedere: e' il criterio che governa
+		// `ReactionPlanning` (`#601`) e `DeclaredRotation` (`#737`). La chiave puo' esistere prima — `actions`
+		// (CP 38.13) c'e' mentre `ReactionListPlanning` resta indisponibile — ma solo il turno che dichiara
+		// `requires: ["ReactionListPlanning"]` resta `Blocked`. Il loader non lo impone a chi usa `actions`:
+		// dichiararlo e' compito di chi scrive lo scenario.
 		//
-		//   🔴 **La ragione per cui `DecisionBoundary` resta indisponibile NON e' piu' quella scritta qui, e
-		//   il testo vecchio va letto come registro** (2026-08-16, `#512`). Diceva: «CP 14.4 ha consegnato la
-		//   regola ... ma **nessun chiamante di produzione**, e la finestra da 3 s e' CP 14.5». Entrambe le
-		//   meta' sono scadute: CP 14.5 e' chiusa, `RTTurnManager.cpp:5093` chiama `BuildOverwatchTriggers` in
-		//   partita, e con `#512` un decisore iniettato risponde davvero a una finestra vera
-		//   (`ShowcaseRelay.DecisionProviderIsInjectable`).
+		// ⚠️ **E il produttore deve avere i DATI su cui girare.** Una capability scoperta senza le `decisions`,
+		// il contenuto o la fixture che la esercitano fa girare un turno che non verifica cio' che descrive:
+		// per questo capability e dati atterrano nello stesso commit (vedi `DecisionBoundary`,
+		// `ReactionProfile` e `Objective` qui sopra).
 		//
-		//   La ragione VERA e' un'altra, ed e' sui DATI: gli scenari che la chiedono **non hanno le
-		//   `decisions`** che li renderebbero rispondibili — `Spec/Overwatch/HoldThenFire` e
-		//   `Spec/Brace/ProfileChangesResponse` ne hanno zero, misurate. Scoprirla li farebbe girare senza
-		//   nessuno che risponda alle loro finestre.
-		//
-		//   ⚠️ **Misurato scoprendola per davvero, invece di prevederlo**: il piano diceva che sarebbero
-		//   passati «da `BLOCKED` a `FAIL`, che `EveryShippedScenarioRuns` non accetta». Non e' cosi' —
-		//   quel test resta VERDE. A cadere sono altri due, e dicono qualcosa di piu' preciso:
-		//   `Scenario.ShowcaseRelayV01PlaysEveryTurn` (`RT_Showcase_Relay_v01` arriva a **cinque** turni invece
-		//   di tre: il T2 non si ferma piu') e `Scenario.UnknownCapabilityIsErrorNotBlocked`, che usa
-		//   `DecisionBoundary` proprio come **esempio** di «nota ma non disponibile» e ne perderebbe il
-		//   soggetto. Si scopre **insieme** ai dati, ed e' fase B.
-		//
-		//   `Facing` — ✅ **riconciliata il 2026-08-13**: era il doppione di `DeclaredRotation` con un altro
-		//   nome, e i due dovevano essere unificati «quando l'input arrivera'» (#291). L'input e' arrivato, e
-		//   il nome che resta e' **`DeclaredRotation`**, ora fra i disponibili qui sopra. `Facing` non e' un
-		//   nome di capability: chi scrive uno scenario chiede `DeclaredRotation`. Il facing di PIAZZAMENTO
-		//   (`FRTScenarioUnit::Facing`) non ha mai avuto bisogno di una capability e continua a non averne.
-		//
-		//   ⚠️ E infatti `Facing` **non e' in nessuno dei due insiemi**: da qui in avanti chiederlo e' un
-		//   `Error`. La riconciliazione era rimasta a meta' — `RT_Showcase_Relay_v01` lo chiedeva ancora al
-		//   turno 4, `["DecisionBoundary", "Facing"]` — e non se ne accorgeva nessuno perche' quel turno era
-		//   gia' `Blocked` per il primo dei due nomi. Lo scenario ora chiede `DeclaredRotation`, e il suo
-		//   esito non cambia di una riga: resta bloccato su `DecisionBoundary`, che e' il punto — la
-		//   correzione di un refuso non deve spostare un verdetto.
-		//
-		//   `Objective` e `Perception` — chieste da scenari gia' in repo. Restano fuori finche' qualcuno non
-		//   misura, come si e' fatto qui per `Reaction`, che il gioco le sappia fare in partita e non solo in
-		//   una libreria pura.
-		//   ➕ **`InterceptRevalidation` e' uscita da questo elenco con `#1060`** ed e' fra le disponibili:
-		//   la misura che mancava e' stata fatta, e il T6 dello showcase la esercita in partita.
-		//
-		//   ⚠️ La CONDIZIONE dichiarata di [D-109] (`TargetHealthAtOrBelowPercent`) non e' ancora implementata,
-		//   e quando lo sara' vale per lei la stessa regola: **nessuna chiave di scenario** finche' non esiste
-		//   un produttore che non sia l'harness. E' il criterio che ha tenuto fuori `ReactionPlanning` fino a
-		//   `#601`, ed e' l'unico che impedisce a un verde di dire che il giocatore puo' dichiarare qualcosa
-		//   che non ha modo di chiedere.
-		//
-		//   `ReactionPlanning` e' USCITA da questo elenco con `#601`: il campo ha finalmente un produttore
-		//   nel gioco (controller e bot), quindi darla agli scenari non rende piu' l'harness piu' capace del
-		//   gioco. La riga sopra spiega il perimetro; questa resta a ricordare **perche'** era fuori, che e' il
-		//   criterio con cui si giudica la prossima.
-		//
-		//   `DeclaredRotation` — dichiarare una ROTAZIONE in pianificazione (D-020). Dopo #291 la catena esiste
-		//   quasi tutta: il campo sta su `ARTUnit`, entra in `FRTPlannedIntent`, passa da `FilterForTeam`, e il
-		//   `TurnManager` lo consuma a fine Move producendo `DeclaredInPlanning` o `DeclarationRejected`. Manca
-		//   il solo anello che non e' una regola: l'INPUT. Nessun comando lo dichiara e il bot non lo usa, quindi
-		//   dare agli scenari una chiave `facing` renderebbe l'harness il primo produttore del campo — la stessa
-		//   asimmetria di `ReactionPlanning`, con lo stesso esito: verdi che dicono che il giocatore puo' girarsi
-		//   restando fermo, mentre non ha alcun modo di chiederlo. L'input e' lavoro di E11, e senza l'insieme
-		//   legale mostrato a schermo il giocatore non saprebbe nemmeno quali tre direzioni gli restano.
-		//
-		//   🔁 2026-08-13 mattina: `DeclaredRotation` NON era un caso isolato. I campi di piano senza
-		//   produttore nel gioco erano TRE — `PlannedFacing`, `PlannedAttackCell`, `PlannedCoverEdge` — e solo
-		//   il primo era stato tenuto fuori dalle capability. Il criterio non era cambiato: era stato
-		//   applicato a meta'. Il produttore mancante era `#737`.
-		//
-		//   ✅ **2026-08-13 sera: chiuso il cerchio.** `#737` ha portato i tre produttori, e questa stessa
-		//   sessione ha aggiunto la chiave `facing` all'intent di scenario piu' `DeclaredRotation` fra i
-		//   disponibili. Delle tre asimmetrie storiche di questo elenco — `ReactionPlanning` (#601),
-		//   `PredictiveAction` (motivazione tornata vera), `DeclaredRotation` — non ne resta nessuna aperta.
-		//
-		//   La regola che le ha governate tutte e tre vale per la prossima, e conviene rileggerla prima di
-		//   aggiungere una riga qui sopra: **nessuna chiave di scenario finche' non esiste un produttore che
-		//   non sia l'harness.** Il prossimo caso noto e' la CONDIZIONE dichiarata di [D-109]
-		//   (`TargetHealthAtOrBelowPercent`), citata poco piu' su.
+		// `Facing` non e' un nome di capability, ne' disponibile ne' indisponibile: chiederlo e' un `Error`. La
+		// rotazione dichiarata si chiede con `DeclaredRotation`; il facing di PIAZZAMENTO
+		// (`FRTScenarioUnit::Facing`) non ha bisogno di una capability.
 		return KnownUnavailable;
 	}
 
@@ -713,7 +555,7 @@ namespace
 	URTHexMapAsset* BuildScenarioArena(UWorld* World, const FRTTestScenario& Scenario,
 		ARTHexMapActor*& OutActor)
 	{
-		// La mappa NON si costruisce piu' qui: `URTScenarioArenaLibrary::BuildArena` e' la stessa arena che
+		// La mappa non si costruisce qui: `URTScenarioArenaLibrary::BuildArena` e' la stessa arena che
 		// l'authoring interroga per la preview di raggiungibilita' (`#1116`). Se ne esistessero due versioni,
 		// l'editor mostrerebbe celle che il runner poi non concede — e nessuno dei due direbbe di sbagliare.
 		URTHexMapAsset* Map = URTScenarioArenaLibrary::BuildArena(Scenario, World);
@@ -748,9 +590,9 @@ namespace
 	 * `LogEventCount(Combat, Hit)` scritto per dire «il fuoco ha bruciato qualcuno» sarebbe vero anche se il
 	 * fuoco non avesse bruciato nessuno — cioe' non falsificabile.
 	 *
-	 * ⚠️ `NAME_None` = nessun filtro, ed e' cio' che rende la modifica RETROCOMPATIBILE: le assertion gia'
-	 * scritte non dichiarano `actionId` e continuano a confrontare due campi su quindici, esattamente come
-	 * prima. Aggiungere un terzo confronto SEMPRE attivo avrebbe rotto ogni scenario del corpus.
+	 * ⚠️ `NAME_None` = nessun filtro, ed e' cio' che tiene compatibili le assertion che non dichiarano
+	 * `actionId`: per loro questo confronto non c'e'. Un terzo confronto SEMPRE attivo romperebbe ogni
+	 * scenario che non lo scrive.
 	 */
 	bool MatchesScenarioLogEvent(const FRTTurnLogEntry& Entry, ERTLogCategory Category, uint8 Outcome,
 		FName ActionId, bool bHasPhase = false, ERTMatchPhase Phase = ERTMatchPhase::Move)
@@ -929,10 +771,10 @@ bool FRTScenarioSession::Start(UWorld* InWorld, const FRTTestScenario& InScenari
 			: *FString::Printf(TEXT("fixture di mappa sconosciuta: '%s'"), *Scenario.Fixture));
 	}
 
-	// Origine e scala dall'ACTOR mappa, non dall'origine del mondo: e' la stessa fonte che usa `RebuildInstances`
-	// per disegnare la griglia e che usa l'allestimento della partita normale. Prendendo `FVector::ZeroVector`,
-	// con un actor mappa spostato nel livello le unita' finivano in un punto e la griglia in un altro — e la
-	// camera, inquadrando le unita', lasciava la mappa fuori campo. Osservato in PIE su L_DevSandbox.
+	// Origine e scala dall'ACTOR mappa, non dall'origine del mondo: e' la stessa fonte che usa
+	// `RebuildInstances` per disegnare la griglia e che usa l'allestimento della partita normale. Con
+	// `FVector::ZeroVector`, un actor mappa spostato nel livello metterebbe le unita' in un punto e la griglia
+	// in un altro — e la camera, inquadrando le unita', lascerebbe la mappa fuori campo.
 	FVector MapOrigin = FVector::ZeroVector;
 	float MapHexSize = Map->HexSize;
 	float MapLayerHeight = Map->LayerHeight;
@@ -964,18 +806,14 @@ bool FRTScenarioSession::Start(UWorld* InWorld, const FRTTestScenario& InScenari
 			return Fail(FString::Printf(TEXT("eroe '%s' non nel catalogo"), *Spec.HeroId.ToString()));
 		}
 
-		// 🔴 **La cella esiste sulla mappa?** `ValidateUnitPlacement` non puo' rispondere quando lo scenario
-		// usa una FIXTURE: la forma non e' un raggio, e li' il controllo delega qui — con un commento che
-		// diceva *«lo verifica il RUNNER sulla mappa vera»*.
-		//
-		// ⚠️ **Quella delega non aveva un'implementazione, ed e' stato misurato**: `PlaceOnCell` scrive la
-		// cella e ne calcola la posizione nel mondo senza chiedere niente alla mappa, e in tutto il percorso
-		// dello scenario non esisteva un solo messaggio d'errore per un'unita' fuori mappa. Un'unita' su una
-		// cella inesistente veniva posata, la partita girava, e cio' che lo scenario verificava non era cio'
-		// che descriveva.
+		// 🔴 **La cella esiste sulla mappa?** `ValidateUnitPlacement` non puo' rispondere quando lo scenario usa
+		// una FIXTURE: la forma non e' un raggio, e li' il controllo delega qui. `PlaceOnCell` scrive la cella
+		// e ne calcola la posizione nel mondo senza chiedere niente alla mappa: senza questo controllo
+		// un'unita' su una cella inesistente verrebbe posata, la partita girerebbe, e cio' che lo scenario
+		// verifica non sarebbe cio' che descrive.
 		//
 		// Questo e' l'unico posto dove la geometria vera c'e' gia': l'arena e' costruita, e la domanda costa
-		// una `FindCell`. Il commento del loader ora e' vero.
+		// una `FindCell`.
 		if (Map->FindCell(Spec.Cell) == nullptr)
 		{
 			return Fail(FString::Printf(TEXT("unita' '%s': la cella %s non esiste sulla mappa"),
@@ -997,7 +835,7 @@ bool FRTScenarioSession::Start(UWorld* InWorld, const FRTTestScenario& InScenari
 		Unit->ConfigureFromHeroData(Hero);
 		UGameplayStatics::FinishSpawningActor(Unit, FTransform::Identity);
 		// Chi decide l'intent: il FILE per default, il pianificatore del gioco per le unita' dichiarate `bot`.
-		// Il default resta quello di prima — uno scenario che non dice niente non guadagna un bot per sbaglio.
+		// Il default e' il file: uno scenario che non dice niente non guadagna un bot per sbaglio.
 		Unit->bIsBotControlled = Spec.bBotControlled;
 		if (Spec.bBotControlled)
 		{
@@ -1132,7 +970,7 @@ bool FRTScenarioSession::Start(UWorld* InWorld, const FRTTestScenario& InScenari
 	// difetto dei turni fantasma, visto in PIE prima che questa riga esistesse.
 	TM->SetPlanningSeconds(0.f);
 
-	// Il seam esiste dal CP 14.5 e nessuno lo bindava: qui lo scenario diventa il decisore delle finestre.
+	// Il seam e' di CP 14.5: qui lo scenario diventa il decisore delle finestre.
 	//
 	// ⚠️ Solo se lo slot e' libero, ed e' cosi' che un test ha la precedenza: chi binda prima vince. Non
 	// serve una catena ne' un flag — il delegate e' uno slot solo, e la forma E' la regola.
@@ -1345,8 +1183,8 @@ void FRTScenarioSession::ApplyPlayerReactionWindows()
 		ViewModel->Hook(TM);
 	}
 
-	// Il testimone si legge dallo slot e non si deduce dalla chiamata: e' il difetto che `ApplyPreviewSelection`
-	// ha gia' pagato una volta, un log di successo stampato dopo una chiamata che non aveva funzionato.
+	// Il testimone si legge dallo slot e non si deduce dalla chiamata: dedurlo stamperebbe un log di successo
+	// anche dopo una chiamata che non ha funzionato.
 	bBoundPlayerReactionWindow = TM->OnReactionWindowOpened.IsBound();
 	if (bBoundPlayerReactionWindow)
 	{
@@ -1412,9 +1250,9 @@ void FRTScenarioSession::ApplyPreviewSelection()
 	// costruita per scorciatoia assomiglierebbe a quella del gioco senza esserlo, ed e' proprio quella la
 	// bugia che questo scenario dovrebbe smascherare.
 	//
-	// Il primo tentativo chiamava il solo `HandleClickOnUnit(Unit)` credendo che selezionasse. Non seleziona:
-	// presuppone una selezione e tratta l'argomento come BERSAGLIO, quindi usciva subito e a schermo non
-	// compariva niente — mentre il log qui sotto dichiarava successo. Da li' il `Verify` in fondo.
+	// ⚠️ `HandleClickOnUnit(Unit)` da solo NON seleziona: presuppone una selezione e tratta l'argomento come
+	// BERSAGLIO, quindi uscirebbe subito senza che a schermo compaia niente. Il `Verify` in fondo lo dice nel
+	// log invece di dichiarare successo.
 	ARTUnit* Target = nullptr;
 	int32 AbilityIndex = INDEX_NONE;
 	for (const FRTScenarioIntent& Intent : Scenario.Turns[0].Intents)
@@ -1448,9 +1286,9 @@ void FRTScenarioSession::ApplyPreviewSelection()
 	PC->SelectUnit(Unit, /*bRecordAsPlayerInput=*/ false);      // come cliccare la propria unita'
 	PC->HandleClickOnUnit(Target);                              // come cliccare il nemico
 
-	// VERIFICA invece di dichiarare. La riga precedente stampava «selezionata» subito dopo la chiamata, e ha
-	// raccontato per un'intera sessione un successo che non c'era: se il piano non e' atterrato, il log deve
-	// dirlo qui, dove si sa, invece di lasciarlo scoprire a chi guarda uno schermo che non cambia.
+	// VERIFICA invece di dichiarare: un «selezionata» stampato subito dopo la chiamata racconterebbe un
+	// successo che non c'e'. Se il piano non e' atterrato, il log deve dirlo qui, dove si sa, invece di
+	// lasciarlo scoprire a chi guarda uno schermo che non cambia.
 	if (Unit->GetPlan().PlannedAttackTarget() == Target)
 	{
 		UE_LOG(LogRT, Warning, TEXT("[RT-Test] %s: '%s' punta '%s' — anteprima attiva, guardala prima che risolva"),
@@ -1557,11 +1395,11 @@ void FRTScenarioSession::ApplyScenarioIntents(ARTTurnManager& TurnManagerRef)
 			if (AbilityIndex == INDEX_NONE)
 			{
 				// Un'abilita' che l'eroe non possiede e' un errore di SCRITTURA dello scenario, non un esito di
-				// gioco. Prima finiva in un log e l'attacco semplicemente non partiva: l'assertion sui danni
-				// cadeva e il report diceva FAIL, cioe' mandava a cercare una regressione che non esisteva.
+				// gioco. Finita in un log, l'attacco semplicemente non partirebbe: l'assertion sui danni
+				// cadrebbe e il report direbbe FAIL, cioe' manderebbe a cercare una regressione che non esiste.
 				//
-				// Il validator non puo' prenderlo al caricamento: `Phase.CircularTide` ESISTE nel catalogo, non
-				// e' nel kit di Gadget — e il kit lo si conosce solo quando le unita' sono state costruite.
+				// Il validator non puo' prenderlo al caricamento: `Muiren.CircularTide` ESISTE nel catalogo,
+				// non e' nel kit di Gadget — e il kit lo si conosce solo quando le unita' sono state costruite.
 				ErroredBy = FString::Printf(TEXT("'%s' non possiede l'abilita' '%s' (turno %d)"),
 					*Intent.UnitId, *Intent.Ability.ToString(), TurnIndex + 1);
 				UE_LOG(LogRT, Error, TEXT("[RT-Test] %s: %s"), *Scenario.ScenarioId, *ErroredBy);
@@ -1587,9 +1425,9 @@ void FRTScenarioSession::ApplyScenarioIntents(ARTTurnManager& TurnManagerRef)
 				// che cadra' subito dopo — «perche' non ha attaccato?» e' la domanda che il report deve evitare
 				// di far nascere.
 				//
-				// `!Target` copre il caso REALE, e non era ovvio: `DestroyDefeatedUnits` rimuove le unita'
-				// abbattute a fine turno, quindi un morto non si osserva come `IsAlive() == false` ma come weak
-				// pointer NULLO. Il controllo su `IsAlive()` da solo non scattava mai. L'id, invece, e' garantito
+				// `!Target` copre il caso REALE: `DestroyDefeatedUnits` rimuove le unita' abbattute a fine
+				// turno, quindi un morto non si osserva come `IsAlive() == false` ma come weak pointer NULLO, e
+				// il controllo su `IsAlive()` da solo non scatterebbe mai. L'id, invece, e' garantito
 				// dichiarato: il loader rifiuta un intent che nomini un'unita' inesistente, quindi qui un
 				// puntatore nullo significa «c'era e non c'e' piu'», non «non e' mai esistita».
 				Notes.Add(FString::Printf(TEXT("turno %d: '%s' bersagliava '%s', gia' abbattuto: l'azione non parte"),
@@ -1598,9 +1436,9 @@ void FRTScenarioSession::ApplyScenarioIntents(ARTTurnManager& TurnManagerRef)
 			else
 			{
 				Unit->SetPlannedMainAction(AbilityIndex);
-				// #4068: la porta del controller e del bot. Ritira anche la mira a cella, che `BeginTurn` ha gia' spento
-				// (`ClearPlannedAttack`). ⚠️ Diverso da prima solo se lo scenario da' due intenti alla stessa unita' nello
-				// stesso turno, cella e poi unita': il caricatore non lo vieta, e nessuno scenario lo faceva il 2026-11-11.
+				// #4068: la porta del controller e del bot. Ritira anche la mira a cella, che `BeginTurn` ha
+				// gia' spento (`ClearPlannedAttack`): conta solo se lo scenario da' due intenti alla stessa
+				// unita' nello stesso turno, cella e poi unita', che il caricatore non vieta.
 				Unit->DeclareAttackOnUnit(Target);
 			}
 		}
@@ -1805,9 +1643,10 @@ void FRTScenarioSession::ApplyScenarioIntents(ARTTurnManager& TurnManagerRef)
 		}
 		// E38 CP 38.16, [D-628] (4): come nel controller, il Move parte da dove lo scatto pianificato si ferma. Il percorso si compone
 		// qui, dopo ogni voce dell'intent, quindi l'ordine in cui il JSON li elenca non cambia la partenza.
-		// ⚠️ **Per una carica la cella d'arrivo la dice la sua corsa**, che il controller scrive al click (`NotePlannedChargeRun`, [D-528]):
-		// senza, `PlannedMoveStartCell` ricadrebbe sulla cella di adesso e il Move dello scenario partirebbe da prima dello scatto
-		// (revisione di CP 38.16a). Si giudica con la stessa funzione del click, sullo snapshot di questo intent.
+		// ⚠️ **Per una carica la cella d'arrivo la dice la sua corsa**, che il controller scrive al click
+		// (`NotePlannedChargeRun`, [D-528]): senza, `PlannedMoveStartCell` ricadrebbe sulla cella di adesso e
+		// il Move dello scenario partirebbe da prima dello scatto (CP 38.16a). Si giudica con la stessa
+		// funzione del click, sullo snapshot di questo intent.
 		if (Unit->PlannedDashMoves() && Unit->PlannedDashIsCharge() && Snapshot.Map)
 		{
 			FRTChargeRun Corsa;
@@ -1829,8 +1668,6 @@ void FRTScenarioSession::ApplyScenarioIntents(ARTTurnManager& TurnManagerRef)
 		RTPlanningSnapshot::StartMovementFromPlannedDash(Snapshot, UnitId, Unit);
 		// E38 CP 38.16, [D-625] (1): il percorso si compone fino al tetto di chi pianifica, come nel controller (`RTPlanningSnapshot::For`),
 		// cioe' fino ai tratti che il budget del turno pagherebbe. Se il piano non si paga lo dice il lock-in, come per ogni altra voce.
-		// ⏱️ *Fino a CP 38.16 qui restava il budget della banda del piano di adesso*, `1×` per un piano senza movimento: uno scenario non
-		// poteva pianificare uno Sprint, e nessuno del corpus lo faceva.
 		if (Snapshot.Units.IsValidIndex(UnitId))
 		{
 			const int32 Tratti = Unit->MaxMoveLegs();
@@ -1851,11 +1688,9 @@ void FRTScenarioSession::ApplyScenarioIntents(ARTTurnManager& TurnManagerRef)
 		else
 		{
 			// 🔑 **#79: la STESSA funzione del controller, non una copia.** Il rifiuto in pianificazione qui e
-			// in `ARTPlayerController::HandleClickOnCell` sono lo stesso fatto del gioco, e finche' l'unica
-			// traccia era la riga `[RT-Test]` qui sotto il diniego esisteva solo per il runner degli scenari:
-			// in partita nessuno lo vedeva. Chiamare `NoteMovePlanRejection` invece di costruire una voce qui
-			// dentro e' cio' che tiene UNA regola sola — una copia locale renderebbe verde `CollisionChoke`
-			// lasciando muta la partita, che e' il difetto di oggi spostato di un livello (criterio 4).
+			// in `ARTPlayerController::HandleClickOnCell` sono lo stesso fatto del gioco: chiamare
+			// `NoteMovePlanRejection` invece di costruire una voce qui dentro e' cio' che tiene UNA regola
+			// sola. Una copia locale renderebbe verde `CollisionChoke` lasciando muta la partita (criterio 4).
 			//
 			// La destinazione richiesta e' l'ULTIMO waypoint dichiarato dallo scenario: e' quella che
 			// `BuildCompositeHexPath` non ha potuto raggiungere. Senza waypoint non c'e' destinazione da
@@ -1899,8 +1734,7 @@ void FRTScenarioSession::BeginTurn()
 	//
 	// ⚠️ Va PRIMA della disponibilita', e non e' un dettaglio d'ordine: nello stesso `requires` un refuso puo'
 	// stare accanto a una capability legittimamente assente, e chiedendo prima la disponibilita' il refuso si
-	// nasconderebbe dietro il `Blocked` dell'altra senza che nulla lo dica. E' esattamente il caso che ha
-	// tenuto invisibile `Facing` in `RT_Showcase_Relay_v01` turno 4: `["DecisionBoundary", "Facing"]`.
+	// nasconderebbe dietro il `Blocked` dell'altra senza che nulla lo dica.
 	for (const FString& Required : Turn.Requires)
 	{
 		if (!IsCapabilityKnown(Required))
@@ -1949,8 +1783,6 @@ void FRTScenarioSession::BeginTurn()
 			// nei turni successivi senza che lo scenario glielo chieda.
 			U->ClearPlannedMainAction();
 			// TUTTE le forme del piano d'attacco in una chiamata: unita', cella e mira congelata ([D-415]).
-			// ⌫ *Erano due assegnazioni a mano, e il giorno in cui il piano ha preso un terzo campo
-			// (`bHasPlannedAim`) qui e' rimasto appeso — trovato dalla code review di #3230.*
 			U->ClearPlannedAttack();
 			// E il BORDO dichiarato: senza, un pannello eretto al turno 1 lascerebbe il lato scritto nel piano
 			// e un'azione di struttura del turno 3 lo troverebbe gia' pronto senza averlo chiesto.
@@ -1959,8 +1791,6 @@ void FRTScenarioSession::BeginTurn()
 			// («consumato per questo turno, valido o no»), quindi un reset in questo punto sarebbe una seconda
 			// copia della stessa regola — quella che smette di essere aggiornata quando la prima cambia.
 			//
-			// Verificato per mutazione: azzerarlo qui non fa cadere alcun test, perche' non c'e' niente da
-			// azzerare. E' il modo in cui questa riga, scritta d'istinto insieme alle due sopra, e' stata tolta.
 			// E la reazione armata: il turn manager la consuma da solo, ma solo se il trigger scatta. Senza
 			// questo azzeramento una reazione mai scattata resterebbe armata per tutto lo scenario, e un
 			// turno successivo la vedrebbe partire senza che nessun intent l'abbia chiesta.
@@ -1988,8 +1818,8 @@ void FRTScenarioSession::BeginTurn()
 	// vera, dove il giocatore blocca il piano e poi il turn manager pianifica per i suoi.
 	//
 	// `PlanBots` azzera il piano delle SOLE unita' che guida, quindi non tocca ne' sovrascrive gli intent del
-	// file. Chiamarlo prima li avrebbe invece esposti al rischio opposto — un intent scriptato che sovrascrive
-	// una decisione del bot — ed e' la ragione per cui l'ordine e' questo e non l'altro.
+	// file. Chiamarlo prima li esporrebbe al rischio opposto — un intent scriptato che sovrascrive una
+	// decisione del bot — ed e' la ragione per cui l'ordine e' questo e non l'altro.
 	if (bHasBotUnits)
 	{
 		TM->PlanBotsForTest();
@@ -2060,7 +1890,7 @@ void FRTScenarioSession::Step(float DeltaSeconds, bool bPumpTurnManager)
 			// ⚠️ Il filtro su `Category` NON e' opzionale: `FRTTurnLogEntry::Outcome` e' un `uint8` il cui
 			// significato lo decide la categoria (`ERTMoveOutcome` se `Move`, e cosi' via), e il file lo
 			// dichiara. Senza il filtro, una voce di movimento con lo stesso valore numerico sarebbe letta
-			// come un rifiuto. Il piano ometteva il filtro e lo sospettava soltanto.
+			// come un rifiuto.
 			//
 			// Il messaggio nomina le decisioni con gli id di SCENARIO: il token e' `FIRE:<indice>`, e
 			// riportarlo manderebbe a rileggere il turno per capire quale risposta sia stata rifiutata.
@@ -2226,7 +2056,7 @@ FString FRTScenarioSession::DecideScriptedResponse(const FRTReactionOpportunity&
 	 * Confronta soltanto cio' che l'opportunity porta davvero: la reaction che l'ha aperta
 	 * (`Key.ReactionDefId`) e i bersagli che offre (i token `FIRE:<id>` di `AllowedResponses`). Per l'Overwatch
 	 * sono i mover entrati nella zona che la condizione dichiarata lascia passare ([D-109]), **e ancora in piedi**.
-	 * Da [D-518] il `FIRE` su chi un watcher precedente ha gia' abbattuto non si offre (revisione della PR #3770):
+	 * Da [D-518] il `FIRE` su chi un watcher precedente ha gia' abbattuto non si offre (#3770):
 	 * se resta un altro bersaglio la finestra si apre senza di lui, e un selettore che nomina lui non combacia; se
 	 * era l'unico la finestra non si apre, il decisore non viene chiamato, e una decisione scritta per lei resta
 	 * non consumata — l'harness la segnala come tale. Non esiste un terzo campo da confrontare:
@@ -2264,10 +2094,10 @@ FString FRTScenarioSession::DecideScriptedResponse(const FRTReactionOpportunity&
 		if (D.Unit != OwnerScenarioId) { continue; }
 		if (!SelectorMatches(D)) { continue; }
 
-		// 🔴 **La decisione si consuma solo se si riesce davvero a tradurla.** Segnarla consumata qui sopra —
-		// come faceva la prima stesura — significava che una traduzione fallita usciva con un `HOLD` per
-		// timeout mentre il referto diceva `applied=1`, `unused=0`, nessuna nota, esito `PASS`: esattamente
-		// il «un test smette di verificare senza dirlo» che questa feature esiste per impedire.
+		// 🔴 **La decisione si consuma solo se si riesce davvero a tradurla.** Segnata consumata qui sopra, una
+		// traduzione fallita uscirebbe con un `HOLD` per timeout mentre il referto dice `applied=1`,
+		// `unused=0`, nessuna nota, esito `PASS`: esattamente il «un test smette di verificare senza dirlo» che
+		// questa feature esiste per impedire.
 		const auto Consuma = [&](const FString& Token) -> FString
 		{
 			PendingConsumed[Index] = true;
@@ -2281,16 +2111,15 @@ FString FRTScenarioSession::DecideScriptedResponse(const FRTReactionOpportunity&
 
 		if (D.Respond.Equals(TEXT("HOLD"), ESearchCase::CaseSensitive))
 		{
-			// ⚠️ **Anche `HOLD` si verifica contro la finestra, dal 2026-08-19.** Sembra la risposta che non
-			// puo' mai essere illegale, e con il solo Overwatch lo era davvero — `BuildOverwatchTriggers` la
-			// aggiunge sempre. Il `Brace` di [D-047] ha rotto quella premessa: le sue risposte sono
-			// `{Hold Ground, SIDESTEP}` e `HOLD` non c'e'. Senza questo controllo uno scenario che scrivesse
-			// `respond: "HOLD"` su una finestra di `Brace` la vedeva **consumata e contata come applicata**
-			// (`applied=1`, `unused=0`, nessuna nota, esito `PASS`) mentre il resolver la rifiutava con
-			// `HoldRejected` — cioe' esattamente il «un test smette di verificare senza dirlo» che il ramo
-			// delle risposte di profilo, dieci righe piu' giu', era stato scritto per impedire.
-			// 💡 La correzione era stata applicata al ramo nuovo e non al suo gemello: un criterio applicato a
-			// meta' e' come non applicarlo, perche' l'esito verde arriva comunque dalla strada scoperta.
+			// ⚠️ **Anche `HOLD` si verifica contro la finestra.** Sembra la risposta che non puo' mai essere
+			// illegale, e per l'Overwatch lo e' — `BuildOverwatchTriggers` la aggiunge sempre — ma il `Brace`
+			// di [D-047] ha risposte `{Hold Ground, SIDESTEP}`, e `HOLD` non c'e'. Senza questo controllo uno
+			// scenario che scrivesse `respond: "HOLD"` su una finestra di `Brace` la vedrebbe **consumata e
+			// contata come applicata** (`applied=1`, `unused=0`, nessuna nota, esito `PASS`) mentre il resolver
+			// la rifiuta con `HoldRejected`.
+			// 💡 E' lo stesso criterio del ramo delle risposte di profilo, dieci righe piu' giu': applicato a
+			// uno solo dei due rami sarebbe come non applicarlo, perche' l'esito verde arriverebbe comunque
+			// dalla strada scoperta.
 			if (!URTReactionOpportunityLibrary::IsResponseAllowed(
 				Opportunity, URTReactionOpportunityLibrary::HoldResponse()))
 			{
@@ -2301,9 +2130,9 @@ FString FRTScenarioSession::DecideScriptedResponse(const FRTReactionOpportunity&
 				if (ErroredBy.IsEmpty()) { ErroredBy = Motivo; }
 				Notes.Add(Motivo);
 				// ⚠️ **Consumata, benche' rifiutata**, e senza incrementare `ScriptedDecisionsApplied`: la
-				// decisione E' stata abbinata alla sua finestra: cio' che e' fallito e' la risposta. Lasciandola
-				// non consumata, il residuo di fine turno aggiungeva una **seconda** nota che diceva l'opposto —
-				// «nessuna finestra si e' aperta per quell'unita'» — e chi legge il referto si trovava due
+				// decisione E' stata abbinata alla sua finestra, cio' che e' fallito e' la risposta. Lasciata
+				// non consumata, il residuo di fine turno aggiungerebbe una **seconda** nota che dice l'opposto
+				// — «nessuna finestra si e' aperta per quell'unita'» — e chi legge il referto troverebbe due
 				// diagnosi contraddittorie dello stesso fallimento, con la seconda che manda a cercare una
 				// finestra mancante che invece c'era.
 				PendingConsumed[Index] = true;
@@ -2340,7 +2169,7 @@ FString FRTScenarioSession::DecideScriptedResponse(const FRTReactionOpportunity&
 			}
 			return Consuma(D.Respond);
 		}
-		// `FIRE`: il token porta l'id di RUNTIME, che e' esattamente cio' che lo scenario non poteva scrivere.
+		// `FIRE`: il token porta l'id di RUNTIME, che e' esattamente cio' che lo scenario non puo' scrivere.
 		// Stesso spazio di id del proprietario — l'indice nell'array di risoluzione, non lo `StableUnitId`.
 		const TWeakObjectPtr<ARTUnit>* Found = UnitsById.Find(D.Target);
 		ARTUnit* TargetUnit = Found ? Found->Get() : nullptr;
@@ -2481,8 +2310,8 @@ void FRTScenarioSession::OnResolutionPhaseClosed(ERTMatchPhase Closed)
 {
 	// LO STATO D'INGRESSO del diff di `#1630`, catturato al PRIMO `PlanningLocked` — `#3474`. E' l'istante in
 	// cui le identita' esistono (il lock-in ha appena chiamato `EnsureMatchRoster`) e nessuna fase ha risolto:
-	// `RunPhaseLoop` annuncia questo confine prima di qualunque `Resolve*`. Prima stava in `Start()`, con
-	// `StableUnitId == 0` per tutti, e `Build` non accoppiava nessuna unita'.
+	// `RunPhaseLoop` annuncia questo confine prima di qualunque `Resolve*`. In `Start()` varrebbe
+	// `StableUnitId == 0` per tutti, e `Build` non accoppierebbe nessuna unita'.
 	//
 	// ⛔ Resta osservazione pura, come il resto di questo handler: legge le unita', non le tocca.
 	if (Closed == ERTMatchPhase::Planning && !bInitialUnitStatesCaptured)
@@ -2576,16 +2405,13 @@ void FRTScenarioSession::OnResolutionLogEntry(const FRTTurnLogEntry& Entry)
 /**
  * Valuta UNA assertion sullo stato del mondo **in questo istante**.
  *
- * 🔑 **Estratta da `Finish()` perche' ha smesso di avere un solo momento** (`#2867`). Finche' ogni
- * assertion si valutava a fine turno, il ciclo poteva stare in linea; da quando una puo' dichiarare un
- * CONFINE — fine `Blast`, dopo un evento — il punto in cui si valuta deve essere raggiungibile da piu'
- * strade, come lo e' stato `ConcludeResolution` quando la risoluzione ha imparato a sospendersi.
+ * 🔑 **Separata da `Finish()` perche' non ha un solo momento** (`#2867`): un'assertion puo' dichiarare un
+ * CONFINE — fine `Blast`, dopo un evento — e il punto in cui si valuta deve essere raggiungibile da piu'
+ * strade, come `ConcludeResolution` per una risoluzione che si sospende.
  *
- * ⛔ **Legge, non calcola.** Ogni ramo interroga il mondo che la simulazione ha prodotto — `Unit->Cell`,
- * il TurnLog — e non ricostruisce niente: duplicare qui il resolver per osservare un confine renderebbe
- * l'harness piu' capace del gioco, che e' la ragione per cui
- * `Scenarios/Spec/Facing/TurningPathUsesLastCompletedStep.json` dichiarava di non poter asserire il
- * proprio boundary.
+ * ⛔ **Legge, non calcola.** Ogni ramo interroga il mondo che la simulazione ha prodotto — `Unit->Cell`, il
+ * TurnLog — e non ricostruisce niente: duplicare qui il resolver per osservare un confine renderebbe l'harness
+ * piu' capace del gioco.
  */
 FRTAssertionResult FRTScenarioSession::EvaluateExpectation(const FRTTestExpectation& Exp)
 {
@@ -2753,8 +2579,7 @@ FRTAssertionResult FRTScenarioSession::EvaluateExpectation(const FRTTestExpectat
 		// ⚠️ **Fuori dal ramo del fallimento, e non e' cosmesi**: `Expected` porta un id di scenario
 		// (`"V1"`), quindi lasciando il numero grezzo su `Actual` un'assertion PASSATA si leggerebbe
 		// «Expected V1 / Actual 3» — due domini diversi ai due lati dello stesso confronto. Ogni altro
-		// `Kind` tiene i due lati omogenei (cella contro cella, direzione contro direzione). Trovato da una
-		// code review, che l'ha visto sul percorso verde: quello che nessuno rilegge.
+		// `Kind` tiene i due lati omogenei (cella contro cella, direzione contro direzione).
 		A.Actual = FString::FromInt(ActualId);
 		for (const TPair<FString, TWeakObjectPtr<ARTUnit>>& Pair : UnitsById)
 		{
@@ -2877,8 +2702,8 @@ void FRTScenarioSession::StopReplayRecording()
 		// che c'e' (anche `InProgress`) l'archivio e' completo per quello che lo scenario ha giocato.
 		TM->EndReplayRecording();
 
-		// Poi si rimette la configurazione com'era. `bRecordReplay` non si tocca: non lo si e' mai cambiato, e la
-		// registrazione e' spenta dall'assenza di identita' e non da un flag da ricordarsi.
+		// Poi si rimette la configurazione com'era. `bRecordReplay` non si tocca: la sessione non lo cambia, e
+		// la registrazione e' spenta dall'assenza di identita' e non da un flag da ricordarsi.
 		TM->ReplaysRootOverride = PreviousReplaysRoot;
 		FRTMatchRules Rules = TM->GetMatchRules();
 		Rules.FormatId = PreviousFormatId;
@@ -2898,8 +2723,8 @@ void FRTScenarioSession::Finish()
 			// Anche il piano d'ATTACCO: senza, un'unita' che ha attaccato al turno 1 continuerebbe a farlo
 			// nei turni successivi senza che lo scenario glielo chieda.
 			U->ClearPlannedMainAction();
-			// Tutte le forme del piano d'attacco, come al reset fra i turni: qui mancava anche
-			// `bAttackTargetsCell`, quindi una mira a CELLA sopravviveva alla fine dello scenario.
+			// Tutte le forme del piano d'attacco, come al reset fra i turni: senza `bAttackTargetsCell` una
+			// mira a CELLA sopravviverebbe alla fine dello scenario.
 			U->ClearPlannedAttack();
 			// E la reazione armata: il turn manager la consuma da solo, ma solo se il trigger scatta. Senza
 			// questo azzeramento una reazione mai scattata resterebbe armata per tutto lo scenario, e un
@@ -2908,17 +2733,17 @@ void FRTScenarioSession::Finish()
 		}
 	}
 
-	// Digest dello stato finale. Copre unita', STATI, TERRENI MODIFICATI, STRUTTURE e PROGRESSO OBIETTIVI:
-	// il DoD di CP 12.1 li chiedeva tutti, e fino al 2026-08-10 ne copriva solo il primo — due finali che
-	// differivano per una cella in fiamme o una copertura eretta davano lo stesso hash (issue #81).
+	// Digest dello stato finale. Copre unita', STATI, TERRENI MODIFICATI, STRUTTURE e PROGRESSO OBIETTIVI, come
+	// chiede il DoD di CP 12.1: due finali che differiscono per una cella in fiamme o una copertura eretta
+	// devono dare hash diversi (issue #81).
 	//
-	// Il calcolo vive in `URTMatchStateHashLibrary` e non piu' qui: una funzione che prende DATI si verifica
-	// con un test diretto (`Simulation.ChecksumCoversEnvironment`), un blocco dentro `Finish()` no.
+	// Il calcolo vive in `URTMatchStateHashLibrary`: una funzione che prende DATI si verifica con un test
+	// diretto (`Simulation.ChecksumCoversEnvironment`), un blocco dentro `Finish()` no.
 	{
-		// La costruzione del digest e' UNA SOLA, condivisa con la partita ([D-084]): questo blocco la
-		// scriveva a mano, e due costruzioni che divergono anche di un campo danno hash diversi per lo
-		// stesso stato — senza che nessuno se ne accorga finche' non prova a confrontare un corpus con una
-		// partita vera. Da qui in poi l'harness e' un chiamante come gli altri.
+		// La costruzione del digest e' UNA SOLA, condivisa con la partita ([D-084]): due costruzioni che
+		// divergono anche di un campo darebbero hash diversi per lo stesso stato — senza che nessuno se ne
+		// accorga finche' non prova a confrontare un corpus con una partita vera. L'harness e' un chiamante
+		// come gli altri.
 		TArray<ARTUnit*> UnitsForDigest;
 		UnitsForDigest.Reserve(UnitsById.Num());
 		for (const TPair<FString, TWeakObjectPtr<ARTUnit>>& Pair : UnitsById)
@@ -2982,10 +2807,10 @@ void FRTScenarioSession::Finish()
 	// semplicemente aspettando. Gli scenari `BLOCKED` gia' in repo lo evitano per costruzione — hanno il
 	// `requires` sul secondo turno, quindi il primo gira — ma e' una salvezza accidentale, non una regola.
 	//
-	// ⚠️ **Solo se NESSUN turno e' stato giocato**, e il confine e' stato stretto qui dopo che una prima
-	// versione — «bloccato ⇒ salta le assertion» — ha fatto cadere `ShowcaseRelayV01PlaysEveryTurn`, che gioca
-	// il turno 1 e si blocca al secondo: le sue assertion misurano uno stato che la partita ha davvero
-	// raggiunto, e saltarle avrebbe tolto verifica invece di aggiungerne.
+	// ⚠️ **Solo se NESSUN turno e' stato giocato.** La regola larga — «bloccato ⇒ salta le assertion» — farebbe
+	// cadere `ShowcaseRelayV01PlaysEveryTurn`, che gioca il turno 1 e si blocca al secondo: le sue assertion
+	// misurano uno stato che la partita ha davvero raggiunto, e saltarle toglierebbe verifica invece di
+	// aggiungerne.
 	//
 	// E' la stessa distinzione del commento sulla precedenza: cio' che ha girato conta, cio' che il blocco ha
 	// impedito no. Con zero turni giocati non c'e' nessuno stato da misurare — solo l'assenza di partita.

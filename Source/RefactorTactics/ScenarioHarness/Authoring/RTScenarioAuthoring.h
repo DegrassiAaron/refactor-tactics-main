@@ -148,9 +148,9 @@ public:
 	// ---------------------------------------------------------------------------------------------------
 	// GLI SLOT DI COMBATTIMENTO — `#1626`
 	//
-	// 🔴 **Il Composer di `#1116` authorava Move e Wait**, e questo bastava per uno scenario di movimento.
-	// Uno scenario di combattimento — che e' cio' per cui il Tactical Designer esiste — richiedeva di
-	// editare il JSON a mano, cioe' esattamente il posto da cui `TD 0.2` doveva togliere il designer.
+	// 🔴 **Move e Wait bastano per uno scenario di movimento** (`#1116`). Uno scenario di combattimento —
+	// che e' cio' per cui il Tactical Designer esiste — senza questi slot richiederebbe di editare il JSON
+	// a mano, cioe' esattamente il posto da cui `TD 0.2` toglie il designer.
 	//
 	// ⚠️ **La UI si modella sui DUE SLOT, non su una lista di sette azioni.** Un selettore d'azione
 	// renderebbe inesprimibile «muovi e attacca», che il doc header di `FRTScenarioIntent` dichiara essere
@@ -213,8 +213,8 @@ public:
 	/**
 	 * Gli intent di un turno, per mostrarli e per sapere quale togliere.
 	 *
-	 * ⚠️ Senza questa e la sorella, la facade poteva SCRIVERE un turno e non mostrarlo: `RemoveIntent` e
-	 * `RemoveExpectation(indice)` chiedevano di nominare qualcosa che nessuna API sapeva elencare.
+	 * ⚠️ Senza questa e la sorella, la facade potrebbe SCRIVERE un turno e non mostrarlo: `RemoveIntent` e
+	 * `RemoveExpectation(indice)` chiedono di nominare qualcosa che un'API deve saper elencare.
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|Scenario")
 	TArray<FRTScenarioIntentView> ListIntents(int32 TurnIndex) const;

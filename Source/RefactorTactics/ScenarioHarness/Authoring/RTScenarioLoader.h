@@ -48,20 +48,20 @@ class REFACTORTACTICS_API URTScenarioLoader : public UBlueprintFunctionLibrary
 
 public:
 	/** Versione massima del formato che questo loader sa leggere. Un file piu' nuovo viene rifiutato con un messaggio esplicito. */
-	// 1 → 2 con `#512`: la versione che ammette `decisions` a livello di turno. I 76 scenari esistenti
-	// restano a 1 e non si toccano — il gate confronta con `>`, quindi una versione piu' bassa e' sempre
-	// leggibile. Il verso che conta e' l'altro: una build vecchia deve RIFIUTARE uno scenario che non sa
-	// leggere invece di ignorarne i campi, e da `#926` gli scenari viaggiano dentro il pacchetto.
+	// 1 → 2 con `#512`: la versione che ammette `decisions` a livello di turno. Gli scenari a 1 restano
+	// leggibili senza toccarli — il gate confronta con `>`, quindi una versione piu' bassa e' sempre leggibile.
+	// Il verso che conta e' l'altro: una build vecchia deve RIFIUTARE uno scenario che non sa leggere invece di
+	// ignorarne i campi, e gli scenari viaggiano dentro il pacchetto (`#926`).
 	//
 	// 2 → 3 con `#314` fetta 4: `decisions.respond` accetta le risposte di un **Reaction Profile**
 	// (`Hold Ground`, `SIDESTEP`, …) oltre a `FIRE`/`HOLD`.
 	//
-	// ⚠️ **Il bump e' stato ARGOMENTATO e non dato per scontato, perche' il cambiamento e' solo espansivo**:
-	// nessun file `version: 2` valido oggi cambia significato, e la chiave `decisions` esisteva gia'. La
-	// ragione per cui si bumpa lo stesso e' il verso che conta — un file che usasse `respond: "SIDESTEP"`
-	// dichiarandosi `version: 2` verrebbe **accettato** da una build a `SupportedVersion = 2`, che poi lo
-	// rifiuterebbe con «risposta sconosciuta»: un messaggio che accusa il FILE mentre il difetto e' la build
-	// troppo vecchia. Con la `3` il rifiuto arriva dal gate di versione e dice la cosa giusta.
+	// ⚠️ **Il bump e' ARGOMENTATO e non dato per scontato, perche' il cambiamento e' solo espansivo**: nessun
+	// file `version: 2` valido cambia significato, e la chiave `decisions` c'e' gia' alla `2`. La ragione per
+	// cui si bumpa lo stesso e' il verso che conta — un file che usasse `respond: "SIDESTEP"` dichiarandosi
+	// `version: 2` verrebbe **accettato** da una build a `SupportedVersion = 2`, che poi lo rifiuterebbe con
+	// «risposta sconosciuta»: un messaggio che accusa il FILE mentre il difetto e' la build troppo vecchia. Con
+	// la `3` il rifiuto arriva dal gate di versione e dice la cosa giusta.
 	// 3 → 4 con `#957`: le chiavi del **free-run** (`freeRun`, `maxTurns`, `repeatCount`, `requires` di
 	// scenario). Il bump segue lo stesso ragionamento della `3`, e qui il verso che conta morde piu' forte:
 	// una build a `SupportedVersion = 3` **ignorerebbe** `freeRun` e leggerebbe un file con `turns` vuoto —
@@ -88,12 +88,12 @@ public:
 	// condizione puo' dichiarare a QUALE confine va verificata, invece che solo a fine turno.
 	//
 	// ⚠️ Stesso ragionamento delle precedenti, e qui il verso che conta morde come per `freeRun` — cioe' nel
-	// modo peggiore. Una build a `SupportedVersion = 6` non conosce `at`, e `expect` fino a `#2867` non aveva
-	// un controllo di chiave sconosciuta: la chiave verrebbe **ignorata in silenzio**, e l'assertion si
-	// valuterebbe a fine turno. Un'assertion che chiede *«dov'era al Blast»* e riceve *«dov'e' a fine
-	// turno»* non esce rossa: esce **verde misurando un'altra cosa**. Con la `7` il rifiuto arriva dal gate
-	// di versione e nomina la build. (Il controllo di chiave sconosciuta su `expect` arriva con la stessa
-	// fetta, ma non protegge le build gia' spedite: quelle hanno solo il gate.)
+	// modo peggiore. Una build a `SupportedVersion = 6` non conosce `at`, e non ha un controllo di chiave
+	// sconosciuta su `expect`: la chiave verrebbe **ignorata in silenzio**, e l'assertion si valuterebbe a fine
+	// turno. Un'assertion che chiede *«dov'era al Blast»* e riceve *«dov'e' a fine turno»* non esce rossa: esce
+	// **verde misurando un'altra cosa**. Con la `7` il rifiuto arriva dal gate di versione e nomina la build.
+	// (Il controllo di chiave sconosciuta su `expect` sta nella `7`, ma non protegge le build a `6`: quelle
+	// hanno solo il gate.)
 	// 7 → 8 con il **budget di Action Point** dell'unita' (`actionPointBudget`, E38 CP 38.11, [D-613] (1)).
 	//
 	// ⚠️ Qui il verso e' quello di `at`: `ParseScenarioUnits` non rifiuta le chiavi sconosciute, quindi una build a
@@ -136,10 +136,10 @@ public:
 	 * non ha ancora la seconda squadra. Usarlo come gate a ogni piazzamento renderebbe impossibile costruire uno
 	 * scenario: ogni `AddUnit` verrebbe rifiutato per qualcosa che non c'entra con l'unita' che si sta piazzando.
 	 *
-	 * L'alternativa era che l'editor si scrivesse i propri controlli, cioe' una **seconda copia** delle regole
-	 * che diverge dalla prima al primo campo aggiunto. Questa funzione e' l'estrazione che evita entrambe:
-	 * `ValidateScenarioUnits` la chiama in ciclo, l'authoring la chiama per una unita' sola, e la regola resta
-	 * scritta in un posto.
+	 * L'alternativa sarebbe che l'editor si scrivesse i propri controlli, cioe' una **seconda copia** delle
+	 * regole che diverge dalla prima al primo campo aggiunto. Questa funzione e' l'estrazione che evita
+	 * entrambe: `ValidateScenarioUnits` la chiama in ciclo, l'authoring la chiama per una unita' sola, e la
+	 * regola resta scritta in un posto.
 	 *
 	 * @param IgnoreUnitIndex Indice in `Scenario.Units` da **saltare** nei confronti fra unita'. `INDEX_NONE` per
 	 *        una unita' che non e' ancora nell'array (piazzamento nuovo); l'indice dell'unita' stessa quando la
@@ -214,7 +214,7 @@ public:
 	 *
 	 * Pubblica perche' la usano in due: il loader per tradurre i NOMI del JSON in valori, e la sessione per
 	 * ritradurli in nomi nei messaggi di fallimento. Con due copie, un esito aggiunto in coda comparirebbe da
-	 * una parte sola, e il report direbbe «esito 12» dove il file diceva `CoverExpired`.
+	 * una parte sola, e il report direbbe «esito 12» dove il file dice `CoverExpired`.
 	 */
 	static const UEnum* OutcomeEnumForCategory(ERTLogCategory Category);
 

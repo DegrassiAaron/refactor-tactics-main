@@ -24,16 +24,16 @@
  * Esito di una esecuzione. `Error` NON e' un `Fail`: distinguere i due e' cio' che impedisce a uno scenario
  * rotto di travestirsi da regressione di gioco.
  *
- * ⚠️ **`BlueprintType` dal `#1117`, ed e' l'unica eccezione a
+ * ⚠️ **`BlueprintType` (`#1117`), ed e' l'unica eccezione a
  * [ADR-0010](../../../docs/decisions/adr-0010-esposizione-blueprint-scenario-harness.md).** Quell'ADR vieta di
  * marcare le **nove `USTRUCT` del formato**, e la ragione e' precisa: una struct esposta permette a Blueprint
  * di costruire uno scenario incoerente membro per membro. Un enum di quattro valori non lo permette — non c'e'
  * niente da comporre male — e questo non e' il modello dello scenario: e' il **valore di ritorno** di una sua
  * esecuzione, che la UI deve poter ramificare per non mostrare un `Blocked` come se fosse un successo.
  *
- * L'alternativa era un secondo enum DTO con gli stessi quattro valori. Sarebbe stata la scelta piu' letterale
- * e la peggiore: due elenchi paralleli divergono al primo esito aggiunto a uno solo dei due, ed e' esattamente
- * il difetto che questo repository ha gia' pagato con le tabelle scritte a mano nel loader.
+ * L'alternativa sarebbe un secondo enum DTO con gli stessi quattro valori: la scelta piu' letterale e la
+ * peggiore, perche' due elenchi paralleli divergono al primo esito aggiunto a uno solo dei due — il difetto
+ * di ogni tabella scritta a mano accanto a un enum.
  */
 UENUM(BlueprintType)
 enum class ERTTestOutcome : uint8
@@ -51,7 +51,7 @@ enum class ERTTestOutcome : uint8
 	 * Serve a poter versionare uno showcase **prima** che tutti i suoi sistemi esistano. Senza questo esito
 	 * la scelta sarebbe fra tenere la partita dimostrativa in Markdown per settimane, o vederla rossa ogni
 	 * giorno finche' non e' completa — e una suite che ha un rosso "normale" smette di essere letta.
-	 * Aggiunto IN CODA: i valori precedenti non cambiano numero.
+	 * Sta IN CODA: i valori precedenti non cambiano numero.
 	 */
 	Blocked
 };
@@ -134,8 +134,7 @@ enum class ERTAssertionKind : uint8
 	 *
 	 * ⚠️ **Non filtra per `Reaction`/`Activated`**, ed e' deliberato: il campo valorizzato E' il marcatore —
 	 * nessun'altra voce lo scrive — mentre filtrare per categoria legherebbe l'assertion all'unico produttore
-	 * di oggi. Questa riga diceva il contrario e contraddiceva l'implementazione: corretta dopo una code
-	 * review, perche' due descrizioni della stessa ricerca sono peggio di una descrizione assente.
+	 * di oggi.
 	 *
 	 * ⚠️ **Non si risolve la `SrcCell`**, benche' la cella del protetto sia scritta li': e' l'inferenza che
 	 * [D-063] dichiara non valida, e a fine scenario quella cella puo' avere un altro occupante.
@@ -145,12 +144,12 @@ enum class ERTAssertionKind : uint8
 	 * CHI ha incassato il colpo dopo il redirect (`#1060`): `unit` e' il bersaglio **effettivo** atteso.
 	 *
 	 * E' il `UnitId` della stessa voce — l'unita' che reagisce e' quella che si prende il colpo — quindi il
-	 * dato esisteva gia' dalla v6. La coppia con `OriginalTargetEquals` e' cio' che rende il test
-	 * **discriminante**, e da sola nessuna delle due lo e': `LogEventCount(Reaction, Activated) == 1` sarebbe
-	 * vero anche col bersaglio effettivo sbagliato, ed e' precisamente il verde che
+	 * dato c'e' dalla v6. La coppia con `OriginalTargetEquals` e' cio' che rende il test **discriminante**, e
+	 * da sola nessuna delle due lo e': `LogEventCount(Reaction, Activated) == 1` sarebbe vero anche col
+	 * bersaglio effettivo sbagliato, ed e' precisamente il verde che
 	 * [`showcase-v0.1.md`](../../../docs/product/showcase-v0.1.md) §«Turno 6» avverte di evitare.
 	 *
-	 * Aggiunte IN CODA entrambe: i valori precedenti non cambiano numero, come `UnitFacing` a CP 16.1.
+	 * Stanno IN CODA entrambe: i valori precedenti non cambiano numero, come per `UnitFacing` (CP 16.1).
 	 */
 	EffectiveTargetEquals
 };
@@ -159,16 +158,15 @@ enum class ERTAssertionKind : uint8
  *
  * 🔑 **Sono confini SEMANTICI della simulazione, e l'elenco e' chiuso apposta.** Ognuno corrisponde a una
  * macro-fase che `URTTurnRules::NextPhase` gia' attraversa e che `ARTTurnManager::RunPhaseLoop` chiude una
- * volta per turno: non c'e' nessun confine nuovo da inventare, solo un nome per uno che esisteva.
+ * volta per turno: non c'e' nessun confine nuovo da inventare, solo un nome per uno che esiste.
  *
  * ⛔ **Niente frame, `DeltaTime`, timeline o callback di animazione, e il formato lo RIFIUTA invece di
  * scoraggiarlo**: il nome si risolve per riflessione su questo enum, quindi `"at": "afterFrame"` non viene
  * ignorato — esce un errore che elenca i sei confini legali. E' l'invariante 6 di `AGENTS.md` resa
  * strutturale: non si puo' scrivere un checkpoint di presentazione nemmeno volendo.
  *
- * ⚠️ **`CleanupEnded` e' il default, e vale «come prima»**: un'assertion che non dichiara `at` si valuta a
- * fine turno, che e' dove si e' sempre valutata. Aggiungere questo campo non cambia nessuno dei file gia'
- * scritti.
+ * ⚠️ **`CleanupEnded` e' il default**: un'assertion che non dichiara `at` si valuta a fine turno, quindi un
+ * file che non usa il campo non cambia comportamento.
  *
  * ---
  *
@@ -254,11 +252,10 @@ struct FRTScenarioEventSelector
  * Una chiave `_*` del file: **documentazione incorporata**, che il loader non interpreta e il writer deve
  * restituire.
  *
- * 🔑 **Esiste perche' il prefisso `_` e' una convenzione del CORPUS, non un'invenzione del parser.** Il
- * loader la rispettava gia' — ogni controllo di «chiave sconosciuta» salta cio' che comincia per `_` — ma la
- * rispettava ignorandola, e il writer non la conosceva affatto: le note entravano in lettura e non uscivano
- * in scrittura. Un round-trip *apri -> muta -> salva* dal pannello le CANCELLAVA tutte, senza che niente lo
- * dicesse (`#3118`). Misurato sul corpus il 2026-09-20: 136 file su 138 ne portano, per 900 valori.
+ * 🔑 **Esiste perche' il prefisso `_` e' una convenzione del CORPUS, non un'invenzione del parser.** Il loader
+ * la rispetta — ogni controllo di «chiave sconosciuta» salta cio' che comincia per `_` — e il writer deve
+ * restituirla: senza, le note entrerebbero in lettura e non uscirebbero in scrittura, e un round-trip *apri
+ * -> muta -> salva* dal pannello le CANCELLEREBBE tutte, senza che niente lo dica (`#3118`).
  *
  * ⚠️ **Il valore si conserva gia' serializzato, e la ragione e' il determinismo.** Il writer dichiara in
  * testa a `RTScenarioWriter.cpp` che i campi si scrivono in ordine ESPLICITO perche' l'ordine di iterazione
@@ -330,12 +327,12 @@ struct FRTScenarioCell
 	/**
 	 * Obiettivo contendibile su questa cella (`FRTHexCellData::bIsObjective`, formato mappa v11 — `#75`).
 	 *
-	 * 🔴 **Esiste perche' senza di lui l'obiettivo era esprimibile SOLO da una fixture** (`#2269`), e l'unica
-	 * che ne posi uno e' `RelayBasin`. Misurato prima di aggiungerlo: su quella board — 45 celle, distanza
-	 * massima 8, obiettivo al centro — non esiste una posa in cui il nemico sia insieme **visibile** e
-	 * **fuori portata**, perche' con `MoveRange 4` e `AttackRange` fino a 5 il bot arriva a tiro da
-	 * qualunque parte. E senza quella condizione uno scenario sull'obiettivo misura il focus-fire: il colpo
-	 * vale due ordini di grandezza piu' dell'obiettivo, e vince — correttamente, ma non e' la domanda.
+	 * 🔴 **Esiste perche' senza di lui l'obiettivo sarebbe esprimibile SOLO da una fixture** (`#2269`), come
+	 * `RelayBasin`. Su quella board — 45 celle, distanza massima 8, obiettivo al centro — non esiste una posa
+	 * in cui il nemico sia insieme **visibile** e **fuori portata**, perche' con `MoveRange 4` e
+	 * `AttackRange` fino a 5 il bot arriva a tiro da qualunque parte. E senza quella condizione uno scenario
+	 * sull'obiettivo misura il focus-fire: il colpo vale due ordini di grandezza piu' dell'obiettivo, e vince
+	 * — correttamente, ma non e' la domanda.
 	 *
 	 * ⚠️ **Entra nell'hash della mappa** (`URTHexMapAsset::ComputeHash`), come per ogni altra proprieta' di
 	 * cella: due arene identiche in tutto tranne dove sta l'obiettivo non si giocano allo stesso modo. Uno
@@ -449,18 +446,17 @@ struct FRTScenarioUnit
 	 * Da che parte l'unita' guarda quando lo scenario comincia. Default `E`, che e' lo stesso default di
 	 * `ARTUnit`: omettere il campo lascia il gioco com'era.
 	 *
-	 * ⚠️ **E' dato di PIAZZAMENTO, non una rotazione dichiarata.** La distinzione conta: la capability
-	 * `DeclaredRotation` resta indisponibile (D-020, #291) perche' dichiarare una rotazione IN PIANIFICAZIONE
-	 * e' una mossa che il giocatore ancora non ha modo di chiedere, e darla all'harness lo renderebbe piu'
-	 * capace del gioco. Dire dove una figura guarda quando la si posa sul tavolo e' invece la stessa classe di
-	 * `cell` — nessuno «dichiara» di stare in una cella, ci si sta e basta.
+	 * ⚠️ **E' dato di PIAZZAMENTO, non una rotazione dichiarata.** La rotazione dichiarata IN PIANIFICAZIONE
+	 * e' la capability `DeclaredRotation` (D-020, `#291`/`#737`), che ha un produttore nel gioco; dire dove
+	 * una figura guarda quando la si posa sul tavolo e' invece la stessa classe di `cell` — nessuno
+	 * «dichiara» di stare in una cella, ci si sta e basta.
 	 *
 	 * Serve da CP 13.2: da quando il targeting consuma la conoscenza, l'orientamento decide COSA la squadra
 	 * vede, quindi uno scenario che non potesse esprimerlo non potrebbe descrivere un tiratore che guarda il
 	 * proprio bersaglio.
 	 *
 	 * 🔑 **E' anche il solo modo di orientare un OVERWATCH, ed e' la domanda che chi scrive scenari si pone
-	 * per prima** (`#2868`, confermata dall'autore il 2026-09-10).
+	 * per prima** (`#2868`, confermata dall'autore).
 	 *
 	 * Non esiste una `watchDirection`: il cono della guardia **e'** il facing dell'unita', e
 	 * [ADR-0005](../../../docs/decisions/adr-0005-orientamento.md) §4c respinge per nome l'alternativa —
@@ -477,8 +473,8 @@ struct FRTScenarioUnit
 	 * `Spec.Overwatch.HoldThenFire` registra nella propria `_nota_facing_di_piazzamento`.
 	 *
 	 * ⛔ **Non e' una lacuna da colmare in un formato di scenario.** Darebbe all'harness un ingresso che
-	 * nessun giocatore ha in partita — la stessa asimmetria per cui `DeclaredRotation` e `ReactionPlanning`
-	 * sono rimaste fuori finche' non hanno avuto un produttore.
+	 * nessun giocatore ha in partita — la stessa asimmetria che tiene fuori una capability finche' non ha un
+	 * produttore.
 	 */
 	UPROPERTY()
 	ERTHexDirection Facing = ERTHexDirection::E;
@@ -577,11 +573,10 @@ struct FRTScenarioUnit
 	 *   · **assente** → l'unità riceve il default del suo eroe, cioè quello che la partita monta;
 	 *   · **`[]`** → l'unità entra **spoglia**, e lo scenario lo sta dichiarando.
 	 *
-	 * La seconda forma è nata quando `#1054` ha acceso i default nell'harness e cinque scenari hanno
-	 * cambiato risultato. Quattro non avevano numeri sbagliati: avevano perso la **variabile che tenevano
-	 * ferma**. `Spec.Brace.GuardAndBraceOnMixedHit` misura il confine Guard/Brace *con spinta 1*, e il
-	 * default di Phase la porta a 2 — senza un modo di dire «questa entra spoglia», quello scenario non può
-	 * più esistere. Uno scenario è un esperimento: deve poter tenere ferma una variabile che il gioco muove.
+	 * La seconda forma serve a tenere ferma una variabile che i default dell'harness (`#1054`) muoverebbero:
+	 * `Spec.Brace.GuardAndBraceOnMixedHit` misura il confine Guard/Brace *con spinta 1*, e il default
+	 * dell'eroe la porta a 2 — senza un modo di dire «questa entra spoglia», quello scenario non potrebbe
+	 * esistere. Uno scenario è un esperimento: deve poter tenere ferma una variabile che il gioco muove.
 	 */
 	UPROPERTY()
 	bool bLoadoutDeclared = false;
@@ -592,7 +587,7 @@ struct FRTScenarioUnit
 	 *
 	 * ⛔ **Qui l'harness e' piu' capace del gioco, al contrario di `loadout`.** Nessun eroe, gadget o generica
 	 * porta `Action.Interrupt` ([D-604] (g)), e senza questa chiave `Interrupted` e `Neutralised` non avrebbero
-	 * uno scenario. L'autore l'ha scelto il 2026-11-16, invece di escludere i due casi dalla scheda di `esito`.
+	 * uno scenario: e' una scelta dell'autore, invece di escludere i due casi dalla scheda di `esito`.
 	 * Uno scenario che la usa descrive un caso che oggi solo uno scenario produce, e deve dirlo nella `_nota`.
 	 *
 	 * Il loader rifiuta un id che il catalogo core non conosce e un id ripetuto. Ad applicarla e'
@@ -792,13 +787,11 @@ struct FRTScenarioIntent
 	 * `FRTScenarioUnit::Facing`, che e' dato di **piazzamento** — quello dice come un'unita' comincia il
 	 * turno, questo dice come chiede di finirlo.
 	 *
-	 * 🔴 **Questa chiave e' arrivata TARDI di proposito, ed e' la storia che spiega il flag.** Fino al
-	 * 2026-08-13 non esisteva, e non per dimenticanza: `PlannedFacing` non aveva alcun produttore nel gioco,
-	 * quindi darla agli scenari avrebbe reso l'harness il **primo** produttore del campo — verdi che dicevano
-	 * che il giocatore poteva girarsi restando fermo, mentre non aveva alcun modo di chiederlo (#291). La
-	 * capability `DeclaredRotation` e' rimasta fuori dall'elenco dei disponibili per tutto quel tempo.
-	 * Con `#737` il produttore esiste (`ARTPlayerController::HandleFacingSector`), quindi la premessa e'
-	 * caduta e la chiave puo' entrare: ora un verde dice qualcosa di vero sul giocatore.
+	 * 🔴 **La chiave c'e' perche' il campo ha un produttore nel gioco** (`#737`,
+	 * `ARTPlayerController::HandleFacingSector`). Senza, darla agli scenari renderebbe l'harness il **primo**
+	 * produttore di `PlannedFacing` — verdi che direbbero che il giocatore puo' girarsi restando fermo,
+	 * mentre non avrebbe alcun modo di chiederlo (#291). Con il produttore, un verde dice qualcosa di vero
+	 * sul giocatore.
 	 *
 	 * Vale solo con `bDeclaresFacing`, per la stessa ragione di `CoverEdge`: `E` e' una direzione legittima e
 	 * non puo' fare da «campo non dichiarato».
@@ -1101,7 +1094,8 @@ struct FRTTestExpectation
 
 	/**
 	 * Filtro OPZIONALE sull'`ActionId` della voce (`LogEventCount`, `LogEventAmount`, `LogEventOrder`).
-	 * `NAME_None` = nessun filtro, cioe' il comportamento che il vocabolario aveva prima di `#170`.
+	 * `NAME_None` = nessun filtro sull'`ActionId`: l'assertion confronta categoria ed esito, piu' la fase se
+	 * la dichiara (`#170`).
 	 *
 	 * 🔴 **Esiste perche' categoria + esito non bastano a identificare un evento, e la prova e' il T3 dello
 	 * showcase.** Un danno da `Status.Burning` e' `Combat`/`Hit` esattamente come un colpo d'arma —
@@ -1111,9 +1105,9 @@ struct FRTTestExpectation
 	 * nessuno e a colpire fosse stata un'arma: un'assertion che non puo' distinguere cio' che afferma da
 	 * cio' che nega non e' falsificabile.
 	 *
-	 * ⛔ **La strada alternativa era `LogEventAmount`, ed e' stata scartata con la sua ragione**: userebbe un
-	 * NUMERO DI BILANCIAMENTO come discriminante d'identita'. La sua caduta direbbe *«il Burning fa un altro
-	 * numero»*, non *«il Burning non c'e'»*, e cambierebbe significato al primo ritocco del catalogo terreni.
+	 * ⛔ **Non `LogEventAmount`**: userebbe un NUMERO DI BILANCIAMENTO come discriminante d'identita'. La sua
+	 * caduta direbbe *«il Burning fa un altro numero»*, non *«il Burning non c'e'»*, e cambierebbe
+	 * significato al primo ritocco del catalogo terreni.
 	 *
 	 * ⚠️ **Il confronto e' esatto sull'`FName`, non un prefisso.** `Status.Burning` e `Status.Burning.Tick`
 	 * sono due eventi diversi, e un match per prefisso li fonderebbe senza dirlo — la stessa ragione per cui
@@ -1137,15 +1131,13 @@ struct FRTTestExpectation
 	 * Filtro OPZIONALE sulla MACRO-FASE della voce (`LogEventCount`, `LogEventAmount`, `LogEventOrder`).
 	 * Valido solo con `bHasLogPhase`.
 	 *
-	 * 🔑 **Il dato c'era gia' e l'assertion non lo raggiungeva.** `FRTTurnLogEntry::Phase` porta da sempre la
-	 * fase in cui ogni evento e' avvenuto, ma `FRTTestExpectation` vedeva categoria, esito e `ActionId` e
-	 * nient'altro: uno scenario poteva dire *«un colpo e' avvenuto»*, non *«e' avvenuto nel Blast e non nel
-	 * Move»*. E' la lacuna che `#2867` ha trovato cercandone un'altra.
+	 * 🔑 **Il dato e' nel TurnLog, e questo filtro lo fa raggiungere all'assertion.** `FRTTurnLogEntry::Phase`
+	 * porta la fase in cui ogni evento e' avvenuto; senza il filtro uno scenario potrebbe dire *«un colpo e'
+	 * avvenuto»*, non *«e' avvenuto nel Blast e non nel Move»* (`#2867`).
 	 *
 	 * ⛔ **Non e' un checkpoint di fase, e la differenza va conosciuta.** Questo filtra un EVENTO che il
-	 * resolver ha gia' registrato; un checkpoint leggerebbe lo STATO a un confine — dov'era un'unita' a fine
-	 * `Blast` quando nessun evento lo dice. Quel secondo caso richiede un punto di lettura dentro
-	 * `RunPhaseLoop`, e resta differito finche' un caso concreto non lo giustifica: `#2867` lo dichiara.
+	 * resolver ha gia' registrato; un checkpoint legge lo STATO a un confine — dov'era un'unita' a fine
+	 * `Blast` quando nessun evento lo dice — ed e' la chiave `at` (`#2867`).
 	 *
 	 * ⚠️ **Mai dalla presentazione.** `ARTTurnManager::OnPhasePlaybackStarted` e `ResolvedTimeline` sanno
 	 * anch'essi di fasi, ma sono presentazione — il secondo lo dichiara nel proprio accessore. Un'assertion
@@ -1173,7 +1165,7 @@ struct FRTTestExpectation
 
 	/**
 	 * QUANDO valutare questa assertion (`#2867`). Assente = `CleanupEnded`, cioe' fine turno: il
-	 * comportamento che ogni file gia' scritto ha sempre avuto.
+	 * comportamento di ogni file che non lo dichiara.
 	 *
 	 * 🔑 **Serve quando il difetto e' DOVE, non SE.** Un'unita' puo' finire nella cella giusta per la ragione
 	 * sbagliata — o essere giusta al `Blast` e rimessa a posto dal `Move` — e lo stato finale non distingue i
@@ -1182,8 +1174,8 @@ struct FRTTestExpectation
 	 *
 	 * ⛔ **Il checkpoint LEGGE, la simulazione decide.** Non e' una sospensione: `ARTTurnManager` notifica che
 	 * una fase si e' chiusa e non attende risposta, quindi l'harness non acquista nessuna autorita' sul
-	 * turno. La domanda «osserva o sospende?» e' stata decisa per i casi d'uso — tutti quelli elencati
-	 * chiedono di LEGGERE uno stato — e non per abitudine: una sospensione sarebbe un seam che nessuno usa.
+	 * turno. La risposta a «osserva o sospende?» viene dai casi d'uso, che chiedono tutti di LEGGERE uno
+	 * stato: una sospensione sarebbe un seam che nessuno usa.
 	 *
 	 * ⚠️ **Assertion mirate, non snapshot per fase.** Un confronto completo a ogni confine sarebbe un golden
 	 * che nessuno rilegge, e renderebbe rosso ogni ritocco di bilanciamento invece del difetto.
@@ -1254,12 +1246,12 @@ struct FRTTestScenario
 	 * senza spazi ai bordi, ordinata — appartiene a `URTScenarioIndex::NormalizeTag`, e l'indice la applica
 	 * per conto suo quando costruisce i filtri. Se la applicasse anche il loader, il primo salvataggio di uno
 	 * scenario riscriverebbe `"Gadget"` in `"gadget"` in tutti i file che lo dichiarano cosi': una modifica
-	 * che nessuno ha chiesto, prodotta da uno strumento che doveva solo preservare.
+	 * che nessuno ha chiesto, prodotta da uno strumento che deve solo preservare.
 	 *
 	 * Il campo esiste perche' senza di esso il modello non porta cio' che il file contiene, e un round-trip
-	 * `load → save` cancellerebbe i tag di tutti gli scenari che ne hanno. La chiave `tags` era gia' nel
-	 * formato — la leggeva `URTScenarioIndex::ReadHeader` — ma il loader la ignorava: due letture dello
-	 * stesso file che vedevano campi diversi.
+	 * `load → save` cancellerebbe i tag di tutti gli scenari che ne hanno. La chiave `tags` la legge anche
+	 * `URTScenarioIndex::ReadHeader`: se il loader la ignorasse, due letture dello stesso file vedrebbero
+	 * campi diversi.
 	 */
 	UPROPERTY()
 	TArray<FString> Tags;
@@ -1355,12 +1347,11 @@ struct FRTTestScenario
 	/**
 	 * Il file DICHIARAVA `mapRadius`, oppure lo ha ereditato dal default?
 	 *
-	 * ⚠️ **Senza questa distinzione il writer inventava una chiave.** `mapRadius` conta solo quando l'arena si
-	 * GENERA (`RTScenarioLoader.cpp`, `Validate`): con una `fixture` riferita per nome la forma la decide la
-	 * fixture, e il campo e' inerte. Il writer lo scriveva comunque, sempre — quindi salvare uno scenario a
-	 * fixture gli faceva comparire un `"mapRadius": 3` che il file non aveva mai dichiarato, e che
-	 * CONTRADDICEVA per iscritto la nota (cancellata dallo stesso salvataggio) secondo cui l'arena doveva
-	 * essere multilivello. Misurato su `AutoBattle/ArenaV01.json`, `#3118`.
+	 * ⚠️ **Senza questa distinzione il writer inventerebbe una chiave.** `mapRadius` conta solo quando
+	 * l'arena si GENERA (`RTScenarioLoader.cpp`, `Validate`): con una `fixture` riferita per nome la forma la
+	 * decide la fixture, e il campo e' inerte. Scriverlo sempre farebbe comparire in uno scenario a fixture
+	 * un `"mapRadius": 3` mai dichiarato, che puo' contraddire per iscritto le note del file
+	 * (`AutoBattle/ArenaV01.json`, `#3118`).
 	 *
 	 * Stessa convenzione dei gemelli del formato — `bTargetsCell`, `bHasCoverEdge`, `bDeclaresFacing`,
 	 * `bHasSelector`, `bLoadoutDeclared`: un booleano che distingue «assente» da «al valore di default».
@@ -1392,8 +1383,8 @@ struct FRTTestScenario
 	 *
 	 * 🔑 **Esistono per la stessa ragione di `InteriorWalls`**: senza, il grafo di interazione sarebbe
 	 * verificabile solo da un test C++ — cioe' mai in una partita, mai in un replay. E
-	 * [`scenario-map.md`](../../../docs/technical/tooling/scenario-map.md) dichiara **gia'** i tre scenari
-	 * attesi con i loro nomi, che senza questi due campi non erano scrivibili.
+	 * [`scenario-map.md`](../../../docs/technical/tooling/scenario-map.md) dichiara i tre scenari attesi con
+	 * i loro nomi, che senza questi due campi non sarebbero scrivibili.
 	 *
 	 * ⚠️ Riusano i tipi dell'asset — `FRTHexDoor`, `FRTInteractionBinding` — invece di copie da scenario: una
 	 * seconda rappresentazione della stessa porta sarebbe due verita' da tenere allineate.
@@ -1495,12 +1486,12 @@ struct FRTTestScenario
 	 * Capability richieste dall'**intero** scenario, valutate prima del primo turno (`freeRun` soltanto).
 	 *
 	 * ⚠️ Esiste perche' un free-run **non ha turni** su cui appendere un `requires`, ed e' la stessa distinzione
-	 * che `FRTScenarioTurn::Requires` fa da sempre, nel solo punto in cui il free-run poteva perderla.
+	 * che `FRTScenarioTurn::Requires` fa da sempre, nel solo punto in cui il free-run potrebbe perderla.
 	 *
 	 * 🔴 **Senza questa chiave l'esito non sarebbe un rosso, sarebbe un VERDE** — misurato con una mutazione:
 	 * disattivando il blocco, `AutoBattle.Objective` gioca la partita fino all'eliminazione e esce **`Pass` in
 	 * 10 turni**. Un file che dichiara «fine partita per obiettivo» verificherebbe una fine per **eliminazione**
-	 * e nessuno andrebbe a guardarlo. Un `Fail` sarebbe stato meno grave: almeno si vede.
+	 * e nessuno andrebbe a guardarlo. Un `Fail` sarebbe meno grave: almeno si vede.
 	 *
 	 * Vietata senza `freeRun`: li' il posto del requisito e' il turno, e un secondo posto sarebbe una seconda
 	 * verita' che diverge al primo edit di una sola.
