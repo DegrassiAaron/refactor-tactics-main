@@ -30,8 +30,8 @@ decisione (D-N), una data o un CP»*. Lettura dell'assistente: la formattazione 
 (un backtick, una parentesi, un asterisco) non conta, e «fino a `#3508`» e' «fino a» seguito da una issue.
 
 Una riga gia' nella base non conta, anche se si e' spostata in un altro file: e' il caso del codice che esce da
-`ARTTurnManager` con i suoi commenti, e se quei commenti vadano ripuliti quando si spostano e' aperto (`D-641`
-(7b)). Il controllo non lo decide al posto dell'autore. «Gia' nella base» vuol dire: il testo del suo commento e'
+`ARTTurnManager` con i suoi commenti. Se quei commenti andassero ripuliti quando si spostano lo lasciava aperto
+`D-641` (7b) fino alla pulizia di #4216; dopo, l'inventario non trova piu' forme di storia in `Source`. «Gia' nella base» vuol dire: il testo del suo commento e'
 IDENTICO a quello di una riga di produzione della base, ed e' lungo almeno `_MINIMO_PER_RICONOSCERE` caratteri.
 
 ## Cosa NON copre

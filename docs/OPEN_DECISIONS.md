@@ -1447,7 +1447,7 @@ gate di qualità — non come divieto di versionare. Vedi
 > aspettare. Correggere l'apertura di una sezione e non la sua chiusura è lo stesso difetto due volte nello
 > stesso testo.*
 
-Tracciate su GitHub: [`#1094`](https://github.com/DegrassiAaron/refactor-tactics-main/issues/1094) — (`question`), aperta **nello stesso commit** di questa voce e oggi ridotta alle **due** rimaste, dopo che `GBX-6` è stata chiusa da [`D-163`](decisions/RT_PDR_00_Decision_Log.md) e `GBX-2`/`GBX-3`/`GBX-4` da [`D-171`](decisions/RT_PDR_00_Decision_Log.md)/[`D-172`](decisions/RT_PDR_00_Decision_Log.md)/[`D-173`](decisions/RT_PDR_00_Decision_Log.md) — `GBX-5` e `GBX-6` vi erano state aggiunte il 2026-08-17, per la ragione che `RNG-1`/`RNG-2` hanno già
+Tracciate su GitHub: [`#1094`](https://github.com/DegrassiAaron/refactor-tactics-main/issues/1094) — (`question`), aperta **nello stesso commit** di questa voce, ridotta alle **due** rimaste e chiusa il 2026-08-19, indicandole come lavoro della seduta `U25`, [`#1095`](https://github.com/DegrassiAaron/refactor-tactics-main/issues/1095), aperta; dopo che `GBX-6` è stata chiusa da [`D-163`](decisions/RT_PDR_00_Decision_Log.md) e `GBX-2`/`GBX-3`/`GBX-4` da [`D-171`](decisions/RT_PDR_00_Decision_Log.md)/[`D-172`](decisions/RT_PDR_00_Decision_Log.md)/[`D-173`](decisions/RT_PDR_00_Decision_Log.md) — `GBX-5` e `GBX-6` vi erano state aggiunte il 2026-08-17, per la ragione che `RNG-1`/`RNG-2` hanno già
 scritto: una decisione aperta che vive solo in un documento non entra in nessuna coda di lavoro.
 
 ---

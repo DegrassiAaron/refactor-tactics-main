@@ -118,7 +118,7 @@ Ogni passo parte quando il precedente è in `main`.
   ✅ **Il controllo è fatto**: `python tools/commenti/righe-di-storia.py`, con lo schema che l'autore ha scelto il
   2026-12-27 in #4215, più largo di questo: aggiunge `⌫` e «fino a» seguito da una issue, una decisione, una data o un
   `CP`. Che la formattazione in mezzo (backtick, parentesi, asterisco) non conti è una lettura, dichiarata in
-  `AGENTS.md` §15. 🔄 **La pulizia è in corso**, una PR per cartella, a partire da `Combat/`. Ogni PR prova il
+  `AGENTS.md` §15. ✅ **La pulizia è fatta**, una PR per cartella da #4226 a #4246: l'inventario risponde 0 su `Source` e su `Plugins`, e la quota di §6 è scesa dal 48,5% al 47,8%. Ogni PR prova il
   codice identico con `python tools/commenti/codice-identico.py`; ciò che resta si misura con
   `python tools/commenti/righe-di-storia.py --inventario`.
 - **C. Turn senza include di UI** ([#4213](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4213), rilievo 6). `FRTActivationLine` è una struct C++ semplice: l'header passa da
