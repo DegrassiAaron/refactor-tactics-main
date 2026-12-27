@@ -109,18 +109,17 @@ enum class ERTTargetRefusal : uint8
  * TUTTO cio' che si puo' dire a chi gioca della CELLA che ha appena bersagliato — `#3064`.
  *
  * 🔑 **Esiste per una ragione di FIRMA, non di comodita'.** Per parlare al giocatore il percorso a cella
- * deve tradurre `ERTHexTargetReason` in `ERTTargetRefusal`, e l'unica porta che lo faceva —
+ * deve tradurre `ERTHexTargetReason` in `ERTTargetRefusal`, e l'altra porta che lo fa —
  * `RefusalForObserver` — chiede un flag di conoscenza **di un'unita' bersaglio**, che su una cella non
- * esiste. Passarle un `true` letterale avrebbe funzionato ed era il difetto: una dichiarazione permanente,
+ * esiste. Passarle un `true` letterale funzionerebbe e sarebbe un difetto: una dichiarazione permanente,
  * scritta in un sito di chiamata, che nessuno impone. Qui il flag non c'e' — non perche' valga `true`, ma
  * perche' **non esiste un parametro** in cui la conoscenza di un'unita' possa entrare. [D-225]
  *
  * ⛔ **Porta l'esito PLAYER-FACING e non la classificazione interna, e l'omissione e' il progetto.**
  * Restituire anche `ERTHexTargetReason` metterebbe in mano al chiamante due verita' sullo stesso click —
- * una mostrabile e una no — e questo repository sa gia' quale delle due finisce a schermo per sbaglio. Con
- * un esito solo, la frase e il log **non possono** divergere: e' cosi' che si chiude il difetto per cui il
- * log del percorso a cella chiamava «bloccata» anche una cella su un altro piano, cioe' esattamente
- * l'errore che `ERTHexTargetReason::OtherLayer` esiste per non commettere ([D-393]).
+ * una mostrabile e una no. Con un esito solo, la frase e il log **non possono** divergere: il log del
+ * percorso a cella non chiama «bloccata» una cella su un altro piano, l'errore che
+ * `ERTHexTargetReason::OtherLayer` esiste per non commettere ([D-393]).
  *
  * ⚠️ **Nessun campo dipende da un'unita', e non e' prudenza: e' la firma di chi lo produce.**
  * `ClassifyHexTargeting` riceve due celle e una mappa e lo dichiara come regola; `EffectiveTargetingRange`
@@ -162,24 +161,16 @@ struct FRTCellTargetRefusal
  * passivo che ogni unita' porta ferma i colpi, non gli hazard. Lo scudo TEMPORANEO assorbe entrambi —
  * quello e' protezione che qualcuno ha speso un'azione per costruire.
  *
- * Non e' `DamageType` (`Kinetic`/`Fire`/...), che risponde a un'altra domanda — quale resistenza leggere.
+ * Non e' il tipo di danno (`Kinetic`/`Fire`/...; non c'e' un enum `DamageType`: e' l'elemento del colpo, sotto),
+ * che risponde a un'altra domanda — quale resistenza leggere.
  * Qui la domanda e' una sola e binaria: la base partecipa?
  *
- * 🔑 **Dal #4189 l'altra domanda ha una risposta, e non e' un valore di questo enum.** Il tipo di danno e' l'ELEMENTO
+ * 🔑 **L'altra domanda ha una risposta (#4189), e non e' un valore di questo enum.** Il tipo di danno e' l'ELEMENTO
  * del colpo (`FRTHexAttackHit::ElementId`, `FRTAttack::ElementId`; `NAME_None` = nessun elemento): sceglie la RES da
  * leggere ([D-634] (4)) e risponde anche alla domanda di qui, perche' un colpo elementale attraversa lo scudo base come
  * un hazard ([D-634] (5), «Solo il Direct, come oggi»). Il resolver del Blast quindi non passa una `Source` per
  * bersaglio: somma i colpi in due parti e chiama `URTCombatLibrary::ApplyDamageParts`. Questo enum resta la domanda dei
  * chiamanti che hanno una sorgente sola: caduta, terreno, `Burning`, propagazione, colpo predittivo, Overwatch.
- *
- * ⚠️ **`DamageType` non ha un'epic, e il numero che questo commento citava era di un altro.**
- * Diceva *«arriva con E49»*, ma `E49` e' l'epic della **Tactical Camera** (`#1769`, 2026-08-30): chi
- * seguiva il puntatore per capire dove nascera' `DamageType` atterrava sulla camera, e nulla lo
- * avvertiva. Un link a vuoto si nota, un link a un'altra cosa no. L'owner reale e' **`D-238`**, che
- * decide di non congelare la formula e dichiara che *«E49 resta una proposta e nessuna issue e' stata
- * creata»*; il materiale di studio sta in `docs/research/prd/prd-damage-model-armor-shield.md`, che
- * e' livello 8 e **non e' normativo**. Corretto da `#1898`. ⏱️ *Fino al #4189 questo paragrafo era la sola notizia
- * sul tipo di danno, che non era modellato: dal #4189 lo e', come elemento del colpo e senza un enum `DamageType`.*
  */
 UENUM(BlueprintType)
 enum class ERTDamageSource : uint8
@@ -245,10 +236,6 @@ public:
 	 * `floor((Base + Spalle) × 120/100 × 100/(100 + difesa))`, con la DEF o la RES dell'elemento. Moltiplica anche il marchio
 	 * e il +80 contro `Wet`, che stanno nel Base ([D-634] (35)).
 	 *
-	 * ⏱️ *Fino al 2026-11-10 era `ExposedFirstHitBonus`, un `+5` piatto (poi `+50` con la scala ×10) sommato DOPO la
-	 * copertura da `ApplyFirstHitDelta`. [D-595] (2) l'ha scelto come moltiplicatore perche' conserva il caso medio
-	 * di allora (+21% su `PrecisionAttack`) ed e' coerente con [D-589] (3), che mette gli stati in `Mod`.*
-	 *
 	 * Costante nominata e non numero sparso nel resolver: e' un valore di catalogo, e quando gli stati
 	 * diventeranno dati (CP 8.2) sara' un campo dell'asset, non una modifica in tre punti.
 	 */
@@ -259,45 +246,29 @@ public:
 	 * protegge dagli hazard ambientali gia' presenti — quelli non passano dai colpi diretti e arrivano con
 	 * l'epic E8.
 	 *
-	 * 🔴 **Non e' piu' un POOL, e non e' piu' il valore che il resolver legge.** [D-292] l'aveva reso un
-	 * budget di 15 danni assorbibili per il turno; [D-408] (2026-09-20) ritira il pool e riporta la Guardia
-	 * a una riduzione **per colpo**, il cui valore lo dichiara il **personaggio** —
-	 * `URTHeroData::GuardReduction`, copiato su `ARTUnit::GuardReduction`. Questa costante resta come
-	 * **default** di quel campo, cioe' il numero che vale per chi non ne dichiara uno proprio.
+	 * 🔴 **Non e' il valore che il resolver legge.** La Guardia e' una riduzione **per colpo** ([D-408]), il
+	 * cui valore lo dichiara il **personaggio** — `URTHeroData::GuardReduction`, copiato su
+	 * `ARTUnit::GuardReduction`. Questa costante e' il **default** di quel campo, cioe' il numero che vale per chi
+	 * non ne dichiara uno proprio.
 	 *
 	 * ⚠️ **Il `Deflect` invece resta un pool** ([D-309], che `D-408` **non** ritira): il repository ha due
 	 * modelli difensivi, ed e' una conseguenza dichiarata — una reazione e una postura hanno ragioni
 	 * diverse per avere un tetto. Lo pinna `Combat.DeflectStaysAPool`.
 	 *
-	 * 🔴 **Questo commento diceva «riduce di 15 il PRIMO danno diretto ricevuto» fino al 2026-09-03, e
-	 * D-292 l'aveva superato il 2026-08-31.** La differenza non e' di parole: col vecchio delta la riduzione
-	 * che avanzava si PERDEVA, e quanta se ne perdesse dipendeva da quale colpo fosse arrivato prima — un
-	 * bersaglio colpito da 10 e da 30 incassava 30 o 25 a seconda dell'indice dell'attaccante. Il pool
-	 * consumava sempre lo stesso totale; la riduzione per colpo di [D-408] non ha un totale da spartire.
-	 * ∴ **l'invarianza per permutazione regge sotto entrambi i modelli, per ragioni opposte**, ed e' la cosa
-	 * che `D-408` prescrive di conservare (`Combat.GuardReductionIsPermutationInvariant`).
-	 *
-	 * ⌫ *Fino a `#2589` il nome era quello della semantica pre-[D-292], «-15 al primo colpo»: ne' la vecchia ne'
-	 * la nuova. Il paragrafo che qui giustificava di tenerlo e' andato via con lui, come la clausola chiedeva.*
+	 * 🔴 **Il totale non dipende dall'ordine dei colpi**, ed e' la cosa che `D-408` prescrive di conservare
+	 * (`Combat.GuardReductionIsPermutationInvariant`): una riduzione per colpo non ha un totale da spartire.
+	 * Un delta di primo colpo non avrebbe questa proprieta': la riduzione che avanza si perderebbe, e con un
+	 * delta di 15 un bersaglio colpito da 10 e da 30 incasserebbe 30 o 25 a seconda dell'indice dell'attaccante.
 	 *
 	 * Il valore lo legge `URTCombatResolver::ApplyEligibleHitDelta`, **non** `ApplyAbsorptionPool` e **non**
-	 * `ApplyFirstHitDelta` — quest'ultima non ha piu' chiamanti di produzione dal 2026-11-10: `Status.Exposed` e' un
-	 * moltiplicatore applicato sul piano (`ApplyExposedToFirstHit`, CP 53.3b) e `Status.Marked` ha un pass proprio nel Blast.
-	 * ⏱️ *Questa riga diceva `ApplyAbsorptionPool` fino al 2026-09-20, ed era la meta' di commento che
-	 * [D-408] aveva lasciato indietro correggendo l'altra: chi la seguiva per trovare il consumatore
-	 * atterrava sul percorso del `Deflect`. Trovato da una code review — ed e' precisamente la deriva che il
-	 * paragrafo qui sotto descrive.* ⚠️ *Questa riga diceva «`Status.Exposed` e
-	 * `Action.Deflect`», ed era vera quando fu scritta: [D-309] ha reso un pool anche il `Deflect` il giorno
-	 * dopo. E' il modo in cui una deriva si allarga — correggendo meta' di una regola.* Esercitato dal corpus con
-	 * `Spec.Combat.GuardSpansMultipleHits`, che usa colpi PIU' PICCOLI del valore: sopra i 15 i modelli
-	 * danno lo stesso numero, ed e' la ragione per cui il corpus non si accorse ne' di [D-292] (`#1919`) ne',
-	 * il 2026-09-20, di [D-408].
+	 * `ApplyFirstHitDelta`, che non ha chiamanti di produzione: `Status.Exposed` e' un moltiplicatore applicato sul
+	 * piano (`ApplyExposedToFirstHit`, CP 53.3b) e `Status.Marked` ha un pass proprio nel Blast. Esercitato dal corpus
+	 * con `Spec.Combat.GuardSpansMultipleHits`, che usa piu' colpi PIU' PICCOLI del valore: contro un colpo solo i
+	 * modelli difensivi danno lo stesso numero (`Combat.SingleHitAgainstGuardIsUnchanged`), e un corpus senza colpi
+	 * multipli non li distinguerebbe (`#1919`).
 	 *
-	 * 🔢 **100 dal 2026-11-10 ([D-602], E53 CP 53.3c)**: la passata ×10 l'aveva portato da 15 a 150 ([D-595] (4)
-	 * lo teneva «da tarare con la DEF in mano»). Con la DEF che mitiga PRIMA delle riduzioni piatte ([D-589] (3)),
-	 * 150 e lo scudo base lasciavano a zero quasi ogni colpo frontale sotto Guardia: restavano solo `HeavyAttack` e,
-	 * contro DEF 15, i colpi da 240 (8 HP). La taratura lo porta a 100, e le riduzioni piatte scalano meno di ×10
-	 * perche' la DEF fa gia' parte del loro lavoro.
+	 * 🔢 **100** ([D-602], E53 CP 53.3c). Le riduzioni piatte scalano meno di ×10 perche' la DEF mitiga PRIMA di
+	 * loro ([D-589] (3)), e fa gia' parte del loro lavoro.
 	 */
 	static constexpr int32 GuardReductionDefault = 100;
 
@@ -322,13 +293,13 @@ public:
 	static constexpr int32 BaseShield = 50;
 
 	/**
-	 * Danno che la propagazione elettrica porta OLTRE la cella colpita (catalogo terreni §2, CP 8.3): 12,
-	 * contro i 20 del colpo diretto dichiarati da `Action.Electrify`.
+	 * Danno che la propagazione elettrica porta OLTRE la cella colpita (catalogo terreni §2, CP 8.3): 120,
+	 * contro i 200 del colpo diretto dichiarati da `Action.Electrify`.
 	 *
 	 * Sta qui e non negli `Effects` dell'azione perche' non e' un effetto dell'azione su un bersaglio — quelli
 	 * hanno un bersaglio scelto in pianificazione — ma il valore che l'AMBIENTE trasporta a chi la scarica
-	 * raggiunge senza che nessuno l'abbia mirato. Stessa natura del -20 di Deflect prima di CP 5.5 e del danno
-	 * di `Burning`: un numero del calcolo, non un effetto dichiarato.
+	 * raggiunge senza che nessuno l'abbia mirato. Stessa natura del danno di `Burning`: un numero del calcolo,
+	 * non un effetto dichiarato.
 	 *
 	 * Come `Burning`, non e' danno diretto: `Guard`/`Brace`/`Deflect` non lo riducono e `Counter` non scatta
 	 * (il catalogo esclude esplicitamente il danno ambientale dai trigger di reazione).
@@ -368,11 +339,11 @@ public:
 	 * sopravvive al Cleanup di `N` e copre tutto `N+1`, che e' il primo turno in cui c'e' un'azione principale
 	 * da togliere.
 	 *
-	 * ⌫ *Fino al 2026-11-03 la frase diceva «negherebbe zero azioni» senza qualificare.* Da [D-569] lo stordimento nega
-	 * anche il movimento volontario, e il Move risolve DOPO il Blast e PRIMA del Cleanup: uno stun di durata `1` nato nel
-	 * Blast di `N` negherebbe comunque il Move di `N`. L'argomento qui sopra resta vero per la sola **azione principale**,
-	 * ed e' quella che fissa il `2`; la durata non e' stata rivista per il movimento (nessuna decisione lo chiede, e coi `2`
-	 * turni il movimento di `N+1` e' negato per intero: Dash e Move).
+	 * Da [D-569] lo stordimento nega anche il movimento volontario, e il Move risolve DOPO il Blast e PRIMA del
+	 * Cleanup: uno stun di durata `1` nato nel Blast di `N` negherebbe comunque il Move di `N`. L'argomento qui
+	 * sopra resta vero per la sola **azione principale**, ed e' quella che fissa il `2`; la durata non e' stata
+	 * rivista per il movimento (nessuna decisione lo chiede, e coi `2` turni il movimento di `N+1` e' negato per
+	 * intero: Dash e Move).
 	 *
 	 * ⚠️ **Il resto di `N` non va perso**: la reazione e' negata subito — `ReactionBlockedThisTurn` copre il
 	 * turno intero — e il disarmo di Overwatch e predittive e' immediato; da [D-569] anche il Move di `N` e' negato (il Dash di
@@ -418,12 +389,12 @@ public:
 	 * `ERTActionEffect::DamageReduction` — *«Qui non si guarda mai l'`ActionId`: e' cio' che permette a una
 	 * reazione d'eroe di riusare la semantica di `Action.Deflect` con numeri propri»* (`RTTurnManager.cpp`).
 	 * Etichettarlo `Action.Deflect` attribuirebbe a `Hero.Ivrin.Deflection` un'azione che l'unita' non ha
-	 * usato: lo stesso difetto che `#2213` corregge, un livello piu' sotto. Trovato da una code review.
+	 * usato: lo stesso difetto che `#2213` corregge, un livello piu' sotto.
 	 *
 	 * ⚠️ La Guardia invece un tag ce l'ha, ed e' esatto: la sua mitigazione e' gated su
-	 * `TAG_Status_Guarded`. ⏱️ *Da [D-408] non e' piu' un pool — la provenienza corrente e'
-	 * `GuardPerHitSource`, e `GuardPoolSource` resta come etichetta del modello ritirato: in produzione nessuno la scrive piu',
-	 * e due test di `RTCombatResolverTests.cpp` la usano per costruire il pool come controfattuale.*
+	 * `TAG_Status_Guarded`. La provenienza della sua riduzione per colpo e' `GuardPerHitSource` ([D-408]);
+	 * `GuardPoolSource` e' l'etichetta del modello ritirato: in produzione nessuno la scrive, e i test di
+	 * `RTCombatResolverTests.cpp` la usano per costruire il pool come controfattuale.
 	 */
 	static const FName GuardPoolSource;
 	static const FName ReactionReductionPoolSource;
@@ -431,8 +402,8 @@ public:
 	/**
 	 * La provenienza della **riduzione per colpo** della Guardia ([D-408]).
 	 *
-	 * ⚠️ **Accanto a `GuardPoolSource` e non al suo posto, e non e' un residuo.** Dal 2026-09-20 la Guardia
-	 * non e' piu' un pool, ma le tracce gia' scritte lo sono: una voce di TurnLog con
+	 * ⚠️ **Accanto a `GuardPoolSource` e non al suo posto, e non e' un residuo.** Le tracce scritte quando la
+	 * Guardia era un pool ([D-292]) non cambiano: una voce di TurnLog con
 	 * `D-292 · Status.Guarded` resta leggibile e vera per il turno che la produsse. Cancellare la costante
 	 * renderebbe illeggibile il passato per far posto al presente.
 	 *
@@ -463,8 +434,7 @@ public:
 	 *
 	 * 🔑 **Entra nel Base, PRIMA della difesa** ([D-634] (35), #4189): `max(0, floor((Base + 60 + Spalle) × Mod × 100/(100 +
 	 * difesa)) − Copertura)`, cosi' la DEF (o la RES) lo riduce e `Exposed` lo moltiplica. Lo mette li'
-	 * `URTHexCombatLibrary::AddBonusToHitBase`. ⏱️ *Fino al #4189 si sommava al `Power` gia' mitigato: contro DEF 45 un colpo
-	 * da 240 marchiato faceva 165 + 60 = 225, ora `floor(300 × 100/145)` = 206.*
+	 * `URTHexCombatLibrary::AddBonusToHitBase`. Contro DEF 45 un colpo da 240 marchiato fa `floor(300 × 100/145)` = 206.
 	 *
 	 * NON passa da `ApplyFirstHitDelta`: ha un pass proprio nel Blast (`RTTurnManager.cpp`, `MarkSpentOn`), che sceglie il
 	 * PRIMO colpo qualificato contro quel bersaglio nell'ordine canonico (priorita', `ActionId`, `AttackerId`, `IntentIndex`) e poi consuma il
@@ -474,15 +444,12 @@ public:
 	static constexpr int32 MarkedFirstHitBonus = 60;
 
 	/**
-	 * `Action.Deflect` (catalogo v0.1 §4): apre un POOL di 20 danni assorbibili sui colpi diretti del
+	 * `Action.Deflect` (catalogo v0.1 §4): apre un POOL di 200 danni assorbibili sui colpi diretti del
 	 * boundary che ha fatto scattare la reazione.
 	 *
-	 * Passa da `ApplyAbsorptionPool`, ed e' rimasto **l'unico** a farlo ([D-309] estese al `Deflect` la
-	 * forma che [D-292] aveva dato alla Guardia; [D-408] l'ha poi tolta alla Guardia e non al `Deflect`):
-	 * cio' che un colpo non consuma **resta** per i successivi, quindi il totale assorbito non dipende da
-	 * quale colpo arriva per primo. ⏱️ *Questa riga diceva «come la `Guard`» fino al 2026-09-20, e
-	 * contraddiceva il paragrafo dieci righe piu' giu' che questa stessa voce aveva aggiornato. Trovato da
-	 * una code review.* ⚠️ La REAZIONE si attiva una volta sola
+	 * Passa da `ApplyAbsorptionPool`, ed e' **l'unico** a farlo ([D-309]; [D-408] ha tolto il pool alla Guardia
+	 * e non al `Deflect`): cio' che un colpo non consuma **resta** per i successivi, quindi il totale assorbito non
+	 * dipende da quale colpo arriva per primo. ⚠️ La REAZIONE si attiva una volta sola
 	 * — e' quello che la distingue dalla `Guard`, che e' uno stato — ma cio' che l'attivazione produce e' un
 	 * budget per l'intero boundary, non uno sconto sul colpo innescante. ⛔ **Mai attraverso boundary diversi**:
 	 * aggregare colpi di boundary differenti distruggerebbe la simultaneita' che il resolver garantisce.
@@ -490,36 +457,27 @@ public:
 	 * voce): conta per trigger e marchi, come dice il catalogo.
 	 *
 	 * ⚠️ Quando entrambe coprono lo stesso colpo, `Deflect` assorbe PRIMA che `Guard` riduca — [D-312], e non
-	 * e' un dettaglio d'implementazione: su 2940 configurazioni raggiungibili 558 danno un esito diverso.
-	 * ⏱️ *Erano «due pool» fino al 2026-09-20: [D-408] lascia il pool al solo `Deflect`. L'ORDINE non cambia
-	 * — `D-312` non e' toccata — cambia il secondo dei due meccanismi, e quindi il numero che ne esce
-	 * (`Combat.DeflectAbsorbsBeforeGuardReduces`).*
+	 * e' un dettaglio d'implementazione: l'ordine cambia l'esito (`Combat.DeflectAbsorbsBeforeGuardReduces`).
 	 */
 	static constexpr int32 DeflectDamageReduction = 200;
 
 	/**
-	 * `Action.Brace` (catalogo v0.1 §4): riduce di 60 OGNI danno diretto fino al Cleanup ([D-602]: era 100 dopo la
-	 * passata ×10, 10 prima).
+	 * `Action.Brace` (catalogo v0.1 §4): riduce di 60 OGNI danno diretto fino al Cleanup ([D-602]).
 	 *
 	 * A differenza di `Deflect` NON e' un POOL: quello ha un budget che si esaurisce ([D-309]), questo e' un
 	 * delta su OGNI colpo che non si consuma mai — `ApplyDamageDelta`, nessun gate "una volta sola".
 	 *
-	 * 🔴 **E dal 2026-09-20 NON e' piu' una differenza rispetto alla `Guard`, che e' la cosa da sapere qui.**
-	 * Questa riga diceva *«a differenza di `Guard`/`Deflect`… contro molti colpi piccoli la `Brace` non
-	 * finisce, un pool si'»*, e con [D-292] era il mestiere del `Brace`. [D-408] ritira il pool della
-	 * Guardia: le due difese hanno ora la **stessa forma**, e la `Guard` toglie di piu' (100 contro 60, [D-602]).
-	 * ∴ sull'arco frontale la `Guard` domina, e cio' che resta a separarle e' la **direzione** — la Guardia
-	 * copre il davanti ([D-206]), il `Brace` no ha clausola d'arco. ⚠️ **E' una conseguenza di
-	 * bilanciamento, e `BAL-1` e' aperta**: `docs/decisions/open/bal-1.md` la registra.
-	 * ⚠️ *Questa riga diceva «NON passa da `ApplyFirstHitDelta`», il che implicava che `Guard` e `Deflect`
-	 * ci passassero: non e' piu' vero per nessuno dei due. L'argomento — `Brace` vale su tutti i colpi —
-	 * regge lo stesso, ma il termine di paragone e' cambiato.*
+	 * 🔴 **Rispetto alla `Guard` NON e' una differenza di forma, ed e' la cosa da sapere qui.** Le due difese
+	 * sono riduzioni per colpo ([D-408]), e la `Guard` toglie di piu' (100 contro 60, [D-602]). ∴ sull'arco
+	 * frontale la `Guard` domina, e cio' che le separa e' la **direzione** — la Guardia copre il davanti
+	 * ([D-206]), il `Brace` non ha clausola d'arco. ⚠️ **E' una conseguenza di bilanciamento, e `BAL-1` e'
+	 * aperta**: `docs/decisions/open/bal-1.md` la registra.
 	 */
 	static constexpr int32 BraceDamageReduction = 60;
 
 	/**
 	 * Copertura bassa (catalogo v0.1, CP 9.1): riduce di 60 il danno diretto che ATTRAVERSA il bordo riparato
-	 * ([D-602], E53 CP 53.3c: era 100 dopo la passata ×10, 10 prima). Si sottrae DOPO la DEF ([D-589] (3)).
+	 * ([D-602], E53 CP 53.3c). Si sottrae DOPO la DEF ([D-589] (3)).
 	 *
 	 * Sta qui accanto a `Guard`/`Deflect`/`Brace` perche' e' la stessa famiglia di numeri — quanto danno
 	 * diretto si toglie — anche se la condizione che la attiva e' geometrica invece che di stato. Come `Brace`
@@ -540,7 +498,7 @@ public:
 	 *
 	 * 🔑 **Entra nel Base, PRIMA della difesa** ([D-634] (35), #4189), come il marchio e con lo stesso ricalcolo
 	 * (`URTHexCombatLibrary::AddBonusToHitBase`): contro DEF 45 la scarica da 240 su un bersaglio bagnato fa
-	 * `floor(320 × 100/145)` = 220. ⏱️ *Fino al #4189 riusava `EffectiveAttackPower` sul colpo gia' mitigato: 165 + 80 = 245.*
+	 * `floor(320 × 100/145)` = 220.
 	 */
 	static constexpr int32 GadgetWetDischargeBonus = 80;
 
@@ -552,14 +510,14 @@ public:
 	 * senza di essa la funzione non puo' sapere quanta protezione e' base — cioe' quanta ne deve saltare
 	 * quando il danno viene dall'ambiente.
 	 *
-	 * ⚠️ Nessun overload con la firma vecchia, di proposito: lascerebbe un chiamante a saltare la regola
+	 * ⚠️ Nessun overload senza la sorgente, di proposito: lascerebbe un chiamante a saltare la regola
 	 * della sorgente senza accorgersene, e un errore di compilazione e' preferibile a un danno che ignora
 	 * lo scudo base in silenzio.
 	 *
-	 * 🔑 **Dal #4189 il calcolo sta in `ApplyDamageParts`**, e questa funzione e' il suo caso a una parte sola: `Direct`
+	 * 🔑 **Il calcolo sta in `ApplyDamageParts`** (#4189), e questa funzione e' il suo caso a una parte sola: `Direct`
 	 * e' tutta parte `Direct`, `Environmental` tutta l'altra. Con una parte a zero l'ordine in cui il temporaneo consuma
-	 * le due parti non conta, quindi ogni chiamante a una sorgente sola ha lo stesso esito di prima, numero per numero
-	 * (`Damage.BaseShield.SingleSourceKeepsTodaysArithmetic` lo confronta con la formula di prima).
+	 * le due parti non conta, quindi un chiamante a una sorgente sola ha l'esito della formula a sorgente unica, numero
+	 * per numero: `Damage.BaseShield.SingleSourceKeepsTodaysArithmetic` la tiene copiata e la confronta su una griglia.
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|Combat")
 	static FRTDamageResult ApplyDamage(int32 Damage, ERTDamageSource Source, int32 Shield,
@@ -590,11 +548,10 @@ public:
 		int32 TemporaryShield, int32 Health);
 
 	/**
-	 * Range di movimento effettivo con lo status Root: azzera. `Slow` NON passa piu' da qui (CP 4.7): il
+	 * Range di movimento effettivo con lo status Root: azzera. `Slow` NON passa da qui (CP 4.7): il
 	 * catalogo v0.1 §5 lo definisce come **+1 al costo di ogni cella**, un meccanismo di pathfinding
 	 * (`FRTHexSimUnit::MoveCostModifier`, `URTHexPathLibrary::FindPathAvoiding`), non una riduzione flat del
-	 * raggio. Dimezzare qui era la scelta pre-CP4.2 (prima del budget a costi per cella): con Slow tolto,
-	 * questa funzione fa esattamente cio' che il suo nome dice, senza un secondo bool che mente sulla firma.
+	 * raggio.
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|Combat")
 	static int32 EffectiveMoveRange(int32 BaseRange, bool bRooted);
@@ -602,10 +559,8 @@ public:
 	/**
 	 * Vero se un'abilita' e' utilizzabile: non in ricarica.
 	 *
-	 * La firma portava anche `Energy` e `EnergyCost`, e la clausola era `CooldownRemaining <= 0 && Energy >=
-	 * EnergyCost`. [D-324](../../../docs/decisions/RT_PDR_00_Decision_Log.md) ha tolto `Energy` dal gameplay:
-	 * **il cooldown e' rimasto l'unico gate**, e i due parametri sono spariti invece di restare a leggere 0
-	 * contro 0 — una seconda clausola sempre vera e' un posto dove sbagliare, non una difesa.
+	 * **Il cooldown e' l'unico gate**: [D-324](../../../docs/decisions/RT_PDR_00_Decision_Log.md) ha tolto `Energy`
+	 * dal gameplay.
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|Combat")
 	static bool IsAbilityUsable(int32 CooldownRemaining);
@@ -615,9 +570,9 @@ public:
 	 * (stessa squadra) sempre, agli avversari solo se l'unita' e' "rivelata" (status Reveal).
 	 *
 	 * CONSUMATORE: `URTIntentPrivacyLibrary::FilterForTeam`, che costruisce il DTO spedito al client — cioe'
-	 * il percorso che la HUD attraversa davvero. Fino a #507 la regola era riscritta li' inline e questa
-	 * funzione non aveva chiamanti: il suo test era verde e non copriva niente di vivo. Se un giorno tornasse
-	 * senza consumatori, la risposta e' rimuoverla, non lasciarla a fare da falsa copertura.
+	 * il percorso che la HUD attraversa davvero. Se restasse senza consumatori la risposta sarebbe rimuoverla,
+	 * non lasciarla a fare da falsa copertura: un test verde su una funzione senza chiamanti non copre niente
+	 * di vivo (#507).
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|Combat")
 	static bool IsIntentVisibleTo(int32 ObserverTeamId, int32 OwnerTeamId, bool bOwnerRevealed);
@@ -629,21 +584,20 @@ public:
 	 * (oltre a bloccare la selezione delle proprie, vedi OnSelect). Parente dell'invariante #6: quel che non e'
 	 * tuo non lo vedi e non lo comandi.
 	 *
-	 * ⚠️ **Due condizioni, non una, e la seconda e' arrivata con l'alleato bot.** La squadra dice di CHI e'
-	 * l'unita'; `bUnitIsBotControlled` dice se qualcun altro la sta gia' pianificando. Finche' il bot ha
-	 * posseduto solo la squadra 1 le due domande avevano la stessa risposta e bastava la prima — ma con un
-	 * compagno pianificato dal bot (`rt.Match.BotAllies`) la squadra 0 contiene entrambi i casi, e un
+	 * ⚠️ **Due condizioni, non una.** La squadra dice di CHI e' l'unita'; `bUnitIsBotControlled` dice se
+	 * qualcun altro la sta gia' pianificando. Con un compagno pianificato dal bot (`rt.Match.BotAllies`) la
+	 * squadra 0 contiene entrambi i casi, e un
 	 * predicato scritto sul solo `TeamId` lascerebbe il giocatore selezionare Phase e scriverle un piano
-	 * che `PlanBots()` sovrascrive a inizio turno senza dirlo. E' lo stesso difetto di coerenza gia'
-	 * misurato per l'autobattle (#971), un livello piu' in basso: li' l'input era inerte per la sessione,
-	 * qui lo e' per la singola unita'.
+	 * che `PlanBots()` sovrascrive a inizio turno senza dirlo. E' la stessa coerenza che vale per
+	 * l'autobattle (#971), un livello piu' in basso: li' l'input e' inerte per la sessione, qui per la
+	 * singola unita'.
 	 *
 	 * ⛔ **Non e' il gate della modalita' non presidiata.** Quella la decide `IsPlanningInputInert()` sul
 	 * GameMode, per le ragioni scritte alla sua dichiarazione. Questo predicato risponde a una domanda piu'
 	 * stretta — «questa unita' e' comandabile?» — e i due insiemi non coincidono.
 	 *
 	 * @param bUnitIsBotControlled `ARTUnit::bIsBotControlled` dell'unita' in esame. Il default `false`
-	 *        conserva il comportamento storico per i chiamanti che non conoscono l'unita' (i test di
+	 *        vale per i chiamanti che non conoscono l'unita' (i test di
 	 *        `RTCombatLibraryTests` interrogano la sola regola di squadra).
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|Combat")
@@ -671,8 +625,8 @@ public:
 	 *
 	 * 🔑 **Con i valori della v0.1 risponde come `CanPlayerControlUnit`**, ed e' voluto: `Format.Skirmish2v2`
 	 * dichiara `UnitsPerPlayer = 2` su `UnitsPerTeam = 2`, quindi un posto per squadra e un gruppo solo. La
-	 * regola nuova non cambia nessuna partita di oggi — cambia cio' che diventa esprimibile domani, quando
-	 * due persone siedono nella stessa squadra e ciascuna comanda le proprie unita'.
+	 * regola non cambia nessuna partita della v0.1: rende esprimibile il caso di due persone nella stessa
+	 * squadra, ciascuna con le proprie unita'.
 	 *
 	 * ⚠️ **Non sostituisce `CanPlayerControlUnit`, che resta** la regola di SQUADRA e ha ancora i propri
 	 * chiamanti: qui si aggiunge una condizione, non se ne riscrive una.
@@ -686,8 +640,7 @@ public:
 	 * linea di tiro libera sulla mappa, **se l'azione la richiede** (`Policy`).
 	 *
 	 * **FAIL-CLOSED**: `Map == nullptr` -> falso. Senza mappa autorevole non si valida la linea di tiro, quindi
-	 * non si pianifica l'attacco. La versione precedente nel controller faceva l'opposto (`!Grid || HasLOS`) e
-	 * lasciava passare ogni bersaglio quando la griglia non c'era.
+	 * non si pianifica l'attacco.
 	 *
 	 * ⚠️ **Il fail-closed vale anche con `NotRequired`**: senza mappa non si valida nemmeno la PORTATA, e una
 	 * licenza sulla linea non e' una licenza sulla distanza.
@@ -724,7 +677,7 @@ public:
 	 * `#2870` chiude. Il compilatore chiede la risposta a chi la conosce.
 	 *
 	 * ⛔ **`HasLineOfSight` NON esce di qui.** Con `Required` — lo zero dell'enum, e quindi il caso normale —
-	 * questa funzione fa esattamente cio' che faceva prima. `NotRequired` non e' un bypass globale: e' una
+	 * la linea e' richiesta. `NotRequired` non e' un bypass globale: e' una
 	 * licenza che una singola azione porta con se'.
 	 *
 	 * @param Policy  `FRTActionDef::LineOfSightPolicy` dell'azione che si sta pianificando
@@ -886,19 +839,17 @@ public:
 	 * mentre il classificatore confronta con quella **effettiva** — `EffectiveTargetingRange` applica
 	 * `Min(Effective, MaxTargetingRangeThrough)` su ogni cella della linea, e il Fumo la cappa a 2. Con
 	 * un'abilita' a portata 5 e un bersaglio a distanza 3 usciva *«fuori portata (max 5)»*, e chi legge
-	 * conclude che il classificatore e' rotto — `3 <= 5` — e cerca un difetto che non c'e'. E' successo
-	 * davvero, in una code review su `#2754`.
+	 * conclude che il classificatore e' rotto — `3 <= 5` — e cerca un difetto che non c'e' (`#2754`).
 	 *
 	 * 🔑 **Perche' e' una funzione pura e non un `UE_LOG` piu' lungo.** Il canale diagnostico dichiara di
 	 * *«dire il vero per intero»* (`RTPlayerController.cpp`), ma una stringa composta dentro una macro non
-	 * e' verificabile senza PIE. Estraendola si misura in Automation cio' che il log dira', com'e' gia'
-	 * stato fatto per `ARTHUD::RefusalText` (`#2741`).
+	 * e' verificabile senza PIE. Estraendola si misura in Automation cio' che il log dira', come per
+	 * `ARTHUD::RefusalText` (`#2741`).
 	 *
-	 * ⛔ **Non tocca il messaggio al GIOCATORE, e la ragione va detta**: *«Troppo lontano per questa
-	 * abilita'»* resta corretto anche col cap, perche' il cap limita la **distanza**, non la traiettoria —
-	 * il Fumo ha `bBlocksLineOfSight = false`. Avvicinarsi fino alla portata effettiva fa passare il tiro,
-	 * quindi il rifiuto suggerisce gia' l'azione giusta. ⚠️ Cio' che il giocatore continua a non sapere e'
-	 * **di quanto** avvicinarsi, ma non lo sapeva nemmeno prima: il messaggio non ha mai avuto numeri.
+	 * ⛔ **Non tocca il messaggio al GIOCATORE, e la ragione va detta**: *«Troppo lontano (portata N)»*, con la
+	 * portata APPLICATA (`ARTHUD::RefusalText`, `#2800`), resta corretto anche col cap, perche' il cap limita la
+	 * **distanza**, non la traiettoria — il Fumo ha `bBlocksLineOfSight = false`. Avvicinarsi fino a quella
+	 * portata fa passare il tiro, quindi il rifiuto suggerisce l'azione giusta e di quanto.
 	 *
 	 * @param DeclaredRange   `RangeCells` dell'abilita'
 	 * @param EffectiveRange  il limite davvero applicato, da `URTTerrainLibrary::EffectiveTargetingRange`

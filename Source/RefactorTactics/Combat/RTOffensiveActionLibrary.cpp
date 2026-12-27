@@ -24,11 +24,8 @@ TArray<FRTCellId> URTOffensiveActionLibrary::LineCells(const URTHexMapAsset* Map
 
 	// ➕ **Il cap di portata attraverso il terreno** (`#1085`). `-1` = nessun cap attivo; `0` = esaurito.
 	//
-	// 🔴 Fino al 2026-08-17 `MaxTargetingRangeThrough` era **dichiarato, testato e mai letto**: il catalogo
-	// dava `2` al fumo, `spec-terreni-e8.md` lo confermava in due punti — «il cap offensivo definito qui
-	// resta» — e `RTTerrainTests` ne verificava il **valore**. Nessuna riga di produzione lo leggeva, quindi
-	// il fumo non limitava niente e il test era verde lo stesso: e' la forma piu' insidiosa del dato senza
-	// consumatore, perche' la copertura fa sembrare la feature viva.
+	// 🔴 **Qui il cap si applica alla marcia** (`#1085`): un test che ne verifica il valore nel catalogo non prova
+	// che il fumo limiti qualcosa. Il targeting lo legge in `URTTerrainLibrary::EffectiveTargetingRangeThrough`.
 	//
 	// ⚠️ **E' un limite diverso da `bBlocksLineOfSight`, e i due convivono**: quello INTERROMPE la linea
 	// prima della cella, questo la ACCORCIA dopo averla attraversata. Il fumo infatti non blocca la vista
@@ -66,20 +63,16 @@ TArray<FRTCellId> URTOffensiveActionLibrary::LineCells(const URTHexMapAsset* Map
 			break; // un muro interno alto taglia la corda: il colpo si ferma PRIMA di uscire dalla cella
 		}
 
-		// ➕ **IL BORDO ATTRAVERSATO** (`CP 9.2`, `#2035`), e questa riga mancava dal 2026-08-07.
+		// ➕ **IL BORDO ATTRAVERSATO** (`CP 9.2`, `#2035`).
 		//
 		// 🔴 `URTHexCoverLibrary::BlocksTraversal` dichiara su di se' di essere *«l'UNICA funzione che vista,
-		// grafo e combat interrogano»*, e di negare l'attraversamento a *«vista, passo e PROIETTILI»*. Questa
-		// marcia aveva una risposta propria — `bBlocksLineOfSight`, che e' la proprieta' di una CELLA e non
-		// una copertura — quindi una copertura alta di bordo fermava la vista e lasciava passare il colpo.
-		//
-		// Non era una scelta: `LineCells` e' nata il 2026-08-06, `URTHexCoverLibrary` il 2026-08-07, e la
-		// migrazione di `CP 9.2` ha aggiornato vista e grafo lasciando indietro l'attacco lineare. Il
-		// catalogo la regola la diceva gia' — *«una copertura alta interrompe la linea»* (§3) — ed e' la
-		// stessa riga che il commento di `ResolveLineAttack` cita da sempre.
+		// grafo e combat interrogano»*, e di negare l'attraversamento a *«vista, passo e PROIETTILI»*.
+		// `bBlocksLineOfSight` e' la proprieta' di una CELLA e non una copertura: una marcia che leggesse solo
+		// quella lascerebbe passare il colpo da una copertura alta di bordo che ferma la vista. E' la regola
+		// del catalogo, *«una copertura alta interrompe la linea»* (§3), che cita anche `ResolveLineAttack`.
 		//
 		// ⚠️ **L'ordine e' quello di `DescribeLineOfSight`**: prima la corda dentro la cella, poi il bordo
-		// che si attraversa, poi la cella in cui si entra. Le due marce ora rispondono nello stesso ordine
+		// che si attraversa, poi la cella in cui si entra. Le due marce rispondono nello stesso ordine
 		// perche' consumano le stesse tre regole, e nessuna delle tre ha una seconda implementazione.
 		if (URTHexCoverLibrary::BlocksTraversal(Map, Current, Next))
 		{
@@ -155,8 +148,7 @@ FRTLineAttackResult URTOffensiveActionLibrary::ResolveLineAttack(const URTHexMap
 		{
 			// Primo bersaglio VALIDO: il colpo si ferma qui. Un alleato invece non e' un bersaglio e non
 			// interrompe la linea — a interromperla e' la GEOMETRIA (catalogo §3: *«una copertura alta
-			// interrompe la linea»*), e da `#2035` la copertura alta e' davvero fra le cose che la fermano:
-			// fino ad allora questa riga descriveva una regola che il ciclo qui sopra non applicava.
+			// interrompe la linea»*), che il ciclo qui sopra applica col bordo attraversato (`#2035`).
 			Result.HitUnitId = *Occupant;
 			Result.Stop = ERTLineStop::Hit;
 			return Result;

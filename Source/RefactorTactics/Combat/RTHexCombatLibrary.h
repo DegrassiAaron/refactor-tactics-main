@@ -140,9 +140,9 @@ struct FRTHexAttackIntent
 	/**
 	 * **La cella mirata. SEMPRE**, anche quando `TargetId` nomina un'unita' ([D-415]).
 	 *
-	 * ⏱️ *Fino al 2026-09-20 era «ignorata» con un bersaglio-unita', e il resolver leggeva la cella corrente
-	 * di quell'unita': il colpo INSEGUIVA il bersaglio attraverso il movimento dello stesso turno.* Ora la
-	 * mira si fissa al lock-in (`ARTUnit::GetLockedPlan().AimCell`, [D-608] tappa 4) e viaggia qui.
+	 * La mira si fissa al lock-in (`ARTUnit::GetLockedPlan().AimCell`, [D-608] tappa 4) e viaggia qui: salvo le
+	 * azioni che dichiarano di agganciare il bersaglio ([D-419], `FRTActionDef::DeclaresTracking`), il colpo non lo
+	 * insegue attraverso il movimento dello stesso turno.
 	 *
 	 * ⛔ **Chi costruisce un intento la valorizzi anche con `TargetId` valido**: `FRTCellId()` e' la cella
 	 * `(0,0,0)`, non una sentinella, quindi lasciarla al default significa mirare al centro della mappa.
@@ -206,7 +206,7 @@ struct FRTHexAttackIntent
 	 * ⚠️ `DoorState` e' IGNORATO quando questo flag e' alto: lo stato vero lo calcola `CollectHexAttacks` in
 	 * una locale, e l'intento resta `const` per tutta la fase (invariante #3). Chi volesse dire in anteprima
 	 * *«questo Interact chiudera' la porta»* deve percio' leggere lo STATO DELLA PORTA, non questo intento —
-	 * ed e' il costo dichiarato di `#2380`: con la commutazione l'intento non e' piu' auto-descrittivo.
+	 * ed e' il costo dichiarato di `#2380`: con la commutazione l'intento non e' auto-descrittivo.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RefactorTactics|HexCombat")
 	bool bTogglesDoor = false;
@@ -285,7 +285,7 @@ struct FRTHexAttackIntent
 	 * catalogo, qui c'e' il parametro dell'intento. `CollectHexAttacks` lo passa a ogni colpo dell'intento.
 	 *
 	 * ⚠️ **Nasce `NAME_None`**: un intento costruito senza dichiararlo — un test, un percorso che non legge il `Def` —
-	 * resta un colpo diretto, cioe' il comportamento di prima del campo.
+	 * resta un colpo diretto.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RefactorTactics|HexCombat")
 	FName ElementId;
@@ -298,7 +298,7 @@ struct FRTHexAttackIntent
 	 * deve sapere PERCHE' la difesa e' zero.
 	 *
 	 * ⚠️ **Nasce `false`**: un intento costruito senza dichiararlo — un test, un percorso che non legge il `Def` — resta un
-	 * colpo che la difesa e la copertura riducono, cioe' il comportamento di prima del campo.
+	 * colpo che la difesa e la copertura riducono.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RefactorTactics|HexCombat")
 	bool bPiercing = false;
@@ -336,9 +336,8 @@ struct FRTHexAttackHit
 	 * e' indistinguibile da un colpo pieno su un bersaglio scoperto.
 	 *
 	 * Il primo consumatore e' la traccia (`ERTFacingOutcome::RearHitBypassedCover`), che questo campo popola
-	 * come `Amount`. ⚠️ Fino al 2026-08-27 quell'esito lo emetteva **anche** il ramo della `Guard`, che
-	 * pero' ci metteva una DIREZIONE: due payload incompatibili, separati da `#1430` / [D-199]. La guardia ha
-	 * ora `RearHitBypassedGuard`, e questo campo e' l'unico significato di `Amount` per l'esito che resta.
+	 * come `Amount`. ⚠️ La `Guard` ha un esito suo, `RearHitBypassedGuard`, perche' il suo payload e' una
+	 * DIREZIONE (`#1430`, [D-199]): questo campo e' l'unico significato di `Amount` per `RearHitBypassedCover`.
 	 * Il secondo consumatore e' la misura del tasso di realizzo del bonus direzionale del
 	 * bot (`#649`): il bot conta quel danno in pianificazione, e senza questo campo nessuno puo' verificare
 	 * quante volte lo incassa davvero.
@@ -352,7 +351,7 @@ struct FRTHexAttackHit
 	/**
 	 * QUANTO VALEVA IL COLPO PRIMA DELLA COPERTURA, e quanto la copertura ha tolto — `#1951`.
 	 *
-	 * 🔑 **Sono due valori che lo stadio 4 gia' calcola e scartava.** Il breakdown li LEGGE invece di
+	 * 🔑 **Sono due valori che lo stadio 4 calcola gia'.** Il breakdown li LEGGE invece di
 	 * ricalcolarli: ricostruire la riduzione a valle significherebbe una seconda copia di
 	 * `EffectiveCoverReduction`, che diverge il giorno in cui quella cambia.
 	 *
@@ -360,7 +359,7 @@ struct FRTHexAttackHit
 	 * condizionali che vivono nel Blast (stadi 2 e 3): non e' il numero di catalogo. Quei due stadi non
 	 * sono registrati da questa slice, ed e' dichiarato invece che dedotto.
 	 *
-	 * Dal #4189 e' il BASE della formula anche per il marchio e il +80 contro `Wet` ([D-634] (35)):
+	 * E' il BASE della formula anche per il marchio e il +80 contro `Wet` ([D-634] (35), #4189):
 	 * `URTHexCombatLibrary::AddBonusToHitBase` ve li somma sul piano, dopo la raccolta. Letto dopo quel pass e'
 	 * quindi l'intento PIU' i bonus del colpo, e la voce `Catalog` del breakdown li comprende.
 	 */
@@ -384,7 +383,7 @@ struct FRTHexAttackHit
 	 * Il colpo DOPO spalle e DEF e PRIMA della copertura ([D-589], CP 53.2c): e' il `Before` dello stadio `Cover`
 	 * nel breakdown. Uguale a `NominalPower` finche' DEF e bonus sono a zero. ⚠️ Un colpo costruito con i
 	 * costruttori sopra lo lascia a `0`: `ToAttacks` lo legge solo se `RearBonusApplied` o `DefenseApplied`
-	 * dicono che qualcosa e' stato applicato, altrimenti parte da `NominalPower` come prima.
+	 * dicono che qualcosa e' stato applicato, altrimenti parte da `NominalPower`.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|Combat")
 	int32 MitigatedPower = 0;
@@ -542,9 +541,8 @@ struct FRTHexBlastPlan
 	 *
 	 * ⚠️ **Un intento d'ATTACCO qui dentro e' un'azione PARTITA, e paga la ricarica** (decisione d'autore del
 	 * 2026-10-31, «se si usa una abilita' si paga», [D-414]): l'intento ha superato portata e distanza minima, e il
-	 * muro e' un esito noto solo a risoluzione. ⌫ *Fino ad allora il suo criterio era il colpo prodotto, e un attacco
-	 * fermato dalla linea di tiro non pagava (asimmetria dichiarata in [D-504]).* Lo legge
-	 * `IntentoPartitoSenzaColpo` in `RTTurnManager_Blast.cpp`; un intento NON d'attacco qui dentro resta com'era.
+	 * muro e' un esito noto solo a risoluzione. Lo legge
+	 * `IntentoPartitoSenzaColpo` in `RTTurnManager_Blast.cpp`; un intento NON d'attacco qui dentro non paga per questa via.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|HexCombat")
 	TArray<int32> BlockedIntents;
@@ -566,9 +564,9 @@ struct FRTHexBlastPlan
 	 * falsa su una partita vera. Il reason code e' `NoEffect` — l'azione e' stata dichiarata, e' stata
 	 * valutata, e non ha niente su cui agire.
 	 *
-	 * 🔴 **Prima di questo canale il caso era SILENZIOSO**: `FirstDoorEdge` non trovava la porta, non si
-	 * aggiungeva nessuna `DoorOp`, e il turno passava senza una voce. Il giocatore vedeva la propria azione
-	 * sparire, e il TurnLog non aveva niente da spiegare — mentre l'invariante del progetto e' che
+	 * 🔴 **Senza questo canale il caso sarebbe SILENZIOSO**: `FirstDoorEdge` non trova la porta, non si
+	 * aggiunge nessuna `DoorOp`, e il turno passerebbe senza una voce. Il giocatore vedrebbe la propria azione
+	 * sparire, e il TurnLog non avrebbe niente da spiegare — mentre l'invariante del progetto e' che
 	 * l'attivazione **o la non-attivazione** finisca sempre in traccia.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|HexCombat")
@@ -604,8 +602,7 @@ struct FRTHexBlastPlan
 	 * una cosa falsa — e manderebbe chi legge a cercare un muro che non c'e'.
 	 *
 	 * ⚠️ **Un intento qui dentro e' un'azione PARTITA, e paga la ricarica** (decisione d'autore del 2026-10-31, [D-414]):
-	 * il piano si giudica a risoluzione. ⌫ *Fino ad allora non pagava ([D-509] punto 7h: «scelta
-	 * dell'implementazione, da confermare o correggere»).*
+	 * il piano si giudica a risoluzione.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|HexCombat")
 	TArray<int32> OtherLayerIntents;
@@ -614,9 +611,8 @@ struct FRTHexBlastPlan
 	 * Indici degli intenti d'attacco A CELLA scartati perche' il **terreno** (il Fumo) ha cappato la portata sotto la
 	 * distanza della mira, pur restando questa entro la portata dichiarata ([D-465] punto (3), `#2794`).
 	 *
-	 * 🔴 **Prima il caso era SILENZIOSO**, ed era accettabile finche' il click leggeva la stessa mappa del resolver: il
-	 * planning rifiutava gia' quel tiro. Da `#2794` il click del giocatore legge la mappa ottimistica, in cui un Fumo
-	 * mai osservato non cappa niente: il tiro viene pianificato e il resolver lo scarta. Una sparizione senza una riga
+	 * 🔴 **Il click del giocatore legge la mappa ottimistica** (`#2794`), in cui un Fumo mai osservato non cappa
+	 * niente: il tiro viene pianificato e il resolver lo scarta. Una sparizione senza una riga
 	 * nel TurnLog e' l'inganno che [D-380] vieta, quindi il costo dell'ottimismo si paga qui — una voce
 	 * `Fallback`/`Cancelled` con `OutOfRange`.
 	 *
@@ -628,7 +624,7 @@ struct FRTHexBlastPlan
 	 * TurnLog esce per tutti. Un tiro qui dentro paga la ricarica (`R7`, [D-563] (2), confermata dall'autore il 2026-11-01:
 	 * l'applicazione ai tiri cappati di «se si usa una abilita' si paga», [D-414]) solo se la squadra NON vedeva il Fumo — il
 	 * click ha accettato sulla mappa ottimistica, e il costo dell'ottimismo si paga; se lo vedeva il click rifiutava, ed e'
-	 * gratis (decisione d'autore del 2026-11-03). Lo decide
+	 * gratis ([D-572], [D-574]). Lo decide
 	 * `ARTTurnManager::ClassifyRangeLostPayment`, che riempie `FRTBlastContext::RangeLostPayingIntents`: questa
 	 * libreria e' geometria pura e non conosce le squadre. Il tiro a cella OLTRE la portata dichiarata NON e' qui dentro: ha il
 	 * suo canale (`OutOfDeclaredRangeIntents`), senza voce. La distanza minima non ha canale e resta gratis.
@@ -688,10 +684,9 @@ struct FRTHexBlastPlan
 	/**
 	 * Un'impronta per intento aggressivo: dove il colpo e' arrivato, indipendentemente da chi ha preso.
 	 *
-	 * 🔴 **Esiste perche' il dato veniva BUTTATO.** `HexHitCells` era gia' calcolato una volta per intento,
-	 * usato per filtrare le unita' e poi lasciato uscire di scope: sopravvivevano solo gli `Hits`, che sono
-	 * per vittima. La presentazione dell'area non era quindi costruibile senza ricalcolare la primitiva —
-	 * cioe' senza violare [D-278]. Vedi [D-301].
+	 * 🔴 **Esiste perche' gli `Hits` sono per vittima.** `HexHitCells` si calcola una volta per intento per
+	 * filtrare le unita': senza questa impronta la presentazione dell'area non sarebbe costruibile senza
+	 * ricalcolare la primitiva — cioe' senza violare [D-278]. Vedi [D-301].
 	 *
 	 * ⚠️ Ordinato per `IntentIndex` come gli altri canali, e per la stessa ragione scritta su
 	 * `DoorlessIntents`: un secondo produttore che raccogliesse fuori ordine renderebbe non deterministica
@@ -740,8 +735,8 @@ struct FRTBlastPreviewPlan
 	/**
 	 * La fase in cui risolve l'azione pianificata: decide da dove MIRA ([D-464], `AimOriginCell`).
 	 *
-	 * ⚠️ **`Attack` di default, ed e' il contratto di prima**: un piano composto senza fase e' un piano del Blast, e
-	 * mira dalla cella dello scatto come ha sempre fatto. Chi compone dal piano di un'unita' la legge da
+	 * ⚠️ **`Attack` di default**: un piano composto senza fase e' un piano del Blast, e mira dalla cella dello
+	 * scatto se lo scatto si applica, altrimenti da quella corrente. Chi compone dal piano di un'unita' la legge da
 	 * `FRTActionDef::ResolutionPhase`.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RefactorTactics|HexCombat")
@@ -786,7 +781,8 @@ struct FRTBlastPreviewPlan
 	/**
 	 * Copiato da `FRTActionDef::bCountsAsAttack` ([D-540], #3848). Un colpo che mira a un altro piano NON parte
 	 * ([D-509], `OtherLayerIntents`): l'anteprima non disegna per lui un'area ne' un segno di colpo che la
-	 * risoluzione non produrra'. Falso per default, e vale cio' che valeva prima: chi costruisce il piano a mano non cambia.
+	 * risoluzione non produrra'. Falso per default: un piano costruito a mano che non lo copia ha l'area disegnata
+	 * anche fra due piani.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RefactorTactics|HexCombat")
 	bool bCountsAsAttack = false;
@@ -794,7 +790,8 @@ struct FRTBlastPreviewPlan
 	/**
 	 * L'azione e' una PREDITTIVA (`FRTActionDef::PredictiveTargeting != None`, [D-610] (3), `#4093`): la cella mirata e'
 	 * bloccata, e il colpo prende chi ci ENTRA nel Move, non chi ci sta gia' (`Predictive.CrossingIsNotPresence`).
-	 * L'anteprima disegna la cella e non segna chi ci sta sopra. Falso per default: chi costruisce il piano a mano non cambia.
+	 * L'anteprima disegna la cella e non segna chi ci sta sopra. Falso per default: un piano costruito a mano che non lo
+	 * copia segna chi sta sulla cella.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RefactorTactics|HexCombat")
 	bool bPredictive = false;
@@ -907,8 +904,8 @@ public:
 	 * (CP 9.1), **annullata** se il colpo arriva fuori dal suo arco frontale (CP 16.2).
 	 *
 	 * Le due regole stanno in una funzione sola perche' rispondono a una domanda sola, e tenerle separate le
-	 * ha gia' fatte divergere: la redirezione di `Intercept` (D-017) rileggeva la copertura e non il facing,
-	 * cosi' chi si interponeva conservava un riparo che il proprio orientamento non gli concedeva. Ogni
+	 * fa divergere: una redirezione di `Intercept` (D-017) che rileggesse la copertura e non il facing
+	 * lascerebbe a chi si interpone un riparo che il proprio orientamento non gli concede. Ogni
 	 * consumatore chiama questa; nessuno ricompone i due pezzi per conto proprio.
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|HexCombat")
@@ -928,7 +925,7 @@ public:
 	 * chiamante a credere che possa essere *diverso* da quello che ha passato. Non puo' esserlo. Cio' che
 	 * la funzione sa in piu' e' **se** l'ha guardato.
 	 *
-	 * ⚠️ **Il confine resta dov'era**: nessun `TArray<FRTTurnLogEntry>` entra in questa libreria. Il
+	 * ⚠️ **Il confine e' questo**: nessun `TArray<FRTTurnLogEntry>` entra in questa libreria. Il
 	 * resolver riporta cio' che ha letto, il chiamante — che ha il contesto della voce — registra. E' la
 	 * decisione d'autore `(b1)` di `#2341`, presa contro il passare un log qui dentro.
 	 *
@@ -987,8 +984,7 @@ public:
 	 * [D-595] (2), ribaltabile), e «primo» si decide sui colpi gia' raccolti e redirezionati, nell'ordine canonico del
 	 * Blast — lo applica `ApplyExposedToFirstHit` ricalcolando questa stessa formula con `ModPercent` 120. Per la stessa
 	 * ragione il marchio e il +80 contro `Wet` entrano nel Base DOPO la raccolta, con `AddBonusToHitBase` ([D-634] (35)):
-	 * chi li prende si decide sul piano. Con DEF e bonus a zero rende `BasePower` invariato, ed e' l'invariante che ha
-	 * tenuto il corpus golden byte-identico in CP 53.2c.
+	 * chi li prende si decide sul piano. Con DEF e bonus a zero rende `BasePower` invariato.
 	 *
 	 * @param ElementId            l'elemento del colpo (`FRTHexAttackIntent::ElementId`); `NAME_None` = `Direct`, la DEF.
 	 * @param bPiercing            il colpo e' perforante (`FRTHexAttackIntent::bPiercing`): difesa 0, qualunque sia l'elemento.
@@ -1039,8 +1035,8 @@ public:
 	 *
 	 * 🔑 **`NominalPower` cresce del bonus, ed e' cio' che rende i bonus componibili.** Marchio e +80 sulla stessa
 	 * LinearDischarge danno `M(Base + 60 + 80)`, un solo floor; due delta calcolati entrambi dal nominale dell'intento
-	 * sommerebbero due floor (`Damage.BaseBonus.RecomputesTheCollectedHit`). Il campo era gia' dichiarato come «il valore
-	 * dopo i bonus condizionali del Blast»: ora li porta.
+	 * sommerebbero due floor (`Damage.BaseBonus.RecomputesTheCollectedHit`). Il campo e' «il valore dopo i bonus
+	 * condizionali del Blast».
 	 *
 	 * Copertura: su un colpo che fa danno si somma la differenza `M' − M` a `Power`, per la ragione di
 	 * `ApplyExposedToFirstHit` (`CoverReduction` di un colpo redirezionato e' stantio, `#4037`) — la copertura non ha
@@ -1109,9 +1105,7 @@ public:
 	/**
 	 * 🔑 **La cella da cui MIRA un'azione pianificata, per fase ([D-464]): una regola sola per chiunque giudichi la
 	 * mira** — i due click, `Invalid` e `Warning` dello slot, l'anteprima dell'area colpita, quella del piano e la
-	 * portata viola. Prima giudicavano dalla cella corrente i click, `Invalid`, l'anteprima del piano e la portata,
-	 * mentre area colpita e `Warning` partivano dallo scatto: sulla stessa unita' la portata diceva si', lo slot
-	 * `Warning` e l'anteprima del piano ok.
+	 * portata viola.
 	 *
 	 * - `Control` e `Attack` — macro-fase Blast, dopo il Dash: la cella dello scatto, se lo scatto si applica e
 	 *   sposta. E' da li' che `CollectHexAttacks` misura, e da li' che il bot pianifica;
@@ -1138,9 +1132,7 @@ public:
 	 * Cella da cui l'unita' agisce con l'azione del piano: `AimOriginCell` per la fase `Plan.Phase`, che di default e'
 	 * `Attack` — cioe' quella dello scatto se lo scatto si applica, altrimenti quella corrente.
 	 *
-	 * ⏱️ *Fino a #3509 non conosceva la fase*: un'azione `Environment` o `Preparation` pianificata dopo uno scatto
-	 * veniva anteprimata dalla cella dello scatto, mentre il click la giudicava da quella corrente. Ora ne e' il
-	 * chiamante ([D-464] punto 2), non un secondo contratto.
+	 * E' un chiamante di `AimOriginCell` ([D-464] punto 2, #3509), non un secondo contratto.
 	 *
 	 * 🔴 **Non e' la posizione di fine turno, e la differenza e' l'ordine delle fasi.** Il ciclo risolve
 	 * `Prep -> Dash -> Blast -> Move` (`ARTTurnManager::ResolveTurn`): il movimento normale arriva DOPO gli
@@ -1171,11 +1163,8 @@ public:
 	/**
 	 * Chi ha trovato chi: le vittime che ogni squadra attaccante ha COLPITO (`#2890`, [D-380]).
 	 *
-	 * 🔴 **E' pura perche' la sua logica non e' ovvia, e quella del chiamante non si puo' provare.** Prima
-	 * di questa funzione le tre regole qui sotto vivevano dentro `ARTTurnManager`, dove nessun test le
-	 * raggiungeva: misurato per mutazione il 2026-09-10 — far rivelare anche gli alleati **non rendeva
-	 * rosso nessuno dei test della suite intera**. E' lo stesso difetto che [D-378] aveva gia' preso una
-	 * volta («il test che la cattura non esisteva nella prima stesura»), e qui si ripresentava identico.
+	 * 🔴 **E' pura perche' la sua logica non e' ovvia, e quella del chiamante non si puo' provare**: dentro
+	 * `ARTTurnManager` nessun test raggiungerebbe le tre regole qui sotto.
 	 *
 	 * Le tre regole:
 	 *

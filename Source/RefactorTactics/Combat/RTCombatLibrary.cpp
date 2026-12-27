@@ -45,14 +45,11 @@ namespace
 			return ERTTargetRefusal::Nothing;
 		}
 
-		// ⌫ **QUI C'ERA LA PROMESSA CHE `-Wswitch` ROMPESSE LA BUILD, E QUESTO REPOSITORY L'HA MISURATA
-		// FALSA** (`#3080`, la stessa correzione e' scritta in `ARTHUD::RefusalText`). Uno `switch` senza
-		// `default:` produce un **warning** su MSVC (C4061/C4062), non un errore, e la build non lo alza:
-		// `TooClose` e `OtherLayer` sono entrati a due issue di distanza e nessuno si e' fermato.
+		// ⚠️ **Uno `switch` senza `default:` non rompe la build** (`#3080`): su MSVC produce un **warning**
+		// (C4061/C4062), non un errore, e la build non lo alza.
 		//
-		// 🔴 **E da `#3064` la posta e' piu' alta, non piu' bassa**: questa tabella gira ora a OGNI click a
-		// cella — esito `Ok` compreso — e non piu' solo sul ramo di rifiuto a unita'. Un valore nuovo
-		// dell'enum arriverebbe qui nel percorso ordinario del giocatore.
+		// 🔴 **Questa tabella gira a OGNI click e hover a cella**, esito `Ok` compreso (`#3064`): un valore nuovo
+		// dell'enum arriva qui nel percorso ordinario del giocatore.
 		//
 		// 🔑 **Cio' che regge davvero e' un banco**: `RefactorTactics.Combat.RefusalCoversEveryReason` legge
 		// i valori dalla **reflection** e li confronta PRIMA di chiamare, quindi un motivo scoperto lo rende
@@ -107,7 +104,8 @@ FRTDamageResult URTCombatLibrary::ApplyDamage(int32 Damage, ERTDamageSource Sour
 	int32 TemporaryShield, int32 Health)
 {
 	// Una sorgente sola e' una scomposizione con una parte a zero: il calcolo ha una casa sola (#4189), e l'esito di ogni
-	// chiamante a una sorgente e' quello di prima (`Damage.BaseShield.SingleSourceKeepsTodaysArithmetic`).
+	// chiamante a una sorgente e' quello della formula a sorgente unica
+	// (`Damage.BaseShield.SingleSourceKeepsTodaysArithmetic`).
 	return (Source == ERTDamageSource::Direct)
 		? ApplyDamageParts(Damage, 0, Shield, TemporaryShield, Health)
 		: ApplyDamageParts(0, Damage, Shield, TemporaryShield, Health);
@@ -268,12 +266,11 @@ ERTHexTargetReason URTCombatLibrary::ClassifyHexTargeting(const URTHexMapAsset* 
 	// asse di targeting: un'azione bersaglia celle del PROPRIO `Layer`, e puntare un altro piano e' un
 	// rifiuto DICHIARATO invece di un colpo che manca in silenzio.
 	//
-	// 🔴 **Il difetto che chiude e' un'incoerenza fra le tre forme, non un'assenza.** `HexHitCells`
-	// costruisce l'impronta di `Line` con `HexLine(From, Target)`, che scrive `A.Layer` su ogni cella —
-	// il piano del TIRATORE — mentre `Area` usa `HexArea(Target, R)`, che scrive `Center.Layer`.
-	// ∴ prima di questa riga un'azione `Shape::Line` verso una piattaforma era ACCETTATA e non toccava
-	// nessuno: la cella del bersaglio non stava nell'insieme investito, e non c'era ne' un rifiuto ne'
-	// una riga di log.
+	// 🔴 **Le tre forme non scrivono lo stesso piano.** `HexHitCells` costruisce l'impronta di `Line` con
+	// `HexLine(From, Target)`, che scrive `A.Layer` su ogni cella — il piano del TIRATORE — mentre `Area`
+	// usa `HexArea(Target, R)`, che scrive `Center.Layer`. Senza questo rifiuto un'azione `Shape::Line`
+	// verso una piattaforma sarebbe accettata e non toccherebbe nessuno: la cella del bersaglio non
+	// starebbe nell'insieme investito, e non ci sarebbe ne' un rifiuto ne' una riga di log.
 	//
 	// ⚠️ **Dopo la portata, non prima**, con lo stesso argomento con cui `#2950` ha messo il minimo
 	// dopo il massimo: un bersaglio che violi anche la gittata conserva il motivo storico, e un caso che
@@ -344,11 +341,10 @@ ERTTargetRefusal URTCombatLibrary::RefusalForObserver(ERTHexTargetReason Reason,
 		return ERTTargetRefusal::Nothing;
 	}
 
-	// ⌫ **Lo `switch` non e' piu' qui: e' `RefusalForReason`, statica privata in cima a questo file**
-	// (`#3064`). Non e' un riordino estetico — e' cio' che permette al percorso a CELLA di riusare la
-	// tabella **senza** passare da un flag di conoscenza che, non avendo un'unita' bersaglio, avrebbe
-	// dovuto inventare. Questa funzione resta l'unico posto in cui il velo entra, che e' esattamente cio'
-	// che il suo header dichiara: *«La conoscenza entra qui e da nessun'altra parte»*.
+	// 🔑 **La tabella dei motivi e' `RefusalForReason`, statica privata in cima a questo file** (`#3064`):
+	// cosi' il percorso a CELLA la riusa **senza** passare da un flag di conoscenza che, non avendo
+	// un'unita' bersaglio, dovrebbe inventare. Questa funzione resta l'unico posto in cui il velo entra,
+	// che e' esattamente cio' che il suo header dichiara: *«La conoscenza entra qui e da nessun'altra parte»*.
 	return RefusalForReason(Reason);
 }
 
