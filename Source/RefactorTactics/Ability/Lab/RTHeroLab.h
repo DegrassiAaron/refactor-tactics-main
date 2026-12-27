@@ -82,10 +82,10 @@ public:
 	/**
 	 * I quattro eroi canonici, nell'ordine del catalogo: Gadget, Muiren, Riktor, Ivrin.
 	 *
-	 * ⚠️ `Hero.Branth` e `Hero.Aevik` **non esistono piu'**: `D-585` (#4011) li ha riportati a `Hero.Riktor` e
-	 * `Hero.Gadget`, e nella stessa issue gli **asset** li hanno seguiti (`/Game/RT/Characters/Riktor/` e `.../Gadget/`).
-	 * Questa libreria indicizza
-	 * per identita', mai per path d'asset: il rename degli asset non la tocca, quello degli id si'.
+	 * ⚠️ `Hero.Branth` e `Hero.Aevik` sono identita' **ritirate**: per `D-585` (#4011) gli id sono `Hero.Riktor` e
+	 * `Hero.Gadget`, e gli **asset** stanno sotto gli stessi nomi (`/Game/RT/Characters/Riktor/` e `.../Gadget/`).
+	 * Questa libreria indicizza per identita', mai per path d'asset: un rename degli asset non la tocca, uno
+	 * degli id si'.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "RefactorTactics|HeroLab")
 	static TArray<FRTHeroLabEntry> ListCanonicalHeroes();

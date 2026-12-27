@@ -40,14 +40,14 @@ struct FRTAbilityVariant
 	TArray<FRTActionEffectSpec> Effects;
 
 	/**
-	 * Numeri di catalogo della variante che **non sono effetti** e che nessun sistema consuma ancora:
-	 * l'integrita' di una struttura (`Riktor.KineticPanel`: 45 rinforzato / 25 adattivo), la durata di una
-	 * marcatura, il numero di celle controllate.
+	 * Numeri di catalogo della variante che **non sono effetti**: l'integrita' e la durata di una struttura
+	 * (`Riktor.KineticPanel`: 45 rinforzato / 25 adattivo), il numero di celle controllate.
 	 *
-	 * Esistono perche' il catalogo li DICHIARA e il compromesso fra due varianti va reso verificabile — non
-	 * perche' qualcosa li legga: le strutture sono E9, le reazioni E5. Sono una dichiarazione, non un
-	 * meccanismo, e la differenza sta tutta qui: il giorno in cui E9 costruira' le strutture, questi numeri
-	 * saranno gia' scritti nel posto giusto invece di essere stati inventati allora.
+	 * Esistono perche' il catalogo li DICHIARA e il compromesso fra due varianti va reso verificabile. Una
+	 * parte la legge il resolver — `ARTTurnManager::ResolveCoverStructures` prende `Integrity`, `DurationTurns`
+	 * e `FreeRotations` del pannello —, il resto e' una dichiarazione senza lettore (`ControlledCells`
+	 * dell'intercetto di Ivrin): il sistema che la consumera' trovera' il numero gia' scritto nel posto giusto,
+	 * invece di inventarlo.
 	 *
 	 * NON e' il posto dove mettere un effetto rappresentabile: quello va in `Effects`, che il registry sa
 	 * gia' tradurre in eventi. Una `TMap` qui e' l'ultima risorsa per cio' che il modello non copre ancora.
@@ -72,13 +72,13 @@ enum class ERTAbilityShape : uint8
  * Definizione data-driven di un'AZIONE (Primary Data Asset): identita' e parametri del catalogo (`Def`) piu'
  * gli effetti concreti che il resolver applica.
  *
- * Era `URTAbilityData`: rinominata al CP 1.3 perche' il catalogo v0.1 parla di *azioni* con ID stabili
- * (`Action.Move`, `Action.HeavyAttack`), e due definizioni parallele — una per le "abilita" del codice e una
- * per le "azioni" del catalogo — avrebbero diviso in due la stessa cosa. Il rename e' stato possibile senza
- * redirector perche' nessun asset referenziava la classe (le abilita' sono create in codice).
+ * Si chiama *azione* perche' il catalogo v0.1 parla di azioni con ID stabili (`Action.Move`,
+ * `Action.HeavyAttack`), e due definizioni parallele — una per le "abilita" del codice e una per le "azioni"
+ * del catalogo — dividerebbero in due la stessa cosa (CP 1.3).
  *
- * I campi di effetto qui sotto restano quelli dell'MVP; il motore azioni dell'epic E4 li rileggera' dal
- * catalogo (docs/balance/RT_ActionCatalog_v0.1.md).
+ * I campi di effetto qui sotto (`RangeCells`, `Power`, `CooldownTurns`, `bSelfTarget`) sono gli SPECCHI
+ * dell'MVP: il catalogo dichiara gli stessi numeri nel `Def`, e quale delle due case decida dipende dal
+ * consumatore (`RTActionReadout.h`; docs/balance/RT_ActionCatalog_v0.1.md).
  */
 UCLASS(BlueprintType)
 class REFACTORTACTICS_API URTActionData : public UPrimaryDataAsset
@@ -88,7 +88,7 @@ class REFACTORTACTICS_API URTActionData : public UPrimaryDataAsset
 public:
 	/**
 	 * Identita' e parametri di catalogo dell'azione (ID stabile, fase dichiarata, priorita', costo, fallback).
-	 * Vuoto per le abilita' create in codice prima del motore azioni: `ActionId` assente = azione non ancora
+	 * Vuoto per un'abilita' creata in codice fuori dal catalogo: `ActionId` assente = azione non ancora
 	 * catalogata, non un errore.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RefactorTactics|Catalog")
@@ -174,10 +174,8 @@ public:
 	 * La variante con quell'id, o nullptr — anche per un id nullo, che significa «nessuna variante scelta»:
 	 * l'abilita' vale allora coi numeri del catalogo base.
 	 *
-	 * E' il primo consumatore runtime di `Variants` (CP 9.5). Fino a qui i `Parameters` erano una
-	 * dichiarazione che nessuno leggeva: il commento del catalogo lo diceva apertamente — «il giorno in cui E9
-	 * costruira' le strutture, questi numeri saranno gia' scritti nel posto giusto invece di essere stati
-	 * inventati allora».
+	 * E' la porta runtime di `Variants` (CP 9.5): il resolver (`ARTTurnManager`) e l'HUD (`URTHudViewModel`)
+	 * leggono da qui la variante attiva dell'unita'.
 	 */
 	const FRTAbilityVariant* FindVariant(const FName& VariantId) const
 	{

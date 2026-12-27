@@ -73,9 +73,9 @@ struct FRTReactionProfileDef
 	 * Le risposte oltre `Hold Ground`. **Vuoto per il profilo base**, e in quel caso la cardinalita' resta 1
 	 * — nessuna finestra si apre, che e' il caso di Riktor ([D-047], §2.5).
 	 *
-	 * ⚠️ Da `TArray<FString>` a `TArray<FRTReactionResponseDef>` il 2026-08-19: una risposta porta ora con se'
-	 * gli effetti con cui si applica. Il **contenuto** non cambia — i token e la cardinalita' di [D-132] sono
-	 * gli stessi — e cambia cio' che il resolver puo' chiedere al catalogo senza dedurlo.
+	 * ⚠️ `TArray<FRTReactionResponseDef>` e non `TArray<FString>`: una risposta porta con se' gli effetti con
+	 * cui si applica. I token e la cardinalita' sono quelli di [D-132]; il tipo dice cio' che il resolver puo'
+	 * chiedere al catalogo senza dedurlo.
 	 */
 	UPROPERTY()
 	TArray<FRTReactionResponseDef> ExtraResponses;
@@ -140,11 +140,11 @@ public:
 	/**
 	 * I Reaction Profile del roster v0.1 (E14.7, [D-047] · `spec-reaction-clash-e14.md` §2.5).
 	 *
-	 * **Tre, non quattro**: `Profile.Grounding` (Gadget), `Profile.Sidestep` (Phase), `Profile.Glance`
+	 * **Tre, non quattro**: `Profile.Grounding` (Gadget), `Profile.Sidestep` (Muiren), `Profile.Glance`
 	 * (Ivrin). Riktor **non ne ha uno**, e non e' un taglio di contenuto — la risposta proposta era
 	 * `ANCHOR`, «annulla lo spostamento», ma `Hold Ground` lo fa gia' con la stessa ampiezza: il ramo
 	 * `Braced` del resolver non controlla `KnockDist`. Una seconda risposta che coincide con la prima
-	 * lascerebbe la cardinalita' a **1** senza aprire nulla, e sarebbe stata la terza scrittura della stessa
+	 * lascerebbe la cardinalita' a **1** senza aprire nulla, e sarebbe la terza scrittura della stessa
 	 * regola dopo `Reaction.Anchor` e `Gadget.Anchor`. Il roster conserva cosi' **un eroe senza finestra sul
 	 * `Brace`**, che e' la baseline con cui CP 14.6 confronta gli altri tre.
 	 *
@@ -218,9 +218,9 @@ public:
 
 	/**
 	 * Vero se l'azione e' una mobilita' RAPIDA, cioe' risolve nella macro-fase Dash (scatto, carica, salto,
-	 * riposizionamento, corsa). E' l'unico gate di «questa azione e' uno scatto»: prima di #142 il resolver
-	 * leggeva la fase e il resto del gioco un flag booleano sull'asset, e le due risposte divergevano — le
-	 * azioni degli eroi dichiarano la fase e non il flag, quindi il bot non pianificava scatti per loro.
+	 * riposizionamento). E' l'unico gate di «questa azione e' uno scatto» (#142): un flag booleano
+	 * sull'asset accanto alla fase darebbe due risposte che divergono — le azioni degli eroi dichiarano la
+	 * fase e non il flag, quindi il bot non pianificherebbe scatti per loro.
 	 *
 	 * Non dice COME ci si sposta: quello e' `FRTActionDef::MovementStyle`, ed e' cio' che distingue una
 	 * mobilita' lineare da una a budget dentro la stessa fase.
@@ -303,21 +303,16 @@ public:
 	/**
 	 * I moduli di reazione del catalogo §3 che il motore **sa far scattare** (CP 7.3 `#62`, CP 7.5 `#505`).
 	 *
-	 * ⚠️ **Sono SETTE, tutti** — questa riga diceva «sei dei sette, l'unico assente e' `HazardEscape`», ed e'
-	 * scaduta quando il prerequisito e' arrivato (`#570`: una superficie che nasce sotto un'unita' ferma le
-	 * fa qualcosa). Corretta il 2026-08-27 ([D-220], `#1403`), che ha reso questo elenco load-bearing per la
-	 * scelta della reazione del bot. La storia resta perche' spiega la forma:
-	 * `HazardEscape` era l'ultimo, e non gli mancava un dato: gli mancava un
-	 * PREREQUISITO. Una superficie che nasce sotto un'unita' ferma oggi non le fa niente — tranne l'acqua,
-	 * che ha un ramo suo — quindi nel Cleanup non c'e' nessun danno imminente da cui fuggire e il modulo
-	 * sarebbe inerte: la trappola di `Phase.MistVeil` (`#353`). Lo chiude `#570`, e questo modulo lo segue.
+	 * ⚠️ **Sono tutti quelli del catalogo §3**, e l'elenco e' load-bearing per la scelta della reazione del
+	 * bot ([D-220], `#1403`).
 	 *
-	 * I sei raccontano le tre ragioni per cui un modulo puo' restare fermo, e la differenza porta a lavori
-	 * diversi: a `EmergencyDash` mancava l'**effetto** (`SelfReposition`, D-093, perche' `Push`/`Pull`
-	 * spostano il bersaglio e nessun effetto muoveva la sorgente); ad `Anchor` e `Cleanse` mancava il
-	 * **momento** — si valutano dove il loro evento e' deciso e non ancora applicato, che sono i punti
-	 * `BlastDisplacement` e `BlastStatus` di `URTReactionLibrary::PassPointFor`; a `HazardEscape` manca
-	 * l'**evento** stesso, che nessuno produce.
+	 * Un modulo puo' restare fermo per tre ragioni, e ciascuna porta a un lavoro diverso: gli manca
+	 * l'**effetto** (`EmergencyDash` ha `SelfReposition`, D-093, perche' `Push`/`Pull` spostano il bersaglio
+	 * e non la sorgente); gli manca il **momento** (`Anchor` e `Cleanse` si valutano dove il loro evento e'
+	 * deciso e non ancora applicato, i punti `BlastDisplacement` e `BlastStatus` di
+	 * `URTReactionLibrary::PassPointFor`); gli manca l'**evento** (`HazardEscape` presuppone `#570`: una
+	 * superficie che nasce sotto un'unita' ferma le fa qualcosa, e senza nel Cleanup non ci sarebbe nessun
+	 * danno imminente da cui fuggire — la trappola di `#353`).
 	 *
 	 * Ogni modulo si costruisce su un'azione core che e' **gia' una reazione**, da cui eredita fase, priorita'
 	 * e trigger, e porta effetti propri via `GrantedEffects`. E' lo stesso vincolo che
@@ -334,8 +329,8 @@ public:
 	 * modello di immunita' (`Insulator`), manca l'epic della conoscenza parziale (`Sensor`), manca un
 	 * consumo per turno che `PushResistance` non e' (`Anchor`).
 	 *
-	 * `SmokeEmitter` era il quarto assente ed e' entrato con `#2087`: il suo blocco era l'assenza di
-	 * un'azione CORE del fumo, e `Action.CreateSmoke` ora esiste accanto a `Ignite` e `CreateWater`.
+	 * `SmokeEmitter` (`#2087`) si costruisce sull'azione CORE del fumo, `Action.CreateSmoke`, accanto a
+	 * `Ignite` e `CreateWater`.
 	 *
 	 * Tutti hanno **cooldown 3**, che il catalogo dichiara una volta sopra la tabella invece che riga per riga.
 	 */
@@ -369,12 +364,12 @@ public:
 	 * `Intent.RangeCells = Ability->RangeCells`. Sono i campi legacy dell'MVP quadrato, che `URTActionData`
 	 * porta ancora.
 	 *
-	 * ⚠️ **Senza questa funzione il ponte esisteva solo in un helper di TEST**, ed e' un difetto che nessun
-	 * test avrebbe scoperto: l'helper faceva la cosa giusta, quindi verificava un percorso che la produzione
-	 * non avrebbe attraversato. Un loadout che assegnasse solo `->Def` avrebbe prodotto una `Weapon.Precision`
-	 * che non usa la cella pagata con 4 danni, una `Weapon.Impact` che fa pianificare al bot un attacco che il
-	 * resolver poi rifiuta — il *pulsante finto* — e una `Weapon.Overcharge` che non applica mai la ricarica,
-	 * cioe' il suo intero prezzo ([D-090](../../../docs/decisions/RT_PDR_00_Decision_Log.md)).
+	 * ⚠️ **Il ponte sta in produzione, non in un helper di TEST**: un helper che fa la cosa giusta verifica
+	 * un percorso che la produzione non attraversa, e nessun test scoprirebbe il difetto. Un loadout che
+	 * assegnasse solo `->Def` produrrebbe una `Weapon.Precision` che non usa la cella pagata in danno, una
+	 * `Weapon.Impact` che fa pianificare al bot un attacco che il resolver poi rifiuta — il *pulsante finto* —
+	 * e una `Weapon.Overcharge` che non applica mai la ricarica, cioe' il suo intero prezzo
+	 * ([D-090](../../../docs/decisions/RT_PDR_00_Decision_Log.md)).
 	 *
 	 * Chi cabla il loadout (CP 7.4, `#63`) deve chiamare **questa**, non `ApplyWeaponVariant` da solo.
 	 */
@@ -392,9 +387,8 @@ public:
 	/**
 	 * Il gadget di **default** per un eroe (`#63`, CP 7.4), o `None` se l'eroe non ne ha uno dichiarato.
 	 *
-	 * ⚠️ Fino al 2026-08-16 esisteva **solo** `DefaultWeaponVariantFor`: una colonna su quattro della
-	 * tabella §4 del catalogo equipaggiamento, e da sola non compone un 1+1+1. Le altre due categorie
-	 * vivevano nel solo markdown, che nessun codice leggeva.
+	 * ⚠️ Con `DefaultWeaponVariantFor` e `DefaultReactionModuleFor` porta in codice le colonne della tabella
+	 * §4 del catalogo equipaggiamento: una sola non comporrebbe un 1+1+1.
 	 */
 	static FName DefaultGadgetFor(const FName& HeroId);
 
@@ -413,10 +407,9 @@ public:
 	 * ⚠️ **La fonte autorevole e' §4 di `docs/balance/RT_EquipmentCatalog_v0.1.md`**, non queste tabelle:
 	 * il C++ ne e' una copia.
 	 *
-	 * 🔴 **E dal 2026-08-21 nulla impedisce che divergano.** A confrontarle era
-	 * `scripts/check-equipment-defaults.py`, uscito con **D-182** insieme all'intera cartella `scripts/`.
-	 * Chi tocca queste righe o §4 del catalogo deve rileggere **l'altra** copia a mano: non c'e' piu' un
-	 * comando che lo dica. Il gate generale markdown↔C++ resta `#576`, aperta.
+	 * 🔴 **E nulla impedisce che divergano** ([D-182]). Chi tocca queste righe o §4 del catalogo deve
+	 * rileggere **l'altra** copia a mano: nessun comando lo dice, e il gate markdown↔C++ di `#576`
+	 * (`tools/radar/catalog-code.ts`) confronta le stat degli eroi e il catalogo azioni, non l'equipaggiamento.
 	 */
 	static TArray<FName> DefaultLoadoutFor(const FName& HeroId);
 
@@ -526,14 +519,10 @@ public:
 	/**
 	 * Le azioni GENERICHE del catalogo v0.1 (`Action.*`), quelle che non appartengono a un eroe.
 	 *
-	 * Fino al 2026-08-10 conviveva con `GetShippedActionCatalog`, il catalogo dei due archetipi legacy
-	 * (`Ranger.*`, `Guardian.*`) con le loro otto azioni. Quel catalogo esisteva per tenere allineate le
-	 * definizioni a cio' che `ARTUnit::ConfigureAsArchetype` assegnava davvero — ma quel percorso era
-	 * uscito dalla partita a CP 6.6, quindi l'allineamento era verificato su unita' che nessuno schierava.
 	 * Le azioni degli eroi vivono in `URTHeroCatalogLibrary`, e sono quelle che il gioco spedisce.
 	 *
-	 * Contiene le azioni fondamentali (§1), le mobilita' (§2) e le offensive (§3) del catalogo v0.1.
-	 * Controllo, supporto e ambiente arrivano con CP 4.7 e le epic E8/E9.
+	 * Contiene le azioni del catalogo v0.1: fondamentali (§1), mobilita' (§2), offensive (§3), difensive e
+	 * reazioni (§4), controllo (§5) e ambientali (§6).
 	 */
 	static TArray<FRTActionDef> GetCoreActionCatalog();
 
@@ -577,23 +566,21 @@ public:
 	 * possono occupare lo stesso slot, e chi dichiara `MovementAndMain` non lascia spazio a nessuna azione
 	 * principale.
 	 *
-	 * ⚠️ **Nessuna azione dei cataloghi dichiara oggi `MovementAndMain`.** `Action.Sprint` lo faceva fino a
-	 * [D-028] e occupa ora il solo movimento, quindi «PrecisionAttack dopo Sprint» e' un piano LEGALE: non e'
-	 * cambiata la regola generale, e' cambiato l'esempio. La forma resta esprimibile per un kit che voglia far
-	 * costare una mobilita' anche la principale [D-191].
+	 * ⚠️ **Nessuna azione dei cataloghi dichiara oggi `MovementAndMain`.** `Action.Sprint` occupa il solo
+	 * movimento ([D-028]), quindi «PrecisionAttack dopo Sprint» e' un piano LEGALE. La forma resta
+	 * esprimibile per un kit che voglia far costare una mobilita' anche la principale [D-191].
 	 */
 	static TArray<FString> ValidateActionSlots(const TArray<FRTActionDef>& PlannedActions);
 
 	/**
 	 * Quale dei due slot del turno consuma un'azione. `MovementAndMain` risponde **vero a entrambe**, ed e'
 	 * l'unico motivo per cui queste sono due funzioni e non un `== Slot` - anche se oggi nessuna azione dei
-	 * cataloghi lo dichiara (`Action.Sprint` lo faceva fino a [D-028]).
+	 * cataloghi lo dichiara.
 	 *
-	 * Estratte da `ValidateActionSlots` il 2026-08-13, quando la HUD di CP 11.1 ha avuto bisogno della stessa
-	 * domanda al contrario — non «questo piano e' valido?» ma «quali slot risultano occupati?». La regola
-	 * resta una sola: due copie di `Slot == Movement || Slot == MovementAndMain` sarebbero divergite alla
-	 * prima azione che consuma gli slot in un modo nuovo, e il widget avrebbe mostrato uno slot libero che il
-	 * validatore considera pieno.
+	 * Sono la domanda di `ValidateActionSlots` al contrario, che serve alla HUD di CP 11.1 — non «questo
+	 * piano e' valido?» ma «quali slot risultano occupati?». La regola resta una sola: due copie di
+	 * `Slot == Movement || Slot == MovementAndMain` divergerebbero alla prima azione che consuma gli slot in
+	 * un modo nuovo, e il widget mostrerebbe uno slot libero che il validatore considera pieno.
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|Catalog")
 	static bool TakesMovementSlot(const FRTActionDef& Action);
@@ -606,11 +593,11 @@ public:
 	 * che occupa la principale e arma una finestra di reazione.
 	 *
 	 * ⚠️ **L'Overwatch si riconosce dall'`ActionId`, come lo riconosce il resolver** (`RTTurnManager.cpp`, nel ramo
-	 * che la arma): e' un'azione GENERICA, e le generiche sono chiuse da D-025. Un campo di catalogo sarebbe stato
-	 * un secondo discriminante per la stessa domanda.
+	 * che la arma): e' un'azione GENERICA, e le generiche sono chiuse da D-025. Un campo di catalogo sarebbe un
+	 * secondo discriminante per la stessa domanda.
 	 *
-	 * ⛔ **`Brace` no**: apre una finestra di decisione, ma D-478 nomina solo l'Overwatch, e la decisione d'autore del
-	 * 2026-10-10 lo lascia fuori.
+	 * ⛔ **`Brace` no**: apre una finestra di decisione, ma D-478 nomina solo l'Overwatch, e una decisione d'autore
+	 * lo lascia fuori.
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|Catalog")
 	static bool ArmsReaction(const FRTActionDef& Action);
@@ -622,28 +609,22 @@ public:
 	 * **ci sono gia'**, per altre strade — il movimento passa da `PlannedPath` e non da uno slot azione, e
 	 * l'attacco base e' l'indice 0 del kit di ogni eroe (catalogo v0.1).
 	 *
-	 * 🔴 **Erano quattro fino al 2026-08-26**, e la terza esclusa era `Interact` con questa ragione: *«non ha
-	 * un **consumatore**: nessun codice risolve un'interazione. Aggiungerla darebbe a ogni unita' un comando
-	 * che non fa niente»*. Il motivo e' **scaduto**, non era sbagliato: da [D-148]/[D-151] l'azione dichiara
-	 * un effetto sulle porte, e il consumatore esiste per intero — `ARTTurnManager` alza `bChangesDoor` dagli
-	 * Effects di qualunque principale pianificata, `URTHexCombatLibrary` raccoglie l'op sul bordo dichiarato,
-	 * `URTHexDoorLibrary::SetDoorState` la applica e il TurnLog scrive `DoorOpened` o `DoorClosed`.
-	 * ⏱️ *Dal 2026-09-05 l'effetto e' `ToggleDoorState` e non piu' `SetDoorState -> Open`: [`INT-7`] chiusa,
-	 * `#2380`.*
+	 * 🔴 **`Interact` ha un consumatore**, e senza sarebbe un comando che non fa niente: l'azione dichiara
+	 * `ToggleDoorState` ([D-148]/[D-151], commutato da [`INT-7`], `#2380`), `ARTTurnManager` alza
+	 * `bChangesDoor` dagli Effects di qualunque principale pianificata, `URTHexCombatLibrary` raccoglie l'op
+	 * sul bordo dichiarato, `URTHexDoorLibrary::SetDoorState` la applica e il TurnLog scrive `DoorOpened` o
+	 * `DoorClosed`.
 	 * ⚠️ Con **un** bersaglio funzionante: le porte. Consolle, ascensori, generatori, sprinkler, ponti e
 	 * obiettivi che il catalogo §1 elenca non esistono, e la generica non li promette.
 	 *
 	 * `Guard`, `Brace` e `Wait` entrano perche' sono complete dall'altra parte: `Status.Guarded` e
-	 * `Status.Braced` hanno gia' quattro consumatori nel `TurnManager` — riduzione del danno e resistenza alle
-	 * spinte — che senza un produttore restavano irraggiungibili in partita.
+	 * `Status.Braced` hanno consumatori nel `TurnManager` — riduzione del danno e resistenza alle spinte — che
+	 * senza un produttore resterebbero irraggiungibili in partita.
 	 *
-	 * ➕ `Overwatch` e' entrata con **CP 14.5**, e questo commento diceva il contrario: «non esiste nemmeno nel
-	 * catalogo core: e' E14, e arrivera' con la sua infrastruttura». L'infrastruttura era arrivata prima di
-	 * lei — CP 14.3 e CP 14.4 hanno consegnato `FRTReactionOpportunity` e `BuildOverwatchTriggers` — e la
-	 * riga era diventata la descrizione del difetto invece che di un rinvio: i `FRTOverwatchWatcher` li
-	 * costruivano **solo i test**, quindi nessuna partita poteva aprire una finestra. E' lo stesso criterio
-	 * con cui `Guard` e `Brace` erano entrate: si aggiunge la generica quando l'altra meta' esiste — e con cui
-	 * e' poi entrata `Interact`, che ha ripetuto la stessa storia riga per riga.
+	 * ➕ `Overwatch` (CP 14.5) e' la generica di `FRTReactionOpportunity` e `BuildOverwatchTriggers` (CP 14.3,
+	 * CP 14.4): senza, i `FRTOverwatchWatcher` li costruirebbero **solo i test**, e nessuna partita potrebbe
+	 * aprire una finestra. E' lo stesso criterio di `Guard`, `Brace` e `Interact`: si aggiunge la generica
+	 * quando l'altra meta' esiste.
 	 *
 	 * ⚠️ L'ordine e' un indice stabile: vedi il commento all'implementazione. Le nuove vanno in CODA.
 	 */

@@ -7,7 +7,7 @@
 class URTActionData;
 
 /**
- * Definizione data-driven di un EROE del catalogo v0.1 (Gadget, Phase, Riktor, Ivrin).
+ * Definizione data-driven di un EROE del catalogo v0.1 (Gadget, Muiren, Riktor, Ivrin).
  *
  * Contiene solo cio' che il catalogo dichiara come **fisso** dell'eroe: identita', statistiche base e le
  * azioni fondamentali (attacco base compreso). Cio' che e' configurabile FRA eroi diversi (variante d'arma,
@@ -21,11 +21,12 @@ class URTActionData;
  * dichiara varianti — e un indice 5 **facoltativo**, una generica del catalogo core portata nel kit.
  * `URTHeroCatalogLibrary::ValidateHeroes` fa valere l'intervallo e il vincolo della variante unica.
  *
- * ⚠️ **Era «ESATTAMENTE cinque», e la parola in maiuscolo non e' bastata a tenerlo vero.** Sul roster v0.1
- * ne hanno sei **Phase** (`Hero.Muiren.TideGuard`) e **Ivrin** (`Hero.Ivrin.PhaseGuard`), entrambe derivate
- * da `Action.Shield`; Gadget e Riktor restano a cinque. Il tetto e' 6 e non «quante ne vuoi» perche' oltre,
- * il kit supera le posizioni che l'input raggiunge — `PlayerInput.EveryKitEntryIsReachable` lo misura.
- * Il costo dell'intervallo e' dichiarato accanto al validator: non dice piu' «questo eroe e' completo».
+ * ⚠️ **Un intervallo, non «ESATTAMENTE cinque».** Sul roster v0.1 ne hanno sei **Muiren**
+ * (`Hero.Muiren.TideGuard`) e **Ivrin** (`Hero.Ivrin.PhaseGuard`), entrambe derivate da `Action.Shield`, e
+ * **Riktor** (`Hero.Riktor.MortarShot`, da `Action.Mortar`); Gadget sta a cinque. Il tetto e' 6 e non
+ * «quante ne vuoi» perche' oltre, il kit supera le posizioni che l'input raggiunge —
+ * `PlayerInput.EveryKitEntryIsReachable` lo misura. Il costo dell'intervallo e' dichiarato accanto al
+ * validator: il conteggio non dice «questo eroe e' completo».
  *
  * Solo interi (invariante #4). Riferimento: docs/balance/RT_HeroCatalog_v0.1.md
  */
@@ -59,10 +60,9 @@ public:
 	 * **almeno** a questo valore perche' l'eroe lo senta. Scala `0-10`, la stessa dell'intensita'
 	 * (`Wait 0 · Sprint 5 · Dash 6 · esplosione 10`), e soglia **bassa = orecchio fine**.
 	 *
-	 * Quarta statistica, e **compensa** la vista invece di seguirla: Gadget 5 · Phase 3 · Riktor 3 · Ivrin 5.
-	 * Chi vede lontano sente meno. La terza via — udito allineato alla vista — e' stata scartata perche'
-	 * raddoppiare lo stesso vantaggio su due canali renderebbe gli eroi da ricognizione *migliori*, non
-	 * diversi.
+	 * Quarta statistica, e **compensa** la vista invece di seguirla: Gadget 5 · Muiren 3 · Riktor 3 · Ivrin 5.
+	 * Chi vede lontano sente meno. La terza via — udito allineato alla vista — e' esclusa perche' raddoppiare
+	 * lo stesso vantaggio su due canali renderebbe gli eroi da ricognizione *migliori*, non diversi.
 	 *
 	 * ⚠️ Il default e' volutamente `5` e non `0`: `0` significherebbe «sente qualunque cosa», cioe' il
 	 * contrario di un valore neutro. Un eroe che si dimenticasse di dichiararla sentirebbe tutta la mappa.
@@ -73,10 +73,10 @@ public:
 	/**
 	 * Celle di spinta assorbite prima di essere spostato. **Soglia**, non riduzione (D-038).
 	 *
-	 * ⚠️ Il roster v0.1 e' interamente a `0` da D-075 (#402), Riktor compreso — che fino al 2026-08-10 era
-	 * l'unico a `1`. A soglia 1, siccome ogni spinta del gioco vale 1, il campo comprava **immunita' totale**
-	 * invece di stabilita'. La meccanica resta implementata (`RTTurnManager.cpp`, ramo `ERTActionEffect::Push`)
-	 * e **dormiente**: si risveglia il giorno in cui una spinta >= 2 entra nel catalogo.
+	 * ⚠️ Il roster v0.1 e' interamente a `0`, Riktor compreso (D-075, #402): siccome ogni spinta del gioco vale
+	 * 1, una soglia di 1 comprerebbe **immunita' totale** invece di stabilita'. La meccanica resta implementata
+	 * (`RTTurnManager.cpp`, ramo `ERTActionEffect::Push`) e **dormiente**: si risveglia il giorno in cui una
+	 * spinta >= 2 entra nel catalogo.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RefactorTactics|Catalog")
 	int32 PushResistance = 0;
@@ -84,20 +84,19 @@ public:
 	/**
 	 * **Di quanto `Status.Guarded` riduce OGNI colpo valido dell'arco frontale** ([D-408]).
 	 *
-	 * 🔴 **Il valore lo dichiara il PERSONAGGIO, ed e' la meta' di `D-408` che tocca i dati.** Fino al
-	 * 2026-09-20 il valore era UNICO per tutti, una costante condivisa, e la Guardia era
-	 * un **pool** di assorbimento ([D-292]): un budget totale per il turno, che i colpi frontali
-	 * consumavano. `D-408` ritira il pool e tiene la riduzione.
+	 * 🔴 **Il valore lo dichiara il PERSONAGGIO, ed e' la meta' di `D-408` che tocca i dati**: `D-408` ritira il
+	 * **pool** di assorbimento di [D-292] — un budget totale per il turno, che i colpi frontali consumerebbero —
+	 * e tiene la riduzione.
 	 *
-	 * ⚠️ **Cio' che cambia e' il TETTO, ed e' voluto**: un pool limita la mitigazione totale del turno, una
-	 * riduzione per colpo no. La sorgente §13.8 lo riconosce e lo dichiara deliberato.
+	 * ⚠️ **Il TETTO non c'e', ed e' voluto**: un pool limiterebbe la mitigazione totale del turno, una riduzione
+	 * per colpo no. La sorgente §13.8 lo riconosce e lo dichiara deliberato.
 	 *
 	 * ✅ **La proprieta' che `D-292` difendeva NON si perde**: una riduzione per colpo e'
 	 * permutation-invariant **per costruzione**, perche' non c'e' un avanzo da perdere. La pinna
 	 * `Combat.GuardReductionIsPermutationInvariant`.
 	 *
 	 * ⛔ **Il numero per ciascun eroe e' TARATURA e la possiede `balance/`** ([D-282]): qui c'e' il
-	 * default di catalogo, ancora `URTCombatLibrary::GuardReductionDefault` (100 dal [D-602], uguale per tutti e
+	 * default di catalogo, `URTCombatLibrary::GuardReductionDefault` (100 per [D-602], uguale per tutti e
 	 * quattro: nessun eroe ne dichiara uno proprio).
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RefactorTactics|Catalog")
@@ -108,9 +107,9 @@ public:
 	 * ([D-589] (1), [D-595] (3); E53 CP 53.2b). La formula vive in `URTCombatLibrary::MitigateDirectDamage`.
 	 *
 	 * Valori dal CP 53.3c (D-595 (3), gli otto del GDD: Riktor 45, Steel 60, Kallari 15, Feng Mao 35, Murdock 20,
-	 * Gadget 15, Muriel 25, The Fey 20; i quattro a runtime prendono quelli dello slot che diventeranno: Gadget 15,
-	 * Muiren 25, Riktor 45, Ivrin 15). Fino a CP 53.3b era zero per tutti, cioe' l'identita': i campi sono entrati
-	 * prima dei numeri. ⛔ Il numero per eroe e' TARATURA e la possiede `balance/` ([D-282]).
+	 * Gadget 15, Muriel 25, The Fey 20; i quattro a runtime prendono quelli del proprio slot: Gadget 15, Riktor 45,
+	 * Muiren 25 (lo slot di Muriel) e Ivrin 15 (quello di Kallari), che #4011 rinomina). ⛔ Il numero per eroe e'
+	 * TARATURA e la possiede `balance/` ([D-282]).
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RefactorTactics|Catalog")
 	int32 Defense = 0;
@@ -149,7 +148,7 @@ public:
 	 * | Personaggio | `MoveEndPivotMaxSteps` | `DashEndPivotMaxSteps` |
 	 * |---|---:|---:|
 	 * | Gadget | 2 | 2 |
-	 * | Phase | 2 | 3 |
+	 * | Muiren | 2 | 3 |
 	 * | Riktor | 1 | **0** |
 	 * | Ivrin | 3 | 3 |
 	 *
@@ -159,8 +158,8 @@ public:
 	 * scope), e il trigger di revisione e' in fondo ad ADR-0008.
 	 *
 	 * 🔵 I default `1` e `0` sono ADR-0005 nella nuova unita' di misura, non zeri di comodo: un eroe che si
-	 * dimenticasse di dichiararli si comporterebbe come il gioco si comportava prima di ADR-0008, non come
-	 * una statua. Vedi `FRTPivotBudget` in `RTActionDef.h`.
+	 * dimenticasse di dichiararli si comporterebbe secondo ADR-0005, non come una statua. Vedi `FRTPivotBudget`
+	 * in `RTActionDef.h`.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RefactorTactics|Catalog", meta = (ClampMin = "0", ClampMax = "3"))
 	int32 MoveEndPivotMaxSteps = 1;

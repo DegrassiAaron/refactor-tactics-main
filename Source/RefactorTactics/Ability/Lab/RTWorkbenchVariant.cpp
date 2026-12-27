@@ -9,11 +9,10 @@ namespace
 	/**
 	 * **TUTTE** le istanze con quell'`ActionId`, non la prima.
 	 *
-	 * 🔴 Restituiva la prima, e con UN kit — l'unico caso che i test di `#1988` esercitavano — era corretto.
-	 * Con piu' unita' non lo e': `ARTUnit::ConfigureFromHeroData` da' a ogni unita' istanze **proprie**,
-	 * quindi due figure che portano la stessa azione hanno due `URTActionData`, e un override che ne
-	 * raggiungesse una sola farebbe leggere al designer una differenza che attribuisce al numero mentre
-	 * viene da QUALE unita' ha agito. Trovato applicando il contratto a una run vera (`#2004`).
+	 * 🔴 Con UN kit la prima basterebbe; con piu' unita' no: `ARTUnit::ConfigureFromHeroData` da' a ogni
+	 * unita' istanze **proprie**, quindi due figure che portano la stessa azione hanno due `URTActionData`, e
+	 * un override che ne raggiungesse una sola farebbe leggere al designer una differenza che attribuisce al
+	 * numero mentre viene da QUALE unita' ha agito (`#2004`).
 	 */
 	TArray<URTActionData*> RaccogliAzioni(const TArray<URTActionData*>& Abilities, const FName& ActionId)
 	{

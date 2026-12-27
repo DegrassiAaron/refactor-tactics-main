@@ -555,9 +555,9 @@ FRTAbilityLabTargetChoice URTAbilityLabLibrary::ChooseTarget(const FRTActionDef&
 		case ERTPointerTargetKind::Cell: Choice.Kind = ERTAbilityLabTarget::Cell; break;
 		case ERTPointerTargetKind::Edge: Choice.Kind = ERTAbilityLabTarget::Edge; break;
 		// ⚠️ `TargetKindForAction` non restituisce `Object` (lo dice la sua documentazione): se un giorno lo facesse,
-		// il banco mirerebbe l'unita', che e' il comportamento di prima di `#4072`.
+		// il banco mirerebbe l'unita', come per `Unit`.
 		// 🔴 **Una REAZIONE la provoca un nemico** (`#4073`), e i suoi effetti li riceve chi reagisce, non il bersaglio:
-		// `Hero.Ivrin.Deflection` porta solo `DamageReduction`, e col solo criterio degli effetti avrebbe messo il
+		// `Hero.Ivrin.Deflection` porta solo `DamageReduction`, e col solo criterio degli effetti il banco metterebbe il
 		// secondo eroe nella propria squadra.
 		case ERTPointerTargetKind::Unit:
 		case ERTPointerTargetKind::Object:
@@ -663,9 +663,9 @@ bool URTAbilityLabLibrary::BuildFixture(const FName& AbilityId, const FRTAbility
 	// ramo core, nessun kit porta questo id, quindi l'unica via e' che sia una generica. Le altre core vivono
 	// nel catalogo come sorgente da cui i kit derivano le proprie azioni `Hero.*`.
 	//
-	// ⛔ Prima la si costruiva lo stesso, e l'harness la rifiutava in ERROR con «'CASTER' non possiede
-	// l'abilita'»: vero, ma detto da chi esegue invece che da chi offre, e dopo aver posato una fixture che non
-	// poteva girare. Il rifiuto sta qui, fail closed come per un id sconosciuto, e dice quali core girano.
+	// ⛔ Costruita lo stesso, l'harness la rifiuterebbe in ERROR con «'CASTER' non possiede l'abilita'»: vero,
+	// ma detto da chi esegue invece che da chi offre, e dopo aver posato una fixture che non puo' girare. Il
+	// rifiuto sta qui, fail closed come per un id sconosciuto, e dice quali core girano.
 	if (bIsCore && !URTCatalogLibrary::GetGenericActionIds().Contains(AbilityId))
 	{
 		TArray<FString> Generiche;
@@ -895,7 +895,7 @@ bool URTAbilityLabLibrary::BuildFixture(const FName& AbilityId, const FRTAbility
 	Intent.UnitId = CasterUnitId();
 
 	// Uno SCATTO prende lo slot movimento e si dichiara con `Dash`/`DashCell`, non come abilita' ([D-028],
-	// `#3773`). Prima finiva nel campo dell'abilita', il turno lo ignorava, e il banco mostrava Ivrin fermo su
+	// `#3773`): nel campo dell'abilita' il turno lo ignorerebbe, e il banco mostrerebbe Ivrin fermo su
 	// `PassingBlade` con la scena superata. La fase si chiede al CATALOGO, come fa la sessione: uno scatto
 	// aggiunto domani prende questa strada senza che nessuno se ne ricordi.
 	// ⚠️ La cella d'arrivo e' quella della spec, una POSA: dove lo scatto si ferma davvero lo decide il resolver.
@@ -1032,7 +1032,7 @@ int32 URTAbilityLabLibrary::RequestedTargetsOf(const FRTTestScenario& Scene)
 		}
 		return FMath::Clamp(Valore, 1, MaxLabTargets());
 	}
-	// Una scena scritta prima del tag: un bersaglio, com'era.
+	// Una scena scritta prima del tag: un bersaglio.
 	return 1;
 }
 

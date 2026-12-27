@@ -18,13 +18,13 @@ class REFACTORTACTICS_API URTMovementProfileLibrary : public UBlueprintFunctionL
 public:
 	/** `MovementProfile.Still` — nessun movimento pianificato. */
 	static const FName ProfileStill;
-	/** `MovementProfile.Move` — il profilo neutro, che eredita il budget dall'unita'. */
+	/** `MovementProfile.Move` — il profilo neutro, ×1 il budget dell'unita' ([D-412]). */
 	static const FName ProfileMove;
-	/** `MovementProfile.Sprint` — 8 punti, [D-116]. */
+	/** `MovementProfile.Sprint` — ×2 il budget dell'unita' ([D-412]), la corsa di [D-116]. */
 	static const FName ProfileSprint;
-	/** `MovementProfile.Withdraw` — 2 punti, il ripiegamento che [D-070] vincola all'Overwatch. */
+	/** `MovementProfile.Withdraw` — ×0,25 ([D-412]), il ripiegamento che [D-070] vincola all'Overwatch. */
 	static const FName ProfileWithdraw;
-	/** `MovementProfile.Sneak` — dichiarato SENZA numeri (`AE-5`), quindi non pianificabile. */
+	/** `MovementProfile.Sneak` — ×0,5, pianificabile e dichiarabile ([D-412], che chiude `AE-5`; [D-425]). */
 	static const FName ProfileSneak;
 
 	/**
@@ -60,7 +60,7 @@ public:
 	 *
 	 * E' l'inversa di `FRTActionDef::MovementProfileId`, e serve al selettore: il giocatore sceglie un
 	 * **profilo**, il piano porta un'**azione**. Senza questa funzione il selettore dovrebbe conoscere la
-	 * corrispondenza per nome, che e' la seconda sede che `#653` ha evitato.
+	 * corrispondenza per nome, che e' la seconda sede che `#653` evita.
 	 *
 	 * ⚠️ **Il catalogo si scorre una volta sola.** `GetCoreActionCatalog()` costruisce l'array a ogni
 	 * invocazione, e questa funzione la chiama il compositore del piano — cioe' la HUD a ogni click. La
@@ -72,8 +72,8 @@ public:
 	/**
 	 * Se il giocatore puo' **dichiarare** questo profilo ([D-425] punto (1b)).
 	 *
-	 * Oggi ne esiste uno solo, `Sneak`, e le esclusioni degli altri quattro hanno **quattro ragioni
-	 * diverse** che chi le comunica non deve confondere (`#1410` `AC-4`):
+	 * Oggi ne esiste uno solo, `Sneak`, e le esclusioni degli altri hanno **ragioni diverse** che chi le
+	 * comunica non deve confondere (`#1410` `AC-4`):
 	 *
 	 * - `Still` e' **derivato**: lo produce l'assenza di piano. Si esce dal fermo cancellando i waypoint,
 	 *   e offrirlo darebbe due gesti per lo stesso fatto;
@@ -112,9 +112,9 @@ public:
 	 *
 	 * ⚠️ **`bRunDenied` abbassa il tetto nudo a `Move`, e non e' un caso speciale di questa funzione**:
 	 * e' [D-319] — *«chi ha perso l'equilibrio non corre»* — espressa dove le altre riduzioni gia' vivono.
-	 * Prima di [D-425] era un rifiuto della dichiarazione, perche' correre si dichiarava; ora che si deriva
-	 * dalla distanza, negare la corsa significa **negare la distanza**, ed e' un tetto. ⛔ Non tocca un
-	 * tetto DICHIARATO piu' basso: chi sguscia da sbilanciato sguscia, perche' `Sneak` non e' una corsa.
+	 * La corsa si deriva dalla distanza ([D-425]), quindi negarla significa **negare la distanza**, ed e' un
+	 * tetto. ⛔ Non tocca un tetto DICHIARATO piu' basso: chi sguscia da sbilanciato sguscia, perche'
+	 * `Sneak` non e' una corsa.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "RefactorTactics|Movement")
 	static FRTMovementProfile CeilingProfile(FName DeclaredProfileId, FName ReservedProfileId,
@@ -144,10 +144,10 @@ public:
 	 * larga. Non dovrebbe accadere — il troncamento lo previene — ma se accadesse, dire «cammino» di un
 	 * percorso che nessun tetto copre nasconderebbe il difetto invece di mostrarlo.
 	 *
-	 * ➕ **[D-629] (E38 CP 38.16): `PlannedSteps` e' la MISURA del piano, il costo in Movement Point quando il piano lo porta**
-	 * (`ARTUnit::PlannedMoveMeasure`), e i passi solo per chi non dichiara un costo. ⏱️ *Fino a D-629 erano sempre i passi*: [D-425] (10)
-	 * aveva scartato la lettura sui MP perche' inerte finche' ogni cella costava 1, e il sovrapprezzo di occupazione li ha separati. Le
-	 * percentuali di passi e MP dei profili sono le stesse ([D-412]), quindi il confronto qui sotto vale per entrambe le misure.
+	 * ➕ **[D-629] (E38 CP 38.16): `PlannedSteps` e' la MISURA del piano, il costo in Movement Point quando il
+	 * piano lo porta** (`ARTUnit::PlannedMoveMeasure`), e i passi solo per chi non dichiara un costo: col
+	 * sovrapprezzo di occupazione passi e costo non coincidono. Le percentuali di passi e MP dei profili sono
+	 * le stesse ([D-412]), quindi il confronto qui sotto vale per entrambe le misure.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "RefactorTactics|Movement")
 	static FRTMovementProfile ProfileForPlannedSteps(int32 PlannedSteps, int32 UnitMoveRange,

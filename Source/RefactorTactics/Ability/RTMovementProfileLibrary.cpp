@@ -12,10 +12,7 @@ namespace
 	// ⚠️ **Un solo `Percent` per profilo, e non due parametri**: [D-412] dichiara il moltiplicatore **del
 	// profilo**, non uno per ciascuno dei due budget di [D-117]. Passarne due qui inviterebbe a divergerli
 	// senza una decisione che lo autorizzi — e la separazione dei VALORI e' [#666], non questa firma.
-	//
-	// ⏱️ *La firma prendeva `StepBudget` e `MoveBudget` come ASSOLUTI fino al merge di [#641]: [D-412] li
-	// fonde in una percentuale sola. `bIsRun` arriva da [D-406] e resta dov'era — i due cambiamenti sono
-	// ortogonali, e questa riga e' il punto in cui si sono incontrati.*
+	// `bIsRun` ([D-406]) e' ortogonale alla percentuale.
 	FRTMovementProfile MakeProfile(FName Id, int32 BudgetPercent, int32 Stability,
 		bool bPlannable = true, bool bIsRun = false,
 		int32 StepsPerTick = 1, int32 TickPeriod = 1)
@@ -27,9 +24,8 @@ namespace
 		Profile.Stability = Stability;
 		Profile.bPlannable = bPlannable;
 		Profile.bIsRun = bIsRun;
-		// ➕ **La cadenza, dal 2026-09-20** ([D-428]). I due default `1`/`1` sono la cadenza NEUTRA — un
-		// passo per tick — cioe' cio' che ogni profilo faceva prima che il calendario esistesse: chi non
-		// la dichiara non cambia comportamento.
+		// ➕ **La cadenza** ([D-428]). I due default `1`/`1` sono la cadenza NEUTRA: chi non la dichiara
+		// avanza di un passo a ogni tick.
 		Profile.StepsPerTick = StepsPerTick;
 		Profile.TickPeriod = TickPeriod;
 		return Profile;
@@ -48,58 +44,56 @@ TArray<FRTMovementProfile> URTMovementProfileLibrary::GetCoreMovementProfileCata
 	// ⛔ **Il budget e' quello dell'unita', e non `0`.** Il numero nello snapshot e' una CAPACITA' — «quanto
 	// potrei spendere» — non una dichiarazione di spesa: chi non ha pianificato movimento riceve oggi
 	// `GetEffectiveMoveRange()` come tutti, e da quel valore dipende cio' che vede chi sta ancora
-	// pianificando (le celle raggiungibili) e chi valuta un'alternativa (il bot). Azzerarlo qui avrebbe
-	// reso immobili le unita' senza piano. La spec assegna a «fermo» una `Stability`, non un budget: qui
-	// non se ne inventa uno, e il `100%` dice esattamente «quello dell'unita'».
+	// pianificando (le celle raggiungibili) e chi valuta un'alternativa (il bot). Azzerarlo qui renderebbe
+	// immobili le unita' senza piano. La spec assegna a «fermo» una `Stability`, non un budget: qui non se
+	// ne inventa uno, e il `100%` dice esattamente «quello dell'unita'».
 	//
-	// ⚠️ **Cadenza NEUTRA `{1, 1}`, e lo zero sarebbe stato un difetto** ([D-428]). L'immobilita' di
-	// `Still` viene dal non avere un percorso, non dalla cadenza. Dargli `StepsPerTick = 0` congelava
-	// un'unita' che il percorso ce l'ha: `ProfileForPlan` ripiega su `Still` quando il piano nomina un
-	// profilo che il catalogo non contiene — ripiego che il suo stesso commento dichiara **permissivo di
-	// proposito**, *«il posto dove deve fallire e' il test del catalogo, non la partita di qualcuno»* — e
-	// quell'unita' non sarebbe mai diventata eleggibile, finendo con un reason code inventato.
+	// ⚠️ **Cadenza NEUTRA `{1, 1}`, e lo zero sarebbe un difetto** ([D-428]). L'immobilita' di `Still`
+	// viene dal non avere un percorso, non dalla cadenza. `StepsPerTick = 0` congelerebbe un'unita' che il
+	// percorso ce l'ha: `ProfileForPlan` ripiega su `Still` quando il piano nomina un profilo che il
+	// catalogo non contiene — ripiego che il suo stesso commento dichiara **permissivo di proposito**, *«il
+	// posto dove deve fallire e' il test del catalogo, non la partita di qualcuno»* — e quell'unita' non
+	// diventerebbe mai eleggibile, finendo con un reason code inventato.
 	//
-	// 🔑 E' lo stesso argomento del budget tre righe sopra: *«azzerarlo qui avrebbe reso immobili le unita'
-	// senza piano»*. La cadenza stava facendo cio' da cui il budget era stato protetto. Trovato in code review.
+	// 🔑 E' lo stesso argomento del budget qui sopra: la cadenza va protetta da cio' da cui e' protetto il
+	// budget.
 	Catalog.Add(MakeProfile(ProfileStill, FRTMovementProfile::NeutralPercent, /*Stability*/ 3,
 		/*bPlannable*/ true, /*bIsRun*/ false, /*StepsPerTick*/ 1, /*TickPeriod*/ 1));
 
-	// `Move` — il profilo neutro, ×1 per definizione ([D-412]). Il budget del movimento normale e' sempre
-	// venuto da `ARTUnit::MoveRange` via `GetEffectiveMoveRange()`, che varia per eroe: il `100%` conserva
-	// quel comportamento invece di cablare il `5` del catalogo markdown, che abbasserebbe o alzerebbe in
-	// silenzio ogni eroe che non vale 5.
+	// `Move` — il profilo neutro, ×1 per definizione ([D-412]). Il budget del movimento normale viene da
+	// `ARTUnit::MoveRange` via `GetEffectiveMoveRange()`, che varia per eroe: il `100%` lo segue invece di
+	// cablare il `5` del catalogo markdown, che abbasserebbe o alzerebbe in silenzio ogni eroe che non
+	// vale 5.
 	Catalog.Add(MakeProfile(ProfileMove, FRTMovementProfile::NeutralPercent, /*Stability*/ 1));
 
 	// `Sprint` — **×2** ([D-412]). `Stability 0`: «hai speso il turno a coprire distanza» ([D-116] voce 3).
 	//
 	// ⚠️ **L'unico profilo che e' una CORSA** ([D-406]): e' il soggetto di [D-319] «chi ha perso
-	// l'equilibrio non corre». Con [#641] il criterio esce dal ciclo del Dash, e senza questo campo
+	// l'equilibrio non corre». Il criterio vive fuori dal ciclo del Dash ([#641]), e senza questo campo
 	// rifiuterebbe anche il Move normale — cioe' renderebbe `Unbalanced` un'immobilizzazione totale.
 	//
-	// ⏱️ *Valeva `8` assoluti fino al 2026-09-13, il numero che `Action.Sprint` portava allora come
-	// `RangeCells` — campo che dal 2026-09-18 e' `0`, perche' il budget vive qui e in nessun altro posto
-	// ([D-427]).*
-	// 🔴 **Il moltiplicatore non e' una riscrittura dello stesso valore**: un `8` cablato rendeva lo Sprint
-	// piu' LENTO del `Move` di un eroe che ne vale 9, ed e' precisamente l'*upgrade puro* rovesciato. Con
-	// `200` il rapporto e' garantito per ogni eroe, che e' cio' che [D-015] chiede a un profilo.
+	// Il budget vive qui e in nessun altro posto: `Action.Sprint.RangeCells` e' `0` ([D-427]).
+	// 🔴 **Il moltiplicatore non e' una riscrittura dello stesso valore**: un assoluto cablato (`8`)
+	// renderebbe lo Sprint piu' LENTO del `Move` di un eroe che ne vale 9, ed e' precisamente l'*upgrade
+	// puro* rovesciato. Con `200` il rapporto e' garantito per ogni eroe, che e' cio' che [D-015] chiede a un
+	// profilo.
 	//
-	// 🔑 **E i due cambiamenti non si toccano**: `bIsRun` dice *che cosa* il profilo e', la percentuale dice
-	// *quanto* concede. Il merge di [#641] e [D-412] li ha messi sulla stessa riga senza fonderli.
+	// 🔑 **E i due campi non si toccano**: `bIsRun` ([D-406]) dice *che cosa* il profilo e', la percentuale
+	// ([D-412]) dice *quanto* concede.
 	//
 	// ➕ **Cadenza `{2, 1}`** ([D-428]): due sotto-passi per tick, che e' il *«fino a 2 passi per tick»* che
-	// [D-412] dichiarava senza poterlo collocare. ⛔ **Non sono due archi in un micro-step**: restano due
-	// micro-step distinti, quindi `MaxGraphTransitionsPerUnitPerMicroStep = 1` non si muove.
+	// [D-412] dichiara. ⛔ **Non sono due archi in un micro-step**: restano due micro-step distinti, quindi
+	// `MaxGraphTransitionsPerUnitPerMicroStep = 1` non si muove.
 	Catalog.Add(MakeProfile(ProfileSprint, /*×2*/ 200, /*Stability*/ 0,
 		/*bPlannable*/ true, /*bIsRun*/ true, /*StepsPerTick*/ 2, /*TickPeriod*/ 1));
 
 	// `Withdraw` — **×0,25** ([D-412]), il ripiegamento che [D-070] riserva allo slot movimento di chi arma
 	// l'Overwatch.
 	//
-	// ⏱️ *Valeva `2` assoluti fino al 2026-09-13, su `Action.Withdraw.RangeCells`, che dal 2026-09-18 e' `0`
-	// ([D-427]).* ⚠️ **Con un eroe da 5 il nuovo valore e' `1`, non `2`**:
-	// la divisione tronca, ed e' l'*«arrotondare per difetto»* di [D-412]. La sorgente lo sapeva — «Withdraw
-	// diventava 2 solo con base almeno 8» — e non ha corretto il moltiplicatore per conservare il vecchio
-	// numero: e' il numero a seguire la regola.
+	// Il budget vive qui, non in `Action.Withdraw.RangeCells`, che e' `0` ([D-427]). ⚠️ **Con un eroe da 5
+	// il valore e' `1`**: la divisione tronca, ed e' l'*«arrotondare per difetto»* di [D-412]. `2` arriva
+	// solo con una base di almeno 8, e il moltiplicatore non si corregge per raggiungerlo: e' il numero a
+	// seguire la regola.
 	//
 	// ⚠️ **`Stability 1` e' un SEGNAPOSTO, e va detto invece di lasciarlo sembrare derivato.** La tabella di
 	// `spec-compatibilita-azioni-movimento.md` §3.2 dichiara quattro valori — fermo `3`, Sneak `2`, Move `1`,
@@ -113,16 +107,11 @@ TArray<FRTMovementProfile> URTMovementProfileLibrary::GetCoreMovementProfileCata
 	Catalog.Add(MakeProfile(ProfileWithdraw, /*×0,25*/ 25, /*Stability*/ 1,
 		/*bPlannable*/ true, /*bIsRun*/ false, /*StepsPerTick*/ 1, /*TickPeriod*/ 1));
 
-	// `Sneak` — **×0,5, e PIANIFICABILE** ([D-412], che chiude `AE-5`).
-	//
-	// ⏱️ *Fino al 2026-09-13 stava qui senza numeri e con `bPlannable = false`, ed era la dichiarazione di
-	// una lacuna: «il profilo e' previsto, il dato non c'e'».* ✅ Ora il dato c'e', e sono tre: budget ×0,5,
+	// `Sneak` — **×0,5, e PIANIFICABILE** ([D-412], che chiude `AE-5`). I numeri sono tre: budget ×0,5,
 	// cadenza 1 passo ogni 2 tick, **sempre silenzioso** indipendentemente dal terreno.
 	//
-	// ✅ **E la cadenza ORA e' qui** ([D-428], che chiude `SKB-2`). Fino al 2026-09-20 queste righe dicevano
-	// *«la cadenza NON e' qui, e non e' una dimenticanza»*, perche' «1 passo ogni 2 tick» e' una proprieta'
-	// della risoluzione e il calendario che la rende deterministica era la domanda aperta che la sorgente
-	// marcava `CRITICO`. Il calendario esiste, quindi il numero ha dove stare: `TickPeriod = 2`.
+	// ✅ **La cadenza e' qui** ([D-428], che chiude `SKB-2`): «1 passo ogni 2 tick» e' una proprieta' della
+	// risoluzione, e il calendario che la rende deterministica le da' dove stare: `TickPeriod = 2`.
 	Catalog.Add(MakeProfile(ProfileSneak, /*×0,5*/ 50, /*Stability*/ 2,
 		/*bPlannable*/ true, /*bIsRun*/ false, /*StepsPerTick*/ 1, /*TickPeriod*/ 2));
 
@@ -158,8 +147,8 @@ FRTMovementProfile URTMovementProfileLibrary::ProfileForPlan(const TArray<FRTPla
 				return Profile;
 			}
 			// Un'azione che nomina un profilo INESISTENTE non prosegue la ricerca: mostrerebbe il profilo
-			// dell'azione successiva come se fosse quello scelto. Si esce con `Still`, che eredita i
-			// budget dall'unita' — cioe' il comportamento di sempre — e concede la `Stability` piu' alta.
+			// dell'azione successiva come se fosse quello scelto. Si esce con `Still`, che vale quanto
+			// l'unita' e concede la `Stability` piu' alta.
 			// ⚠️ E' una scelta PERMISSIVA, ed e' voluta: un `Id` scritto male e' un difetto di catalogo,
 			// e il posto dove deve fallire e' il test del catalogo, non la partita di qualcuno.
 			return FindProfile(ProfileStill);
@@ -176,8 +165,8 @@ FRTActionDef URTMovementProfileLibrary::FindActionForProfile(FName ProfileId)
 		return FRTActionDef();
 	}
 
-	// Il catalogo si scorre UNA volta: `GetCoreActionCatalog()` costruisce a ogni invocazione una trentina
-	// di `FRTActionDef` con i loro `TArray` annidati, e questa funzione la chiama il compositore del piano —
+	// Il catalogo si scorre UNA volta: `GetCoreActionCatalog()` costruisce a ogni invocazione tutte le
+	// `FRTActionDef` con i loro `TArray` annidati, e questa funzione la chiama il compositore del piano —
 	// cioe' la HUD a ogni click. Stessa cura, stessa causa, di `MakePlanFor` e `GetReactionProfileCatalog`.
 	static const TMap<FName, FRTActionDef> ByProfile = []
 	{
