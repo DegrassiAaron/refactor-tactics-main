@@ -37,8 +37,8 @@ FRTBotPlanningOutcome URTBotPlanningLibrary::PlanTurn(
 		if (U.bIsBotControlled && !PlanningSnapshots.Contains(U.TeamId))
 		{
 			// 🔴 **E FILTRATO PER QUELLA SQUADRA, non copiato dall'onnisciente** ([D-371] uscita *(c)*,
-			// «filtrata ovunque, **bot compreso**»). L'uscita che dava al bot la vista autorevole e al
-			// giocatore quella filtrata e' stata scartata per una ragione **pubblicata**: la pagina Wiki
+			// «filtrata ovunque, **bot compreso**»). L'uscita che darebbe al bot la vista autorevole e al
+			// giocatore quella filtrata e' scartata per una ragione **pubblicata**: la pagina Wiki
 			// `avversario-bot` promette al giocatore *«il bot non vede piu' di te»*, e sotto quell'uscita
 			// diventerebbe falsa nel verso opposto.
 			PlanningSnapshots.Add(U.TeamId, URTHexSimLibrary::AsObserver(BaseSnapshot, U.TeamId));
@@ -48,8 +48,8 @@ FRTBotPlanningOutcome URTBotPlanningLibrary::PlanTurn(
 	// Prenota sullo snapshot di squadra la cella che questo bot ha scelto, cosi' il compagno che decide
 	// dopo non la considera libera.
 	//
-	// ⚠️ **Riceve il PIANO invece di leggerlo dall'unita'** (#3013): prima prendeva un `ARTUnit*` e ne
-	// rileggeva `PlannedDashCell` / `PlannedCell` — l'unica ragione per cui aveva bisogno dell'Actor.
+	// ⚠️ **Riceve il PIANO invece di leggerlo dall'unita'** (#3013): rileggere `PlannedDashCell` /
+	// `PlannedCell` da un `ARTUnit*` sarebbe l'unica ragione per avere bisogno dell'Actor.
 	auto ReserveNormalMove = [](FRTHexSnapshot& TeamSnapshot, const FRTBotPlanDecision& PianoBot,
 		const FRTCellId& CellaAttuale, int32 PlannedIdx)
 	{
@@ -76,7 +76,7 @@ FRTBotPlanningOutcome URTBotPlanningLibrary::PlanTurn(
 	// riga esiste per togliere, un livello piu' sotto.
 	//
 	// ⚠️ **`static`, quindi una volta per processo**: `FindEquipment` ricostruisce i tre cataloghi a ogni
-	// chiamata — **diciassette** `NewObject` piu' le `FText` — e `PlanBots` gira a ogni turno. E' l'idioma
+	// chiamata — un `NewObject` per pezzo, piu' le `FText` — e `PlanBots` gira a ogni turno. E' l'idioma
 	// che `DefaultReactionModuleFor` e `DefaultGadgetFor` gia' usano due funzioni piu' su.
 	static const TSet<FName> IdEquipaggiamento = []()
 	{
@@ -124,20 +124,16 @@ FRTBotPlanningOutcome URTBotPlanningLibrary::PlanTurn(
 		Piano.PlannedAbilityIndex = INDEX_NONE;
 		Piano.PlannedPath.Reset();       // il bot pianifica destinazioni, non percorsi a waypoint
 		Piano.PlannedWaypoints.Reset();
-		// 🔴 Anche lo SCATTO, che fino al 2026-08-25 restava fuori da questo azzeramento: quattro campi
-		// su cinque ripartivano da zero e il quinto no. Un dash che il resolver non ha consumato — perche'
-		// la sua destinazione non era piu' raggiungibile, o perche' l'azione era in ricarica — sopravviveva
-		// alla ripianificazione e si sommava al movimento deciso in QUESTO turno.
-		//
-		// ⚠️ Il difetto era invisibile finche' la carica occupava la principale: `[Ram(Main), Move(Movement)]`
-		// e' un piano legale, e nessuno guardava. Con [D-191] la carica e' mobilita', quindi le due voci si
-		// contendono lo slot e `ValidatePlan` lo dichiara `SlotOccupied` — misurato dal bot, non dedotto.
+		// 🔴 Anche lo SCATTO riparte da zero, come gli altri campi. Un dash che il resolver non ha consumato
+		// — perche' la sua destinazione non e' piu' raggiungibile, o perche' l'azione e' in ricarica —
+		// sopravviverebbe alla ripianificazione e si sommerebbe al movimento deciso in QUESTO turno. Con
+		// [D-191] la carica e' mobilita', quindi le due voci si contenderebbero lo slot e `ValidatePlan` lo
+		// dichiarerebbe `SlotOccupied`.
 		Piano.PlannedDashAbility = INDEX_NONE;
-		// ⚠️ **E lo slot REAZIONE, che era il sesto campo su sei a non ripartire da zero** (`#1403`,
-		// [D-220]): fino a oggi dipendeva solo da `ClearReactionPlan()` nel Cleanup, che non gira sul
-		// passaggio di `BeginPlay` ne' quando `PlanBotsForTest()` precede `LockInAndResolve()`. Da [D-220]
-		// «nessuna reazione utilizzabile» e' un esito raggiungibile da due categorie indipendenti — kit e
-		// loadout — quindi un indice stantio sopravviverebbe piu' spesso di prima. Si passa dalla porta di
+		// ⚠️ **E lo slot REAZIONE** (`#1403`, [D-220]): `ClearReactionPlan()` nel Cleanup non basta, perche'
+		// non gira sul passaggio di `BeginPlay` ne' quando `PlanBotsForTest()` precede `LockInAndResolve()`.
+		// «Nessuna reazione utilizzabile» e' un esito raggiungibile da due categorie indipendenti — kit e
+		// loadout — quindi un indice stantio sopravviverebbe. Chi applica il piano passa dalla porta di
 		// [D-109]: azzera lo slot **e la sua condizione**, che sono una cosa sola.
 		Piano.PlannedReactionAbility = INDEX_NONE;
 
@@ -165,48 +161,34 @@ FRTBotPlanningOutcome URTBotPlanningLibrary::PlanTurn(
 		// Difesa: se ferito (sotto meta' HP) e ha un'abilita' che lo RIMETTE IN PIEDI, la usa e rinuncia al
 		// resto della pianificazione.
 		//
-		// ⚠️ **«Salta il turno» e' cio' che questa riga diceva, ed e' impreciso**: il `continue` piu' sotto
-		// salta l'attacco e il movimento, non la REAZIONE — che il blocco `#601` arma qualche riga prima,
-		// e apposta, *«PRIMA di ogni `continue` del resto della pianificazione»*. Un bot che si cura resta
-		// armato, e chi legge «salta il turno» conclude il contrario.
+		// ⚠️ **Non «salta il turno»**: il `continue` piu' sotto salta l'attacco e il movimento, non la
+		// REAZIONE — che il blocco `#601` arma prima di quel `continue`, e apposta, *«PRIMA di ogni
+		// `continue` del resto della pianificazione»*. Un bot che si cura resta armato.
 		//
-		// «Supporto» qui significa curare o schermare, non genericamente «agire su di se'»: il filtro era
-		// `bSelfTarget` e basta, e finche' nessuna azione dichiarava quel flag la differenza non si vedeva.
-		// Appena `Action.Guard` e `Action.Brace` l'hanno dichiarato — sono generiche, quindi le ha OGNI eroe —
-		// un bot sotto meta' HP entrava qui ogni turno: Guard ha cooldown 0, quindi e' sempre pronta, e il
-		// `continue` gli fa saltare l'attacco. Risultato: il bot ferito si mette in guardia per sempre e la
-		// partita non finisce (`HexMatch.PlaysToCompletion`).
+		// 🔑 **Il criterio e' l'effetto che scioglie la guardia**: un'azione `bSelfTarget` con un effetto
+		// `Heal`, non «supporto» in generale.
+		// - `bSelfTarget` da solo non basta: `Action.Guard` e `Action.Brace` lo dichiarano e sono generiche,
+		//   quindi le ha OGNI eroe, e Guard ha cooldown 0. Un bot sotto meta' HP entrerebbe qui ogni turno,
+		//   il `continue` gli farebbe saltare l'attacco, e la partita non finirebbe
+		//   (`HexMatch.PlaysToCompletion`).
+		// - Nemmeno lo SCUDO basta (`#2283`): la condizione d'ingresso `Health * 2 < MaxHealth` la scioglie
+		//   **solo** un effetto che alza gli HP. Lo scudo di `Action.Shield` e' TEMPORANEO —
+		//   `AddTemporaryShield`, scade nel Cleanup — quindi non tocca `Health`, la condizione resterebbe
+		//   vera per sempre e il bot rientrerebbe qui a ogni ricarica.
+		// Chiedere la cura rende il ramo non ripetibile a vuoto senza dipendere dai cooldown, che sono
+		// bilanciamento e cambiano, e senza aggiungere stato all'unita' — stato che il replay dovrebbe
+		// serializzare, e sarebbe determinismo speso per un ripiego.
 		//
-		// Il ramo era scritto per `Guardian.Barrier`, che di cooldown ne aveva 3 e dava 40 di scudo. Chiedere
-		// un effetto curativo lo riporta a quel significato senza dipendere dai cooldown, che sono
-		// bilanciamento e cambiano.
+		// Nel roster v0.1 il ramo NON e' ATTRAVERSATO, ed e' lo stato scelto dal progetto (`#464`, ⏳ v0.2):
+		// rendere un'azione curativa lanciabile su di se' *«e' una scelta di bilanciamento — un eroe che si
+		// cura da solo cambia il ritmo dello scontro — non un refactoring»*. «Schermi» non equivale a
+		// «curi»: il ramo va ripensato prima di aprirlo allo scudo.
 		//
-		// 🔴 2026-09-04 (`#2283`): **e lo SCUDO non basta, serve la CURA.** Lo stesso loop e' tornato
-		// appena `Action.Shield` ha dichiarato `bSelfTarget` e i suoi due portatori d'eroe hanno dato al ramo
-		// il suo primo consumatore reale del roster. La ragione sta nella condizione d'ingresso, non nei
-		// cooldown: `Health * 2 < MaxHealth` la scioglie **solo** un effetto che alza gli HP. Lo scudo di
-		// `Action.Shield` e' TEMPORANEO — `AddTemporaryShield`, scade nel Cleanup — quindi non tocca
-		// `Health`, la condizione resta vera per sempre e il bot rientra qui a ogni ricarica. Misurato: Ivrin
-		// ferma 5 turni contro un limite di 4, «di cui 2 inerti e 3 armati», con `Bot.StallDefinitions...`,
-		// `Match.Autobattle...`, `Replay.Producer...` e il playback dell'Editor rossi a cascata.
-		//
-		// 🔑 Il criterio e' quindi **l'effetto che scioglie la guardia**, non «supporto» in generale: e'
-		// cio' che rende il ramo non ripetibile a vuoto senza aggiungere stato all'unita' — stato che il
-		// replay dovrebbe serializzare, e sarebbe determinismo speso per un ripiego.
-		//
-		// Con questo il ramo torna NON ATTRAVERSATO nel roster v0.1, che e' lo stato documentato da `#464` e
-		// scelto dal progetto: rendere un'azione curativa lanciabile su di se' *«e' una scelta di
-		// bilanciamento — un eroe che si cura da solo cambia il ritmo dello scontro — non un refactoring»*,
-		// ed e' rinviata alla v0.2. Chi la prendera' trovera' qui la prova che «schermi» non equivale a
-		// «curi», e che il ramo va ripensato prima di aprirlo allo scudo.
-		//
-		// 🔑 **I due insiemi, risolti il 2026-09-20 — perche' il corpo di `#464` li descrive piu' piccoli
-		// di come sono, e chi lo legge cerca nel posto sbagliato.** Quel corpo dice *«le uniche due azioni
-		// self-target sono `Action.Guard` e `Action.Brace`»* e *«il gate richiede `Heal` **o** `Shield`»*:
-		// entrambe scadute — la seconda l'ha corretta `#2283` qui sopra, la prima non l'aveva corretta
-		// nessuno. ➕ E una TERZA, che e' la piu' dannosa perche' manda a cercare nel file sbagliato: quel
-		// corpo colloca il ramo in *«`RTTurnManager.cpp` (~riga 150)»*, e il ramo vive QUI dal giorno in cui
-		// `#3013` ha portato la decisione del bot fuori dall'orchestratore.
+		// 🔑 **I due insiemi, perche' il corpo di `#464` li descrive piu' piccoli di come sono.** Quel corpo
+		// dice *«le uniche due azioni self-target sono `Action.Guard` e `Action.Brace`»* e *«il gate richiede
+		// `Heal` **o** `Shield`»*: oggi le self-target sono quelle qui sotto, e il gate richiede `Heal`
+		// (`#2283`). ➕ E colloca il ramo in *«`RTTurnManager.cpp` (~riga 150)»*, mentre il ramo vive QUI
+		// (`#3013`).
 		//
 		//   self-target    `Action.Guard` · `Action.Overwatch` · `Action.Brace` · `Action.Shield`, piu' i
 		//                  due che da quest'ultima DERIVANO — `Hero.Muiren.TideGuard` e
@@ -214,13 +196,13 @@ FRTBotPlanningOutcome URTBotPlanningLibrary::PlanTurn(
 		//   con `Heal`     `Action.Heal` (20) e `Hero.Muiren.CircularTide` (18) con le sue due varianti
 		//                  `…Healing` (24) e `…Impact` (10). ⚠️ Sono VARIANTI di quell'azione, non azioni:
 		//                  il corpo della issue le attribuisce a due eroi diversi, e sono tutte di Muiren.
-		//                  ➕ E `Gadget.Medkit`, che CONCEDE `Action.Heal` con `Heal 18`: e' la quinta riga
-		//                  che il comando qui sotto restituisce, ed e' un'azione vera — `EquipLoadout` la
-		//                  costruisce con `MakeEquipmentAction` e la accoda ad `Abilities`, quindi accende
-		//                  `bRestores` come le altre. Non apre l'intersezione perche' `MakeEquipmentAction`
-		//                  COPIA `bSelfTarget` dal core, e `Action.Heal` non lo dichiara. ⚠️ Senza questa
-		//                  riga l'elenco diceva quattro e il comando cinque, ed e' lo stesso difetto che
-		//                  questo blocco esiste per correggere.
+		//                  ➕ E `Gadget.Medkit`, che CONCEDE `Action.Heal` con `Heal 18`: il comando qui
+		//                  sotto la restituisce, ed e' un'azione vera — `EquipLoadout` la costruisce con
+		//                  `MakeEquipmentAction` e la accoda ad `Abilities`, quindi accende `bRestores` come
+		//                  le altre. Non apre l'intersezione perche' `MakeEquipmentAction` COPIA
+		//                  `bSelfTarget` dal core, e `Action.Heal` non lo dichiara. ⚠️ Senza questa riga
+		//                  l'elenco e il comando non coinciderebbero, ed e' lo stesso difetto che questo
+		//                  blocco esiste per correggere.
 		//
 		// L'intersezione e' VUOTA, ed e' l'unica cosa che tiene il ramo chiuso. Si rimisura cosi':
 		//   git grep -n "bSelfTarget = true" -- Source/RefactorTactics/Ability/
@@ -248,12 +230,11 @@ FRTBotPlanningOutcome URTBotPlanningLibrary::PlanTurn(
 				Piano.PlannedAbilityIndex = A;
 				bUsedSupport = true;
 
-				// 🔴 **Il ramo lascia una traccia, e fino al 2026-09-20 non ne lasciava nessuna** (`#464`).
-				// Quando scattava, il `continue` poco sotto faceva saltare l'attacco e il turno del bot
-				// diventava indistinguibile — dal log — da un turno in cui non aveva trovato niente da fare.
-				// La domanda «il ramo e' stato attraversato?» si rispondeva leggendo il sorgente, ed e'
-				// esattamente cio' che ha permesso alla regressione di `#2283` di arrivare fino a quattro
-				// test di partita rossi a cascata invece che a una riga di log.
+				// 🔴 **Il ramo lascia una traccia** (`#464`). Senza, il `continue` poco sotto farebbe saltare
+				// l'attacco e il turno del bot sarebbe indistinguibile — dal log — da un turno in cui non ha
+				// trovato niente da fare: la domanda «il ramo e' stato attraversato?» si risponderebbe solo
+				// leggendo il sorgente, e una regressione come quella di `#2283` si vedrebbe come test di
+				// partita rossi a cascata invece che come una riga di log.
 				//
 				// ⚠️ **In PARTITA non viene mai emessa, e la ragione e' strutturale**: l'intersezione fra
 				// le azioni `bSelfTarget` e quelle con un effetto `Heal` e' VUOTA sul roster spedito (gli
@@ -262,10 +243,10 @@ FRTBotPlanningOutcome URTBotPlanningLibrary::PlanTurn(
 				//
 				// ✅ **Ma la riga non e' codice non provato, ed e' la differenza fra «inerte» e «morto»**:
 				// `HexBotPlay.UsesSupportWhenHurt` l'azione curativa se la costruisce dentro il test, quindi
-				// il ramo lo attraversa davvero. Misurato il 2026-09-20 sul log della suite: la riga compare
-				// **una volta**, `«…: si rimette in piedi con Test.SelfSupport (ferito: 20/120 HP) e salta
-				// il turno»`. Il giorno in cui una cura lanciabile su di se' entra nel catalogo, quella
-				// stessa riga comincia a comparire in partita senza che nessuno debba scriverla.
+				// il ramo lo attraversa davvero, e nel log della suite la riga compare: `«…: si rimette in
+				// piedi con Test.SelfSupport (ferito: …) e rinuncia ad attaccare»`. Il giorno in cui una cura
+				// lanciabile su di se' entra nel catalogo, quella stessa riga comincia a comparire in partita
+				// senza che nessuno debba scriverla.
 				//
 				// Gli HP entrano nel testo perche' sono la CONDIZIONE che ha fatto scattare il ramo: senza,
 				// chi legge il log vede la scelta e non il perche'.
@@ -284,8 +265,8 @@ FRTBotPlanningOutcome URTBotPlanningLibrary::PlanTurn(
 		// resolver, e una reazione non armata non costa nulla a nessuno.
 		//
 		// Senza questa riga meta' delle unita' della v0.1 non reagirebbe mai, e il playtest misurerebbe un
-		// gioco diverso da quello progettato: i sette moduli di CP 7.5 sarebbero verdi nei test e assenti in
-		// partita.
+		// gioco diverso da quello progettato: i moduli reazione di CP 7.5 sarebbero verdi nei test e assenti
+		// in partita.
 		//
 		// Contesto di valutazione: i nemici che la SQUADRA DEL BOT conosce (celle, gittata effettiva,
 		// HP+scudo) e pesi dal tuning.
@@ -293,10 +274,9 @@ FRTBotPlanningOutcome URTBotPlanningLibrary::PlanTurn(
 		// dall'ordine di enumerazione degli Actor.
 		//
 		// CP 13.5 — IL BOT PIANIFICA SULLA CONOSCENZA DELLA SUA SQUADRA (#160, RT-FEAT-BOT-FAIRNESS).
-		// Fino a qui `Ctx.Enemies` conteneva *tutte* le unita' nemiche vive, senza filtro di percezione: il
-		// bot vedeva ogni posizione avversaria mentre il giocatore no. Non era una svista nascosta — la spec
-		// lo dichiarava (`docs/gameplay/spec-bot-hex.md` §6) — ma rendeva falsa la promessa che la Wiki fa al
-		// giocatore, «il bot non vede piu' di te», e invalidava per costruzione ogni playtest contro di lui.
+		// Senza filtro di percezione `Ctx.Enemies` conterrebbe *tutte* le unita' nemiche vive: il bot
+		// vedrebbe ogni posizione avversaria mentre il giocatore no, la promessa che la Wiki fa al giocatore,
+		// «il bot non vede piu' di te», sarebbe falsa, e ogni playtest contro di lui invalido per costruzione.
 		//
 		// La regola e' la STESSA del targeting umano (`ClassifyTarget`, piu' sotto in questo file): non un
 		// secondo modello di conoscenza per il bot, che divergerebbe dal primo alla prima modifica.
@@ -307,9 +287,9 @@ FRTBotPlanningOutcome URTBotPlanningLibrary::PlanTurn(
 		// classificherebbe quindi OGNI nemico della squadra 0 come pienamente visibile — cella vera, salute
 		// vera, `Unbalanced` vero: esattamente la fuga di informazione che CP 13.5 esiste per chiudere.
 		//
-		// ⚠️ `ARTTurnManager::KnowledgeForTeam` questo lo faceva gia' — timbra `Empty.TeamId = TeamId` sul
-		// proprio ripiego — e la traduzione lo aveva perso. Qui la porta d'ingresso e' **pubblica**, quindi
-		// il caso degradato e' raggiungibile da chiunque costruisca una mappa parziale. Trovato in code review.
+		// ⚠️ E' lo stesso timbro di `ARTTurnManager::KnowledgeForTeam`, che scrive `Empty.TeamId = TeamId`
+		// sul proprio ripiego. Qui la porta d'ingresso e' **pubblica**, quindi il caso degradato e'
+		// raggiungibile da chiunque costruisca una mappa parziale.
 		FRTTeamKnowledge BotKnowledge = KnowledgeByTeam.FindRef(Bot.TeamId);
 		BotKnowledge.TeamId = Bot.TeamId;
 		FRTHexBotContext Ctx;
@@ -474,27 +454,25 @@ FRTBotPlanningOutcome URTBotPlanningLibrary::PlanTurn(
 			}
 		}
 
-		// 🔴 **LA REGOLA E' CAMBIATA: punteggio tattico, e il kit RETROCEDE a tie-break** ([D-268], `#1802`).
+		// 🔴 **Punteggio tattico, e il kit e' solo tie-break** ([D-268], `#1802`).
 		//
-		// [D-220] aveva DICHIARATO la regola che c'era gia' — prima il kit, il modulo come riserva — invece di
-		// sceglierne una. E' deterministica ma non tattica: la reazione d'identita' vince sempre, quale che sia
-		// il suo valore in quella situazione, e il valore del loadout si perde. Il caso concreto: un Riktor con
-		// `Interposition` nel kit e un modulo di contrattacco, in un turno in cui nessun alleato e' minacciato
-		// e un nemico conosciuto puo' colpirlo, armava l'interposizione — cioe' una reazione che non sarebbe
-		// scattata.
+		// «Prima il kit, il modulo come riserva» ([D-220]) come regola sarebbe deterministica ma non tattica:
+		// la reazione d'identita' vincerebbe sempre, quale che sia il suo valore in quella situazione, e il
+		// valore del loadout si perderebbe. Il caso concreto: un Riktor con `Interposition` nel kit e un modulo
+		// di contrattacco, in un turno in cui nessun alleato e' minacciato e un nemico conosciuto puo'
+		// colpirlo, armerebbe l'interposizione — cioe' una reazione che non scatterebbe.
 		//
-		// ⚠️ **E per questo il blocco vive QUI e non piu' prima del contesto.** Un punteggio tattico si misura
-		// su cio' che la squadra CONOSCE, e `Ctx.Enemies`/`Ctx.Allies` nascono dalla raccolta qui sopra. Le due
-		// alternative erano peggiori: ricalcolare il filtro di conoscenza nel punto vecchio avrebbe creato il
+		// ⚠️ **E per questo il blocco vive QUI, dopo il contesto.** Un punteggio tattico si misura su cio' che
+		// la squadra CONOSCE, e `Ctx.Enemies`/`Ctx.Allies` nascono dalla raccolta qui sopra. Le due
+		// alternative sono peggiori: ricalcolare il filtro di conoscenza prima della raccolta creerebbe il
 		// secondo modello di conoscenza che il commento della raccolta vieta per nome, e lasciare il punteggio
-		// cieco avrebbe reso **vacua** l'AC di equita' di [D-268] — un punteggio costante la soddisfa.
+		// cieco renderebbe **vacua** l'AC di equita' di [D-268] — un punteggio costante la soddisfa.
 		//
-		// ⚠️ **`if (bUsedSupport)` si e' spostato INSIEME al blocco, e non e' un dettaglio**: prima usciva
-		// dal ciclo PRIMA della raccolta, quindi un bot che si cura armava comunque la reazione. Lasciandolo
-		// dov'era, questo spostamento gliela avrebbe tolta — un cambio di comportamento che `#1802` non chiede.
+		// ⚠️ **`if (bUsedSupport)` sta DOPO il blocco, e non e' un dettaglio**: un bot che si cura arma
+		// comunque la reazione. Un `continue` prima della raccolta gliela toglierebbe, e `#1802` non lo chiede.
 		//
-		// 🔑 **La proprieta' che rende il cambio atterrabile**: dove la conoscenza non separa i candidati tutti
-		// i punteggi valgono zero, decide il tie-break, e il bot arma esattamente cio' che armava prima.
+		// 🔑 **Dove la conoscenza non separa i candidati** tutti i punteggi valgono zero, decide il tie-break,
+		// e il bot arma il kit prima del modulo, come vuole lo spareggio di [D-268].
 		TArray<FRTReactionCandidate> ReactionCandidates;
 		for (int32 R = 0; R < Bot.NumAbilities(); ++R)
 		{
@@ -505,7 +483,7 @@ FRTBotPlanningOutcome URTBotPlanningLibrary::PlanTurn(
 			}
 			// L'origine si chiede al CATALOGO: `MakeEquipmentAction` scrive `Def.ActionId = EquipmentId`.
 			// Dedurla dalla posizione — «i moduli stanno in fondo perche' `Add` accoda» — e' l'accidente che
-			// [D-220] aveva gia' smesso di usare, e che qui serve come TIE-BREAK invece che come regola.
+			// [D-220] esclude. L'origine qui serve come TIE-BREAK invece che come regola.
 			FRTReactionCandidate& Candidate = ReactionCandidates.AddDefaulted_GetRef();
 			Candidate.AbilityIndex = R;
 			Candidate.bFromKit = !IdEquipaggiamento.Contains(Reaction->Def.ActionId);
@@ -539,15 +517,14 @@ FRTBotPlanningOutcome URTBotPlanningLibrary::PlanTurn(
 
 		// CP 13.5 — NESSUN CONTATTO: si cerca, non ci si ferma.
 		//
-		// Prima del filtro di percezione questo caso non esisteva: `Ctx.Enemies` conteneva sempre tutti i
-		// nemici vivi, quindi c'era sempre qualcuno verso cui avvicinarsi. Con la conoscenza parziale una
-		// squadra puo' non sapere dove sia nessuno — ed e' la condizione NORMALE del primo turno, perche' su
-		// una mappa di raggio 5 gli schieramenti opposti distano piu' della vista di chiunque.
+		// Con la conoscenza parziale una squadra puo' non sapere dove sia nessuno — ed e' la condizione
+		// NORMALE del primo turno, perche' su una mappa di raggio 5 gli schieramenti opposti distano piu'
+		// della vista di chiunque.
 		//
-		// ⚠️ **Senza questo ramo la partita non finisce.** Con `Ctx.Enemies` vuoto lo scoring perde i termini
-		// di minaccia e di avvicinamento, ogni cella vale uguale, e il bot resta fermo per sempre: due squadre
-		// cieche che si aspettano. Non e' «il bot perde il contatto e sbaglia» (che il DoD ammette): e' un bot
-		// che smette di giocare, e l'ha misurato `HexMatch.PlaysToCompletion` diventando rosso.
+		// ⚠️ **Senza questo ramo la partita non finirebbe.** Con `Ctx.Enemies` vuoto lo scoring perde i
+		// termini di minaccia e di avvicinamento, ogni cella vale uguale, e il bot resterebbe fermo per
+		// sempre: due squadre cieche che si aspettano. Non e' «il bot perde il contatto e sbaglia» (che il DoD
+		// ammette): e' un bot che smette di giocare, e `HexMatch.PlaysToCompletion` lo misura.
 		//
 		// La condotta e' la piu' povera che ristabilisce il contatto: avvicinarsi al CENTRO della mappa, che
 		// e' geometria pubblica — zero informazione nascosta. Non e' una ricerca intelligente e non pretende
@@ -556,11 +533,10 @@ FRTBotPlanningOutcome URTBotPlanningLibrary::PlanTurn(
 		// **Livello 3 di #1287: la condizione si estende da «non so dove sia nessuno» a «non ho nessuno che
 		// posso ingaggiare».**
 		//
-		// Il caso che mancava: contatto NOTO ma non raggiungibile in modo utile. Misurato sulla mappa
-		// d'autore — le due squadre si fermano ai lati dell'ostacolo centrale, che blocca vista e passo, a due
-		// e tre celle di distanza in linea d'aria. `Ctx.Enemies` non e' vuoto, quindi questo ramo non entrava;
-		// e il punteggio, che misura la distanza in linea d'aria, diceva «sei vicino, resta». Dodici turni,
-		// 42 voci di TurnLog su 48 con esito `Stayed`, zero `Combat`.
+		// Il caso: contatto NOTO ma non raggiungibile in modo utile. Sulla mappa d'autore le due squadre si
+		// fermerebbero ai lati dell'ostacolo centrale, che blocca vista e passo, a due e tre celle di distanza
+		// in linea d'aria: `Ctx.Enemies` non e' vuoto, e il punteggio, che misura la distanza in linea d'aria,
+		// direbbe «sei vicino, resta» — una partita senza `Combat`.
 		bool bQualcunoDaIngaggiare = false;
 		if (Ctx.Enemies.Num() > 0 && Snapshot.Map)
 		{
@@ -635,10 +611,10 @@ FRTBotPlanningOutcome URTBotPlanningLibrary::PlanTurn(
 					int32 BestToBary = MAX_int32;
 					for (const FRTHexCellData& C : Snapshot.Map->Cells)
 					{
-						// ⚠️ **Percorribile**, e l'assenza di questo filtro ha fermato l'intera partita. Su
-						// `L_HexArena` il baricentro e' `(0,0)`, che blocca il passo: la meta era una cella in cui
-						// non si puo' entrare, quindi nessun cammino, quindi nessun passo. Il codice precedente si
-						// AVVICINAVA alla meta e sopravviveva a una meta impenetrabile; seguire un cammino no.
+						// ⚠️ **Percorribile**, o l'intera partita si fermerebbe. Su `L_HexArena` il baricentro e'
+						// `(0,0)`, che blocca il passo: una meta in cui non si puo' entrare non ha cammino, quindi
+						// nessun passo. Chi si AVVICINA alla meta sopravvive a una meta impenetrabile; chi segue
+						// un cammino no.
 						if (C.bBlocksMovement) { continue; }
 						const int32 D = URTHexLibrary::HexDistance(C.Id, Barycentre);
 						if (D < BestToBary || (D == BestToBary && URTHexLibrary::StableLess(C.Id, SeekCell)))
@@ -656,11 +632,10 @@ FRTBotPlanningOutcome URTBotPlanningLibrary::PlanTurn(
 				const TArray<FRTCellId> Passi = URTHexSimLibrary::TruncatePathToBudget(Snapshot, Bot.Index, Rotta.Path);
 				if (Passi.Num() > 1)
 				{
-					// 🔴 **Si torna indietro fino all'ultimo passo LIBERO** ([D-446]). Prima della scommessa questo
-					// ramo non poteva finire su una cella presa: `FindPathForUnit` rispondeva `NoPath` quando la meta
-					// era occupata, e la seconda compagna cadeva nel ripiego qui sotto. Ora il percorso RIESCE, e due
-					// compagne che seguono lo stesso cammino troncano alla stessa cella — misurato: entrambe su
-					// `(q=0,r=0,L=0)`, il centro, che e' il difetto di `#1088` alla lettera.
+					// 🔴 **Si torna indietro fino all'ultimo passo LIBERO** ([D-446]). Con la scommessa
+					// `FindPathForUnit` trova il percorso anche quando la meta e' occupata, e due compagne che
+					// seguono lo stesso cammino troncherebbero alla stessa cella — il centro, che e' il difetto
+					// di `#1088` alla lettera.
 					//
 					// ⚠️ **Il giocatore puo' scommettere, il bot no**, ed e' la stessa asimmetria di `CandidateCells`:
 					// dichiarare una cella occupata e' una scelta legittima per chi accetta il rischio, non per chi
@@ -757,8 +732,8 @@ FRTBotPlanningOutcome URTBotPlanningLibrary::PlanTurn(
 		// lineare scarterebbe mosse perfettamente legali.
 		//
 		// Anche il GATE "questa e' un'azione di scatto" e' lo stesso (#142): `URTCatalogLibrary::IsFastMovement`
-		// legge la fase del catalogo, qui come in ResolveDash. Prima le due risposte divergevano e le azioni
-		// degli eroi — che dichiarano la fase e nient'altro — non venivano mai pianificate come scatto.
+		// legge la fase del catalogo, qui come in ResolveDash. Se le due risposte divergessero, le azioni
+		// degli eroi — che dichiarano la fase e nient'altro — non verrebbero mai pianificate come scatto.
 		auto IsDashReachable = [&](const FRTHexSnapshot& Snap, const FRTCellId& Goal) -> bool
 		{
 			if (!URTMovementActionLibrary::IsLinear(DashStyle))
@@ -876,17 +851,16 @@ FRTBotPlanningOutcome URTBotPlanningLibrary::PlanTurn(
 		FRTHexSnapshot StaySnapshot = Snapshot;
 		StaySnapshot.Units[Bot.Index].MoveBudget = 0;
 		// #3593, spec SP5 R8: una cura (derivata da `Action.Heal`) non e' un attacco. Con `Power` 0 non nasce
-		// nessuna candidata (`RTHexBotLibrary.cpp`: `AttackDamage <= 0` -> `continue`), quindi la cura era
+		// nessuna candidata (`RTHexBotLibrary.cpp`: `AttackDamage <= 0` -> `continue`), quindi la cura e'
 		// esclusa per costruzione; l'esclusione esplicita serve perche' un'azione derivata da `Action.Heal`
 		// con un `Power` qualunque non diventi un attacco. Lo stesso predicato vale per il passo da fermo e per
 		// quello dopo lo scatto. L'uso della cura ad area dal bot e' un follow-up.
 		//
-		// [D-610] (4), `#4094`: nemmeno una PREDITTIVA, finche' il bot non sa scegliere una cella in cui un nemico ENTRERA'.
-		// Il ramo d'attacco la blocca sulla cella dove il nemico STA (`bAttackTargetsCell` piu' sotto), e la previsione colpisce
-		// solo chi entra: una scommessa che manca sempre e costa la ricarica. Misurato senza la regola (`b88dfb5ad`, il codice
-		// del bot di `7d8c31607`), in partite di soli bot 2v2 per 12 turni: col kit di default nessun piano predittivo su 20 di
-		// Ivrin, perche' `PulseShot` (210) vince dalle stesse celle; con `Weapon.Split` (`PulseShot` 150) quattro su 20; con
-		// l'intercetto come unico attacco, il bot lo sceglieva sempre (`HexBot.BotDoesNotPlanAPredictive`).
+		// [D-610] (4), `#4094`: nemmeno una PREDITTIVA, finche' il bot non sa scegliere una cella in cui un
+		// nemico ENTRERA'. Il ramo d'attacco la blocca sulla cella dove il nemico STA (`bAttackTargetsCell`
+		// piu' sotto), e la previsione colpisce solo chi entra: una scommessa che manca sempre e costa la
+		// ricarica. Con l'intercetto come unico attacco, senza la regola il bot lo sceglierebbe sempre
+		// (`HexBot.BotDoesNotPlanAPredictive`; la misura senza la regola e' su `b88dfb5ad`).
 		static const FName ActionHealId(TEXT("Action.Heal"));
 		const auto IsAttackCandidateAbility = [](const URTActionData* Ability)
 		{
@@ -944,30 +918,13 @@ FRTBotPlanningOutcome URTBotPlanningLibrary::PlanTurn(
 
 		// 4) Scatto + attacco, e scatto per riposizionarsi.
 		//
-		// NOTA (#145, aggiornata da D-028): scatto e attacco sono ora slot DIVERSI — movimento e principale —
-		// quindi pianificarli insieme e' legale, ed e' la scelta *schivo e sparo*. Il prezzo c'e' e non e' piu'
-		// implicito: chi scatta non prosegue col Move (lo applica il resolver piu' sotto), chi carica si.
+		// NOTA (#145, [D-028]): scatto e attacco sono slot DIVERSI — movimento e principale — quindi
+		// pianificarli insieme e' legale, ed e' la scelta *schivo e sparo*. Il prezzo e' esplicito: chi
+		// scatta non prosegue col Move (lo applica il resolver piu' sotto), chi carica si.
 		//
-		// ⌫ **Questa nota misurava su un roster che non esiste, e rinviava alla voce sbagliata.** Diceva:
-		// *«per il Guardian «scatto + Sweep» fa 30 danni e spinta 2 con cooldown 0, la Charge 20 e spinta 1
-		// con cooldown 3 […] voce `BAL-1` del backlog»*. Tre cose non reggono piu', verificate il 2026-09-20:
-		//
-		// · **`Guardian.*` e' fuori dal gioco** dal CP 6.6 — il roster e' `Hero.Gadget`, `Hero.Muiren`,
-		//   `Hero.Riktor`, `Hero.Ivrin` (`URTHeroCatalogLibrary::GetHeroIds`) — e non esiste nessuna
-		//   `Sweep` con cui confrontare la carica;
-		// · **i numeri della carica sono altri**: `Hero.Riktor.Ram` eredita `Action.Charge`, cioe' 20 danni
-		//   piu' `Push 1`, portata 3, **cooldown 2** e slot **`Movement`** (`RTCatalogLibrary.cpp`, la riga di
-		//   `ShippedAction(TEXT("Action.Charge") …)`). Non `cooldown 3`, e non lo slot principale;
-		// · **`BAL-1` e' un'altra domanda**: in `docs/OPEN_DECISIONS.md` e' *«`Guard` e `Brace` devono
-		//   separarsi in danno contro spinta?»*, riformulata da [D-408]. Non ha niente a che vedere con lo
-		//   scatto.
-		//
-		// 🔑 **Cio' che di quella nota resta vero e' il meccanismo, non l'esempio**: scatto e attacco sono
-		// slot diversi, pianificarli insieme e' legale, e quanto valga la composizione e' bilanciamento.
-		// La sede e' `#149`, col vincolo di [D-102]: un risultato bot-contro-bot non e' evidenza finche' il
-		// bot non e' certificato sulle capability che lo producono, e per lo scatto lo stato sta in
-		// `docs/roadmap/bot-competence.yaml` (`Dash`: `PASS` per Muiren e Riktor, `UNTESTED` per Ivrin, non
-		// applicabile ad Gadget, che una mobilita' rapida non ce l'ha).
+		// 🔑 **Quanto valga la composizione e' bilanciamento**, e la sede e' `#149`, col vincolo di [D-102]:
+		// un risultato bot-contro-bot non e' evidenza finche' il bot non e' certificato sulle capability che
+		// lo producono. Per lo scatto lo stato sta in `docs/roadmap/bot-competence.yaml` (`Dash`).
 		if (bDashReady)
 		{
 			for (int32 A = 0; A < Bot.NumAbilities(); ++A)
@@ -1010,12 +967,10 @@ FRTBotPlanningOutcome URTBotPlanningLibrary::PlanTurn(
 		//
 		// 🔴 **E' la proprieta' che `spec-bot-tattico.md` §5 chiede, e il motivo per cui la chiede.** Un
 		// `score=-40` senza righe e' indebuggabile: quando il bot sbaglia non si sa QUALE termine ha vinto, e
-		// si finisce a ritoccare i pesi a caso. Il difetto che questa issue chiude e' stato diagnosticato
-		// esattamente cosi' — leggendo `utility -> (q=0,r=-3,L0) score=-40` e non potendo dire se quella cella
-		// avesse vinto per l'obiettivo (impossibile: il termine non esisteva) o per avvicinamento e quota.
+		// si finisce a ritoccare i pesi a caso.
 		//
 		// ⚠️ **Il breakdown COMPLETO e' lavoro di E26**, e questa e' una riga sola: si scrive quando pesa,
-		// cosi' che ogni partita su una mappa senza obiettivi produca un log identico a prima. La differenza
+		// cosi' che una partita su una mappa senza obiettivi non ne porti nessuna nel log. La differenza
 		// fra «il termine vale zero» e «il termine non c'e'» qui non si vede — e per una mappa senza obiettivi
 		// e' la stessa cosa.
 		const int32 ObjectiveTerm = URTHexBotLibrary::ScoreObjectiveTerm(Snapshot.Map, Best.DestCell, Ctx);
@@ -1030,7 +985,7 @@ FRTBotPlanningOutcome URTBotPlanningLibrary::PlanTurn(
 		// stessa unita'. Il contributo al totale resta `WDamage` volte questo.
 		//
 		// ⚠️ **Si scrive solo quando pesa**, come `[obiettivo]`: su una board senza coperture di bordo —
-		// cioe' ogni arena generata — il termine vale zero e la riga di log resta identica a prima.
+		// cioe' ogni arena generata — il termine vale zero e la riga di log non porta la nota.
 		const FString ScavalcataNote = CoperturaScavalcataStimata > 0
 			? FString::Printf(TEXT(" [scavalcata %d]"), CoperturaScavalcataStimata)
 			: FString();

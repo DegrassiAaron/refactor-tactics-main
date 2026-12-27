@@ -48,7 +48,7 @@ struct FRTHexBotPlan
 	UPROPERTY() bool bFriendlyFire = false;
 
 	/**
-	 * Cella da cui il bot ARRIVA su `DestCell` — il predecessore che `ReachableCells` ora conserva.
+	 * Cella da cui il bot ARRIVA su `DestCell` — il predecessore che `ReachableCells` conserva.
 	 *
 	 * Serve al facing (CP 13.5, ADR-0005): l'orientamento deriva dall'ultimo passo, e senza questo campo
 	 * valutare l'esposizione di una candidata richiederebbe un pathfinding per candidata dentro il ciclo di
@@ -104,7 +104,7 @@ struct FRTHexBotContext
 	 * bonus sopravvive quando il bersaglio e' impegnato con qualcun ALTRO — il fuoco incrociato, non il duello.
 	 * La sovrastima che ne deriva si misura sul TurnLog (`RearHitBypassedCover`), non si stima a priori.
 	 *
-	 * ✅ **E dal 2026-09-20 la misura ha anche il suo numeratore** (`#649`): `ScorePlan` nella forma con
+	 * ✅ **E la misura ha anche il suo numeratore** (`#649`): `ScorePlan` nella forma con
 	 * `OutCoverBypassedByFacing` riporta i punti che il piano si aspetta di scavalcare, il planner ne somma
 	 * quelli dei piani SCELTI in `FRTBotPlanningOutcome::PlannedCoverBypassedByFacing`, e il confronto con
 	 * le voci risolte e' un rapporto fra due numeri invece che fra un numero e una congettura.
@@ -127,11 +127,9 @@ struct FRTHexBotContext
 	/**
 	 * Le celle OBIETTIVO della mappa (`FRTHexCellData::bIsObjective`, formato mappa v11, `#75`).
 	 *
-	 * 🔴 **E' l'ingresso che mancava, e senza di lui il bot non conosceva la condizione di vittoria del
-	 * formato che la v0.1 spedisce** (`#2269`). Misurato il 2026-09-04 su `L_HexArena`: una partita 2v2
-	 * bot contro bot finita `obiettivo 0-3`, con i tre punti presi da un'unita' che era arrivata sulla cella
-	 * come miglior candidata di SOLO MOVIMENTO, a punteggio negativo — cioe' per avvicinamento e quota, per
-	 * ragioni che con l'obiettivo non c'entrano.
+	 * 🔴 **Senza questo ingresso il bot non conoscerebbe la condizione di vittoria del formato che la v0.1
+	 * spedisce** (`#2269`): i punti andrebbero a un'unita' arrivata sulla cella come miglior candidata di
+	 * SOLO MOVIMENTO — cioe' per avvicinamento e quota, per ragioni che con l'obiettivo non c'entrano.
 	 *
 	 * ⚠️ **E' geometria PUBBLICA, e per questo non passa dalla Team Knowledge.** La mappa la vedono
 	 * entrambe le squadre: dov'e' l'obiettivo non e' informazione nascosta piu' di quanto lo sia dov'e' un
@@ -159,7 +157,7 @@ struct FRTHexBotContext
 
 	/**
 	 * Forma dell'attacco valutato: decide QUANTE celle prende, quindi quanti nemici in piu' e quanti alleati.
-	 * Con `Single` il calcolo resta quello di prima (una cella, un bersaglio).
+	 * Con `Single` il calcolo e' una cella, un bersaglio.
 	 */
 	UPROPERTY() ERTAbilityShape AttackShape = ERTAbilityShape::Single;
 
@@ -192,14 +190,15 @@ struct FRTHexBotContext
 	/**
 	 * Se ciascun nemico (parallelo a `Enemies`) puo' SCATTARE VIA prima del Blast ([D-415], #3229).
 	 *
-	 * 🔑 **Esiste perche' la mira non insegue piu'.** Un colpo pianificato su chi scatta nel Dash cade sulla
-	 * cella che ha lasciato: per un bersaglio che puo' scattare il colpo vale MENO, e il bot lo deve sapere
-	 * quando sceglie fra due bersagli. Senza, le partite fra bot sull'arena generata non si concludevano piu'.
+	 * 🔑 **Esiste perche' la mira non insegue** ([D-415]). Un colpo pianificato su chi scatta nel Dash cade
+	 * sulla cella che ha lasciato: per un bersaglio che puo' scattare il colpo vale MENO, e il bot lo deve
+	 * sapere quando sceglie fra due bersagli. Senza, le partite fra bot sull'arena generata non si
+	 * concluderebbero.
 	 *
-	 * 🔒 **Solo dato pubblico, mai l'intento** (decisione d'autore del 2026-10-10 su #3229): il KIT (ha una
-	 * mobilita' rapida?) e' catalogo, la ricarica dello scatto e' stato osservabile. Su un contatto INCERTO la
-	 * ricarica non si conosce, e si assume il caso sfavorevole — puo' scattare se il kit lo prevede — come per
-	 * gli HP e la condizione del ricordo: il bot perde occasioni, non ne inventa.
+	 * 🔒 **Solo dato pubblico, mai l'intento** (#3229, forma (1b) della decisione d'autore): il KIT (ha
+	 * una mobilita' rapida?) e' catalogo, la ricarica dello scatto e' stato osservabile. Su un contatto
+	 * INCERTO la ricarica non si conosce, e si assume il caso sfavorevole — puo' scattare se il kit lo
+	 * prevede — come per gli HP e la condizione del ricordo: il bot perde occasioni, non ne inventa.
 	 */
 	UPROPERTY() TArray<bool> EnemyCanEscape;
 
@@ -214,11 +213,11 @@ struct FRTHexBotContext
 	 * falso, #3229): danno e kill su di lui valgono `(100 + questa)`%. **Zero la spegne**: `FRTBotWeights`
 	 * nasce a zero, e i test che chiamano il planner coi pesi di default restano identici.
 	 *
-	 * 🔴 **Un BONUS, non una penalita' — misurato.** La prima stesura toglieva valore al colpo su chi PUO'
-	 * scattare: sull'arena generata ogni nemico di una squadra ha una mobilita' rapida, la penalita' non
-	 * distingueva fra bersagli e abbassava il valore di OGNI attacco rispetto al solo movimento — lo stallo e'
-	 * passato da 5 a 10 turni. Il bonus sposta la scelta fra bersagli senza rendere l'attacco meno
-	 * desiderabile del non attaccare. La leva vera e' la RICARICA: chi ha appena scattato non puo' rifarlo.
+	 * 🔴 **Un BONUS, non una penalita'.** Togliere valore al colpo su chi PUO' scattare non distinguerebbe fra
+	 * bersagli — sull'arena generata ogni nemico di una squadra ha una mobilita' rapida — e abbasserebbe il
+	 * valore di OGNI attacco rispetto al solo movimento, allungando lo stallo (#3229). Il bonus sposta la
+	 * scelta fra bersagli senza rendere l'attacco meno desiderabile del non attaccare. La leva vera e' la
+	 * RICARICA: chi ha appena scattato non puo' rifarlo.
 	 * ⚠️ Il numero non e' una scelta di design: si misura contro gli oracoli dell'arena generata
 	 * (`Match.Autobattle.EngagesOnTheGeneratedTestArena`, `Bot.StallDefinitionsOnTheGeneratedTestArena`).
 	 */
@@ -262,8 +261,8 @@ struct FRTHexBotContext
 	 * (#1300, D-185). E' il termine che risponde a «da qui posso ingaggiare», e che la spec elencava fra i
 	 * termini del punteggio **senza nominare la linea di tiro**.
 	 *
-	 * ⚠️ **Guarda DOVE VAI, non da dove parti**, ed e' cio' che lo distingue dal filtro sul dominio di
-	 * #1287: quel filtro si accendeva quando eri cieco e si spegneva appena vedevi, cioe' era un ciclo di
+	 * ⚠️ **Guarda DOVE VAI, non da dove parti**, ed e' cio' che lo distingue da un filtro sul dominio (il
+	 * «livello 2» di #1287), che si accenderebbe quando sei cieco e si spegnerebbe appena vedi: un ciclo di
 	 * periodo due. Qui la condizione sta sulla destinazione, e uscire dalla ricerca non riporta indietro.
 	 *
 	 * ⚠️ **Vale solo sui piani SENZA attacco.** Un piano che spara vale gia' `WDamage * danno`, cioe' due
@@ -277,10 +276,10 @@ struct FRTHexBotContext
 	 *
 	 * 🔴 **Non e' una rifinitura: senza decadimento il termine non funziona a NESSUN peso.** Un bonus
 	 * posizionale sulla linea di tiro paga per *guardare*, e la cella che massimizza il guardare e' una
-	 * vedetta in quota da cui non si spara — lo stato assorbente di #1088 con un nome nuovo. Misurato
-	 * intero per intero il 2026-08-24: `Match.Autobattle.EngagesOnTheGeneratedTestArena` cade **da `W = 7`**
-	 * (dove `WElevation * MaxLayer + W < WApproach` lo prevede) e `NobodyParksOnTheAuthoredMap` si sblocca
-	 * solo **da `W = 11`**. La finestra e' **vuota**, e fra 7 e 10 sono rossi entrambi.
+	 * vedetta in quota da cui non si spara — lo stato assorbente di #1088 con un nome nuovo. Intero per
+	 * intero, a peso fisso `Match.Autobattle.EngagesOnTheGeneratedTestArena` cade **da `W = 7`** (dove
+	 * `WElevation * MaxLayer + W < WApproach` lo prevede) e `NobodyParksOnTheAuthoredMap` si sblocca solo
+	 * **da `W = 11`**. La finestra e' **vuota**, e fra 7 e 10 sono rossi entrambi (#1300).
 	 *
 	 * Con il decadimento la vedetta vale molto appena ci arrivi e sempre meno finche' resti senza sparare:
 	 * e' l'unica forma misurata che fa passare i due oracoli di parcheggio **insieme**.
@@ -321,20 +320,18 @@ struct FRTHexBotContext
 	 * `HexBot.ObjectivePullBeatsClosingOneCell`, che la misura sull'esito di `ChooseBestPlan` — non sul
 	 * punteggio di una candidata isolata, che il tie-break non lo vede.
 	 *
-	 * 🔴 **E il RAGGIO che ne esce vale UN TURNO DI MOVIMENTO, e il numero e' stato misurato contro
-	 * l'oracolo di parcheggio, non scelto.** `WObjective / WObjectiveFalloff` e' la distanza oltre la quale
-	 * il termine e' spento: a `120/30` sono **quattro passi**, cioe' il `MoveRange` del roster. La domanda
-	 * che il termine pone diventa *«posso prendere l'obiettivo adesso?»* e non *«sto vagamente dalla parte
+	 * 🔴 **E il RAGGIO che ne esce vale UN TURNO DI MOVIMENTO, e il numero si misura contro l'oracolo di
+	 * parcheggio, non si sceglie.** `WObjective / WObjectiveFalloff` e' la distanza oltre la quale il
+	 * termine e' spento: a `120/30` sono **quattro passi**, cioe' il `MoveRange` del roster. La domanda che
+	 * il termine pone diventa *«posso prendere l'obiettivo adesso?»* e non *«sto vagamente dalla parte
 	 * giusta della mappa?»*.
 	 *
-	 * ⛔ **La prima stesura spediva `120/15`, raggio OTTO, ed e' stata falsificata.** Su `L_HexArena` — 64
-	 * celle, obiettivo a `(0,-3,L0)` — un raggio di otto copre quasi tutta la board, e li' il termine smette
-	 * di essere una meta e diventa un bonus posizionale generale: cioe' la forma di `#1088`, che compete con
-	 * l'avvicinamento e paga per **stare**. Misurato il 2026-09-04:
-	 * `Match.Autobattle.NobodyParksOnTheAuthoredMap` **rosso**, sequenza ferma **5** contro un limite di 4 —
-	 * e l'unita' parcheggiata era Gadget su `(-1,1,L0)`, che dista **cinque** passi dall'obiettivo e
-	 * incassava comunque `+45`. Non era l'obiettivo a trattenerla: era il termine che, a quella distanza,
-	 * non parla piu' dell'obiettivo.
+	 * ⛔ **Un raggio di OTTO (`120/15`) e' falsificato** (`#2269`). Su `L_HexArena`, con l'obiettivo a
+	 * `(0,-3,L0)`, un raggio di otto copre quasi tutta la board, e li' il termine smette di essere una meta e
+	 * diventa un bonus posizionale generale: cioe' la forma di `#1088`, che compete con l'avvicinamento e
+	 * paga per **stare**. `Match.Autobattle.NobodyParksOnTheAuthoredMap` diventerebbe rosso: un'unita' a
+	 * **cinque** passi dall'obiettivo incasserebbe comunque `+45`, e a trattenerla non sarebbe l'obiettivo
+	 * ma il termine che, a quella distanza, non parla piu' dell'obiettivo.
 	 *
 	 * ⛔ **Zero non «disattiva il decadimento»: rende il bonus PIATTO su tutta la mappa**, che e' la forma
 	 * assorbente di `#1088` con un goal nuovo. Per spegnere il termine si azzera `WObjective`, non questo.
@@ -359,9 +356,9 @@ struct FRTHexBotContext
 /**
  * Una reazione che il bot puo' armare, con il suo punteggio e la sua ORIGINE ([D-268], `#1802`).
  *
- * ⚠️ **L'origine e' un dato, non una posizione nell'array.** Fino a [D-220] «prima il kit» funzionava
- * perche' `EquipLoadout` accoda, cioe' per accidente: chi costruisce le candidate la chiede al catalogo, e
- * lo spareggio la legge di qui.
+ * ⚠️ **L'origine e' un dato, non una posizione nell'array.** Che `EquipLoadout` accodi i moduli dopo il
+ * kit e' un accidente ([D-220]): chi costruisce le candidate chiede l'origine al catalogo, e lo spareggio
+ * la legge di qui.
  */
 USTRUCT()
 struct FRTReactionCandidate
@@ -413,17 +410,17 @@ struct FRTReactionChoice
 
 /**
  * Decisioni del bot su griglia ESAGONALE: logica pura, nessun Actor, solo interi (invariante #4).
- * Politica ereditata dal bot quadrato che ha sostituito (rimosso al CP 7.2) — focus-fire, minaccia mitigata
- * dalla copertura, kiting o avvicinamento, bonus di elevazione — con linea di vista letta dall'asset mappa.
+ * La politica e' quella del bot quadrato (rimosso al CP 7.2) — focus-fire, minaccia mitigata dalla
+ * copertura, kiting o avvicinamento, bonus di elevazione — con linea di vista letta dall'asset mappa.
  *
- * ⚠️ **La MINACCIA si misura in distanza esagonale, l'AVVICINAMENTO in PASSI sul grafo** (dal 2026-08-23,
- * #1296): un proiettile non cammina, un'unita' si'. Questa riga diceva «distanza esagonale» per entrambi, ed
- * era la premessa che ha prodotto il ciclo di periodo due sulla mappa d'autore.
+ * ⚠️ **La MINACCIA si misura in distanza esagonale, l'AVVICINAMENTO in PASSI sul grafo** (#1296): un
+ * proiettile non cammina, un'unita' si'. La distanza esagonale per entrambi produrrebbe il ciclo di periodo
+ * due sulla mappa d'autore.
  *
  * Le mosse candidate arrivano da URTHexSimLibrary::ReachableCells, che ha gia' applicato budget di movimento,
- * celle bloccate, unita' occupanti e archi verticali: il bot **non propone mosse illegali**. ⚠️ Diceva anche
- * «non rifa' pathfinding», e non e' piu' vero: `ScorePlan` percorre il grafo per misurare l'avvicinamento. La
- * differenza che regge e' un'altra — il bot non sceglie il PERCORSO, sceglie la destinazione.
+ * celle bloccate, unita' occupanti e archi verticali: il bot **non propone mosse illegali**. ⚠️ Il bot fa
+ * pero' pathfinding: `ScorePlan` percorre il grafo per misurare l'avvicinamento. La differenza che regge e'
+ * un'altra — il bot non sceglie il PERCORSO, sceglie la destinazione.
  * Vedi docs/gameplay/spec-bot-hex.md.
  */
 UCLASS()
@@ -436,17 +433,16 @@ public:
 	 * Distanza di sicurezza del kiting, DERIVATA dalla portata dell'attacco base. `0` = mischia.
 	 *
 	 * Il kiting e' un comportamento del BOT, non una caratteristica dell'eroe: un'unita' che muovi tu non lo
-	 * consulta mai — dove andare lo decidi tu. Per questo il numero non sta piu' su `ARTUnit` (dove i due
-	 * archetipi legacy lo scrivevano insieme alle statistiche) ne' su `URTHeroData`: un campo sull'eroe
-	 * direbbe «Muiren tiene le distanze» anche quando Muiren la guidi tu, dove non significa niente.
+	 * consulta mai — dove andare lo decidi tu. Per questo il numero non sta su `ARTUnit` ne' su
+	 * `URTHeroData`: un campo sull'eroe direbbe «Muiren tiene le distanze» anche quando Muiren la guidi tu,
+	 * dove non significa niente.
 	 *
-	 * La regola riproduce i due archetipi che il comportamento lo producevano: `Ranger` aveva portata 6 e
-	 * standoff 4, `Guardian` portata 3 e standoff 0. Chi colpisce da lontano ha qualcosa da guadagnare a
-	 * restare lontano; chi colpisce da vicino no, e arretrare gli costerebbe soltanto il turno.
+	 * La regola e' quella dei due archetipi legacy (`Ranger`: portata 6, standoff 4; `Guardian`: portata 3,
+	 * standoff 0). Chi colpisce da lontano ha qualcosa da guadagnare a restare lontano; chi colpisce da vicino
+	 * no, e arretrare gli costerebbe soltanto il turno.
 	 *
-	 * ⌫ **Questa riga diceva «sul roster v0.1 l'unica kiter e' Muiren (`PressureJet`, portata 5 -> standoff
-	 * 3)», e citava le portate NUDE del catalogo — che non sono quelle che il bot legge.** Misurato il
-	 * 2026-09-20 (`#149`):
+	 * ⚠️ **Il bot legge la portata EQUIPAGGIATA, non quella NUDA del catalogo** (`#149`, ⏳): Muiren
+	 * (`PressureJet`) ha portata 5 nel catalogo, e in partita il bot la vede a 4.
 	 *
 	 * · `ARTTurnManager::PlanBots` prende `F.AttackRange = U->AttackRange`, e `ARTUnit::EquipLoadout`
 	 *   risincronizza quel campo DOPO aver applicato la variante d'arma — *«senza questa riga un'unita' con
@@ -460,15 +456,15 @@ public:
 	 * `KiterMinRange` e' 5: `DeriveKiteStandoff` restituisce **0 per tutto il roster spedito**, e il ramo
 	 * del kiting non entra in nessuna partita.
 	 *
-	 * 🔴 **Il ramo non e' morto nei test, ed e' la ragione per cui l'asimmetria e' passata inosservata**:
+	 * 🔴 **Il ramo non e' morto nei test, ed e' cio' che nasconde l'asimmetria**:
 	 * `HexBotPlay.KiterFleesWhenThreatened` costruisce Muiren dal catalogo **senza** il loadout di
 	 * produzione, quindi la vede a portata 5 e il kiting lo esercita davvero. Un gate verde su una
 	 * configurazione che la partita non produce.
 	 *
 	 * ⛔ **Non si corregge qui**: alzare `KiterMinRange`, togliere `-1` a `Weapon.Impact` o dare uno
 	 * standoff a portata 4 sono tre decisioni di bilanciamento diverse, e `D-102` chiede il banco di prova
-	 * prima del numero. La sede e' `#149`. Qui si dichiara il fatto, perche' chi legge «l'unica kiter e'
-	 * Muiren» concluda che il ramo gira, e non gira.
+	 * prima del numero. La sede e' `#149`. Qui si dichiara il fatto, perche' chi legge le portate del
+	 * catalogo concluderebbe che il ramo gira, e non gira.
 	 *
 	 * Se la soglia va spostata, e' questa riga: il resto del bot legge `FRTHexBotContext::KiteStandoff` e
 	 * non sa da dove venga.
@@ -477,7 +473,7 @@ public:
 	 * Quante celle separano lo standoff dalla portata di tiro. `DeriveKiteStandoff` lo SOTTRAE dalla portata
 	 * per ricavare lo standoff; `ScorePlan` lo RIAGGIUNGE per sapere da dove il kiter smette di essere
 	 * indifferente alla distanza. I due usi devono restare legati: se qui diventasse 3 e li' restasse 2, il
-	 * kiter pagherebbe per sparare dalla propria portata massima — il difetto misurato il 2026-08-23.
+	 * kiter pagherebbe per sparare dalla propria portata massima.
 	 */
 	static constexpr int32 KiterStandoffMargin = 2;
 
@@ -501,9 +497,9 @@ public:
 	 * 🔑 **Esiste perche' la stima muore dentro il punteggio, e senza di lei il bonus non e' verificabile.**
 	 * Il termine direzionale non ha un peso proprio: vale `WDamage * (nominale - effettiva)`, e finisce
 	 * sommato in un `int32` insieme a danno, kill, minaccia e quota. Dall'esterno un piano che conta sei
-	 * punti di copertura scavalcata e uno che non ne conta nessuno sono lo stesso numero. E' la meta'
-	 * mancante della decisione di CP 16.2, che `EnemyFacings` (sopra, la riga *«la sovrastima si misura sul
-	 * TurnLog»*) rimanda a una misura che finora non aveva un numeratore.
+	 * punti di copertura scavalcata e uno che non ne conta nessuno sono lo stesso numero. E' il numeratore
+	 * della misura a cui `EnemyFacings` rimanda (sopra, la riga *«la sovrastima si misura sul TurnLog»*,
+	 * CP 16.2).
 	 *
 	 * ⛔ **Riporta PUNTI, non il termine di punteggio**, e la differenza e' l'unica cosa che rende la misura
 	 * possibile: `Facing`/`RearHitBypassedCover` porta in `Amount` i punti di riduzione scavalcati
@@ -530,7 +526,7 @@ public:
 	 * max(0, WObjective - WObjectiveFalloff * passi-fino-all-obiettivo-piu-vicino)
 	 * ```
 	 *
-	 * I **passi** sono quelli sul grafo (la stessa misura dell'avvicinamento dal 2026-08-23, `#1296`), non
+	 * I **passi** sono quelli sul grafo (la stessa misura dell'avvicinamento, `#1296`), non
 	 * la distanza in linea d'aria: un obiettivo dietro un muro non e' vicino perche' lo sembra sulla
 	 * griglia. Occupare la cella vale `passi = 0`, cioe' il bonus pieno — che e' il «controllo» dello scope.
 	 *
@@ -605,17 +601,12 @@ public:
 	static FRTHexBotPlan PlanUnit(const FRTHexSnapshot& Snapshot, int32 UnitId, const FRTHexBotContext& Context);
 
 	/**
-	 * Segna in `Snapshot` le celle che l'unita' PRENOTA per raggiungere `DestCell` — la rotta intera, non la
-	 * sola destinazione — cosi' che chi pianifica dopo non le veda libere.
+	 * Segna in `Snapshot` la cella che l'unita' PRENOTA come destinazione — `DestCell` sola, non la rotta
+	 * ([D-445]) — cosi' che chi pianifica dopo non la veda libera.
 	 *
-	 * ⚠️ Prenota con l'id dell'unita' stessa, e non e' un dettaglio: `ReachableCells` tratta come occupata
-	 * solo una cella il cui occupante e' un ALTRO (`*Occupant != UnitId`), quindi l'unita' non blocca la
-	 * propria rotta mentre la blocca a tutte le altre.
-	 *
-	 * ⚠️ **E' piu' restrittivo del necessario**, dichiarato: nella risoluzione a micro-step due unita'
-	 * potrebbero attraversare la stessa cella in momenti diversi senza contendersela. Qui la seconda dovra'
-	 * trovare una rotta disgiunta, e in un corridoio stretto potrebbe non trovarne. E' un prezzo scelto: lo
-	 * stallo di #1088 costava ZERO mosse per dodici turni.
+	 * ⚠️ Prenota con l'id dell'unita' stessa, e non e' un dettaglio: `CandidateCells` scarta solo una cella
+	 * il cui occupante e' un ALTRO (`*Occupante != UnitId`), quindi l'unita' non blocca la propria
+	 * destinazione mentre la blocca a tutte le altre.
 	 *
 	 * ⛔ **Lo snapshot su cui si prenota e' PER SQUADRA, e non e' un'ottimizzazione: e' fairness.** Le
 	 * prenotazioni sono informazione sui piani, e i piani di una squadra sono privati (CP 13.5,
@@ -626,19 +617,17 @@ public:
 	 * difetto di #1088.
 	 *
 	 * ⚠️ **Chi prenota rende la pianificazione dipendente dall'ORDINE**: chi decide prima ha piu' scelta.
-	 * Non intacca il determinismo — l'ordine e' quello dello snapshot, stabile — ma e' una regola nuova, e
-	 * chi chiama deve iterare in un ordine stabile, non nell'ordine di enumerazione degli Actor.
+	 * Non intacca il determinismo — l'ordine e' quello dello snapshot, stabile — ma e' una regola, e chi
+	 * chiama deve iterare in un ordine stabile, non nell'ordine di enumerazione degli Actor.
 	 *
 	 * 🔴 **Quello che questa prenotazione garantisce e' DESTINAZIONI distinte, non PERCORSI disgiunti.**
-	 * `ARTTurnManager::ResolveMovement` ricalcola la rotta su uno snapshot FRESCO, dove le prenotazioni non
-	 * esistono: chi pianifica dopo sceglie una destinazione libera, ma puo' poi raggiungerla per la via
-	 * diretta, cioe' quella che qui era stata scartata. Il limite e' dichiarato e misurato — sulla
-	 * configurazione spedita non si osserva alcuna contesa, ma non e' impedita per costruzione.
-	 * ⛔ Fissare la rotta su `PlannedPath` **non** chiude il buco: quel ramo di `ResolveMovement` non
-	 * riapplica l'occupazione fresca, e una rotta vecchia di due fasi produce sovrapposizioni reali.
+	 * Le rotte si incrociano per progetto ([D-445]), e `ARTTurnManager::ResolveMovement` ricalcola la rotta
+	 * su uno snapshot FRESCO, dove le prenotazioni non esistono. ⛔ Non si fissa la rotta su `PlannedPath`:
+	 * quel ramo di `ResolveMovement` non riapplica l'occupazione fresca, e una rotta vecchia di due fasi
+	 * produrrebbe sovrapposizioni reali.
 	 *
-	 * Restituisce la rotta prenotata. Vuota = l'unita' resta dov'e', oppure il pathfinding ha fallito — e in
-	 * quel caso e' loggato e la sola destinazione viene prenotata comunque.
+	 * Restituisce la cella prenotata. Vuota = l'unita' resta dov'e', oppure la destinazione e' gia' di
+	 * un'altra unita' (warning, la contesa di `#1088`) e non si prenota niente.
 	 */
 	/**
 	 * Le celle che il BOT considera come destinazione: raggiungibili **e libere** — [D-446].
@@ -646,16 +635,15 @@ public:
 	 * 🔑 **Esiste perche' il giocatore e il bot non vogliono la stessa cosa dallo stesso ventaglio.**
 	 * [D-446] concede al giocatore di dichiarare una cella occupata come SCOMMESSA: se chi la tiene se ne
 	 * va ci arriva, se resta viene bloccato in risoluzione. Un bot che scommettesse alla cieca invece
-	 * sprecherebbe turni, e il difetto e' misurato — `#1088`, dodici turni di compagne che si bloccavano
-	 * a vicenda.
+	 * sprecherebbe turni: e' il difetto di `#1088`, compagne che si bloccano a vicenda.
 	 *
-	 * ⏱️ *Fino al 2026-10-01 la proprieta' arrivava GRATIS*, dal filtro di `BlockedCellsFor` dentro
-	 * `ReachableCells`. [D-445] e [D-446] lo hanno svuotato: le prenotazioni di `ReservePlannedRoute` si
-	 * scrivevano ancora e non le leggeva piu' nessuno, e `BotTeamPlanning.PlanBotsGivesTeammatesDistinctCells`
-	 * e' diventato rosso — due compagne sulla stessa cella.
+	 * ⚠️ **`ReachableCells` non da' questa proprieta'**: con [D-445] e [D-446] una cella occupata resta
+	 * raggiungibile, quindi senza questo filtro le prenotazioni di `ReservePlannedRoute` non le leggerebbe
+	 * nessuno, e due compagne finirebbero sulla stessa cella
+	 * (`Bot.PlanBotsGivesTeammatesDistinctCells`).
 	 *
-	 * ⛔ **La preferenza sta QUI e non nel pathfinder**, ed e' la ragione per cui non si e' rimesso il
-	 * filtro a monte: il `C++` definisce cio' che e' **permesso**, il punteggio sceglie fra le cose
+	 * ⛔ **La preferenza sta QUI e non nel pathfinder**, ed e' la ragione per cui il filtro non sta a
+	 * monte: il `C++` definisce cio' che e' **permesso**, il punteggio sceglie fra le cose
 	 * permesse. Un divieto nel pathfinder sarebbe una seconda autorita' sulla stessa regola, e il
 	 * giocatore perderebbe la scommessa che [D-446] gli concede.
 	 *
