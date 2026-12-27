@@ -16,9 +16,10 @@
  * ⛔ **Un testo non porta numeri ne' nomi di tag.** Durata, danno e costo li compone il gioco dai dati: un numero
  * scritto qui invecchierebbe al primo ribilanciamento, e nessun gate se ne accorgerebbe.
  *
- * ⚠️ **Oggi nessuno la legge in partita, ed e' dichiarato**: i lettori sono lo sguardo e la scheda dell'ispettore
- * del mondo (`docs/superpowers/specs/2026-10-13-ispettore-del-mondo-design.md`, fette F2 e F3). Chi la trova
- * inerte non ha trovato un difetto.
+ * 🔑 **La leggono lo sguardo e la scheda dell'ispettore del mondo** (`URTGlanceLibrary`, `URTInspectLibrary::Compose`;
+ * `docs/superpowers/specs/2026-10-13-ispettore-del-mondo-design.md`, fette F2 e F3) e l'etichetta del click accanto
+ * alla cella sotto il cursore, per il nome degli stati che il profilo di movimento applica (`RTMoveClickLabel.cpp`,
+ * `ClickLabelStatusName`).
  *
  * 📄 Le stesse voci stanno in `docs/balance/RT_Glossary_v0.1.md`, che e' cio' che l'autore rilegge.
  * `tools/radar/glossary.ts --check` confronta le due copie, e non dice quale correggere. Che ogni stato, ogni
@@ -27,9 +28,9 @@
 namespace RTGlossary
 {
 	/**
-	 * Il tetto di lunghezza di un EFFETTO, in caratteri (#3747, P4; deciso dall'autore il 2026-10-20). E' il massimo che
-	 * il glossario aveva allora (`Status.Unbalanced`), arrotondato: lo sguardo mostra l'effetto intero e un testo piu'
-	 * lungo non entrerebbe nel riquadro. Un testo che lo supera non si accorcia da codice: e' lavoro d'autore.
+	 * Il tetto di lunghezza di un EFFETTO, in caratteri (#3747, P4, decisione d'autore). Il numero e' la voce di
+	 * `Status.Unbalanced` arrotondata: lo sguardo mostra l'effetto intero e un testo piu' lungo non entrerebbe nel
+	 * riquadro. Un testo che lo supera non si accorcia da codice: e' lavoro d'autore.
 	 */
 	constexpr int32 MaxEffectLength = 180;
 

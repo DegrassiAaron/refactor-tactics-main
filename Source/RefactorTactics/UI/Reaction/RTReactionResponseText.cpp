@@ -17,10 +17,9 @@ namespace
 	 * `HOLD` e' `URTReactionOpportunityLibrary::HoldResponse()`; `Hold Ground` e le manovre sono le risposte dei
 	 * profili (`URTCatalogLibrary::BraceExecutableResponses`).
 	 *
-	 * ⚠️ **Il nome e' specifico di proposito** (#3632): in un namespace anonimo vive in tutto il blob unity, e
-	 * si chiamava `Voci`, nome comune per una variabile locale. Quando la ripartizione dei blob ha messo questo
-	 * file accanto a `RTScreenHudWidgets.cpp`, il parametro `Voci` di una lambda lo ha nascosto e la build si e'
-	 * fermata su C4459.
+	 * ⚠️ **Il nome e' specifico di proposito** (#3632): in un namespace anonimo vive in tutto il blob unity, e con
+	 * un nome comune una variabile locale o il parametro di una lambda di un altro file del blob lo nasconderebbe,
+	 * fermando la build su C4459.
 	 */
 	const FRTResponseText TestiDelleRisposte[] = {
 		{ TEXT("FIRE"),        TEXT("FIRE"),        TEXT("Spari al bersaglio.") },
@@ -88,7 +87,7 @@ FText RTReactionResponseText::DescriptionFor(const FRTReactionWindowOptionView& 
 
 	// [D-411] (`#3788`): chi questa finestra offre come bersaglio e' stato chiesto, e dopo un `HOLD` — o allo scadere —
 	// non torna per il resto del turno. «Offerto» lo dice il core, con la funzione con cui il pompaggio segna chi ha
-	// chiesto (review della PR #3791): qui non c'e' una seconda copia della regola. I nomi stanno sulle opzioni `FIRE`.
+	// chiesto: qui non c'e' una seconda copia della regola. I nomi stanno sulle opzioni `FIRE`.
 	TArray<FString> Risposte;
 	for (const FRTReactionWindowOptionView& Altra : Window.Options)
 	{
@@ -114,9 +113,9 @@ FText RTReactionResponseText::DescriptionFor(const FRTReactionWindowOptionView& 
 	}
 	if (Offerti.Num() > 1)
 	{
-		// ⚠️ **«Tutti» solo se nessuno e' entrato senza essere offerto** (review della PR #3791): il sottotitolo nomina chi
-		// e' entrato, e chi la condizione dichiarata ha escluso non e' stato chiesto — puo' tornare. Allora si nominano
-		// quelli che si lasciano passare, o, senza i loro nomi, la frase resta quella di prima.
+		// ⚠️ **«Tutti» solo se nessuno e' entrato senza essere offerto** ([D-411]): il sottotitolo nomina chi e' entrato,
+		// e chi la condizione dichiarata ha escluso non e' stato chiesto — puo' tornare. Allora si nominano quelli che si
+		// lasciano passare, o, senza i loro nomi, la frase resta quella di `DescriptionFor(Option)`.
 		if (Window.TriggerNames.Num() <= Offerti.Num())
 		{
 			return NSLOCTEXT("RTReactionResponseText", "LetAllThrough", "Lascia passare tutti");
@@ -132,7 +131,7 @@ FText RTReactionResponseText::DescriptionFor(const FRTReactionWindowOptionView& 
 				Primi, Nomi.Last());
 		}
 	}
-	// Nessun bersaglio, o nessun nome da dire: la frase non nomina nessuno, e resta quella di prima.
+	// Nessun bersaglio, o nessun nome da dire: la frase non nomina nessuno, e resta quella di `DescriptionFor(Option)`.
 	return DescriptionFor(Option);
 }
 

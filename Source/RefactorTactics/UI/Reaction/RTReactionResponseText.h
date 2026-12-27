@@ -9,15 +9,13 @@ struct FRTReactionWindowOptionView;
  * Il NOME e la FRASE di una risposta in una finestra di reazione rapida ([D-491], #3615).
  *
  * 🔑 **Una tabella sola, chiavata per risposta**, come le frasi delle azioni lo sono per `ActionId`
- * (`RTActionDescriptions`). Prima di questa tabella l'opzione mostrava il token del core cosi' com'era
- * (`FIRE:3`, `Hold Ground`), e il commento di `URTFastDecisionOptionWidget::GetOptionLabel` diceva che dargli un
- * nome era *«lavoro di contenuto, con una tabella e un owner»*.
+ * (`RTActionDescriptions`). Senza, l'opzione mostrerebbe il token del core cosi' com'e' (`FIRE:3`).
  *
- * ⛔ **La frase CHIAVATA PER RISPOSTA non nomina il bersaglio.** Per D-491 e' generica. ✅ Il nome del
- * bersaglio e' arrivato con `#3667`, la parte «e bersaglio» di #166: lo portano le funzioni che leggono la
- * VISTA — `DescriptionFor(Option)`, `TitleFor`, `SubtitleFor` — e mai questa tabella. I nomi li ha gia'
- * risolti il core, col proprio controllo di privacy: qui si compone una frase con cio' che la vista porta, e
- * dove la vista non porta un nome la frase resta generica.
+ * ⛔ **La frase CHIAVATA PER RISPOSTA non nomina il bersaglio.** Per D-491 e' generica. Il nome del bersaglio
+ * (`#3667`, la parte «e bersaglio» di #166) lo portano le funzioni che leggono la VISTA —
+ * `DescriptionFor(Option)`, `TitleFor`, `SubtitleFor` — e mai questa tabella. I nomi li ha gia' risolti il
+ * core, col proprio controllo di privacy: qui si compone una frase con cio' che la vista porta, e dove la vista
+ * non porta un nome la frase resta generica.
  *
  * ⛔ **Una frase non porta numeri**, per la stessa ragione di `RTActionDescriptions`.
  *
@@ -39,14 +37,15 @@ namespace RTReactionResponseText
 	 * - ogni altra risposta — le manovre di profilo — e un `FIRE` senza nome: la frase della tabella.
 	 *
 	 * 🔑 **Le frasi di `FIRE` e `HOLD` sono per-opzione, e NON stanno nella tabella.** La tabella chiavata per
-	 * risposta resta quella di D-491, generica e immutata: chi la interroga per stringa riceve cio' che
-	 * riceveva. Qui si compone la frase di un'opzione di una finestra che il core ha gia' riempito.
+	 * risposta e' quella di D-491, generica: chi la interroga per stringa riceve la frase generica. Qui si
+	 * compone la frase di un'opzione di una finestra che il core ha gia' riempito.
 	 *
 	 * ⚠️ Un `FIRE` senza nome ripiega sulla frase generica della tabella, che ha un altro registro di «Non
-	 * attaccare». Succede solo se il core non ha potuto risolvere il bersaglio; i due siti di produzione lo
-	 * risolvono sempre, perche' l'indice viene dall'array che hanno in mano.
+	 * attaccare». Succede solo se il core non ha potuto risolvere il bersaglio; i siti di produzione lo
+	 * risolvono sempre (`ARTTurnManager::MakeReactionWindowNames`), perche' l'indice viene dall'array che hanno
+	 * in mano.
 	 *
-	 * ⚠️ **Senza la finestra l'`HOLD` dice ancora «Non attaccare»**: il prezzo di [D-411] si legge solo nella finestra
+	 * ⚠️ **Senza la finestra l'`HOLD` dice «Non attaccare»**: il prezzo di [D-411] si legge solo nella finestra
 	 * intera, ed e' l'altra firma qui sotto.
 	 */
 	FText DescriptionFor(const FRTReactionWindowOptionView& Option);
@@ -61,9 +60,10 @@ namespace RTReactionResponseText
 	 * - nessun bersaglio, o un nome che manca dove serve, o la finestra chiusa: «Non attaccare», come la firma qui sopra.
 	 * Ogni altra opzione dice cio' che dice la firma qui sopra. «Offerto» e' `URTReactionOpportunityLibrary::OfferedFireTargets`.
 	 *
-	 * 🔑 **Il testo l'ha scelto l'autore il 2026-10-15**, fra tre forme: il prezzo sta sul bottone, e non in una riga
-	 * a parte. I nomi sono quelli che la finestra porta gia' sulle opzioni `FIRE`, risolti dal core: qui non se ne
-	 * aggiunge nessuno, e l'avversario, che non riceve la finestra, non riceve nemmeno questi.
+	 * 🔑 **Il testo e' una scelta d'autore** ([D-411], «Il prezzo nella UI», `#3788`), fra tre forme: il prezzo sta
+	 * sul bottone, e non in una riga a parte. I nomi sono quelli che la finestra porta gia' sulle opzioni `FIRE`,
+	 * risolti dal core: qui non se ne aggiunge nessuno, e l'avversario, che non riceve la finestra, non riceve
+	 * nemmeno questi.
 	 */
 	FText DescriptionFor(const FRTReactionWindowOptionView& Option, const FRTReactionWindowView& Window);
 
@@ -71,8 +71,8 @@ namespace RTReactionResponseText
 	 * Il titolo della finestra: «Guardia reattiva — Gadget» (`#3667`).
 	 *
 	 * Si compone con cio' che la vista porta, e degrada senza inventare: senza il nome della reazione resta
-	 * «Reazione — Gadget», senza quello dell'unita' «Guardia reattiva», senza nessuno dei due «Reazione» — che
-	 * e' cio' che la finestra diceva sempre prima di `#3667`. Vuoto se la finestra non e' aperta.
+	 * «Reazione — Gadget», senza quello dell'unita' «Guardia reattiva», senza nessuno dei due «Reazione». Vuoto se
+	 * la finestra non e' aperta.
 	 */
 	FText TitleFor(const FRTReactionWindowView& Window);
 

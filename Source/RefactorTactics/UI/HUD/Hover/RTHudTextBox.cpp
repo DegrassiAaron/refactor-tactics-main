@@ -5,7 +5,7 @@
 
 namespace
 {
-	// I valori del riquadro dello sguardo com'era in linea in `ARTHUD::DrawHUD` (#3747): nominati qui, non cambiati.
+	// I valori del riquadro dello sguardo (#3747), nominati.
 	const FLinearColor HudTextBoxFill(0.f, 0.f, 0.f, 0.72f);
 	constexpr float HudTextBoxPadX = 8.f;       // dal bordo sinistro al testo; la scatola e' larga il testo piu' due volte questo
 	constexpr float HudTextBoxPadY = 4.f;       // dal bordo alto alla prima riga; alta le righe piu' due volte questo

@@ -51,7 +51,7 @@ struct FRTMatchHeaderView
 	 * Limite di round del **formato in vigore**, mai una costante.
 	 *
 	 * `0` significa «nessun limite dichiarato» e NON va mostrato come «su 0»: una partita senza formato non
-	 * e' una partita gia' scaduta. E' la stessa distinzione che `ARTHUD` fa oggi in Canvas.
+	 * e' una partita gia' scaduta. La distinzione la decide `URTHudViewModel::DeclaresRoundLimit`.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|HUD")
 	int32 RoundLimit = 0;
@@ -61,8 +61,8 @@ struct FRTMatchHeaderView
 	ERTMatchPhase Phase = ERTMatchPhase::Planning;
 
 	/**
-	 * La fase che il playback **sta mostrando** ([D-479], #3612): Prep, Dash, Blast, Move e, da #4059, Cleanup, quando una
-	 * sua reazione e' visibile a chi guarda ([D-605] (3); l'header non ha una cella per lei, limite dichiarato).
+	 * La fase che il playback **sta mostrando** ([D-479], #3612): Prep, Dash, Blast, Move e Cleanup, quando una sua
+	 * reazione e' visibile a chi guarda (#4059, [D-605] (3); l'header non ha una cella per lei, limite dichiarato).
 	 * `Planning` fuori dal playback. E' la cella attiva dell'header in Risoluzione.
 	 *
 	 * 🔑 **Due campi, perche' sono due domande.** Senza sospensioni `RunPhaseLoop` risolve tutte le fasi prima
@@ -128,12 +128,10 @@ struct FRTMatchHeaderView
 	 * 🔑 **Il numero da MOSTRARE: quanti secondi mancano al commit del piano.** Negativo quando la domanda
 	 * non si applica — nessun orologio in corsa.
 	 *
-	 * Esiste perche' i due campi qui sopra sono **due orologi e una regola**, e la regola non stava nel
-	 * tipo: viveva dentro `ARTHUD::ComposeMatchStatusLine` (ritirata con D-539), cioe' dentro **un** consumatore. Finche' il
-	 * consumatore era uno solo la cosa reggeva; con lo Screen HUD in UMG (`#613`) i consumatori diventano
-	 * due, e il secondo non passa da quella riga. Un `WBP_RT_TurnHeader` che leggesse
-	 * `ReadyCountdownSecondsRemaining` e lo stampasse sarebbe **corretto secondo il tipo e sbagliato
-	 * secondo il gioco**, e nessun test lo direbbe.
+	 * Esiste perche' i due campi qui sopra sono **due orologi e una regola**, e la regola deve stare nel tipo e
+	 * non dentro **un** consumatore: con piu' consumatori (lo Screen HUD in UMG, `#613`) chi non passa da quel
+	 * consumatore la riscriverebbe. Un `WBP_RT_TurnHeader` che leggesse `ReadyCountdownSecondsRemaining` e lo
+	 * stampasse sarebbe **corretto secondo il tipo e sbagliato secondo il gioco**, e nessun test lo direbbe.
 	 *
 	 * ⚠️ **E' un valore DERIVATO, non un terzo orologio**: lo calcola `ComputeSecondsUntilCommit` dai due
 	 * campi sopra, e chi costruisce una `FRTMatchHeaderView` a mano — i test, il viewer di replay — lo
@@ -149,10 +147,8 @@ struct FRTMatchHeaderView
 	/**
 	 * Il progresso sull'OBIETTIVO contendibile, una voce per squadra — `CP 10.2`, `#75`.
 	 *
-	 * Il punteggio esiste e si registra nel Cleanup da quando `RTTurnManager` valuta l'obiettivo, ma fino a
-	 * `#75` non aveva NESSUN lettore di interfaccia: `GetTeamScore` era letto solo dallo Scenario Harness e
-	 * dall'hash di stato. La DoD chiedeva che il progresso comparisse «nell'HUD **e** nel TurnLog», e la
-	 * metà nel TurnLog era l'unica soddisfatta.
+	 * Il punteggio si registra nel Cleanup, quando `RTTurnManager` valuta l'obiettivo, e la DoD di `#75` chiede che
+	 * il progresso compaia «nell'HUD **e** nel TurnLog»: questo campo e' la meta' nell'HUD.
 	 *
 	 * ⚠️ **Interi, come nel resolver.** Il tipo qui non e' una scelta di presentazione: un `float`
 	 * renderebbe il punteggio mostrato dipendente dall'ordine delle somme, e la vista smetterebbe di poter
@@ -166,9 +162,9 @@ struct FRTMatchHeaderView
 	 *
 	 * La condizione si chiede a `URTHexMapAsset::HasObjectiveCell()`, che si raggiunge da
 	 * `ARTHexMapActor::FindInWorld(World)`. L'header UMG la rispetta — `RefreshLook` mostra il riquadro solo con
-	 * `MapDeclaresObjective` — e `RefactorTactics.ScreenHud.TurnHeaderObjectiveReticences` la misura (la riga
-	 * `ARTHUD::ComposeMatchStatusLine`, che la riceveva come parametro, e' ritirata con D-539). ⚠️ **Un binding Blueprint su questo campo NON e' protetto da niente**: misurato il
-	 * 2026-09-04, oggi nessun `WBP_*` lo lega, e portare la condizione dentro il tipo e' **#2281**.
+	 * `MapDeclaresObjective` — e `RefactorTactics.ScreenHud.TurnHeaderObjectiveReticences` la misura. ⚠️ **Un
+	 * binding Blueprint su questo campo NON e' protetto da niente**, e portare la condizione dentro il tipo e'
+	 * **#2281**.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|HUD")
 	int32 Team0Score = 0;
@@ -208,7 +204,7 @@ struct FRTUnitCardView
 
 	/**
 	 * Il nome da leggere, «Gadget»: `ARTUnit::DisplayLabel` ([D-120]), lo stesso dell'etichetta sopra l'unita'
-	 * (#3636). ⛔ Mai `HeroId`: `WBP_RT_UnitCard` stampava l'id grezzo, «Hero.Gadget».
+	 * (#3636). ⛔ Mai `HeroId`: `WBP_RT_UnitCard` stamperebbe l'id grezzo, «Hero.Gadget».
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|HUD")
 	FText DisplayName;
@@ -231,11 +227,11 @@ struct FRTUnitCardView
 	/**
 	 * Quanta salute resta, in `[0,1]`, pronta per una progress bar.
 	 *
-	 * 🔴 **Esiste perche' il grafo la calcolava, e su una card VUOTA divideva per zero.** Misurato in PIE
-	 * il 2026-09-10 durante `U49` (`PIE-V01-SCREENHUD`, `#613`): `Script Msg: Divide by zero:
-	 * Divide_DoubleDouble` da `WBP_RT_UnitCard_C`, dentro `WBP_RT_SelectedUnitPanelBottom`.
-	 * `BuildUnitCard(nullptr)` rende una card con `MaxHealth = 0`, e quello **e' il caso normale**: e' cio'
-	 * che il pannello mostra quando non c'e' selezione, non un errore da correggere altrove.
+	 * 🔴 **Esiste perche' il grafo, calcolandola, su una card VUOTA dividerebbe per zero** (`U49`,
+	 * `PIE-V01-SCREENHUD`, `#613`): `Script Msg: Divide by zero: Divide_DoubleDouble` da `WBP_RT_UnitCard_C`,
+	 * dentro `WBP_RT_SelectedUnitPanelBottom`. `BuildUnitCard(nullptr)` rende una card con `MaxHealth = 0`, e
+	 * quello **e' il caso normale**: e' cio' che il pannello mostra quando non c'e' selezione, non un errore da
+	 * correggere altrove.
 	 *
 	 * 🔑 **Stessa cura di `ChargeFraction`, per la stessa ragione (`#1896`)**: la divisione e la sua guardia
 	 * sullo zero vivono in un posto solo e testato. Un widget che legge questo campo non puo' sbagliare,
@@ -284,7 +280,7 @@ struct FRTPlannedSlotView
  *
  * ⚠️ **Non sono tre booleani indipendenti.** Un'azione che dichiara `MovementAndMain` ne occupa **due**,
  * ed e' il caso che rende sbagliata la mappatura ovvia «un'azione, uno slot» - nessuna lo dichiara oggi
- * (`Action.Sprint` lo faceva fino a [D-028]), ma una vista non puo' assumerlo. Chi decide resta
+ * ([D-028] fa di `Action.Sprint` un solo movimento), ma una vista non puo' assumerlo. Chi decide resta
  * `URTCatalogLibrary::TakesMovementSlot`/`TakesMainSlot`, gli stessi predicati che usa il validatore del
  * piano: qui non si riscrive la regola, la si interroga.
  */
@@ -380,7 +376,7 @@ struct FRTMovementReadoutView
 	 * ⚠️ **Non garantisce da solo la privacy**: `BuildMovementReadout` autorizza qualunque unita' non nulla,
 	 * come `BuildUnitSlots`. A decidere e' il CHIAMANTE, e la dock passa soltanto l'unita' comandata
 	 * (`GetSelectedUnit()`, mai `GetInspectedUnit()`): e' li' che `MovementReadoutReadsTheProfileOfThePlan`,
-	 * blocco D, pinna il confine (revisione di #3470).
+	 * blocco D, pinna il confine (#3470).
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|HUD")
 	bool bAuthorized = false;
@@ -551,10 +547,10 @@ struct FRTUnitOverlayView
 	/**
 	 * Questa unita' e' dentro l'area di un piano d'attacco della PROPRIA squadra: **fuoco amico**.
 	 *
-	 * 🔴 **La cosa piu' importante che questa vista porta, e per poco andava persa.** L'avviso nasce da
-	 * un'osservazione in PIE del 2026-08-08 — *«non capisco se sto facendo un tiro e se nel tiro si
-	 * interseca con un cilindro»* — e vive sull'UNITA' e non solo sulla cella, perche' la domanda che ci si
-	 * fa guardando lo schermo e' «questo cilindro lo prendo o no?».
+	 * 🔴 **La cosa piu' importante che questa vista porta.** L'avviso risponde a un'osservazione in PIE —
+	 * *«non capisco se sto facendo un tiro e se nel tiro si interseca con un cilindro»* — e vive sull'UNITA' e
+	 * non solo sulla cella, perche' la domanda che ci si fa guardando lo schermo e' «questo cilindro lo prendo
+	 * o no?».
 	 *
 	 * ⚠️ Si calcola dai PIANI e non dall'anteprima dell'unita' selezionata: l'avviso deve restare acceso
 	 * anche mentre si seleziona qualcun altro per muoverlo — cioe' proprio mentre si finisce il turno.
@@ -571,7 +567,7 @@ struct FRTUnitOverlayView
 /**
  * Il SEGNO di fase che uno slot della dock porta (`#3465`): la chiave a cui lo slot lega striscia e colore.
  *
- * 🔑 **Non e' `ERTMatchPhase`, e la differenza sono due casi decisi in sessione dall'autore il 2026-10-04.**
+ * 🔑 **Non e' `ERTMatchPhase`, e la differenza sono due casi decisi dall'autore (`#3465`).**
  * La macro-fase onesta la porta gia' `FRTAbilityCooldownView::Phase`; questo enum risponde a un'altra domanda —
  * *che cosa lo slot dice al giocatore* — e su due voci le risposte divergono:
  *
@@ -583,14 +579,12 @@ struct FRTUnitOverlayView
  *
  * ⛔ **Il colore non vive in questo enum.** La palette e' di [D-233] e di `progettazione-hud.md` §32. La mappa
  * segno -> tinta e' `URTActionSlotWidget::PhaseColors`, `EditDefaultsOnly`, coi valori di [D-233] come default
- * (`#3489`). ⌫ *Qui stava «la tiene il Blueprint: in C++ sarebbe una seconda copia degli HEX che nessun gate
- * rilegge».* La copia c'e', e il gate c'e' anche: `ScreenHud.SlotPhaseStripReadsThePhaseMark` confronta i
- * default con gli HEX letterali della decisione. Cio' che il C++ garantisce resta lo stesso: chi disegna non
- * RICOMPONE la regola.
+ * (`#3489`): e' una seconda copia degli HEX, e un gate la rilegge — `ScreenHud.SlotPhaseStripReadsThePhaseMark`
+ * confronta i default con gli HEX letterali della decisione. Chi disegna non RICOMPONE la regola.
  *
  * ⚠️ **`Cleanup` ha un valore e NON ha un colore**: [D-232] §1 e [D-233] lo lasciano senza tinta finche' una
- * reazione non avra' una card, e l'autore lo ha confermato il 2026-10-04. Il segno esiste perche' l'etichetta
- * `CLEANUP` deve comparire comunque — e' il canale che non dipende dal colore.
+ * reazione non avra' una card. Il segno esiste perche' l'etichetta `CLEANUP` deve comparire comunque — e' il
+ * canale che non dipende dal colore.
  */
 UENUM(BlueprintType)
 enum class ERTActionPhaseMark : uint8
@@ -656,11 +650,10 @@ struct FRTAbilityCooldownView
 	/**
 	 * L'azione, o `None` quando la posizione di kit **e' vuota**.
 	 *
-	 * 🔑 **`None` e' uno stato dichiarato, non un dato mancante** (`#2987`). Fino a quel punto
-	 * `BuildAbilityCooldowns` **saltava** le posizioni senza azione, e l'array usciva piu' corto del kit:
-	 * la posizione visiva si scollava da quella di kit, mentre `SelectAbilityForCurrent(5)` continuava a
-	 * significare *«la posizione 5»*. Il tasto e il riquadro smettevano di essere la stessa cosa, in
-	 * silenzio.
+	 * 🔑 **`None` e' uno stato dichiarato, non un dato mancante** (`#2987`). Saltando le posizioni senza azione
+	 * l'array uscirebbe piu' corto del kit: la posizione visiva si scollerebbe da quella di kit, mentre il
+	 * tasto `6` (`OnAbility6` → `OnKitHotkey(5)`) continuerebbe a significare *«la posizione 5»*. Il tasto e il
+	 * riquadro smetterebbero di essere la stessa cosa, in silenzio.
 	 *
 	 * ∴ **una riga per ogni posizione del kit, sempre**: `Cooldowns.Num() == Unit->NumAbilities()` e
 	 * `Cooldowns[i].AbilityIndex == i` valgono per costruzione, non solo sui kit che non hanno buchi. Chi
@@ -695,20 +688,18 @@ struct FRTAbilityCooldownView
 	/**
 	 * L'etichetta del TASTO che arma questa posizione (`0`, `7`, …), **vuota** quando nessuno la raggiunge.
 	 *
-	 * 🔴 **Derivata qui e non da chi disegna, ed e' una CORREZIONE** (`#2987`). `ComposeAbilityLine`
-	 * scriveva `AbilityIndex + 1`: per la posizione `9` diceva **«10.»**, mentre `AbilityHotkeys()` chiude
-	 * con `EKeys::Zero` e il tasto e' **`0`**. L'aritmetica non interrogava la tabella, quindi le due
-	 * divergevano — e divergevano sull'unica posizione che il giocatore non puo' verificare altrove.
+	 * 🔴 **Derivata qui e non da chi disegna** (`#2987`). L'aritmetica `AbilityIndex + 1` direbbe **«10.»**
+	 * per la posizione `9`, mentre `AbilityHotkeys()` chiude con `EKeys::Zero` e il tasto e' **`0`**: senza
+	 * interrogare la tabella le due divergerebbero, e proprio sull'unica posizione che il giocatore non puo'
+	 * verificare altrove.
 	 *
 	 * ⚠️ **Vuota e' un valore, non un dato mancante**: e' la risposta per una posizione che nessun tasto
 	 * numerico preme — il caso che `GenericHotkeys()` dichiara, *«un eroe con sei azioni porta il kit a
 	 * undici voci contro i dieci tasti numerici»*. Chi disegna mostra il tasto **solo** se c'e'.
 	 *
-	 * ✅ **Porta il tasto GENERICO** (`G` `B` `C` `X` `Z`) per le generiche: [D-397] punto 4 ha deciso che
-	 * un'universale mostra la propria lettera, e `RTInputKeys::HotkeyLabelFor` risolve
-	 * `GenericHotkeys()` per `ActionId` prima della fila dei numeri.
-	 * ⌫ *Fino al 2026-10-04 questo commento diceva il contrario — «non porta il tasto generico, decisione
-	 * aperta in `#2990`» — dopo che `#2990` era stata chiusa e il codice aveva gia' cambiato risposta.*
+	 * ✅ **Porta il tasto GENERICO** (`G` `B` `C` `X` `Z`) per le generiche: per [D-397] punto 4 un'universale
+	 * mostra la propria lettera, e `RTInputKeys::HotkeyLabelFor` risolve `GenericHotkeys()` per `ActionId`
+	 * prima della fila dei numeri.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|HUD")
 	FText HotkeyLabel;
@@ -716,15 +707,14 @@ struct FRTAbilityCooldownView
 	/**
 	 * Questa posizione e' gia' nel PIANO del turno (`#2988`).
 	 *
-	 * 🔴 **Armata e pianificata sono due cose, e la vista non le distingueva.** `SelectedAbilityIndex` e'
-	 * *«cosa sto per fare»* — sopravvive a un click a vuoto — mentre `PlannedAbilityIndex`,
-	 * `PlannedReactionAbility` e `PlannedDashAbility` sono *«cosa ho gia' messo nel piano»*, cioe' cio' che
-	 * il turno risolvera'. `progettazione-hud.md` §7 li elenca come due stati separati di uno slot
-	 * (`Selected` e `Planned`) e fino a qui uno dei due non arrivava a chi disegna.
+	 * 🔴 **Armata e pianificata sono due cose, e la vista le distingue.** `SelectedAbilityIndex` e' *«cosa sto
+	 * per fare»* — sopravvive a un click a vuoto — mentre le voci del piano sono *«cosa ho gia' messo nel
+	 * piano»*, cioe' cio' che il turno risolvera'. `progettazione-hud.md` §7 li elenca come due stati separati di
+	 * uno slot (`Selected` e `Planned`), e questo campo porta il secondo a chi disegna.
 	 *
-	 * 🔑 **E' `PlannedCount > 0`, sulle voci del piano di ogni classe** (HUD-AP.5a, #4159). ⏱️ *Fino a HUD-AP.5a guardava i tre campi
-	 * della prima voce* (la principale, la reazione, lo scatto), perche' leggerne uno solo avrebbe detto «non pianificata» di una
-	 * reazione (`#601`); da E38 il piano e' una lista, e la prima voce non basta piu'.
+	 * 🔑 **E' `PlannedCount > 0`, sulle voci del piano di ogni classe** (HUD-AP.5a, #4159): leggerne una classe
+	 * sola direbbe «non pianificata» di una reazione (`#601`), e il piano e' una lista, quindi la prima voce di
+	 * ogni classe non basta.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|HUD")
 	bool bPlanned = false;
@@ -734,8 +724,8 @@ struct FRTAbilityCooldownView
 	 * `progettazione-hud.md` §19-bis.7, «lo stato `Planned` diventa un contatore»). `bPlanned` e' `PlannedCount > 0`. Lo slot mostra il
 	 * numero da 2 in su (`URTActionSlotWidget`).
 	 *
-	 * ⏱️ *Fino a HUD-AP.5a `bPlanned` guardava la prima voce di tre classi*, e una Guard aggiunta come voce di Prep, o una seconda
-	 * reazione, non risultavano pianificate.
+	 * ⚠️ Conta tutte le voci, non la prima di ogni classe: contando la prima, una Guard aggiunta come voce di Prep, o
+	 * una seconda reazione, non risulterebbero pianificate.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|HUD")
 	int32 PlannedCount = 0;
@@ -743,11 +733,9 @@ struct FRTAbilityCooldownView
 	/**
 	 * Quale slot del turno consuma questa azione.
 	 *
-	 * ⌫ **Questo commento diceva *«il pannello raggruppa per slot, non per ordine nel kit»*, e non era
-	 * vero** (`#2988`). Nessun pannello raggruppa: `URTActionDockWidget::GetActions()` documenta l'ordine
-	 * opposto — *«nell'ordine del kit: l'indice e' quello che l'hotkey arma»* — e
-	 * `URTSelectedUnitPanelWidget::GetSlots()` mostra i tre slot **del piano**, che sono un'altra cosa dal
-	 * raggruppamento di una palette. Le due frasi si contraddicevano dentro lo stesso modulo.
+	 * ⚠️ **Nessun pannello raggruppa per slot** (`#2988`): `URTActionDockWidget::GetActions()` restituisce le voci
+	 * *«nell'ordine del kit: l'indice e' quello che l'hotkey arma»*, e `URTSelectedUnitPanelWidget::GetSlots()`
+	 * mostra i tre slot **del piano**, che sono un'altra cosa dal raggruppamento di una palette.
 	 *
 	 * 🔑 **Il campo resta, ed e' il ponte fra la palette e l'economia**: `1..N` sono le voci, `3` sono gli
 	 * slot, e questo dice quale voce ne consuma quale. ⛔ **Se la barra debba mostrarlo e' layout**, e il
@@ -940,11 +928,11 @@ struct FRTAbilityCooldownView
 	 * La ricarica DICHIARATA dall'azione. `0` = l'azione non ne ha una.
 	 *
 	 * 🔴 **Esiste perche' `TurnsRemaining` da solo e' un numeratore senza denominatore** (`#1896`). Un
-	 * widget che voglia disegnare una barra proporzionale deve pur prendere il totale da qualche parte, e
-	 * l'unica fonte a portata di Blueprint era `URTActionData::CooldownTurns` — il cui default e' **`0`**
-	 * per la maggioranza del kit (attacco base, `Move`, `Guard`, `Brace`). Il risultato misurato in PIE e'
-	 * un `Divide by zero: Divide_DoubleDouble` a ogni selezione: in Blueprint non interrompe nulla,
-	 * restituisce **0**, e la barra dice «scarica» di un'abilita' pronta.
+	 * widget che voglia disegnare una barra proporzionale deve pur prendere il totale da qualche parte, e senza
+	 * questo campo l'unica fonte a portata di Blueprint sarebbe `URTActionData::CooldownTurns` — il cui default
+	 * e' **`0`** per la maggioranza del kit (attacco base, `Move`, `Guard`, `Brace`). Dividere per quello da' un
+	 * `Divide by zero: Divide_DoubleDouble` a ogni selezione: in Blueprint non interrompe nulla, restituisce
+	 * **0**, e la barra direbbe «scarica» di un'abilita' pronta.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|HUD")
 	int32 TotalTurns = 0;
@@ -967,13 +955,13 @@ struct FRTAbilityCooldownView
 	/**
 	 * Usabile **adesso**.
 	 *
-	 * ⚠️ Non era `TurnsRemaining == 0`: serviva anche l'energia. Da
-	 * [D-324](../../../docs/decisions/RT_PDR_00_Decision_Log.md) le due condizioni **coincidono**, perche' il
-	 * cooldown e' rimasto l'unico gate. Il campo resta perche' dichiara l'intenzione — *usabile* — invece di
-	 * far dedurre a ogni lettore che uno zero in un contatore significhi permesso.
+	 * ⚠️ Per [D-324](../../../docs/decisions/RT_PDR_00_Decision_Log.md) il cooldown e' l'unico gate
+	 * (`ARTUnit::CanUseAbility`), quindi in `BuildAbilityCooldowns` coincide con `TurnsRemaining == 0`. Il campo
+	 * resta perche' dichiara l'intenzione — *usabile* — invece di far dedurre a ogni lettore che uno zero in un
+	 * contatore significhi permesso.
 	 *
 	 * I due dati restano separati perche' rispondono a domande diverse — «quanto manca?» e «posso adesso?»
-	 * — anche ora che una implica l'altra: e' il contratto della vista a doverle distinguere, cosi' una
+	 * — anche quando una implica l'altra: e' il contratto della vista a doverle distinguere, cosi' una
 	 * seconda clausola futura entra in un campo che gia' esiste invece di doverne creare uno.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|HUD")
@@ -1088,7 +1076,7 @@ struct FRTEventLogMemory
 };
 
 /**
- * Come si presenta il registro di turno (#3860, [D-548]; prima era [D-496] (2): «solo in Risoluzione»).
+ * Come si presenta il registro di turno (#3860, [D-548]).
  *
  * Una funzione sola decide, perche' la distinzione fra Risoluzione e Pianificazione e' la trappola: durante il playback
  * `FRTMatchHeaderView::Phase` resta `Planning`, e chi si ferma a `Phase` etichetta «PRECEDENTE» le righe correnti.
@@ -1107,10 +1095,10 @@ enum class ERTEventLogMode : uint8
 /**
  * Lo STATO di uno slot della barra, in un valore solo (`#2988`).
  *
- * 🔴 **Esiste perche' lo stato non era un dato: erano quattro campi da cui dedurlo.**
- * `progettazione-hud.md` §7 elenca gli stati che uno slot deve poter rappresentare, e la vista ne portava i
- * **materiali** — `bUsableNow`, `TurnsRemaining`, `ActionId`, piu' `GetArmedActionIndex()` che sta su un
- * altro widget. Ogni `WBP_` che volesse distinguere `Planned` da `Selected` doveva ricomporlo da se', e un
+ * 🔴 **Esiste perche' lo stato sia un dato, e non quattro campi da cui dedurlo.**
+ * `progettazione-hud.md` §7 elenca gli stati che uno slot deve poter rappresentare, e i loro **materiali** —
+ * `bUsableNow`, `TurnsRemaining`, `ActionId`, piu' `GetArmedActionIndex()` che sta su un altro widget —
+ * costringerebbero ogni `WBP_` che volesse distinguere `Planned` da `Selected` a ricomporlo da se', e un
  * grafo Blueprint e' il posto del progetto con meno copertura.
  *
  * ## La precedenza e' DERIVATA, non inventata qui
@@ -1120,17 +1108,17 @@ enum class ERTEventLogMode : uint8
  * alla prima»*. Questo enum la scrive una volta invece di lasciarla al colore, e
  * `HudViewModel.SlotStatePrefersTheArmedOne` la pinna.
  *
- * ⏱️ *Qui l'esempio era «un'ultimate armata e ancora in ricarica», come coppia che l'input forma armando.* Da [D-531]
- * (`#3830`) l'input non la forma piu': la forma la RISOLUZIONE, perche' per un'unita' viva un'azione consumata resta armata,
- * e in ricarica, fino al Cleanup, e la vista del dock la risolve `Selected` mentre una finestra di reazione e' aperta nel Move
- * (`Reactions.AConsumedArmedActionReachesTheDockAsSelectedWhileAWindowIsOpen`, che non passa dal widget). La precedenza risponde `Selected`, ma fu pensata per la coppia da input: che cosa
- * mostrare per un'azione appena spesa non l'ha deciso nessuno, e resta com'e'.
+ * ⚠️ **L'input non forma la coppia «armata e in ricarica»** ([D-531], `#3830`): la forma la RISOLUZIONE,
+ * perche' per un'unita' viva un'azione consumata resta armata, e in ricarica, fino al Cleanup, e la vista del
+ * dock la risolve `Selected` mentre una finestra di reazione e' aperta nel Move
+ * (`Reactions.AConsumedArmedActionReachesTheDockAsSelectedWhileAWindowIsOpen`, che non passa dal widget). Che
+ * cosa mostrare per un'azione appena spesa non e' deciso: la precedenza risponde `Selected`.
  *
  * ⚠️ **`Selected` batte anche `Planned`** per la stessa ragione e nella stessa direzione: una posizione puo'
  * essere entrambe — si arma un'abilita' e la si pianifica su un bersaglio — e la domanda a cui uno slot
  * acceso risponde per prima resta *«cosa sto per fare»*.
  *
- * ## ⛔ Tre stati di §7 NON sono qui, e ciascuno ha un motivo e un owner
+ * ## ⛔ Gli stati di §7 che NON sono qui hanno ciascuno un motivo e un owner
  *
  *  - **`Hover` e `Pressed`** appartengono al WIDGET, non al modello: nascono da un puntatore sopra un
  *    riquadro, e nessun dato della simulazione li conosce. Dedurli qui richiederebbe che il ViewModel
@@ -1140,10 +1128,8 @@ enum class ERTEventLogMode : uint8
  *    `BuildAbilityCooldowns` riceve un `ARTUnit*`. ⚠️ Aggiungerlo qui significherebbe cambiare la firma di
  *    tutti i chiamanti per un valore che oggi nessuno disegna: resta **dichiarato mancante**, e l'owner e'
  *    `#2988` stessa quando un widget lo chiedera'.
- *  - ⌫ *Qui stava «**`Invalid` e `Warning`** riguardano il BERSAGLIO, non l'azione»*: era vero del rifiuto, e
- *    [D-459] (#3483) li ha resi stati DELLO SLOT senza duplicare il rifiuto. Vedi la sezione sotto.
  *
- * ## `Invalid` e `Warning` ([D-459]): due letture, nessun secondo vocabolario
+ * ## `Invalid` e `Warning` ([D-459], #3483): due letture, nessun secondo vocabolario
  *
  *  - **`Invalid` — il gesto sarebbe RIFIUTATO.** Lo slot armato col bersaglio sotto il puntatore rifiutato
  *    (`bTargetRefused`, lettura A), oppure lo slot che porta l'azione colpevole di un piano illegale
@@ -1301,7 +1287,7 @@ struct FRTActionTooltipLine
 
 /**
  * Il TOOLTIP di uno slot (`#3499`): la frase d'autore, i numeri composti dal gioco e, se lo slot e' spento, il
- * perche'. Decisione d'autore del 2026-10-05: *«testo d'autore piu' numeri dal gioco»*.
+ * perche'. Decisione d'autore in `#3499`: *«testo d'autore piu' numeri dal gioco»*.
  *
  * ⛔ **Sola presentazione**: la compone `URTHudViewModel::BuildActionTooltip` da `FRTAbilityCooldownView`, e non
  * decide niente — lo stato e' quello di `ResolveSlotState`, i motivi sono quelli che la riga gia' porta.
@@ -1461,8 +1447,7 @@ public:
 	static FRTMatchHeaderView BuildMatchHeader(const ARTTurnManager* TurnManager);
 
 	/**
-	 * Il feed di chi gioca, dal `TurnLog` canonico — `#1936` §C, e il consumatore che `#2697` misurava
-	 * mancante.
+	 * Il feed di chi gioca, dal `TurnLog` canonico — `#1936` §C, `#2697`.
 	 *
 	 * 🔴 **Non c'e' un parametro «mostra tutto», e non e' una svista.** `ObserverTeamId` e' l'unica porta:
 	 * la funzione chiama `URTPlayerEventProjector::Project`, che applica l'autorizzazione come **primo**
@@ -1541,8 +1526,8 @@ public:
 	 * passa la squadra di chi guarda (`OwnTeamForFeed`) — per le sue unita' cio' che hanno subito vince su cio' che
 	 * hanno fatto. Chi legge il `TurnLog` da se' e vuole la stessa regola la passa con `OwnTeamId`.
 	 *
-	 * 🔑 **Esiste per non far pagare a `RTScreenHudWidgets.cpp` l'header dell'orchestratore**, che `#2257`
-	 * ne ha tolto: leggere `GetTurnLog()` da li' pretenderebbe il tipo completo, e la dipendenza tornerebbe
+	 * 🔑 **Esiste per non far pagare a `RTScreenHudWidgets.cpp` l'header dell'orchestratore**, che quel file non
+	 * include (`#1821`): leggere `GetTurnLog()` da li' pretenderebbe il tipo completo, e la dipendenza tornerebbe
 	 * dentro il file dei widget. Qui l'header c'e' gia', e l'estrazione costa una riga.
 	 */
 	/**
@@ -1551,8 +1536,8 @@ public:
 	 * 🔑 **Tre cause diverse producono lo stesso sintomo**, e senza questa riga si distinguono solo aprendo
 	 * l'Editor: il manager non e' stato acquisito, il TurnLog non ha ancora voci, oppure le voci ci sono ma
 	 * l'osservatore non e' autorizzato a vederle. La prima e' un difetto di cablaggio, la seconda e' lo stato
-	 * normale prima della prima risoluzione, la terza e' privacy che funziona. Chiamarle tutte «feed rotto»
-	 * e' precisamente cio' che e' successo nella seduta `U49` (`#2964`).
+	 * normale prima della prima risoluzione, la terza e' privacy che funziona. Chiamarle tutte «feed rotto» e'
+	 * l'errore che questa riga evita (`U49`, `#2964`).
 	 *
 	 * ⚠️ **Descrive, non giudica**: nessuno di questi stati e' un errore per se stesso. La riga dice cosa si
 	 * osserva e lascia il verdetto a chi legge — che e' la stessa disciplina del mount report del §4.1.
@@ -1607,7 +1592,7 @@ public:
 	 *
 	 * 🔴 **Sta nel view model e NON nel widget**, e non e' una preferenza di collocazione.
 	 * `IsUnattendedSession()` e' inline in `RTTurnManager.h`; chiamarla da `RTScreenHudWidgets.cpp`
-	 * ritirerebbe dentro quel file l'header dell'orchestratore che `#2257` ha tolto di proposito — lo
+	 * ritirerebbe dentro quel file l'header dell'orchestratore, che non include di proposito (`#1821`) — lo
 	 * dichiara il commento del suo `#include "Turn/RTTurnManagerAccess.h"`. Qui l'header c'e' gia'.
 	 *
 	 * ⛔ **Nessun `bIsSpectator`.** `ARTPlayerState::TeamIdOf` resta l'unica porta per «di chi e' la vista»
@@ -1622,11 +1607,16 @@ public:
 		const TArray<ARTUnit*>& Units);
 
 	/**
-	 * La VISTA DI CONOSCENZA di chi guarda, dai soggetti che le unita' vive e morte dichiarano (`#3750`: era un helper locale
-	 * dell'HUD, e il controller ha bisogno dello stesso cancello `Live`). La motivazione e le guardie stanno sul corpo.
+	 * La VISTA DI CONOSCENZA di chi guarda, dai soggetti che le unita' vive e morte dichiarano (`#3750`). La
+	 * motivazione e le guardie stanno sul corpo.
 	 *
-	 * ⚠️ **Una sede sola**: il velo, lo sguardo e il cancello del fuoco la chiamano tutti, perche' due costruttori della stessa
-	 * vista divergerebbero alla prima correzione. Non e' una `UFUNCTION`: porta puntatori ad attori.
+	 * ⚠️ **Una sede sola**: ogni consumatore della vista di conoscenza la prende da qui
+	 * (`URTKnowledgeViewLibrary::ViewForTeam` non ha altri chiamanti di produzione), perche' due costruttori della
+	 * stessa vista divergerebbero alla prima correzione. Il controller non la costruisce: riceve dal velo
+	 * dell'HUD la vista con cui rilascia l'ispezione (`ARTPlayerController::ReleaseInspectionUnlessLive`).
+	 * `FRTPlanningOverlayArbiter` invece la costruisce da se', per il cancello del fuoco e per l'hover
+	 * (`GatherFocus`, `GatherSkillHover`): il rilascio arriva al tick dell'HUD, e il cancello non puo'
+	 * aspettarlo (lo spiega il docstring di `GatherFocus`). Non e' una `UFUNCTION`: porta puntatori ad attori.
 	 */
 	static struct FRTKnowledgeView BuildObserverKnowledgeView(const ARTTurnManager* TurnManager,
 		const TArray<ARTUnit*>& Units, int32 PlayerTeamId);
@@ -1661,9 +1651,9 @@ public:
 	/**
 	 * Fonde le righe d'attivazione nelle righe d'esito del feed (#4033, R6 e R7b). Pura: non legge il mondo.
 	 *
-	 * 🔑 **Le righe d'esito restano intere, nel loro ordine e con il loro numero**: sono gia' tagliate come oggi, e
-	 * nessuna attivazione le spinge fuori. Le attivazioni occupano lo spazio che resta fino a `MaxLines` (mai negativo);
-	 * quando non basta escono le **piu' vecchie**, cioe' le prime della lista.
+	 * 🔑 **Le righe d'esito restano intere, nel loro ordine e con il loro numero**: arrivano gia' tagliate a
+	 * `MaxFeedLines`, e nessuna attivazione le spinge fuori. Le attivazioni occupano lo spazio che resta fino a
+	 * `MaxLines` (mai negativo); quando non basta escono le **piu' vecchie**, cioe' le prime della lista.
 	 *
 	 * ⛔ **Nessun secondo giudizio di conoscenza**: si tengono le attivazioni la cui `ViewerTeamId` e' fra gli osservatori
 	 * e basta. La squadra e' la chiave del pubblico, come quella della memoria del Registro; il verdetto lo ha gia' dato il
@@ -1695,7 +1685,7 @@ public:
 	 *
 	 * ⛔ **Non e' un dato da mostrare**: il Registro lo confronta con l'ultimo che ha visto, e quando cambia rilegge il feed
 	 * nel giro stesso invece di aspettare i 5 Hz. Cio' che si vede passa ancora da `BuildPlayerEventFeed`, che filtra per chi
-	 * guarda. La domanda sta qui perche' il widget non include l'header del manager (#2257).
+	 * guarda. La domanda sta qui perche' il widget non include l'header del manager (#1821).
 	 */
 	static int32 CountActivationLines(const ARTTurnManager* TurnManager);
 
@@ -1706,19 +1696,17 @@ public:
 	 * 🔑 **E' la sede UNICA di questa condizione** (#2764). La leggono `ComposeRoundCounter`, che compone il testo intero,
 	 * e `URTTurnHeaderWidget::RefreshLook`, che scrive la porta `RoundLimitText` dalla tavola A (#3635): il contatore e'
 	 * spezzato in due testi, quindi le due letture non possono condividere la stringa, ma possono e devono condividere
-	 * la regola. Prima la riscrivevano entrambe, e un test verde su una delle due non diceva niente dell'altra.
+	 * la regola: riscritta in entrambe, un test verde su una delle due non direbbe niente dell'altra.
 	 */
 	static bool DeclaresRoundLimit(const FRTMatchHeaderView& Header);
 
 	/**
 	 * Il contatore del round come si mostra: `Round N/L` con un formato in vigore, `Round N` senza.
 	 *
-	 * 🔴 **Una sola sede, e non e' una preferenza di stile.** `RoundLimit == 0` significa «nessun limite
+	 * 🔴 **Una sola sede, e non e' una preferenza di stile** (#2184). `RoundLimit == 0` significa «nessun limite
 	 * dichiarato», e un `Round 3/0` si legge come una partita gia' scaduta: e' il punto esatto in cui un
-	 * consumatore sbaglia. Fino a #2184 la regola viveva in due implementazioni — il binding UMG di
-	 * `URTTurnHeaderWidget::GetRoundCounterText` e il Canvas di `ARTHUD` — che potevano dissentire. Ora la
-	 * decide questa funzione, e `GetRoundCounterText` la veste di `FText` (il Canvas che la concatenava e' uscito
-	 * con #1936 e D-539).
+	 * consumatore sbaglia, e due implementazioni potrebbero dissentire. La decide questa funzione, e
+	 * `URTTurnHeaderWidget::GetRoundCounterText` la veste di `FText`.
 	 */
 	static FString ComposeRoundCounter(const FRTMatchHeaderView& Header);
 
@@ -1735,21 +1723,20 @@ public:
 	 *     run headless (`SetPlanningSeconds(0)`), e un `Min` cieco restituirebbe quel negativo — cioe'
 	 *     spegnerebbe il countdown proprio dove il countdown e' l'unico orologio.
 	 *
-	 * ⚠️ **Sta qui e non in un consumatore**, ed e' il punto: `ARTHUD::ComposeMatchStatusLine` (ritirata con D-539) la applicava
-	 * per il Canvas, e un widget UMG che non passa da quella riga avrebbe dovuto riscriverla. Due copie
-	 * della stessa regola sono due occasioni di scriverne una sbagliata, e la sbagliata non fallisce nessun
-	 * test — mostra solo un numero plausibile.
+	 * ⚠️ **Sta qui e non in un consumatore**, ed e' il punto: un consumatore che la applicasse per conto suo
+	 * costringerebbe ogni altro a riscriverla. Due copie della stessa regola sono due occasioni di scriverne una
+	 * sbagliata, e la sbagliata non fallisce nessun test — mostra solo un numero plausibile.
 	 *
-	 * ⚠️ **Fuori dal Planning, o mentre la risoluzione scorre, risponde negativo** (revisione di #3849): non c'e'
+	 * ⚠️ **Fuori dal Planning, o mentre la risoluzione scorre, risponde negativo** (#3849, D-539): non c'e'
 	 * nessun commit in arrivo, qualunque residuo la vista porti. `Phase` resta `Planning` durante la riproduzione,
-	 * quindi la distingue `bResolving`. Prima questa condizione stava solo nella riga di stato ritirata (D-539).
+	 * quindi la distingue `bResolving`.
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|HUD")
 	static float ComputeSecondsUntilCommit(const FRTMatchHeaderView& Header);
 
 	/**
 	 * La parola della fase LOGICA, in italiano: «Pianificazione», «Ready», «Preparazione» (con «(in pausa)»),
-	 * «Risoluzione», «Fine». Sede unica (#3635): la usa l'header UMG; la riga di stato del Canvas che la condivideva e' ritirata con D-539.
+	 * «Risoluzione», «Fine». Sede unica (#3635): la usa l'header UMG.
 	 *
 	 * 🔴 **Il countdown cambia la PAROLA, non solo il numero** (`#2358`, `#2386`): durante il Ready e la finestra
 	 * di preparazione la fase e' ancora `Planning`, e una parola sola direbbe «Pianificazione» mentre il piano sta
@@ -1831,10 +1818,11 @@ public:
 	 * Il piano di `Unit` nella forma che `URTHexCombatLibrary::MakeBlastPreview` riceve ([D-492], #3620).
 	 * `UnitId` e i bersagli sono indici in `Units`, gli stessi di `MakeHexCombatUnits(Units)`.
 	 *
-	 * 🔑 **E' la sola traduzione unita' -> anteprima, e ne passano due letture.** L'anteprima dell'unita'
-	 * selezionata nel controller e i segni sulle unita' dell'HUD (`ARTHUD::ComputePlannedHitMarks`). Prima stava
-	 * nel controller, e i segni ricalcolavano l'area per conto proprio: saltavano ogni attacco mirato a una CELLA,
-	 * e l'alleato in un'area su un varco vuoto era segnato dall'anteprima e non dall'overlay.
+	 * 🔑 **E' la sola traduzione unita' -> anteprima**: la leggono, fra gli altri, l'anteprima di pianificazione
+	 * (`RTPlanningPreview::Refresh`) e i segni sulle unita' dell'HUD (`ARTHUD::ComputePlannedHitMarks`). Due
+	 * traduzioni divergerebbero: i segni che ricalcolassero l'area per conto proprio salterebbero ogni attacco
+	 * mirato a una CELLA, e l'alleato in un'area su un varco vuoto sarebbe segnato dall'anteprima e non
+	 * dall'overlay.
 	 *
 	 * L'origine non e' `Unit.Cell` in ogni caso: lo scatto pianificato sposta da dove si mira ([D-464], [D-471]).
 	 */
@@ -1919,7 +1907,7 @@ public:
 
 	/**
 	 * Il nome con cui un avviso di piano chiama l'azione `ActionId`, in cascata, e mai l'id grezzo finche'
-	 * c'e' un nome (review di `#3622`):
+	 * c'e' un nome (`#3622`):
 	 *   1. il nome del kit di `Unit`, che e' quello che lo slot mostra;
 	 *   2. «Movimento», per la voce che `MakePlanFor` aggiunge dal core e che non sta nel kit: l'etichetta
 	 *      dello slot che il tooltip gia' usa. E' il caso canonico del conflitto scatto + movimento;
@@ -1935,11 +1923,11 @@ public:
 	 * Dipendono tutti dalla stessa proprieta' — ogni azione del kit ha un nome — e quel test la tiene dal lato
 	 * del kit, non sito per sito.
 	 *
-	 * ⛔ Una tabella di nomi per le azioni del core non esiste (`GenericActionDisplayName` ne copre cinque), e
-	 * non si scrive finche' non nasce un lettore che non ha un kit in mano — una riga che nomini l'azione di
-	 * un avversario, per esempio (decisione d'autore del 2026-10-13, `#3740`).
+	 * ⛔ Una tabella di nomi per le azioni del core non esiste (`GenericActionDisplayName` copre le sole
+	 * generiche), e non si scrive finche' non nasce un lettore che non ha un kit in mano — una riga che nomini
+	 * l'azione di un avversario, per esempio (decisione d'autore, `#3740`).
 	 *
-	 * Statica e pubblica perche' la si possa provare: come lambda locale di `BuildPlanWarnings` un test poteva
+	 * Statica e pubblica perche' la si possa provare: come lambda locale di `BuildPlanWarnings` un test potrebbe
 	 * solo ricopiarne i passi, e una copia non cade quando l'originale cambia.
 	 */
 	static FText PlanActionDisplayName(const ARTUnit* Unit, const TArray<FRTPlannedAction>& Plan,
@@ -2001,8 +1989,8 @@ public:
 	 *
 	 * 🔑 **Legge il `Def`, mai una posizione** ([D-397] punto 2), come `PhaseMarkFor`: lo stesso `ActionId`
 	 * porta lo stesso gruppo in qualunque posizione di kit stia. ⛔ In particolare **non** `AbilityIndex == 0`
-	 * per la Base, che era la proposta del pacchetto del mockup: e' la deduzione dalla posizione che D-455
-	 * scarta. `HudViewModel.ActionSlotGroupIsReadNotDeduced` lo prova spostando le azioni e cambiando il dato.
+	 * per la Base: e' la deduzione dalla posizione che D-455 scarta. `HudViewModel.ActionSlotGroupIsReadNotDeduced`
+	 * lo prova spostando le azioni e cambiando il dato.
 	 *
 	 * ⚠️ **Non conosce la posizione vuota**, che non ha un `Def`: quella riga resta `None` in
 	 * `BuildAbilityCooldowns`, che e' l'unico a saperlo.
@@ -2059,16 +2047,17 @@ public:
 	 *
 	 * 🔑 **Solo catalogo.** Ogni riga parte da `BuildCatalogActionRow` e porta quello che `URTActionData` dice:
 	 * identita', icone, fase, gruppo, portata, forma, area, danno, ricarica di catalogo, costo in AP e frase. Il kit e
-	 * l'equipaggiamento di un'unita' osservata sono pubblici (decisione d'autore del 2026-10-20).
+	 * l'equipaggiamento di un'unita' osservata sono pubblici ([D-533]).
 	 *
 	 * ⛔ **Nient'altro, ed e' un elenco POSITIVO**, come quello di `BuildIdleBar`: cio' che non e' scritto qui resta
 	 * al default, quindi non c'e' un campo da dimenticare di spegnere. **La variante attiva non c'e'**: `VariantName` e
-	 * `VariantTradeoff` restano vuoti su ogni riga, perche' la variante attiva e' stato di partita (`ARTUnit::ActiveVariantId`, una scelta per
-	 * unita'), non catalogo, e la decisione del 2026-10-20 nomina kit ed equipaggiamento, non la variante ([D-562]). Nessun piano (`bPlanned`,
-	 * `bPlanInvalid`, `bPlanDegraded`), nessuna ricarica vera (`TurnsRemaining`, `ChargeFraction`) e nessun totale di ricarica (`TotalTurns` a 0, come
-	 * `BuildIdleBar`: l'anello di carica non ha un denominatore da disegnare; la ricarica di CATALOGO resta in `CooldownTurns`, ed e' quella che
-	 * legge il tooltip), nessun bersaglio rifiutato (`bTargetRefused` lo scrive il dock, e per questa barra non lo scrive),
-	 * nessun tasto (`HotkeyLabel` vuoto: i tasti sono di chi comanda), e niente dell'azione armata —
+	 * `VariantTradeoff` restano vuoti su ogni riga, perche' la variante attiva e' stato di partita
+	 * (`ARTUnit::ActiveVariantId`, una scelta per unita'), non catalogo, e [D-533] nomina kit ed equipaggiamento, non
+	 * la variante ([D-562]). Nessun piano (`bPlanned`, `bPlanInvalid`, `bPlanDegraded`), nessuna ricarica vera
+	 * (`TurnsRemaining`, `ChargeFraction`) e nessun totale di ricarica (`TotalTurns` a 0, come `BuildIdleBar`:
+	 * l'anello di carica non ha un denominatore da disegnare; la ricarica di CATALOGO resta in `CooldownTurns`, ed e'
+	 * quella che legge il tooltip), nessun bersaglio rifiutato (`bTargetRefused` lo scrive il dock, e per questa barra
+	 * non lo scrive), nessun tasto (`HotkeyLabel` vuoto: i tasti sono di chi comanda), e niente dell'azione armata —
 	 * `SelectedAbilityIndex` non si legge, e `ResolveSlotState` ne riceve l'esito da fuori (`bArmed`), che per questa
 	 * barra deve restare falso. Sono le cose private di un nemico osservato.
 	 *
@@ -2100,11 +2089,11 @@ public:
 	/**
 	 * Il TOOLTIP di uno slot (`#3499`), composto dalla riga che lo slot gia' riceve.
 	 *
-	 * - **Le righe** (decisione d'autore del 2026-10-05): fase, slot, portata, forma, ricarica, danno. Una riga
-	 *   senza valore non si scrive (#3419, 2026-10-06): niente «Danno 0», niente portata per un'azione su di se',
-	 *   niente ricarica a zero, niente forma per un colpo puntuale.
-	 * - **Il compromesso** della variante attiva, se c'e' (#3419). ⛔ **Niente costo in Energia**: e' uscita dal
-	 *   gameplay con [D-324].
+	 * - **Le righe** (decisione d'autore in `#3499`): fase, slot, portata, forma, ricarica, danno. Una riga senza
+	 *   valore non si scrive (#3419): niente «Danno 0», niente portata per un'azione su di se', niente ricarica a
+	 *   zero, niente forma per un colpo puntuale.
+	 * - **Il compromesso** della variante attiva, se c'e' (#3419). ⛔ **Niente costo in Energia**: l'Energia non e'
+	 *   nel gameplay ([D-324]).
 	 * - **Il motivo**, uno solo e in quest'ordine: piano illegale (il motivo del validatore), bersaglio degradato
 	 *   (il rifiuto, con la portata applicata), ricarica (i turni che restano).
 	 *
@@ -2161,10 +2150,9 @@ public:
 	 *    ne e' l'owner (`0` = il piu' grave);
 	 * 2. **poi gli altri**, nell'ordine gia' deterministico di `ARTUnit::GetActiveStatusTags`.
 	 *
-	 * 🔴 **Chiude una duplicazione che esisteva**: `ARTHUD::DrawHUD` mostrava `ROOT` e poi `SLOW` in un
-	 * `if`/`else if` — lo **stesso** ordine di `ControlStatusesBySeverity`, ricopiato a mano. Se quella lista
-	 * cambiasse, o nascesse un terzo controllo, l'HUD sarebbe rimasto fermo e nessun test lo avrebbe detto:
-	 * `Reaction.ControlStatusesAreThree` sorveglia la lista, non chi la copia.
+	 * 🔴 **L'ordine non si ricopia**: un `if`/`else if` che mostrasse `ROOT` e poi `SLOW` ripeterebbe a mano
+	 * l'ordine di `ControlStatusesBySeverity`, e se quella lista cambiasse l'HUD resterebbe fermo senza che
+	 * nessun test lo dica: `Reaction.ControlStatusesAreThree` sorveglia la lista, non chi la copia.
 	 *
 	 * ⛔ **Non inventa una gravita' per gli stati che controlli non sono.** `ControlStatusesBySeverity` copre
 	 * i soli che dichiara — `Stunned`, `Root`, `Slow` — e dichiara anche il proprio limite (*«e' una lista nel
@@ -2178,10 +2166,8 @@ public:
 	 * ⚠️ **Non c'e' nessun filtro su `Status.Electrified`, e non deve essercene**: la funzione mostra cio' che
 	 * l'unita' porta, e l'unita' non lo porta. L'inerzia (`#1324`) e' garantita **a monte** — nessun produttore
 	 * lo applica con una durata, la scarica emette `AppliedInstantly` e non tocca `StatusTurns` — ed e'
-	 * coperta da `RTElectricPropagationTests`, non da qui. 🔎 La prima stesura di questa riga prometteva un
-	 * filtro, e il test scritto per pinnarlo e' diventato **rosso**: `ApplyStatus` con una durata positiva
-	 * applica qualunque tag, quindi «Electrified non compare» e' una proprieta' del produttore, non di questa
-	 * funzione.
+	 * coperta da `RTElectricPropagationTests`, non da qui. `ApplyStatus` con una durata positiva applica
+	 * qualunque tag, quindi «Electrified non compare» e' una proprieta' del produttore, non di questa funzione.
 	 *
 	 * @return vuoto se `Unit` e' nullo o non ha stati attivi.
 	 */
@@ -2199,7 +2185,7 @@ public:
 	 * vista sta sull'HUD, che un osservatore ce l'ha, e non su un attore condiviso.
 	 *
 	 * ⛔ **Non decide se mostrarla.** Quello lo dice `ARTUnit::IsKnownToObserver()`, scritto dal velo
-	 * (`#2246`): un secondo giudizio qui sarebbe la divergenza che quella issue ha appena tolto.
+	 * (`#2246`): un secondo giudizio qui sarebbe la divergenza che quella issue toglie.
 	 */
 	static FRTUnitOverlayView BuildUnitOverlay(const ARTUnit* Unit, int32 PlayerTeamId,
 		const TSet<FRTCellId>& PlannedHitCells, const TSet<FRTCellId>& PlannedAllyHitCells);
@@ -2213,10 +2199,10 @@ public:
 	 * che nessun test vede. Questa funzione e' statica e pura per la stessa ragione per cui lo sono
 	 * `ComposeHealthLabel` e `ComposeStatusDurationLabel`: un test la chiama senza costruire un widget.
 	 *
-	 * 🔑 **Riceve due interi e non l'evento intero, ed e' deliberato.** `ARTTurnManager.cpp` non include
-	 * **nessun** header di `UI/` — misurato: zero occorrenze su 48 include — e questa firma tiene quel
-	 * confine dov'e'. Il chiamante e' `ARTUnit::ShowDamageToken`, che gia' vive dalla parte della
-	 * presentazione. Il simulatore passa un numero, come gia' fa con `OnAttackResolved`.
+	 * 🔑 **Riceve due interi e non l'evento intero, ed e' deliberato.** I file di `ARTTurnManager`
+	 * (`Turn/RTTurnManager*.cpp`) non includono **nessun** header di `UI/`, e questa firma tiene quel confine
+	 * dov'e'. Il chiamante e' `ARTUnit::ShowDamageToken`, che vive dalla parte della presentazione. Il
+	 * simulatore passa un numero, come fa con `OnAttackResolved`.
 	 *
 	 * 🔴 **Il caso `Amount <= 0` e' una DECISIONE, non il ramo `else` di un `if`.** Un colpo che toglie zero
 	 * non e' un colpo che non e' successo: `URTHexCombatLibrary::CollectHexAttacks` lo dichiara per esteso —
@@ -2261,8 +2247,6 @@ public:
 	 * ([D-604] (1), l'opzione scelta: «Una skill del kit che sposta (uno scatto, una carica) grida»).
 	 * ⚠️ `Action.Wait` qui risponderebbe vero, ma non arriva mai al fumetto: non e' un'attivazione del playback
 	 * (`EmitAttackIntentActivation` salta la fase di movimento).
-	 * ⌫ *Fino a #4059 gridava solo una skill di firma del kit (A7 e R1b della spec del fumetto): `BaseActionId` vuoto, e
-	 * ne' generica del catalogo core ne' equipaggiamento, con un secondo argomento che il chiamante calcolava.*
 	 */
 	static bool ActionShouts(const FName& ActionId);
 
@@ -2274,12 +2258,11 @@ public:
 	 * (`Hero.Muiren.CircularTide` diventa `CircularTide`) e alza `bFromFallback`: una bolla vuota sopra la testa
 	 * di chi ha lanciato sarebbe peggio di un nome tecnico.
 	 *
-	 * ⚠️ **Non cerca un secondo nome da `BaseActionId`**: il nome e' quello che il kit da' all'AZIONE, come nella riga del
-	 * Registro (R2 della spec di #4059). ⏱️ *Fino a #4059 la ragione era che una skill che grida non ha base; con [D-604]
-	 * grida anche una variante dell'attacco base, e la regola resta per R2.*
+	 * ⚠️ **Non cerca un secondo nome da `BaseActionId`**, nemmeno per una variante dell'attacco base, che con [D-604]
+	 * grida: il nome e' quello che il kit da' all'AZIONE, come nella riga del Registro (R2 della spec di #4059).
 	 *
 	 * ⛔ **Non decide SE gridare** (`ActionShouts`) **ne' SE mostrarlo** a chi guarda: il velo spegne l'overlay,
-	 * e un secondo giudizio qui sarebbe la divergenza che `#2246` ha appena tolto.
+	 * e un secondo giudizio qui sarebbe la divergenza che `#2246` toglie.
 	 *
 	 * @param KitDisplayName     il nome della skill nel kit; vuoto = ripiego.
 	 * @param ActionId           l'azione che grida.
@@ -2314,11 +2297,10 @@ public:
 	 * `URTIntentPrivacyLibrary::FilterForTeam`, che e' il punto in cui l'invariante #6 diventa vera. Il
 	 * nome dice `Authoritative` per questo — in rete (M10) e' lo stato lato server.
 	 *
-	 * ⚠️ **Estratta da `ARTHUD::DrawHUD` il 2026-08-24 (CP 11.4, `#80`), e la ragione vale piu' del
-	 * refactoring**: `rt.Debug.DrawIntent` deve mostrare *gli stessi* intenti che la HUD disegna. Con due
-	 * costruzioni separate, il giorno in cui un campo si aggiunge a `FRTPlannedIntent` — com'e' successo a
-	 * `bDeclaresRotation` con #291 — una delle due lo dimentica, e lo strumento di debug mente proprio
-	 * sulla cosa che si sta debuggando. Una sola sede, due chiamanti.
+	 * ⚠️ **Una sola sede per la HUD e per i comandi `rt.Debug.*`** (CP 11.4, `#80`): `rt.Debug.DrawIntent` deve
+	 * mostrare *gli stessi* intenti che la HUD disegna. Con due costruzioni separate, il giorno in cui un campo si
+	 * aggiunge a `FRTPlannedIntent` — come `bDeclaresRotation` con #291 — una delle due lo dimenticherebbe, e lo
+	 * strumento di debug mentirebbe proprio sulla cosa che si sta debuggando.
 	 */
 	static TArray<FRTPlannedIntent> BuildAuthoritativeIntents(const TArray<AActor*>& Actors);
 
@@ -2326,13 +2308,12 @@ public:
 	 * La domanda di targeting da mostrare accanto al dock (`#2826` scope 5, DoD *«il prompt contestuale
 	 * nomina la forma di bersaglio che l'azione dichiara»*).
 	 *
-	 * 🔴 **Prende DUE ingressi e non uno, ed e' il reperto che ha deciso la firma.** Lo scope della issue
-	 * dice *«alimentato da `GetPointerTargetKind()`, che gia' esiste»* — ma quella funzione da sola non
-	 * basta a scrivere i cinque prompt che la stessa DoD elenca: `None` copre *«azione su di se',
-	 * confermata»*, *«nessuna azione armata»* e *«nessuna unita' selezionata»*, e `Facing` non e' affatto un
-	 * `TargetKind`. Entrambi gli ingressi sono gia' `BlueprintPure` sul controller
-	 * (`GetPointerContext` · `GetPointerTargetKind`): non nasce nessuno stato nuovo, si legge quello che
-	 * c'e'.
+	 * 🔴 **Prende DUE ingressi e non uno.** Lo scope della issue dice *«alimentato da `GetPointerTargetKind()`,
+	 * che gia' esiste»* — ma quella funzione da sola non basta a scrivere i cinque prompt che la stessa DoD
+	 * elenca: `None` copre *«azione su di se', confermata»*, *«nessuna azione armata»* e *«nessuna unita'
+	 * selezionata»*, e `Facing` non e' affatto un `TargetKind`. Entrambi gli ingressi sono gia' `BlueprintPure`
+	 * sul controller (`GetPointerContext` · `GetPointerTargetKind`): non nasce nessuno stato nuovo, si legge
+	 * quello che c'e'.
 	 *
 	 * ⛔ **Non decide niente di gioco.** Non consulta il catalogo, non guarda cooldown, non stabilisce se
 	 * un'azione sia usabile: traduce in una frase due valori che il core ha gia' prodotto. E' la stessa

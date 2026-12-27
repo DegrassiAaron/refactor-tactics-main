@@ -37,18 +37,16 @@ struct FRTHudBands;
  *
  * ⚠️ **Il limite di questi vincoli va detto**: valgono per la superficie C++. Un Blueprint derivato puo'
  * sempre aggiungersi una variabile propria, e la firma dichiarata qui non la vede.
- * 🔴 **La ragione che questa riserva dava e' scaduta**: diceva *«nessun gate lo impedisce, perche' i
- * `.uasset` non sono versionati in questo repository»*, e i `WBP_RT_*` di `Content/RT/UI/Match/` **sono
- * versionati** — `.gitignore:78` li re-include con una negazione su `Content/RT/UI` (doppio asterisco, poi
- * l'estensione `.uasset`), e `git check-ignore` non ne nomina nessuno. Lo stesso errore stava in
- * `RTFrontendWidgets.h`, dov'e' gia' stato corretto.
+ * 🔴 **Un gate puo' pero' leggere quella variabile**, perche' i `WBP_RT_*` di `Content/RT/UI/Match/` **sono
+ * versionati**: `.gitignore` li re-include con una negazione su `Content/RT/UI` (doppio asterisco, poi
+ * l'estensione `.uasset`), e `git check-ignore` non ne nomina nessuno. E' il gate Blueprint qui sotto.
  *
  * ⛔ **Il glob non si scrive per esteso qui, e non e' pedanteria.** Scritto per intero contiene la
  * sequenza di due caratteri che CHIUDE un commento a blocco, e da li' in poi il testo smette di essere un
- * commento. Era cosi' dal 2026-09-18 (`de995ec9`): questo header non compilava appena UnrealHeaderTool lo
- * rigenerava, e l'errore arrivava come *«Unterminated character constant»* alcune righe piu' sotto — sul
- * primo apostrofo del testo tornato codice, che non c'entrava niente. ⚠️ Il difetto era **latente**:
- * finche' nessuno toccava il file, UHT non lo rigenerava e la build passava.
+ * commento (`de995ec9`): questo header non compilerebbe appena UnrealHeaderTool lo rigenera, e l'errore
+ * arriverebbe come *«Unterminated character constant»* alcune righe piu' sotto — sul primo apostrofo del
+ * testo tornato codice, che non c'entra niente. ⚠️ Il difetto sarebbe **latente**: finche' nessuno tocca il
+ * file, UHT non lo rigenera e la build passa.
  *
  * Le due meta' della regola D-031 hanno ciascuna il proprio gate:
  *
@@ -107,15 +105,15 @@ public:
 	/**
 	 * Inietta la SELEZIONE senza un `PlayerController`, ed e' l'altra meta' di `SetMatchContextForTest`.
 	 *
-	 * 🔴 **Senza questo, tre widget su sette non erano verificabili affatto.** `GetSelectedUnit()` passa da
-	 * `GetOwningPlayer()`, e `UUserWidget::SetOwningPlayer` memorizza il **`ULocalPlayer`**, non il
+	 * 🔴 **Senza questo, pannello unita', dock e slot non sarebbero verificabili affatto.** `GetSelectedUnit()`
+	 * passa da `GetOwningPlayer()`, e `UUserWidget::SetOwningPlayer` memorizza il **`ULocalPlayer`**, non il
 	 * controller: in una run headless non esiste un local player, quindi `GetOwningPlayer()` resta nullo
-	 * anche dopo aver spawnato un `ARTPlayerController` e avergli selezionato un'unita'. Pannello unita',
-	 * dock e slot leggono tutti da li', e i loro test potevano provare solo il ramo «nessuna selezione».
+	 * anche dopo aver spawnato un `ARTPlayerController` e avergli selezionato un'unita'. Quei widget leggono
+	 * tutti da li', e senza l'iniezione i loro test proverebbero solo il ramo «nessuna selezione».
 	 *
-	 * ⚠️ **E il prezzo si e' visto**: lo Step 7.4 di `#613` chiedeva che il dock accendesse lo slot armato,
-	 * il Blueprint passava `false` fisso, e `ActionDockShowsTheNeutralState` era verde — perche' senza
-	 * selezione anche un dock rotto risponde `INDEX_NONE`.
+	 * ⚠️ **E il prezzo sarebbe un verde**: senza selezione anche un dock rotto risponde `INDEX_NONE`, quindi
+	 * `ActionDockShowsTheNeutralState` resterebbe verde con un Blueprint che passa `false` fisso invece di
+	 * accendere lo slot armato (Step 7.4 di `#613`, `753d0fee`).
 	 *
 	 * In gioco resta nulla e la verita' e' il `PlayerController`: l'iniezione **non** e' un secondo canale
 	 * di selezione, e non e' esposta ai Blueprint.
@@ -134,15 +132,15 @@ public:
 	 * 🔴 **Non e' una comodita': senza, il widget della finestra sarebbe verificabile solo nel ramo «nessuna
 	 * finestra».** `AcquireMatchContext` ripara il proprietario mancante con
 	 * `SetOwningPlayer(World->GetFirstPlayerController())`, ma `UUserWidget::SetOwningPlayer` memorizza il
-	 * **`ULocalPlayer`** e in headless non ne esiste uno — la stessa ragione, misurata, per cui
-	 * `SetSelectedUnitForTest` esiste, e con lo stesso prezzo gia' pagato una volta: *«il Blueprint passava
-	 * `false` fisso, e `ActionDockShowsTheNeutralState` era verde»*.
+	 * **`ULocalPlayer`** e in headless non ne esiste uno — la stessa ragione per cui `SetSelectedUnitForTest`
+	 * esiste, e con lo stesso prezzo che quella descrive: un test verde sul ramo sbagliato.
 	 *
 	 * In gioco resta nulla e la verita' e' il `PlayerController`. **Non** e' esposta ai Blueprint: un secondo
 	 * canale per raggiungere la finestra sarebbe un secondo posto da cui rispondere.
 	 *
-	 * ⚠️ Definita nel `.cpp` come le due sorelle: `URTReactionWindowViewModel` e' solo forward-declared qui e
-	 * `TWeakObjectPtr::operator=` vuole il tipo completo.
+	 * ⚠️ Definita nel `.cpp` come `SetSelectedUnitForTest` e `SetInspectedUnitForTest`:
+	 * `URTReactionWindowViewModel` e' solo forward-declared qui e `TWeakObjectPtr::operator=` vuole il tipo
+	 * completo.
 	 */
 	void SetReactionWindowForTest(URTReactionWindowViewModel* InViewModel);
 
@@ -172,10 +170,10 @@ protected:
 	 * Riprova ad acquisire il contesto finche' non c'e'.
 	 *
 	 * 🔴 **Il widget puo' nascere PRIMA del `TurnManager`, e nel percorso normale succede.**
-	 * `ARTGameMode::BeginPlay` chiama `EnterMatch()` — che presenta il HUD — alla riga 295, e spawna il
-	 * `ARTTurnManager` alla riga 337. `NativeConstruct` cerca un actor che non esiste ancora, trova
-	 * `nullptr`, e senza questo tick resterebbe senza contesto **per sempre**: `HasMatchContext()` falso,
-	 * tutte le viste neutre, e a schermo «—» al posto di «Round 1/12».
+	 * `ARTGameMode::BeginPlay` chiama `EnterMatch()` — che presenta il HUD — prima di spawnare
+	 * l'`ARTTurnManager`. `NativeConstruct` cerca un actor che non esiste ancora, trova `nullptr`, e senza
+	 * questo tick resterebbe senza contesto **per sempre**: `HasMatchContext()` falso, tutte le viste neutre,
+	 * e a schermo «—» al posto di «Round 1/12».
 	 *
 	 * ⚠️ **Il costo e' limitato per costruzione**: la ricerca gira solo finche' `TurnManager` e' invalido,
 	 * cioe' i pochi frame iniziali. Appena il contesto c'e', questo tick non fa piu' nulla.
@@ -213,7 +211,7 @@ protected:
 	 * 🔴 **Delega a `URTHudViewModel::ResolveObserverTeamIds` e non decide qui**, ed e' la ragione
 	 * architetturale di `#2744`: il dato che decide e' `ARTTurnManager::IsUnattendedSession()`, che e'
 	 * **inline** nell'header dell'orchestratore. Leggerla da questo file ritirerebbe dentro
-	 * `RTScreenHudWidgets.cpp` l'header che `#2257` ha tolto — lo dichiara il commento accanto al suo
+	 * `RTScreenHudWidgets.cpp` l'header che non include (`#1821`) — lo dichiara il commento accanto al suo
 	 * `#include "Turn/RTTurnManagerAccess.h"`. Qui si passa il puntatore, come gia' fa `GetFeed()`.
 	 */
 	TArray<int32> ResolveObserverTeamIds() const;
@@ -282,21 +280,21 @@ public:
 	/**
 	 * Il catalogo iconografico, o `nullptr`.
 	 *
-	 * 🔴 **Esiste perche' il catalogo vive sulla RADICE e non su questa base**, e nessuno dei widget che
-	 * devono mostrare un'icona lo raggiungeva: `IconCatalog` e' dichiarato su `URTTacticalHUDWidget`, che
-	 * e' una classe **sorella** nella gerarchia — discende da questa base, non la precede. Il dock quindi
-	 * non lo ereditava, e nel grafo di un Blueprint non c'era nodo che lo producesse.
+	 * 🔴 **Esiste perche' il catalogo vive sulla RADICE e non su questa base**, e senza questa funzione
+	 * nessuno dei widget che devono mostrare un'icona lo raggiungerebbe: `IconCatalog` e' dichiarato su
+	 * `URTTacticalHUDWidget`, che e' una classe **sorella** nella gerarchia — discende da questa base, non la
+	 * precede. Il dock quindi non lo eredita, e nel grafo di un Blueprint non c'e' nodo che lo produca.
 	 *
-	 * ⚠️ **Dichiararlo qui sulla base sarebbe stata l'altra strada, e costa di piu':** e' un
-	 * `EditDefaultsOnly`, quindi ogni `WBP_RT_*` avrebbe la propria copia da assegnare a mano — N
-	 * occasioni di dimenticarne una, contro l'unica assegnazione sulla radice che c'e' oggi.
+	 * ⚠️ **Dichiararlo qui sulla base sarebbe l'altra strada, e costa di piu':** e' un `EditDefaultsOnly`,
+	 * quindi ogni `WBP_RT_*` avrebbe la propria copia da assegnare a mano — N occasioni di dimenticarne una,
+	 * contro l'unica assegnazione sulla radice.
 	 *
-	 * ⚠️ **Risale con `GetTypedOuter`, ed e' un idioma NUOVO per questo file.** Il resto della base non
-	 * cammina l'albero UMG: prende gli attori dal mondo (`GetActorOfClass`) o passa da
-	 * `GetOwningPlayer()`. Qui non e' possibile — il catalogo non e' un attore e non appartiene al
-	 * controller, e' un dato di configurazione di un widget. La risalita e' quindi l'unica via, e il suo
-	 * limite si dichiara: **se un widget viene innestato fuori dal `WBP_RT_TacticalHUD` questa funzione
-	 * restituisce `nullptr` in silenzio**.
+	 * ⚠️ **Risale con `GetTypedOuter`, ed e' un idioma che il resto della base non usa.** Il resto non
+	 * cammina l'albero UMG: prende gli attori dal mondo (`GetActorOfClass`) o passa da `GetOwningPlayer()`.
+	 * Qui non e' possibile — il catalogo non e' un attore e non appartiene al controller, e' un dato di
+	 * configurazione di un widget. La risalita e' quindi l'unica via, e il suo limite si dichiara: **se un
+	 * widget viene innestato fuori dal `WBP_RT_TacticalHUD` questa funzione restituisce `nullptr` in
+	 * silenzio**.
 	 *
 	 * ✅ Il silenzio non e' pero' una perdita: `URTIconLibrary::ResolveIcon` con catalogo nullo da' il
 	 * missing-icon **con una warning che nomina la chiave e il consumer**. A schermo si vede che manca,
@@ -403,8 +401,8 @@ public:
 	 * Inoltra a `ARTHUD::ComposeControlLabel` e non compone niente: il testo ha una sede sola (D-538, #2764).
 	 * Vuoto senza contesto di partita.
 	 *
-	 * Esiste perche' `Spazio`, `V`, `RMB` e `P` funzionano e nessun widget lo diceva: i suggerimenti vivevano solo
-	 * dentro `ComposeMatchStatusLine` (ritirata con D-539), che non aveva piu' chiamanti dal 2026-09-08 (#1936).
+	 * Esiste perche' `Spazio`, `V`, `RMB` e `P` funzionano, e senza questa riga nessun widget lo direbbe (#1936,
+	 * D-539).
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|HUD")
 	FText GetControlHintText() const;
@@ -532,7 +530,8 @@ private:
 /**
  * `WBP_RT_EventLine` — UNA riga del registro (#3637, T8). Riceve la vista da `URTPlayerEventLogWidget::RefreshLook`.
  *
- * ⛔ **`SetLine` non e' una `UFUNCTION`**: il grafo del registro che costruiva le righe e' stato tolto nella seduta `U77`.
+ * ⛔ **`SetLine` non e' una `UFUNCTION`**: le righe le costruisce `URTPlayerEventLogWidget::RefreshLook`, non un grafo
+ * (seduta `U77`).
  */
 UCLASS(BlueprintType)
 class REFACTORTACTICS_API URTPlayerEventLineWidget : public UUserWidget
@@ -578,10 +577,9 @@ private:
 /**
  * `WBP_RT_EventLog` — il feed di chi gioca: cosa e' successo nel turno, filtrato per squadra.
  *
- * 🔴 **E' il consumatore che `#2697` ha misurato mancante.** Il canale autorizzato esisteva, era coperto da
- * test ed era **verde** — e nessuno lo leggeva: la spiegazione di un'azione dichiarata e non avvenuta
- * arrivava al `TurnLog` e all'Output Log, dove in partita nessuno guarda. Verdetto d'autore del 2026-09-09:
- * *«non si capisce perche' non parte, non ci sono riferimenti video, solo log»*.
+ * 🔴 **E' il consumatore a schermo del canale autorizzato** (`#2697`). Senza, il canale resterebbe coperto
+ * da test e **verde** e nessuno lo leggerebbe: la spiegazione di un'azione dichiarata e non avvenuta
+ * arriverebbe al `TurnLog` e all'Output Log, dove in partita nessuno guarda.
  *
  * ⛔ **Non c'e' un accessor per il log completo, ed e' la proprieta' che conta.** `GetFeed()` passa da
  * `URTHudViewModel::BuildPlayerEventFeed`, che filtra per l'osservatore; il `TurnManager` non e' esposto ai
@@ -613,7 +611,7 @@ public:
 	/** Perche' il feed e' vuoto, per `rt.Debug.ScreenHud`: inoltra al view model, che ha il tipo completo.
 	 *
 	 * ⚠️ **Il manager si PASSA e non si dereferenzia qui**, come in `GetFeed`: leggere `GetTurnLog()` da
-	 * questo file rivorrebbe l'header che `#2257` ha tolto.
+	 * questo file rivorrebbe l'header che non include (`#1821`).
 	 */
 	TArray<FString> DescribeFeedState() const;
 
@@ -702,8 +700,8 @@ private:
  * `WBP_RT_UnitCard` — UNA carta del roster (#3636, T8). Come `URTFastDecisionOptionWidget`, **riceve** la vista e
  * non va a prenderla: la costruisce e la aggiorna `URTTeamRosterWidget::RefreshCards`.
  *
- * ⛔ **`SetCard` non e' una `UFUNCTION`**: il grafo del roster che costruiva le carte da se' si toglie nella seduta,
- * e una porta Blueprint su `SetCard` ne farebbe rientrare un secondo produttore.
+ * ⛔ **`SetCard` non e' una `UFUNCTION`**: le carte le costruisce `RefreshCards`, e una porta Blueprint su `SetCard`
+ * farebbe rientrare un secondo produttore — un grafo del roster che le costruisce da se'.
  */
 UCLASS(BlueprintType)
 class REFACTORTACTICS_API URTUnitCardWidget : public UUserWidget
@@ -885,8 +883,8 @@ public:
 	 * quindi pieno solo in autobattle. Il chip `REAZ.` vi resta spento per costruzione: il piano di chi non si comanda
 	 * non lascia il core ([D-478] punto 4).
 	 *
-	 * ⚠️ Era il secondo ciclo del grafo di `WBP_RT_TeamRoster`, che scriveva in `OpposingBox`: la seduta di #3636 toglie
-	 * il grafo, e senza questa porta le carte avversarie sparirebbero dallo schermo senza che nessun test cadesse.
+	 * ⚠️ Il grafo di `WBP_RT_TeamRoster` non costruisce carte (#3636): senza questa porta le carte avversarie
+	 * sparirebbero dallo schermo senza che nessun test cadesse.
 	 */
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "RefactorTactics|HUD")
 	TObjectPtr<class UPanelWidget> OpposingCardsBox;
@@ -915,7 +913,7 @@ private:
 	TArray<TObjectPtr<URTUnitCardWidget>> OpposingCards;
 
 	/**
-	 * Il chip `REAZ.` per eroe, ricontato a 5 Hz (review di #3636): `IsReactionArmed` rifa' gli slot di ogni unita',
+	 * Il chip `REAZ.` per eroe, ricontato a 5 Hz (#3636): `IsReactionArmed` rifa' gli slot di ogni unita',
 	 * e i PV della carta si aggiornano a ogni tick senza chiederlo.
 	 */
 	TMap<FName, bool> ArmedByHero;
@@ -932,10 +930,10 @@ public:
 	/**
 	 * Falso quando non c'e' selezione: il pannello si nasconde invece di mostrare una carta vuota.
 	 *
-	 * ⚠️ **Significa «comando un'unita'», non «il pannello ha qualcosa da mostrare»**: da `#705` il soggetto
-	 * puo' essere anche un'unita' **ispezionata**, che non si comanda. Per «c'e' qualcosa da mostrare» esiste
-	 * `HasSubject()`. Il nome resta questo perche' i grafi esistenti lo leggono col significato di sempre, e
-	 * cambiarlo sotto di loro avrebbe spostato il difetto invece di aggiungere il caso.
+	 * ⚠️ **Significa «comando un'unita'», non «il pannello ha qualcosa da mostrare»**: il soggetto puo' essere
+	 * anche un'unita' **ispezionata** (`#705`), che non si comanda. Per «c'e' qualcosa da mostrare» esiste
+	 * `HasSubject()`. Il nome resta questo perche' i grafi lo leggono con questo significato, e cambiarlo
+	 * sotto di loro sposterebbe il difetto invece di aggiungere il caso.
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|HUD")
 	bool HasSelection() const;
@@ -954,7 +952,8 @@ public:
 
 	/**
 	 * I tre slot del turno. ⚠️ Non sono tre booleani indipendenti: un'azione che dichiara `MovementAndMain`
-	 * ne occupa due - nessuna oggi, `Action.Sprint` fino a [D-028]. Chi lo decide e' il catalogo, non il widget.
+	 * ne occupa due — oggi nessuna, e `Action.Sprint` e' solo movimento ([D-028]). Chi lo decide e' il
+	 * catalogo, non il widget.
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|HUD")
 	FRTUnitSlotsView GetSlots() const;
@@ -969,9 +968,8 @@ public:
 	/**
 	 * L'ANDATURA dello slot movimento, pronta da legare a un `TextBlock` (`#1410` `AC-1`, [D-425]).
 	 *
-	 * 🔑 **Delega a `ARTHUD::DescribeMovementProfile`, che e' la sede unica.** Non ne esiste una
-	 * seconda: il Canvas che la componeva con la riga dello slot e' uscito (#1936) e `ComposeSlotLines` con lui
-	 * (D-538), quindi il giocatore non puo' leggere un'andatura diversa a seconda dell'HUD che guarda.
+	 * 🔑 **Delega a `ARTHUD::DescribeMovementProfile`, che e' la sede unica** (#1936, D-538): il giocatore
+	 * non puo' leggere un'andatura diversa a seconda dell'HUD che guarda.
 	 *
 	 * ⚠️ **Vuoto significa «cammino, o niente da dire»**, non «dato mancante«: `Move` e `Still` non si
 	 * nominano. Chi lo disegna nasconda il blocco quando e' vuoto invece di lasciare una riga spenta.
@@ -980,13 +978,12 @@ public:
 	FText GetMovementProfileText() const;
 
 	/**
-	 * Che cosa riempie lo slot MOVIMENTO (`#1410` `AC-1`). ⌫ *Fino alla seduta `U76` (#3636) la legava il `Text` di
-	 * `MovementText`; ora il chip MOVIMENTO lo scrive `RefreshLook` con la stessa `DescribeMovementSlot`.*
+	 * Che cosa riempie lo slot MOVIMENTO (`#1410` `AC-1`). Il chip MOVIMENTO lo scrive `RefreshLook` con la
+	 * stessa `DescribeMovementSlot` (seduta `U76`, #3636).
 	 *
-	 * 🔑 **Delega a `ARTHUD::DescribeMovementSlot`, che e' la sede unica**: e' la stessa funzione da cui il
-	 * Canvas compone la propria riga. ⏱️ *Fino al 2026-09-17 il binding di `MovementText` leggeva
-	 * `GetSlots()` e mostrava il `DisplayName` grezzo* — due rese dello stesso fatto che divergevano gia'
-	 * prima che [D-425] aggiungesse l'andatura.
+	 * 🔑 **Delega a `ARTHUD::DescribeMovementSlot`, che e' la sede unica**: questa funzione e il chip di
+	 * `RefreshLook` leggono la stessa. Un binding che leggesse `GetSlots()` e mostrasse il `DisplayName`
+	 * grezzo darebbe due rese dello stesso fatto, divergenti anche prima dell'andatura di [D-425].
 	 *
 	 * ⛔ **Rende il CONTENUTO senza etichetta**: i tre `TextBlock` del pannello mostrano il solo valore, e
 	 * anteporre «Movimento: » qui lo farebbe comparire due volte a chi guarda.
@@ -1013,8 +1010,8 @@ public:
 	 * da `FRTUnitSlotsView::bReactionArmed`, che per un'ispezionata e' falso perche' `GetSlots()` non ne costruisce gli
 	 * slot.
 	 *
-	 * ⚠️ Prima la alimentava il grafo del pannello, scrivendo la variabile `Card` di un `WBP_RT_UnitCard` senza classe
-	 * C++. Riparentata la carta su `URTUnitCardWidget` (#3636), quella variabile non c'e' piu': la scrive questa porta.
+	 * ⚠️ La scrive questa porta, non il grafo del pannello: `WBP_RT_UnitCard` ha per classe `URTUnitCardWidget`
+	 * (#3636), e la carta la riceve da `RefreshLook` con `SetCard`.
 	 */
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "RefactorTactics|HUD")
 	TObjectPtr<URTUnitCardWidget> SubjectCard;
@@ -1419,7 +1416,7 @@ protected:
 
 private:
 	/**
-	 * Il contatore si RICONTA a 5 Hz, non a ogni frame (review di #3633): `GetPlanWarningCounts` rifa' gli avvisi di
+	 * Il contatore si RICONTA a 5 Hz, non a ogni frame (#3633): `GetPlanWarningCounts` rifa' gli avvisi di
 	 * ogni unita' comandata — validatore, righe del kit, anteprima del Blast — e cambia solo quando cambia un piano.
 	 * I testi e i colori restano a ogni frame, perche' costano poco.
 	 */
@@ -1441,7 +1438,11 @@ class REFACTORTACTICS_API URTActionTooltipWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	/** Lo slot chiama questa, una volta per cambio azione. Scrive le porte, poi chiama `OnViewChanged`. */
+	/**
+	 * Lo slot la chiama da `URTActionSlotWidget::RefreshTooltip`, quando la vista del suo tooltip cambia, non e'
+	 * vuota e lo slot ha una `TooltipClass`: una vista vuota toglie il tooltip, e senza classe resta il testo
+	 * semplice di UMG. Scrive le porte, poi chiama `OnViewChanged`.
+	 */
 	UFUNCTION(BlueprintCallable, Category = "RefactorTactics|HUD")
 	void SetView(const FRTActionTooltipView& InView);
 
@@ -1523,14 +1524,14 @@ public:
 	 * continua a valere, ed e' il punto — l'icona resta una CHIAVE risolta da un catalogo ([D-031]), non un
 	 * asset che il widget si tiene.
 	 *
-	 * ⚠️ **Si chiama `ReceivedCatalog` e non `IconCatalog`, e il nome e' una CORREZIONE.** Con `IconCatalog`
-	 * il getter automatico del Blueprint diventava `Get IconCatalog`, indistinguibile a occhio da
-	 * `Get Icon Catalog` — la funzione che la base espone — nel menu di ricerca dei nodi. Un autore che
-	 * trascinava dal pin `In Catalog` del dock prendeva la variabile dello SLOT invece della funzione della
-	 * base, e il compilatore rispondeva *«This blueprint (self) is not a RTActionSlotWidget»*: un errore che
-	 * nomina il sintomo e non la causa. E' successo davvero, due volte di fila.
+	 * ⚠️ **Si chiama `ReceivedCatalog` e non `IconCatalog`, e il nome conta.** Con `IconCatalog` il getter
+	 * automatico del Blueprint sarebbe `Get IconCatalog`, indistinguibile a occhio da `Get Icon Catalog` — la
+	 * funzione che la base espone — nel menu di ricerca dei nodi. Un autore che trascina dal pin `In Catalog`
+	 * del dock prenderebbe la variabile dello SLOT invece della funzione della base, e il compilatore
+	 * risponderebbe *«This blueprint (self) is not a RTActionSlotWidget»*: un errore che nomina il sintomo e
+	 * non la causa.
 	 *
-	 * ∴ i due nomi ora divergono, e il verbo dice anche la disciplina: lo slot **riceve** il catalogo.
+	 * ∴ i due nomi divergono, e il verbo dice anche la disciplina: lo slot **riceve** il catalogo.
 	 */
 	UPROPERTY(BlueprintReadOnly, Transient, Category = "RefactorTactics|HUD")
 	TObjectPtr<const URTIconCatalogData> ReceivedCatalog;
@@ -1548,15 +1549,15 @@ public:
 	 * 🔴 **Il click: inoltra ad `ARTPlayerController::ArmKitAbility` il PROPRIO indice di kit, e nient'altro**
 	 * (`#2826`).
 	 *
-	 * 🔑 **Esiste perche' lo slot non aveva nessuna porta in USCITA.** `SetAction` e' entrante,
-	 * `GetResolvedIcon`, `GetIconId` e `GetActionLine` sono pure: il dock mostrava l'azione e il click non
-	 * aveva dove andare. Il contrasto si misura — `ArmKitAbility` e' `BlueprintCallable`, ed e' testata da
-	 * `PlayerInput.TheDockPortArmsAndDisarms`, ma `git grep -l ArmKitAbility -- Content/` non trovava
-	 * **nessun** chiamante: la porta c'era e nessuno ci bussava.
+	 * 🔑 **E' la porta in USCITA del click** (`9ea79af4`). `SetAction` e' entrante; `GetResolvedIcon`,
+	 * `GetIconId` e `GetActionLine` sono pure: senza questa, il dock mostrerebbe l'azione e il click non
+	 * avrebbe dove andare. Che `ArmKitAbility` sia `BlueprintCallable` e testata
+	 * (`PlayerInput.TheDockPortArmsAndDisarms`) non basta: serve una porta che il `.uasset` chiami, ed e'
+	 * questa.
 	 *
 	 * ⛔ **Nessuna formula, nessun controllo di disponibilita', nessun reason code qui dentro.** Cooldown,
 	 * slot reazione, self-target e input bloccato li decide `SelectAbilityForCurrent`, che e' anche il corpo
-	 * che i dieci tasti numerici attraversano: **la stessa porta del tasto, non una seconda**. Un controllo
+	 * che i tasti numerici attraversano: **la stessa porta del tasto, non una seconda**. Un controllo
 	 * scritto qui sarebbe un secondo giudice con la propria copia delle regole, e divergerebbe al primo
 	 * cambio — il difetto che `#2826` nomina per il proprio percorso di armamento.
 	 *
@@ -1606,15 +1607,14 @@ public:
 
 	/**
 	 * Inietta il controller a cui `Activate()` inoltra, senza passare da un `ULocalPlayer`. E' il modo in cui
-	 * i test guidano questo widget, ed e' la stessa forma delle tre iniezioni di `URTScreenHudWidgetBase`.
+	 * i test guidano questo widget, ed e' la stessa forma delle iniezioni di `URTScreenHudWidgetBase`
+	 * (`SetSelectedUnitForTest` e le sorelle).
 	 *
 	 * 🔴 **Senza, `Activate()` non sarebbe verificabile affatto in headless — e il difetto si presenterebbe
 	 * come un VERDE.** `UUserWidget::SetOwningPlayer` memorizza il **`ULocalPlayer`**, che una run headless
 	 * non ha: `GetOwningPlayer()` resta nullo anche dopo aver spawnato un `ARTPlayerController` e avergli
 	 * selezionato un'unita'. Un test scritto senza questa porta misurerebbe il ramo «nessun proprietario»
-	 * credendo di misurare il click. Il prezzo e' gia' stato pagato una volta su questa stessa famiglia di
-	 * widget, e lo racconta `SetSelectedUnitForTest`: *«il Blueprint passava `false` fisso, e
-	 * `ActionDockShowsTheNeutralState` era verde»*.
+	 * credendo di misurare il click: e' il prezzo che `SetSelectedUnitForTest` descrive per la selezione.
 	 *
 	 * In gioco resta nulla e la verita' e' `GetOwningPlayer()`. **Non** e' esposta ai Blueprint: sarebbe un
 	 * secondo canale per decidere a chi arriva il click.
@@ -1633,32 +1633,31 @@ public:
 	 * ogni slot puo' scriverci una stringa diversa, o vuota — e la warning perderebbe l'unica cosa per cui
 	 * esiste. Qui il consumer e' fisso e corretto per costruzione.
 	 *
-	 * ⚠️ **`BlueprintPure` nonostante `ResolveIcon` logghi**, e la differenza rispetto a li' e' il punto di
-	 * chiamata: questa si consuma dentro `OnActionChanged` — un evento, una volta per cambio azione — non
-	 * in un property binding valutato a ogni frame.
+	 * ⚠️ **Rende la risoluzione fatta in `SetAction`, senza ricalcolare e senza log** (`CachedResolvedIcon`):
+	 * chiamarla piu' volte non ripete la diagnostica.
 	 */
-	// ⛔ **Niente `UFUNCTION` qui, ed e' il fix di `#3178`.** Esposta al Blueprint, questa firma faceva
-	// uscire una texture dall'API del widget dentro una struct — cio' che [D-031] vieta e che il gate
-	// `WidgetApiExposesNoTexture` non vedeva, perche' il suo predicato non scendeva nelle `FStructProperty`.
-	// Resta un metodo C++ pubblico: i test la chiamano, il grafo no.
+	// ⛔ **Niente `UFUNCTION` qui** (`#3178`): esposta al Blueprint, questa firma farebbe uscire una texture
+	// dall'API del widget dentro una struct — cio' che [D-031] vieta e che `WidgetApiExposesNoTexture`
+	// rifiuta, struct comprese. Resta un metodo C++ pubblico: i test la chiamano, il grafo no.
 	FRTIconResolution GetResolvedIcon() const;
 
 	/**
 	 * Applica l'icona di questa azione all'`UImage` indicata: risolve dal catalogo, **carica** e imposta il
-	 * brush. Sostituisce la catena che il grafo componeva da solo (`#3178`).
+	 * brush, al posto di una catena composta nel grafo (`#3178`).
 	 *
-	 * 🔴 **Il difetto che chiude, e perche' non era visibile.** `WBP_RT_ActionSlot` faceva
-	 * `SetBrushFromTexture(IconImage, ResolveSoftReference(Break(GetResolvedIcon)))`. Ma **`Resolve Soft
-	 * Reference` non carica**: la doc del nodo dice *«If the object isn't already loaded in memory this will
-	 * return none»* (`K2Node_ConvertAsset.cpp`). Con la texture non in memoria il brush restava quello di
-	 * default — un rettangolo bianco — **senza nessun warning**, perche' la chiave si era risolta benissimo.
+	 * 🔴 **Il difetto che evita, e perche' non si vedrebbe.** La catena ovvia nel grafo di
+	 * `WBP_RT_ActionSlot` e' `SetBrushFromTexture(IconImage, ResolveSoftReference(Break(GetResolvedIcon)))`.
+	 * Ma **`Resolve Soft Reference` non carica**: la doc del nodo dice *«If the object isn't already loaded in
+	 * memory this will return none»* (`K2Node_ConvertAsset.cpp`). Con la texture non in memoria il brush
+	 * resterebbe quello di default — un rettangolo bianco — **senza nessun warning**, perche' la chiave si e'
+	 * risolta benissimo.
 	 *
 	 * ⚠️ **`LoadSynchronous` e non `Get`**, ed e' l'unica riga che conta: `Get()` e' il `Resolve Soft
-	 * Reference` del grafo e ha lo stesso difetto. Il costo sta dove il docstring di `GetResolvedIcon` lo
-	 * voleva — **una volta per cambio azione**, dentro `OnActionChanged` — non a ogni frame.
+	 * Reference` del grafo e ha lo stesso difetto. La chiamata sta dentro `OnActionChanged`, non in un
+	 * property binding: a ogni `SetAction`, che il dock richiama a ogni frame (vedi `LoggedMissingIconId`).
 	 *
-	 * ⚠️ **Anche il ripiego passava di qui**: `MissingIcon` e' a sua volta una `TSoftObjectPtr`,
-	 * quindi un'icona di fallback non sarebbe comparsa comunque. Il difetto non aveva un ramo sano.
+	 * ⚠️ **Anche il ripiego passa di qui**: `MissingIcon` e' a sua volta una `TSoftObjectPtr`, quindi con
+	 * `Get()` nemmeno l'icona di fallback comparirebbe.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "RefactorTactics|HUD")
 	void ApplyResolvedIconTo(UImage* Target);
@@ -1832,8 +1831,8 @@ public:
 
 	/**
 	 * Lo spazio a sinistra di uno slot che apre un gruppo: `separatore_gruppi` (22, `dati/tokens.json`) su ENTRAMBI
-	 * i lati del divisore da 1 px, come nel mockup — 22 + 1 + 22 (#3498). ⌫ *Era 22 fino a #3498: il divisore non
-	 * c'era, e lo spazio di un lato solo bastava.*
+	 * i lati del divisore da 1 px, come nel mockup — 22 + 1 + 22 (#3498). Senza il divisore basterebbe lo spazio di
+	 * un lato solo.
 	 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RefactorTactics|HUD|Slot")
 	float GroupGap = 45.f;
@@ -1856,13 +1855,16 @@ public:
 	 */
 	void EnsurePlannedCountText();
 
-	/** `EnsurePlannedCountText` non ha trovato dove montare il contatore: lo dice una volta, non a ogni `SetAction` (revisione di #4159). */
+	/**
+	 * `EnsurePlannedCountText` non ha trovato dove montare il contatore: lo dice una volta, non a ogni `SetAction`
+	 * (#4159).
+	 */
 	bool bPlannedCountMountFailed = false;
 
 	explicit URTActionSlotWidget(const FObjectInitializer& ObjectInitializer);
 
 	private:
-	/** Il tooltip composto in `SetAction`, una volta per cambio azione come l'icona (`#3499`). */
+	/** Il tooltip, composto in `SetAction` a ogni chiamata e consegnato solo quando cambia (`#3499`). */
 	FRTActionTooltipView TooltipView;
 
 	/** L'istanza di `TooltipClass`, creata la prima volta che serve e riusata. */
@@ -1875,16 +1877,15 @@ public:
 	/** Le consegne a Slate, contate: ogni consegna crea un `SToolTip` nuovo, e chiude quello aperto. */
 	int32 TooltipDeliveries = 0;
 
-	/** L'icona risolta UNA VOLTA, in `SetAction`. `GetResolvedIcon` la rende senza ricalcolare.
+	/** L'icona risolta in `SetAction`. `GetResolvedIcon` la rende senza ricalcolare.
 	 *
-	 * 🔴 **Non e' un'ottimizzazione: e' il contratto dichiarato reso vero.** `ResolveIcon` LOGGA quando una
-	 * chiave non si risolve, e il docstring di `GetResolvedIcon` prescrive «un evento, una volta per cambio
-	 * azione» proprio per questo. Ma nulla lo impediva, e un property binding la chiama a ogni frame: nella
-	 * seduta del 2026-09-11 sono state **16 388** righe di warning per **quattro** chiavi distinte, cioe' la
-	 * stessa diagnostica ripetuta finche' non e' illeggibile.
+	 * 🔴 **Non e' un'ottimizzazione: tiene la risoluzione fuori dal getter** (`#2963`). `ResolveIcon` LOGGA
+	 * quando una chiave non si risolve, e un getter chiamato a ogni frame la ripeterebbe per ogni slot: la
+	 * stessa diagnostica, finche' non e' illeggibile. Che anche `SetAction` giri a ogni frame lo dice
+	 * `LoggedMissingIconId`, qui sotto.
 	 *
-	 * ⚠️ **E il costo non era solo il log**: `GetIconId` interroga il catalogo per scegliere fra chiave
-	 * preferita e ripiego, e da un binding quell'attraversamento andava a ogni frame per ogni slot.
+	 * ⚠️ **E il costo non sarebbe solo il log**: `GetIconId` interroga il catalogo per scegliere fra chiave
+	 * preferita e ripiego, e da un getter quell'attraversamento si aggiungerebbe a quello di `SetAction`.
 	 */
 	FRTIconResolution CachedResolvedIcon;
 
@@ -1893,15 +1894,15 @@ public:
 	 * volta per chiave, non a ogni chiamata.
 	 *
 	 * 🔴 **`SetAction` non e' "una volta per cambio azione": e' una volta per FRAME.** Il dock la chiama dal suo grafo in
-	 * `Tick` (lo dice il commento in `SetAction`, per il tooltip), e `ResolveIcon` — che LOGGA ogni chiave che non
-	 * trova — ripartiva a ogni chiamata: otto avvisi per frame (misurato il 2026-10-26 sul pacchetto). La correzione di `#2963`
-	 * aveva spostato la risoluzione dal getter a `SetAction`, e il test che la copriva chiamava `SetAction` una volta.
+	 * `Tick` (lo dice il commento in `SetAction`, per il tooltip), e senza questa memoria `ResolveIcon` — che LOGGA ogni
+	 * chiave che non trova — scriverebbe la warning a ogni chiamata, per ogni frame (`#3861`). Un test che chiama
+	 * `SetAction` una volta sola non lo vede.
 	 *
-	 * ⚠️ **Si ricalcola la RISOLUZIONE a ogni chiamata, e si memorizza solo il LOG.** Una prima stesura memorizzava la
-	 * risoluzione, con una chiave delle "entrate": un'icona sostituita nel catalogo mentre si gioca — stesso puntatore,
-	 * stesso numero di voci — lasciava lo slot con l'icona vecchia (revisione di PR #3875). La ricerca e' una scansione
-	 * lineare: misurata il 2026-10-26 (Development, catalogo reale di 75 voci) costa circa 50 ns per chiamata, quindi
-	 * meno di un microsecondo a frame per l'intero dock. Non e' il costo che valeva la pena di proteggere: il rumore si'.
+	 * ⚠️ **Si ricalcola la RISOLUZIONE a ogni chiamata, e si memorizza solo il LOG.** Memorizzare la risoluzione con
+	 * una chiave delle "entrate" lascerebbe lo slot con l'icona vecchia quando un'icona si sostituisce nel catalogo
+	 * mentre si gioca — stesso puntatore, stesso numero di voci (PR #3875). La ricerca e' una scansione lineare, circa
+	 * 50 ns per chiamata (misura in PR #3875): meno di un microsecondo a frame per l'intero dock. Il costo da
+	 * proteggere e' il rumore, non quello.
 	 */
 	FName LoggedMissingIconId;
 	TWeakObjectPtr<const URTIconCatalogData> LoggedMissingCatalog;
@@ -1915,8 +1916,9 @@ public:
 	TWeakObjectPtr<ARTPlayerController> ArmingControllerForTest;
 
 	/**
-	 * L'unita' di cui la barra era (`GetDockUnit`) nel momento in cui il dock ha assegnato questa azione allo slot (`#2989`, `#3748`): e'
-	 * cio' che lo slot dichiara come «la propria unita'». Era la selezione; con la barra in sola lettura e' l'unita' fissata.
+	 * L'unita' di cui la barra era (`GetDockUnit`) nel momento in cui il dock ha assegnato questa azione allo slot
+	 * (`#2989`, `#3748`): e' cio' che lo slot dichiara come «la propria unita'». Di norma e' la selezione; con la
+	 * barra in sola lettura e' l'unita' fissata.
 	 *
 	 * 🔴 **Senza, un click arma su CHI E' SELEZIONATO ADESSO l'indice che lo slot mostrava per un'altra.**
 	 * `Activate()` inoltra `Action.AbilityIndex`, e l'indice e' una posizione di kit: la terza di Gadget e la
@@ -1970,9 +1972,8 @@ public:
 	 * La riga testuale dello slot: **tasto**, nome, stato armato e motivo d'indisponibilita', gia' composti.
 	 *
 	 * 🔑 **Inoltra a `ARTHUD::ComposeAbilityLine` e non compone niente**, ed e' l'unica ragione per cui questa
-	 * funzione puo' stare su un widget. Quella riga esisteva, era testata e **non aveva un chiamante fuori dai
-	 * test** — il suo commento lo dichiarava: *«finche' #613 non la consuma, il suo unico chiamante sono i
-	 * test»*. Non era raggiungibile dal Blueprint perche' non e' una `UFUNCTION`: il dato c'era e la porta no.
+	 * funzione puo' stare su un widget. `ComposeAbilityLine` non e' una `UFUNCTION`: senza questa porta il
+	 * Blueprint non la raggiungerebbe (#613).
 	 *
 	 * ⛔ **Non aggiunge un secondo produttore della stessa stringa.** Se il grafo di `WBP_RT_ActionSlot`
 	 * concatenasse da se' numero, nome e ricarica, due composizioni divergerebbero al primo cambio di formato
@@ -1982,7 +1983,7 @@ public:
 	 *
 	 * ⚠️ **Torna il solo `Text`, non il colore.** La grammatica visiva dello stato armato resta nel Blueprint:
 	 * portarla qui sposterebbe il dominio dentro la presentazione, ed e' cio' che lo spec panel del
-	 * 2026-09-10 ha escluso per iscritto. Cio' che questa riga garantisce e' che lo stato sia leggibile anche
+	 * 2026-09-10 esclude per iscritto. Cio' che questa riga garantisce e' che lo stato sia leggibile anche
 	 * **senza** colore — il prefisso `> ` dell'armata e il `(ricarica N)` sono testo.
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|HUD")
@@ -1995,13 +1996,13 @@ public:
  *
  * ## Che cosa questa firma rende IMPOSSIBILE
  *
- * La DoD chiede *«nessuna logica di gioco nel widget»*, e fino a qui era una promessa che si verificava
- * leggendo il diff. Qui diventa una proprieta' della firma, su tre fronti:
+ * La DoD chiede *«nessuna logica di gioco nel widget»*: qui non e' una promessa da verificare leggendo il
+ * diff, ma una proprieta' della firma, su tre fronti:
  *
  *  1. **Non si nomina una risposta.** `ChooseOption` prende un **`int32`**, non una `FString`. Un widget che
- *     scrivesse `TEXT("FIRE")` nel proprio grafo sarebbe il nono produttore di quel letterale — otto siti
- *     dello scenario harness lo confrontano `CaseSensitive` — e il primo **fuori** dai test del core. Qui il
- *     widget puo' soltanto **indicare** un'opzione che il core ha prodotto.
+ *     scrivesse `TEXT("FIRE")` nel proprio grafo sarebbe un produttore in piu' di quel letterale, che lo
+ *     scenario harness confronta `CaseSensitive`. Qui il widget puo' soltanto **indicare** un'opzione che il
+ *     core ha prodotto.
  *     ⚠️ E un `FRTReactionWindowOptionView` come parametro non basterebbe: un Blueprint puo' costruirne uno
  *     ai default, con `Response` **vuota**, e una risposta vuota il core la legge come **scadenza**
  *     (`RTTurnManager.cpp`, `Response.IsEmpty()` → `DecisionOnTimeout`) — cioe' un bottone che sembra una
@@ -2023,11 +2024,11 @@ public:
  *
  * ## ⚠️ Due finestre possono arrivare in fila, senza un frame di stacco
  *
- * Chiudere una finestra **riprende** la resolution, e la ripresa puo' aprirne un'altra nello stesso stack —
- * misurato da `#2723`, dove `Reactions.ViewModel.SubmitClosesAndResumesOverwatch` e' andato rosso proprio
- * su questo. Non viola *«un boundary → una decisione»* (sono due boundary), ma il `.uasset` deve
- * **ricostruirsi** sull'identita' della finestra invece di animare una transizione: 300 ms di apertura
- * costano il 10% di una finestra da 3,0 s, e il countdown autorevole non li aspetta.
+ * Chiudere una finestra **riprende** la resolution, e la ripresa puo' aprirne un'altra nello stesso stack
+ * (`#2723`, `Reactions.ViewModel.SubmitClosesAndResumesOverwatch`). Non viola *«un boundary → una
+ * decisione»* (sono due boundary), ma il `.uasset` deve **ricostruirsi** sull'identita' della finestra
+ * invece di animare una transizione: 300 ms di apertura costano il 10% di una finestra da 3,0 s, e il
+ * countdown autorevole non li aspetta.
  *
  * ⚠️ **Qui non c'e' layout**, come per gli altri di questo file. La ricetta del `.uasset` sta in
  * `docs/technical/runbooks/guida-screen-hud-umg.md`.
@@ -2114,11 +2115,11 @@ public:
 	//
 	// 🔑 **Esistono perche' senza di loro il Designer non ha nulla da legare.** Un binding di `Visibility`
 	// vuole una funzione che renda `ESlateVisibility`, uno di `Text` una che renda `FText`: `IsWindowOpen()`
-	// rende `bool` e `GetRemainingSeconds()` rende `float`, e **nessuna delle due e' collegabile**. Le
-	// alternative erano due, e questa e' la meno cara: comporre il vestito in un grafo Blueprint avrebbe
-	// messo la formattazione — e con essa la regola dei due orologi — dentro un `.uasset` che nessun test
-	// legge. E' lo stesso argomento con cui `URTTurnHeaderWidget::GetRoundCounterText` esiste come funzione
-	// invece che come regola scritta nella guida.
+	// rende `bool` e `GetRemainingSeconds()` rende `float`, e **nessuna delle due e' collegabile**.
+	// L'alternativa costa di piu': comporre il vestito in un grafo Blueprint metterebbe la formattazione — e
+	// con essa la regola dei due orologi — dentro un `.uasset`, invece che in una funzione che un test chiama.
+	// E' lo stesso argomento con cui `URTTurnHeaderWidget::GetRoundCounterText` esiste come funzione invece
+	// che come regola scritta nella guida.
 	// -------------------------------------------------------------------------------------------------
 
 	/**
@@ -2155,23 +2156,19 @@ public:
 	FText GetCountdownText() const;
 
 	/**
-	 * L'etichetta della finestra. Vuota quando non ce n'e' una.
+	 * L'etichetta della finestra: «Guardia reattiva — Gadget», da `ReactionName` e `ReactorName` della vista;
+	 * «Reazione» senza nomi. Vuota quando non c'e' una finestra.
 	 *
-	 * 🔴 **NON nomina il bersaglio, e non e' una semplificazione: oggi il bersaglio NON E' ESPRIMIBILE.** La
-	 * DoD di CP 14.6 chiede *«UI `FIRE`/`HOLD` con countdown **e bersaglio**»*, ma l'unico riferimento al
-	 * bersaglio che il DTO porta e' `FRTReactionWindowOptionView::TargetSnapshotIndex` — e la sua stessa
-	 * dichiarazione vieta di risolverlo qui: *«e' un indice nello spazio di `MakeCurrentSnapshot`, che
-	 * scarta i morti — NON un id stabile … chi lo risolvesse su un roster, su `StableUnitId` o su una lista
-	 * di Actor nominerebbe l'unita' SBAGLIATA in ogni partita in cui qualcuno e' gia' caduto»*.
+	 * 🔴 **Non risolve nessun indice: i nomi arrivano come testo** (`#3667`). La DoD di CP 14.6 (`#166`)
+	 * chiede *«UI `FIRE`/`HOLD` con countdown **e bersaglio**»*, e l'indice del bersaglio che il DTO porta,
+	 * `FRTReactionWindowOptionView::TargetSnapshotIndex`, la sua stessa dichiarazione vieta di risolverlo
+	 * qui: *«e' un indice nello spazio di `MakeCurrentSnapshot`, che scarta i morti — NON un id stabile … chi
+	 * lo risolvesse su un roster, su `StableUnitId` o su una lista di Actor nominerebbe l'unita' SBAGLIATA in
+	 * ogni partita in cui qualcuno e' gia' caduto»*.
 	 *
-	 * ∴ mostrare un nome richiede che il **produttore** lo metta nel DTO — ha lo snapshot in mano, questo
-	 * widget no. Finche' non c'e', un'etichetta neutra e' l'unica cosa onesta: inventare un nome qui
-	 * sarebbe il difetto che quella dichiarazione esiste per impedire. Owner: `#166`, meta' «e bersaglio».
-	 *
-	 * ✅ **Da `#3667` il produttore lo mette**: `FRTReactionWindowView` porta `ReactionName` e `ReactorName`
-	 * gia' scritti, e il titolo e' «Guardia reattiva — Gadget». Il divieto qui sopra resta intero — questo
-	 * widget continua a non risolvere nessun indice — ed e' la ragione per cui i nomi arrivano come testo.
-	 * Senza nomi nella vista il titolo torna «Reazione».
+	 * ∴ i nomi li scrive il **produttore**, che ha lo snapshot in mano — questo widget no: il bersaglio arriva
+	 * come `TargetName` dell'opzione (`GetOptionDescription`, «Attacca Ivrin»). Inventare un nome qui sarebbe
+	 * il difetto che quella dichiarazione esiste per impedire.
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|Reaction")
 	FText GetPromptText() const;
@@ -2416,7 +2413,7 @@ private:
 	FRTReactionWindowOptionView Option;
 
 	/**
-	 * La frase, composta UNA volta in `SetOption` con la finestra che ha creato il bottone (`#3788`, review della PR
+	 * La frase, composta UNA volta in `SetOption` con la finestra che ha creato il bottone (`#3788`, PR
 	 * #3791). Rileggerla dalla finestra aperta adesso la farebbe dipendere da un'altra domanda: un bottone che
 	 * sopravvive alla sua finestra nominerebbe i bersagli della successiva, o tornerebbe a «Non attaccare».
 	 */
@@ -2441,9 +2438,9 @@ public:
 	 * Il catalogo iconografico da cui i figli risolvono le chiavi. `EditDefaultsOnly`: e' un dato di
 	 * configurazione, non uno stato.
 	 *
-	 * ⚠️ Puo' essere nullo, e non e' un difetto da nascondere: il catalogo e' un `.uasset` di `#220` che oggi
-	 * **non esiste**. `ResolveIcon` restituisce il missing-icon con `bResolved = false` e una warning che
-	 * nomina la chiave — a schermo si vede che manca, invece di un buco silenzioso.
+	 * ⚠️ Puo' essere nullo, e non e' un difetto da nascondere: se il `.uasset` del catalogo (`#220`) non e'
+	 * assegnato, `ResolveIcon` restituisce il missing-icon con `bResolved = false` e una warning che nomina la
+	 * chiave — a schermo si vede che manca, invece di un buco silenzioso.
 	 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RefactorTactics|HUD")
 	TObjectPtr<URTIconCatalogData> IconCatalog;
@@ -2472,8 +2469,8 @@ public:
 	 * e misure in unita' Slate. La finestra di reazione resta ancorata al centro dello schermo e si sposta sul
 	 * centro della scena (`RTHudLayout::SceneCenterOffsetSlate`, D-497 (5)).
 	 *
-	 * 🔑 **Gli anchor salvati nell'asset non contano piu'**: il dato e' l'unica sorgente, e il Designer mostra
-	 * la griglia vecchia finche' qualcuno non risalva l'asset. Lo dice `guida-screen-hud-umg.md` §3.
+	 * 🔑 **Gli anchor salvati nell'asset non contano**: il dato e' l'unica sorgente, e il Designer mostra gli
+	 * anchor salvati finche' qualcuno non risalva l'asset. Lo dice `guida-screen-hud-umg.md` §3.
 	 *
 	 * Statica e senza effetti fuori dall'albero, perche' i test la applichino a un albero caricato senza
 	 * montare un HUD. Ritorna quante zone ha posato.
@@ -2483,10 +2480,10 @@ public:
 protected:
 	/**
 	 * Emette `ComposeMountReport` su `LogRT`. **Non e' decorazione**: senza, una partita a cui manca un
-	 * pezzo del §4.1 e una completa producono lo stesso log — nessuno — ed e' la condizione in cui `U49`
-	 * si e' trovata, a giudicare a occhio quale widget mancasse.
+	 * pezzo del §4.1 e una completa producono lo stesso log — nessuno — e quale widget manchi resterebbe da
+	 * giudicare a occhio (seduta `U49`).
 	 *
-	 * Da #3661 posa anche le zone (`ApplyBandLayout`) e chiede al viewport il rettangolo della scena.
+	 * Posa anche le zone (`ApplyBandLayout`, #3661) e chiede al viewport il rettangolo della scena.
 	 */
 	virtual void NativeConstruct() override;
 

@@ -7,18 +7,18 @@
 /**
  * **Le fasce dell'HUD di partita, e il rettangolo della scena che lasciano libero** ([D-497], #3661).
  *
- * 🔑 **Una sorgente sola.** Prima di qui il riquadro libero viveva in tre posti, nessuno di runtime: una
- * frazione nei test (`CenterFraction`), una griglia nei test (`RTGrigliaZone`) e gli anchor dell'asset
- * `WBP_RT_TacticalHUD`. Ora le zone dell'HUD (`URTTacticalHUDWidget`), il rettangolo in cui si rende la 3D
- * (`URTGameViewportClient`), la finestra di reazione e i test leggono **questo** dato.
+ * 🔑 **Una sorgente sola.** Le zone dell'HUD (`URTTacticalHUDWidget`), il rettangolo in cui si rende la 3D
+ * (`URTGameViewportClient`), la finestra di reazione e i test leggono **questo** dato: una frazione scritta nei
+ * test, o gli anchor dell'asset `WBP_RT_TacticalHUD` usati come sorgente, sarebbero copie che divergono.
+ * L'oracolo `RTGrigliaZone` dei test scrive la propria griglia, ma ne prende i tagli da `FRTHudBands`.
  *
- * 🔑 **Le fasce sono la misura dei loro inquilini, in unita' Slate** (decisione d'autore del 2026-10-11 in
- * #3661). Le frazioni 20/19,2/19/18 ne sono il valore a 1920×1080 (D-497; la bassa era il 17% fino a D-549). Con la scala dell'interfaccia di
+ * 🔑 **Le fasce sono la misura dei loro inquilini, in unita' Slate** (decisione d'autore in #3661). Le
+ * frazioni 20/19,2/19/18 ne sono il valore a 1920×1080 (D-497; la bassa, D-549). Con la scala dell'interfaccia di
  * UE (`ShortestSide`) gli inquilini tengono la loro misura in unita' Slate, quindi una colonna a frazione fissa
  * a 16:10 non li conterrebbe: a 1280×800 la sinistra vale 384 × 0,741 ≈ 284 px, il 22,2%.
  *
  * ⚠️ **Il margine di 4 unita' sta DENTRO le fasce**: la scena confina con le fasce, e le zone si staccano di 4
- * dai loro bordi, come nella griglia di prima.
+ * dai loro bordi.
  */
 struct REFACTORTACTICS_API FRTHudBands
 {
@@ -31,16 +31,16 @@ struct REFACTORTACTICS_API FRTHudBands
 	/**
 	 * Fascia bassa: il dock col suo prompt di bersaglio e i due margini di zona. L'altezza la misura il gate
 	 * `ScreenHud.TenantsFitTheirBands` a ogni risoluzione, e decide il caso piu' stretto; 194,4 (il 18% a 1920×1080) e' il
-	 * valore che D-549 sceglie sopra quella soglia. Era il 17% (183,6), D-497 (2).
+	 * valore che D-549 sceglie sopra quella soglia.
 	 */
 	float Bottom = 194.4f;
 
 	/**
 	 * **La cella alta della colonna sinistra**, che nella colonna sinistra prende il posto della fascia alta.
 	 *
-	 * 🔑 **La colonna sinistra non segue il taglio della riga** (decisione d'autore del 2026-10-11, #3661). Il
-	 * roster vero con tre unita' e' alto 259 unita' Slate, misurato da `ScreenHud.TenantsFitTheirBands`, e la
-	 * fascia alta al 19% gliene lascia 197: il mockup su cui D-497 aveva misurato y=200 ne mostrava meno. La
+	 * 🔑 **La colonna sinistra non segue il taglio della riga** (decisione d'autore in #3661). Il roster vero
+	 * con tre unita' e' alto 259 unita' Slate, misurato da `ScreenHud.TenantsFitTheirBands`, e la fascia alta
+	 * al 19% gliene lascia 197: il y=200 di D-497 viene da un mockup che ne mostrava meno. La
 	 * colonna e' tutta fascia, quindi il roster prende la sua altezza e la scheda parte sotto, senza toccare la
 	 * scena. Vale 259 piu' i due margini. ⚠️ Il formato della v0.1 schiera due unita' per squadra; tre sono la
 	 * sandbox, e il dato copre il caso piu' alto.
@@ -89,7 +89,7 @@ namespace RTHudLayout
 	/**
 	 * Dove il Canvas dell'HUD deve mettere una zona: ancore ai bordi e misure in unita' Slate.
 	 *
-	 * 🔑 **Gli anchor a punto qui sono il modello, non il difetto.** Con la griglia a frazioni una zona doveva
+	 * 🔑 **Gli anchor a punto qui sono il modello, non il difetto.** Con una griglia a frazioni una zona dovrebbe
 	 * avere anchor stirati per scalare; con le fasce in unita' Slate una zona d'angolo e' proprio un punto
 	 * dell'angolo piu' una misura fissa, e la stessa scala dell'interfaccia la porta a ogni risoluzione.
 	 */

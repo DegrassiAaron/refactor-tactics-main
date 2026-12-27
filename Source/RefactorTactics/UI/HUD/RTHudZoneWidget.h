@@ -13,9 +13,9 @@
  * §4.2 disegna li' path, AoE e barre ancorate sopra la mappa.
  *
  * 🔑 **La fascia bassa e' UNA zona, `Bottom`, e non tre celle** ([D-456], #3469): la occupa la barra dei
- * comandi, che sui kit di partita non entra nella cella centrale. ⌫ *Fino al 2026-10-04 c'erano
- * `BottomLeft`, `BottomCenter` e `BottomRight`.* Non sono stati tenuti come valori esentati dai gate per la
- * stessa ragione per cui non esiste `Center`: un valore che non si deve usare e' un invito a riempirlo.
+ * comandi, che sui kit di partita non entra nella cella centrale. Le celle della fascia bassa non hanno un
+ * valore, nemmeno esentato dai gate, per la stessa ragione per cui non esiste `Center`: un valore che non si
+ * deve usare e' un invito a riempirlo.
  *
  * ⚠️ **L'ordine dei valori e' significativo**: `BlockoutColor` deriva la tinta dall'indice, quindi
  * riordinarli — o cambiarne il numero — rimescola i colori del blockout. Non e' un difetto — sono colori da
@@ -45,10 +45,9 @@ enum class ERTHudZone : uint8
  * esiste, prima o poi qualcuno lo usa. E' la stessa disciplina di `URTActionSlotWidget` e
  * `URTFastDecisionOptionWidget`.
  *
- * 🔑 **`ZoneId` esiste per rendere la zona MISURABILE.** Prima di questa classe una zona era un
- * `UCanvasPanelSlot` con un nome scelto nel Designer: per un test, indistinguibile da qualunque altro
- * nodo. E' la condizione in cui `cc5ca967` ha risalvato l'albero allo stato precedente al fix di `#2760`
- * con la suite verde.
+ * 🔑 **`ZoneId` esiste per rendere la zona MISURABILE.** Senza, una zona sarebbe un `UCanvasPanelSlot`
+ * con un nome scelto nel Designer: per un test, indistinguibile da qualunque altro nodo. E' la condizione
+ * in cui `cc5ca967` ha risalvato l'albero allo stato precedente al fix di `#2760` con la suite verde.
  */
 UCLASS(BlueprintType)
 class REFACTORTACTICS_API URTHudZoneWidget : public UUserWidget

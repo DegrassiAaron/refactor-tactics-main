@@ -35,9 +35,9 @@ namespace
 			case ERTMoveOutcome::BlockedByUnseenTerrain:
 			case ERTMoveOutcome::StoppedByPrediction:
 			case ERTMoveOutcome::StoppedByOverwatch:
-			// `BlockedByCycle` e' di questa famiglia, e ne era rimasto fuori solo perche' e' nato dopo (`#3081`).
-			// ⚠️ **Oggi nessuno lo emette** ([D-453]; il produttore l'ha spento [D-445]), quindi questo ramo non
-			// cambia nessuna partita: c'e' perche' riaccendere quel valore non renda muto il feed.
+			// `BlockedByCycle` e' di questa famiglia (`#3081`).
+			// ⚠️ **Nessuno lo emette** ([D-453]; il produttore l'ha spento [D-445]), quindi questo ramo non cambia
+			// nessuna partita: c'e' perche' riaccendere quel valore non renda muto il feed.
 			case ERTMoveOutcome::BlockedByCycle:
 				OutType = ERTPlayerEventType::MoveBlocked;
 				OutImportance = ERTPlayerEventImportance::Important;
@@ -63,10 +63,9 @@ namespace
 			// raccontare. Sta con `Displaced` e `DisplacementResisted`, che sono l'altra faccia dello stesso
 			// fatto: spostamenti SUBITI.
 			//
-			// 🔴 **Senza questo ramo lo scivolamento sparisce dal feed**: prima di `Slid` la voce portava
-			// `Moved` e produceva un evento; con un valore nuovo non tradotto qui cadrebbe nel `default` e
-			// l'unita' si sposterebbe senza che nulla lo dica. Un esito nuovo va aggiunto in DUE posti — il
-			// rendering leggibile e questa proiezione — e il secondo non fallisce a compilazione.
+			// 🔴 **Senza questo ramo lo scivolamento sparirebbe dal feed**: un valore non tradotto qui cade nel
+			// `default`, e l'unita' si sposterebbe senza che nulla lo dica. Un esito nuovo va aggiunto in DUE
+			// posti — il rendering leggibile e questa proiezione — e il secondo non fallisce a compilazione.
 			case ERTMoveOutcome::Slid:
 				OutType = ERTPlayerEventType::Moved;
 				OutImportance = ERTPlayerEventImportance::Important;
@@ -87,14 +86,12 @@ namespace
 
 			// IL PARAPETTO E LE QUATTRO CADUTE (`#3081`): spostamenti SUBITI, come `Displaced` e `Slid`.
 			//
-			// 🔴 **Erano valori nati dopo questo `switch` e mai tradotti qui**: cadevano nel `default`, e
-			// l'unita' cambiava cella — spesso piano — senza che il feed lo dicesse. E' la sparizione che il
-			// commento di `Slid` qui sopra aveva previsto.
+			// 🔴 **Senza questi rami cadrebbero nel `default`**, e l'unita' cambierebbe cella — spesso piano —
+			// senza che il feed lo dica: e' la sparizione descritta nel commento di `Slid` qui sopra.
 			//
-			// `StoppedByEdgeGuard` sta con `Displaced` e NON con i `Blocked*`: lo spostamento forzato ha
-			// percorso celle, e il parapetto l'ha accorciato. `MoveBlocked` direbbe che il piano del giocatore
-			// e' fallito, che e' falso — l'obiezione di `#2314` per `SlideBlocked`. Prima che il valore
-			// esistesse lo stesso fatto era `Displaced` ([D-354]) e produceva gia' questa riga.
+			// `StoppedByEdgeGuard` ([D-354]) sta con `Displaced` e NON con i `Blocked*`: lo spostamento forzato
+			// ha percorso celle, e il parapetto l'ha accorciato. `MoveBlocked` direbbe che il piano del
+			// giocatore e' fallito, che e' falso — l'obiezione di `#2314` per `SlideBlocked`.
 			//
 			// ⚠️ **Per chi cade, questa riga di solito NON e' quella che resta.** La caduta scrive per la stessa
 			// unita' anche una voce di danno (`URTTurnLogLibrary::FallCauseOfFaller`, rango 80), e la dominanza
@@ -142,12 +139,11 @@ namespace
 				OutImportance = ERTPlayerEventImportance::Important;
 				return true;
 
-			// 🔴 **`NoLineOfSight` E' cronaca, e fino a `#2697` questo ramo diceva il contrario.** La riga
-			// che stava qui — *«e' il perche' di un colpo che non c'e' stato: diagnostica, non cronaca»* —
-			// era vera finche' il giocatore aveva un altro modo di capire: guardare. Non ce l'ha, ed e' il
-			// caso particolare che `D-340` ha misurato — e' il muro stesso a velare il bersaglio, quindi
-			// non si vede ne' l'ostacolo ne' il nemico. Senza questo ramo l'azione dichiarata sparisce
-			// senza spiegazione, e `PIE-HEXPLAY-6` resta rossa.
+			// 🔴 **`NoLineOfSight` E' cronaca** (`#2697`). Il perche' di un colpo che non c'e' stato sarebbe
+			// diagnostica se il giocatore avesse un altro modo di capire: guardare. Non ce l'ha, ed e' il caso
+			// particolare che `D-340` ha misurato — e' il muro stesso a velare il bersaglio, quindi non si vede
+			// ne' l'ostacolo ne' il nemico. Senza questo ramo l'azione dichiarata sparirebbe senza spiegazione,
+			// e `PIE-HEXPLAY-6` tornerebbe rossa.
 			//
 			// ⚠️ **Vale per QUESTO esito e non per la famiglia**: gli altri `Combat` non risolti restano
 			// diagnostica, perche' ciascuno lascia qualcosa da guardare.
@@ -162,11 +158,11 @@ namespace
 		}
 
 		case ERTLogCategory::Reaction:
-			// 🔴 **Solo una reazione SCATTATA** (`#3734`, trovato in code review). Il passaggio delle reazioni scrive
-			// una voce per ogni reazione armata in ogni Blast, anche quando non scatta (`NotTriggered`) o non puo'
-			// (`Unavailable`): il registro deve dirlo, il feed no. Prima ogni voce diventava «Reazione scattata», e la
-			// riga falsa compariva quando l'unita' non aveva niente di piu' alto; con la regola di `#3734` avrebbe
-			// coperto anche il colpo che l'unita' aveva dato.
+			// 🔴 **Solo una reazione SCATTATA** (`#3734`). Il passaggio delle reazioni scrive una voce per ogni
+			// reazione armata in ogni Blast, anche quando non scatta (`NotTriggered`) o non puo' (`Unavailable`): il
+			// registro deve dirlo, il feed no. Senza questo filtro ogni voce diventerebbe «Reazione scattata»: una
+			// riga falsa dove l'unita' non ha niente di piu' alto e, con la regola di `#3734`, anche sopra il colpo
+			// che l'unita' ha dato.
 			if (static_cast<ERTReactionOutcome>(Entry.Outcome) != ERTReactionOutcome::Activated)
 			{
 				return false;
@@ -205,13 +201,13 @@ namespace
 	 * - `OwnSuccess`: un'azione SCELTA e andata a segno, e visibile — il colpo dato, la cura data, l'eliminazione data.
 	 * - `Neutral`: la FINE di uno stato. Non e' successo niente all'unita' in questo turno: scade, si spegne, si
 	 *   consuma. Non scavalca ne' una notizia ne' una riuscita propria visibile, e compare solo se l'unita' non ha
-	 *   altro (decisione d'autore del 2026-10-14). ⏱️ *La prima stesura la confrontava per rango, e uno stato che
-	 *   scadeva nel Cleanup cancellava la spinta subita (code review).*
+	 *   altro (decisione d'autore in `#3734`). Se la si confrontasse per rango, uno stato che scade nel Cleanup
+	 *   cancellerebbe la spinta subita.
 	 * - `SilentOwnSuccess`: il movimento chiesto e arrivato, che §D vuole silenzioso e che viene tolto alla fine. Sta
-	 *   SOTTO tutto: se tenesse il posto, cio' che arriva dopo sparirebbe con lui — era il difetto di `#3734`.
+	 *   SOTTO tutto: se tenesse il posto, cio' che arriva dopo sparirebbe con lui (`#3734`).
 	 *
 	 * Il KO: una riga di colpo letale d'arma e' agganciata a chi COLPISCE. Sotto una tua unita' e' l'eliminazione che
-	 * lei ha DATO, una riuscita propria (decisione d'autore del 2026-10-14). Il KO subito per una causa ambientale e'
+	 * lei ha DATO, una riuscita propria (decisione d'autore in `#3734`). Il KO subito per una causa ambientale e'
 	 * agganciato a lei, ed e' una notizia di rango massimo.
 	 */
 	enum class ERTFeedRowSpecies : uint8 { SilentOwnSuccess = 0, Neutral = 1, OwnSuccess = 2, News = 3 };
@@ -226,7 +222,7 @@ namespace
 	 *
 	 * ⚠️ **Si chiama solo per le unita' di chi guarda.** Per un colpo passa da `IsEnvironmentalDamage`, che alloca
 	 * una stringa: chiamarla per ogni voce a ogni fotogramma — il feed si ricostruisce due volte per fotogramma —
-	 * costerebbe anche dove la regola e' spenta (code review).
+	 * costerebbe anche dove la regola e' spenta.
 	 */
 	ERTFeedRowSpecies FeedRowSpeciesOf(const FRTTurnLogEntry& Entry, ERTPlayerEventType Type,
 		ERTPlayerEventImportance Importance)
@@ -241,7 +237,7 @@ namespace
 		case ERTPlayerEventType::Healed:
 			// ⚠️ **Sempre data, e non per la tassonomia dei danni.** L'unico produttore e' `ApplyPlannedHeals`, che la
 			// scrive a nome di chi cura. `IsSubjectTheSufferer` qui sbaglierebbe la cura su se stessi: celle di
-			// partenza e d'arrivo coincidono, e la sua rete la legge come un danno ambientale (code review).
+			// partenza e d'arrivo coincidono, e la sua rete la legge come un danno ambientale.
 			return ERTFeedRowSpecies::OwnSuccess;
 		case ERTPlayerEventType::Defeated:
 			// L'eliminazione DATA cede come un colpo dato; il KO SUBITO resta in cima. Vedi l'enum qui sopra.
@@ -306,9 +302,9 @@ namespace
 		//
 		// 🔴 **Sopra `Moved` perche' senza sarebbe MUTO**: un'unita' che si sposta e poi non riesce a
 		// sparare e' il turno ordinario di questo gioco, e col rango di `default` (`10`) la riga del
-		// movimento — `Minor`, quindi scartata alla fine — teneva lo slot e l'attacco bloccato spariva.
-		// Zero eventi, misurato da `AttackBlockedSurvivesAMoveInTheSameTurn`. E' lo stesso difetto che il
-		// commento di `SlideBlocked` qui sopra descrive, ripresentatosi identico per il tipo successivo.
+		// movimento — `Minor`, quindi scartata alla fine — terrebbe lo slot e l'attacco bloccato sparirebbe:
+		// zero eventi. Lo presidia `AttackBlockedSurvivesAMoveInTheSameTurn`. E' lo stesso difetto che il
+		// commento di `SlideBlocked` qui sopra descrive.
 		//
 		// ⚠️ **Sotto `MoveBlocked` perche' spesso ne e' la CONSEGUENZA**: un'unita' fermata prima di
 		// arrivare in posizione non ha linea di tiro *per quello*, e §E vieta la narrazione doppia. La
@@ -357,7 +353,7 @@ TArray<FRTPlayerEvent> URTPlayerEventProjector::Project(const TArray<FRTTurnLogE
 	// di accodare. `INDEX_NONE` = quell'unita' non ha ancora una riga.
 	//
 	// ➕ Accanto all'indice, la specie della riga tenuta (`#3734`): nella stessa voce della mappa, non in una seconda
-	// mappa o in un array parallelo a `Out` da tenere allineati a mano (code review).
+	// mappa o in un array parallelo a `Out` da tenere allineati a mano.
 	TMap<int32, FRTFeedHeldRow> IndexByUnit;
 
 	// 🔴 L'ambiente si raggruppa per TURNO, non per unita': la propagazione dell'acqua o del fuoco tocca
@@ -418,17 +414,15 @@ TArray<FRTPlayerEvent> URTPlayerEventProjector::Project(const TArray<FRTTurnLogE
 		// TurnLog ha **un solo** `UnitId` per voce, quindi la seconda unita' non e' recuperabile da qui.
 		// Inventarla dalla `SrcCell` sarebbe dedurre un'unita' da una cella, che [D-063] vieta.
 		//
-		// ⏱️ **Questa riga diceva che l'unico `UnitId` e' «chi SUBISCE» (`#1150`, `#1430`). E' falso per le
-		// voci di combattimento, ed e' stato misurato** (`#3271`): il produttore scrive
-		// `AttackActors.Add(Attacker)` (`RTTurnManager.cpp`), e la tassonomia che dovrebbe codificarlo —
-		// `URTTurnLogLibrary::IsSubjectTheSufferer` — per un `Combat`/`Hit` semplice risponde **`false`**.
-		// ∴ su queste voci il soggetto e' chi **colpisce**.
+		// ⚠️ **Sulle voci di combattimento l'unico `UnitId` e' chi COLPISCE, non chi subisce** (`#3271`; le
+		// voci di hazard fanno il contrario, `#1150`): il produttore scrive `AttackActors.Add(Attacker)`
+		// (`RTTurnManager.cpp`), e la tassonomia che lo codifica — `URTTurnLogLibrary::IsSubjectTheSufferer` —
+		// per un `Combat`/`Hit` semplice risponde **`false`**.
 		//
-		// 🔑 **La conseguenza che il difetto rende visibile**: la riga del feed e' agganciata a chi ha
-		// colpito, mentre il testo composto (*«Colpita — …»*) e' al femminile di chi subisce. Due
-		// attaccanti diversi danno due chiavi diverse, quindi la dominanza non fonde le righe e ne
-		// sopravvivono due. La lettura si chiude con la decisione che `#3271` chiede; ⛔ cio' che non deve
-		// restare e' un commento che afferma il contrario del codice accanto.
+		// 🔑 **La conseguenza**: la riga del feed e' agganciata a chi ha colpito, mentre il testo composto
+		// (*«Colpita — …»*) e' al femminile di chi subisce. Due attaccanti diversi danno due chiavi diverse,
+		// quindi la dominanza non fonde le righe e ne sopravvivono due. Il testo e' fuori da `#3271`, che lo
+		// dichiara nella propria chiusura.
 		Candidate.ActionId = Entry.ActionId;
 		Candidate.Amount = Entry.Amount;
 		Candidate.Phase = Entry.Phase; // la striscia del registro (#3637)
@@ -481,11 +475,10 @@ TArray<FRTPlayerEvent> URTPlayerEventProjector::Project(const TArray<FRTTurnLogE
 		FRTPlayerEvent& Held = Out[Existing->Slot];
 		//
 		// ➕ **Per un'unita' di chi guarda, cio' che ha SUBITO vince su cio' che ha FATTO** (`#3734`, decisione
-		// d'autore A1 del 2026-10-13, precisata il 2026-10-14). Fra due righe di specie diversa decide la specie —
-		// notizia, poi riuscita propria visibile, poi fine di uno stato, poi il movimento silenzioso — e dentro la stessa
-		// specie il rango, come per tutte. Il caso che l'ha chiesta: chi scatta nel Dash e viene spinto nel Blast aveva
-		// per prima la riga silenziosa dello scatto, che teneva il posto allo stesso rango e poi spariva; chi colpiva e
-		// poi cadeva leggeva il colpo.
+		// d'autore A1). Fra due righe di specie diversa decide la specie — notizia, poi riuscita propria visibile, poi
+		// fine di uno stato, poi il movimento silenzioso — e dentro la stessa specie il rango, come per tutte. Senza la
+		// specie, chi scatta nel Dash e viene spinto nel Blast avrebbe per prima la riga silenziosa dello scatto, che
+		// terrebbe il posto allo stesso rango e poi sparirebbe; e chi colpisce e poi cade leggerebbe il colpo.
 		//
 		// 🔴 **Per le altre squadre la scala di sempre**: la riga di un colpo d'arma e' agganciata a chi COLPISCE, e
 		// quando un nemico colpisce una tua unita' quella riga e' la notizia per te. Farla cedere a cio' che succede al

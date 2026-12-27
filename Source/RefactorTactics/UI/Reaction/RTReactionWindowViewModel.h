@@ -12,14 +12,14 @@ class ARTTurnManager;
 /**
  * CHI RENDE RAGGIUNGIBILE LA FINESTRA DI REAZIONE, e per conto di chi (`#2723`, CP 14.6, [D-355]).
  *
- * ## Il fatto che questo oggetto chiude
+ * ## Perche' esiste
  *
- * 🔑 **`OnReactionWindowOpened` non lo legava nessuno, e una riga bastava a spegnere tre issue.** `#2679`
- * ha costruito la sospensione nel movimento, `#2692` quella del `Brace`, `#2717` l'orologio che le fa
- * scadere — ma il ramo che apre la finestra e' protetto da quattro condizioni, e la prima e'
- * `OnReactionWindowOpened.IsBound()`. Fino a questo file le sole occorrenze erano nei test che lo legavano
- * apposta: in partita quel ramo **non si prendeva mai**, l'esito restava `NoDecider`, la risposta sicura
- * veniva applicata d'ufficio, e il giocatore non sapeva che una scelta esisteva.
+ * 🔑 **Lega `OnReactionWindowOpened`, e senza quel legame la finestra non si apre in partita.** La
+ * sospensione nel movimento (`#2679`), quella del `Brace` (`#2692`) e l'orologio che le fa scadere (`#2717`)
+ * stanno dietro il ramo che apre la finestra, protetto da piu' condizioni: la prima e'
+ * `OnReactionWindowOpened.IsBound()`. Senza un ascoltatore quel ramo **non si prenderebbe mai**: l'esito
+ * resterebbe `NoDecider`, la risposta sicura verrebbe applicata d'ufficio, e il giocatore non saprebbe che una
+ * scelta esiste.
  *
  * 🔑 **`IsBound()` non e' un dettaglio implementativo: e' il segnale che distingue «umano con UI» da
  * «umano senza UI»**, ed e' cio' che tiene in piedi bot, test e Verifier senza un ramo che li nomini.
@@ -68,12 +68,13 @@ class ARTTurnManager;
  * ⛔ **Il giorno del secondo umano per squadra questa e' la prima riga da rileggere** — insieme al payload
  * del delegate, che oggi non porta l'`OwnerTeamId` che servirebbe a decidere. Owner: `#166` / multiplayer.
  *
- * 🔴 **Da `#3667` cio' che passerebbe e' di piu'.** La vista porta i NOMI: la reazione e l'unita' di chi
- * decide, chi ha fatto scattare la finestra, e il bersaglio di ogni `FIRE`. `FilterWindowForTeam` li nega a
- * un avversario — ma i due siti costruiscono la vista per la squadra del proprietario, quindi quel rifiuto in
- * produzione non scatta mai: a tenere fuori l'avversario e' il solo `!bOwnerIsBot`. In un processo con unita'
- * umane di due squadre il giocatore locale riceverebbe la finestra dell'altra, coi nomi dentro. In v0.1 non
- * succede; il giorno in cui puo' succedere, questo e' un difetto di privacy e non piu' una nota.
+ * 🔴 **E cio' che passerebbe porta anche i NOMI** (`#3667`): la reazione e l'unita' di chi decide, chi ha
+ * fatto scattare la finestra, e il bersaglio di ogni `FIRE`. `FilterWindowForTeam` li nega a un avversario —
+ * ma i siti di produzione (il Blast e il movimento) costruiscono la vista per la squadra del proprietario,
+ * quindi quel rifiuto in produzione non scatta mai: a tenere fuori l'avversario e' il solo `!bOwnerIsBot`.
+ * In un processo con unita' umane di due squadre il giocatore locale riceverebbe la finestra dell'altra,
+ * coi nomi dentro. In v0.1 non succede; il giorno in cui puo' succedere, questo e' un difetto di privacy e
+ * non piu' una nota.
  */
 UCLASS()
 class REFACTORTACTICS_API URTReactionWindowViewModel : public UObject
@@ -145,9 +146,8 @@ public:
 	 * Sceglie l'opzione in posizione `OptionIndex` e ne spedisce la risposta. Vero se ha inoltrato qualcosa.
 	 *
 	 * 🔑 **E' la sola strada per indice, e ne passano due canali**: il bottone del widget
-	 * (`URTFastDecisionWidget::ChooseOption`) e il tasto del kit con la finestra aperta ([D-491], #3615). Stava
-	 * nel widget finche' il bottone era l'unico: con la tastiera ripeterla nel controller sarebbe stata la
-	 * seconda copia dello stesso gate.
+	 * (`URTFastDecisionWidget::ChooseOption`) e il tasto del kit con la finestra aperta ([D-491], #3615). Nel
+	 * widget, la tastiera dovrebbe ripeterla nel controller: sarebbe la seconda copia dello stesso gate.
 	 *
 	 * 🔑 **Rilegge la vista invece di fidarsi di quella con cui l'opzione e' stata disegnata.** `GetWindow()`
 	 * rende i default appena l'identita' della finestra cambia, quindi un indice della finestra PRECEDENTE trova

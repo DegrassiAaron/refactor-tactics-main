@@ -75,21 +75,20 @@ FName URTIconLibrary::MakeActionIconId(const FName& ActionId)
 
 	// ── Tiene il NOME e sostituisce il prefisso con la categoria: `Hero.Gadget.Overload` -> `Action.Overload`.
 	//
-	// 🔑 **E' la stessa regola gia' scritta per gli `HeroId` in `RequiredIconIds`** (`Hero.Gadget` ->
-	// `Identity.Gadget`), applicata dove mancava. Il commento di quella riga diceva *«e' l'unico punto in cui
-	// la regola ha bisogno di una traduzione»*: non era l'unico, era il primo.
+	// 🔑 **E' la stessa regola scritta per gli `HeroId` in `RequiredIconIds`** (`Hero.Gadget` ->
+	// `Identity.Gadget`), qui applicata agli `ActionId`.
 	//
 	// ⚠️ **Il percorso sopravvive INTERO, e l'eroe e' la parte che non si puo' buttare via.** Il dock
 	// risponde a «quale abilita' e' questa», quindi due voci dello stesso kit devono avere chiavi diverse
 	// — tradurre verso la core le farebbe collassare, e `TideGuard` e un secondo scudo mostrerebbero lo
 	// stesso disegno.
 	//
-	// 🔴 **Ma tenere il solo NOME non bastava, e il difetto era invisibile da qui** (`#2963`). Il glifo
+	// 🔴 **Tenere il solo NOME non basta, e il difetto sarebbe invisibile da qui** (`#2963`). Il glifo
 	// di un'abilita' d'eroe **porta il sigillo del suo eroe**: `generate_hud_assets.py` compone
 	// `hero_sigil(hero_of(semantic))` dentro il disegno, e `hero_of` legge l'eroe dal segmento centrale.
 	// ∴ l'asset E' specifico d'eroe, e una chiave che l'eroe lo scarta non puo' indirizzarlo. Il
-	// generatore lo sapeva e scriveva `Action.Hero.Gadget.Overload`; qui si chiedeva `Action.Overload`,
-	// e i venti glifi disegnati restavano irraggiungibili con il loro nome giusto in mano.
+	// generatore scrive `Action.Hero.Gadget.Overload`; chiedere `Action.Overload` lascerebbe i glifi
+	// disegnati irraggiungibili con il loro nome giusto in mano.
 	//
 	// ⛔ **Non e' una preferenza di stile fra due nomi**: uno dei due indirizza un asset che esiste e
 	// l'altro no. La regola vive in due linguaggi — qui e nel generatore — ed e' cio' che le ha fatte
@@ -165,11 +164,8 @@ TArray<FName> URTIconLibrary::RequiredIconIds()
 
 	// AZIONI — quelle che il catalogo generico dichiara davvero, non la lista canonica dei documenti: chiedere
 	// il disegno di un'icona per un'azione che nessuno puo' ancora pianificare e' un debito senza soggetto.
-	// La sorgente e' il catalogo, quindi la lista si adegua da sola: `Action.Overwatch` e' entrato
-	// (`RTCatalogLibrary.cpp`, CP 14.5, azione SPEDITA) e la sua icona e' pretesa da qui senza che questa riga
-	// cambiasse.
-	// ⚠️ Diceva *«se `Action.Overwatch` non e' ancora in codice (arriva con E14)»*: l'azione **c'e'** — quel
-	// che resta a E14 e' l'infrastruttura interattiva, non l'azione (#1322).
+	// La sorgente e' il catalogo, quindi la lista si adegua da sola: un'azione che entra nel catalogo
+	// generico (`RTCatalogLibrary.cpp`) ha la sua icona pretesa da qui senza che questa riga cambi.
 	for (const FRTActionDef& Def : URTCatalogLibrary::GetCoreActionCatalog())
 	{
 		if (!Def.ActionId.IsNone())
@@ -203,20 +199,14 @@ TArray<FName> URTIconLibrary::RequiredIconIds()
 
 	// CERTEZZA — i tre livelli di CP 11.2, che il resolver classifica e la UI mostra senza ricalcolarli.
 	//
-	// ⏱️ **Il tipo ADESSO esiste** — `ERTIntentCertainty`, introdotto da #859 e consumato da `ClassifyPlan`.
-	// Questo commento diceva *«il giorno in cui CP 11.2 introduce l'enum, questo elenco diventa la sua
-	// immagine»*: quel giorno e' arrivato, la condizione e' scattata e nessuno se n'era accorto (trovato
-	// dalla code review di #964).
-	//
-	// 🔴 **E la conclusione si ROVESCIA: l'elenco resta scritto a mano, per una ragione che prima non
-	// esisteva.** L'enum ha **quattro** valori e questa categoria ne pretende **tre**: `Unknown = 0`
-	// significa «mai calcolato» e non ha una resa — un'icona lo farebbe sembrare uno stato previsto invece
-	// del difetto a monte che e'. Derivare da `StaticEnum<ERTIntentCertainty>()` produrrebbe quindi una
-	// quarta chiave richiesta, un asset da disegnare e un test verde su una cosa sbagliata.
-	// ⚠️ Le chiavi di questa categoria sono i livelli **disegnabili**, non i valori del tipo, e le due cose
-	// hanno smesso di coincidere il 2026-08-16. Se un giorno un quinto livello sara' disegnabile, si
-	// aggiunge **qui** e il test lo pretende — la sincronia si paga con una riga, non con una derivazione
-	// che importa anche cio' che non si disegna.
+	// 🔴 **L'elenco e' scritto a mano, e non deriva da `ERTIntentCertainty`** (#859, #964). Il tipo ha un
+	// valore in piu' dei livelli che questa categoria pretende: `Unknown = 0` significa «mai calcolato» e non
+	// ha una resa — un'icona lo farebbe sembrare uno stato previsto invece del difetto a monte che e'.
+	// Derivare da `StaticEnum<ERTIntentCertainty>()` produrrebbe quindi una chiave richiesta in piu', un asset
+	// da disegnare e un test verde su una cosa sbagliata.
+	// ⚠️ Le chiavi di questa categoria sono i livelli **disegnabili**, non i valori del tipo. Un livello
+	// disegnabile nuovo si aggiunge **qui** e il test lo pretende — la sincronia si paga con una riga, non
+	// con una derivazione che importa anche cio' che non si disegna.
 	for (const TCHAR* Level : { TEXT("Confirmed"), TEXT("Predicted"), TEXT("Uncertain") })
 	{
 		Ids.AddUnique(MakeIconId(FName(*FString::Printf(
@@ -247,9 +237,9 @@ TArray<FName> URTIconLibrary::RequiredIconIds()
 		}
 	}
 
-	// Alleato e avversario: il consumatore esiste gia' — `ARTHUD` colora gli intenti per squadra leggendo
-	// `View.bIsAlly` (`RTHUD.cpp:285`). Sono relazione, non personaggi: restano due chiavi anche se il roster
-	// cresce.
+	// Alleato e avversario: il consumatore esiste — `ARTHUD` colora gli intenti per squadra leggendo
+	// `View.bIsAlly` (`ARTHUD::ComposeIntentPresentation`). Sono relazione, non personaggi: restano due chiavi
+	// anche se il roster cresce.
 	for (const TCHAR* Relation : { TEXT("Ally"), TEXT("Enemy") })
 	{
 		Ids.AddUnique(MakeIconId(FName(*FString::Printf(

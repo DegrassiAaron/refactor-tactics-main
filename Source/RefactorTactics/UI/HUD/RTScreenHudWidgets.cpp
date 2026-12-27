@@ -5,21 +5,16 @@
 #include "Player/Input/RTInputKeys.h"
 #include "Player/RTPlayerState.h"
 #include "Turn/RTTurnManagerAccess.h" // FindTurnManagerInWorld: la ricerca senza l'header dell'orchestratore
-// 🔴 **`Turn/RTTurnManager.h` NON serve piu', e la storia va tenuta perche' il difetto era vero.**
-// #2257 l'ha rimesso il 2026-09-04 con questa diagnosi, esatta: `TurnManager` e' un
-// `TWeakObjectPtr<ARTTurnManager>`, assegnarci un puntatore nudo vuole la definizione — il compilatore deve
-// sapere che deriva da `UObject` — e il file **compilava solo grazie alla UNITY BUILD**, che il tipo glielo
-// offriva di rimbalzo da un vicino di blob. Difetto latente reale, trovato per due strade indipendenti lo
-// stesso giorno: #2257 dall'Adaptive Build che ha ricomposto i blob, #2184 toccando il file per altro.
+// 🔴 **`Turn/RTTurnManager.h` NON si include, perche' qui non si ASSEGNA un puntatore nudo** (`fad477b0d`, #2184).
+// `TurnManager` e' un `TWeakObjectPtr<ARTTurnManager>`: assegnarci un puntatore nudo vorrebbe la
+// definizione — il compilatore deve sapere che deriva da `UObject` — e il file compilerebbe solo grazie alla
+// UNITY BUILD, che il tipo glielo offre di rimbalzo da un vicino di blob. `FindTurnManagerInWorld` rende invece
+// un `TWeakObjectPtr<ARTTurnManager>` costruito dentro `RTTurnManagerAccess.cpp`, che paga l'header al posto di
+// questo file, e `SetMatchContextForTest` ne prende uno: la copia weak → weak non tocca `T` e non chiede la
+// definizione.
 //
-// ✅ **Ma la premessa e' caduta: qui non si ASSEGNA piu' un puntatore nudo.** Dal #2184
-// `FindTurnManagerInWorld` rende un `TWeakObjectPtr<ARTTurnManager>` costruito dentro
-// `RTTurnManagerAccess.cpp`, l'unico posto che paga l'header, e `SetMatchContextForTest` ne prende uno: la
-// copia weak → weak non tocca `T` e non chiede la definizione. Restava solo il costo.
-//
-// ⚠️ **Toglierlo non e' un ripristino di comodo: e' cio' che rende VERO il distacco di #1821.** Con
-// l'include, la prova strutturale di quella issue — «un file che non include piu' l'header non ne aveva
-// bisogno» — resta soddisfatta a vuoto. Verificato compilando questo file FUORI dal blob unity.
+// ⚠️ **Senza l'include e' VERO il distacco di #1821.** Con l'include, la prova strutturale di quella issue — «un
+// file che non include piu' l'header non ne aveva bisogno» — resterebbe soddisfatta a vuoto.
 #include "Unit/RTUnit.h"
 #include "UI/Inspect/RTIconLibrary.h"
 #include "UI/HUD/RTUIPalette.h" // i colori dello slot vengono dai token di §32 (#3610)
@@ -60,10 +55,9 @@ void URTScreenHudWidgetBase::NativeTick(const FGeometry& MyGeometry, float InDel
 	Super::NativeTick(MyGeometry, InDeltaTime);
 
 	// 🔴 **Il contesto puo' non esserci ancora al `NativeConstruct`, e nel percorso normale non c'e'.**
-	// `ARTGameMode::BeginPlay` presenta il HUD (`EnterMatch`, riga 295) **prima** di spawnare il
-	// `ARTTurnManager` (riga 337): il widget cerca un actor che non esiste, e senza questo retry resta
-	// senza contesto per tutta la partita — «—» al posto di «Round 1/12», con la riga di `ARTHUD` accanto
-	// che invece il numero ce l'ha, perche' legge il manager ogni frame.
+	// `ARTGameMode::BeginPlay` presenta il HUD (`EnterMatch`) **prima** di spawnare il `ARTTurnManager`: il
+	// widget cerca un actor che non esiste, e senza questo retry resterebbe senza contesto per tutta la partita
+	// — «—» al posto di «Round 1/12».
 	//
 	// ⚠️ **Non e' un tick di gameplay e non decide nulla**: e' presentazione che si aggancia al proprio
 	// dato. Il vincolo del progetto — niente `DeltaTime` per il sequencing competitivo — resta intatto:
@@ -85,10 +79,10 @@ void URTScreenHudWidgetBase::AcquireMatchContext()
 		return;
 	}
 
-	// La ricerca vive in `Turn/RTTurnManagerAccess.h` da `#1821`: questo file non chiama **nessun** metodo
-	// del manager — lo cerca, lo tiene in un weak pointer e lo passa alla view model — quindi non ha
-	// ragione di includerne l'header da 1 856 righe. Il retry qui sotto resta dov'era: la ricerca cambia
-	// indirizzo, non momento.
+	// La ricerca vive in `Turn/RTTurnManagerAccess.h` (`#1821`): questo file non chiama **nessun** metodo del
+	// manager — lo cerca, lo tiene in un weak pointer e lo passa alla view model — quindi non ha ragione di
+	// includerne l'header. Il retry di `NativeTick` serve lo stesso: la sede della ricerca non cambia il momento
+	// in cui il manager esiste.
 	TurnManager = FindTurnManagerInWorld(World);
 
 	// 🔴 **Il HUD di partita puo' nascere SENZA owning player, e senza di esso non esiste una selezione.**
@@ -148,19 +142,19 @@ TArray<ARTUnit*> URTScreenHudWidgetBase::GatherUnitsInWorld() const
 	TArray<AActor*> Found;
 	// ⛔ **Non puo' passare dal confine di [#1500], e la ragione e' scritta nella porta stessa**:
 	// `FRTKnowledgeView` **rifiuta la condizione per decisione** — «Non porta la CONDIZIONE (HP, scudo). La
-	// squadra conosce l'identita', non lo stato» (`Perception/RTKnowledgeView.h:53-55`) — e i due consumatori
-	// di questo roster hanno bisogno esattamente di HP e scudo: `BuildTeamRoster` (`UI/HUD/RTHudViewModel.cpp:465`)
-	// chiama `BuildUnitCard`, che legge `Health`, `MaxHealth` e `Shield` (`:123-125`). La porta non e'
-	// incompleta per distrazione: quel dato lo rifiuta.
+	// squadra conosce l'identita', non lo stato» (`FRTKnowledgeEntry`, `Perception/RTKnowledgeView.h`) — e i due
+	// consumatori di questo roster hanno bisogno esattamente di HP e scudo: `URTHudViewModel::BuildTeamRoster`
+	// chiama `BuildUnitCard`, che legge `Health`, `MaxHealth` e `Shield`. La porta non e' incompleta per
+	// distrazione: quel dato lo rifiuta.
 	//
-	// 🔑 **Seconda ragione, indipendente**: `ResolveObserverTeamIds` SCOPRE l'insieme degli osservatori dai
-	// `TeamId` in campo (`UI/HUD/RTHudViewModel.cpp:752-760`), deliberatamente, per non fissare un letterale `2` e
-	// rompersi al primo 3v3. Ricavarlo da una vista costruita PER osservatore sarebbe circolare.
+	// 🔑 **Seconda ragione, indipendente**: `URTHudViewModel::ResolveObserverTeamIds` SCOPRE l'insieme degli
+	// osservatori dai `TeamId` in campo, deliberatamente, per non fissare un letterale `2` e rompersi al primo
+	// 3v3. Ricavarlo da una vista costruita PER osservatore sarebbe circolare.
 	//
 	// ✅ **E questa funzione e' gia' meta' del confine**, non un difetto da riparare: e' `protected`, non e' una
-	// `UFUNCTION`, e il docstring lo dichiara come regola (`RTScreenHudWidgets.h:176-177`) — «restituisce
-	// `ARTUnit*`, cioe' esattamente la porta da cui un widget potrebbe ricalcolare. La superficie pubblica resta
-	// fatta di VISTE». ⚠️ Il debito che [#1500] nomina e non chiude e' l'altra meta': una porta del roster che
+	// `UFUNCTION`, e il docstring di `GatherUnitsInWorld` lo dichiara come regola — «restituisce `ARTUnit*`,
+	// cioe' esattamente la porta da cui un widget potrebbe ricalcolare. La superficie pubblica resta fatta di
+	// VISTE». ⚠️ Il debito che [#1500] nomina e non chiude e' l'altra meta': una porta del roster che
 	// consegni la condizione gia' filtrata, cosi' che `BuildUnitCard` smetta di prendere `const ARTUnit*` in
 	// firma. Finche' non esiste, il filtro vive nel CHIAMANTE e non nella porta.
 	UGameplayStatics::GetAllActorsOfClass(const_cast<UWorld*>(World), ARTUnit::StaticClass(), Found);
@@ -178,7 +172,7 @@ TArray<ARTUnit*> URTScreenHudWidgetBase::GatherUnitsInWorld() const
 	// illeggibile. Si ordina per un criterio STABILE e indipendente dal mondo: l'id dell'eroe. Non e' una
 	// preferenza estetica — e' la stessa disciplina per cui il resolver non si affida all'ordine di `TMap`.
 	//
-	// ⚠️ **Sta qui e non nel roster** da `#2744`: anche la scoperta delle squadre legge questo elenco, e due
+	// ⚠️ **Sta qui e non nel roster** (`#2744`): anche la scoperta delle squadre legge questo elenco, e due
 	// ordini diversi per lo stesso mondo renderebbero l'ordine delle liste dipendente da chi ha chiesto.
 	Units.Sort([](const ARTUnit& A, const ARTUnit& B)
 	{
@@ -191,7 +185,7 @@ TArray<ARTUnit*> URTScreenHudWidgetBase::GatherUnitsInWorld() const
 TArray<int32> URTScreenHudWidgetBase::ResolveObserverTeamIds() const
 {
 	// Il puntatore si PASSA: `IsUnattendedSession()` e' inline nell'header dell'orchestratore, e leggerla qui
-	// riporterebbe dentro questo file la dipendenza che `#2257` ha tolto. Vedi la dichiarazione nell'header.
+	// riporterebbe dentro questo file la dipendenza che la sua testa esclude. Vedi la dichiarazione nell'header.
 	return URTHudViewModel::ResolveObserverTeamIds(GetTurnManager(), GetPlayerTeamId(), GatherUnitsInWorld());
 }
 
@@ -343,15 +337,15 @@ const URTIconCatalogData* URTScreenHudWidgetBase::GetIconCatalog() const
 TArray<FRTPlayerEventLineView> URTPlayerEventLogWidget::GetFeed() const
 {
 	// ⚠️ **Il manager si passa, non si dereferenzia qui.** Leggere `GetTurnLog()` da questo file
-	// pretenderebbe il tipo completo di `ARTTurnManager`, e `#2257` ne ha tolto l'header di proposito:
-	// l'overload del view model paga la dipendenza dove gia' esiste. Il manager nullo lo gestisce li'.
-	// ⛔ **`GetPlayerTeamId()` e non un letterale**, ed e' la ragione per cui [D-242] ha centralizzato la
-	// domanda «di chi e' la vista?»: le copie divergenti che c'erano prima comprendevano un `PlayerTeamId = 0`
-	// scritto a mano che alimentava quattro filtri di privacy.
+	// pretenderebbe il tipo completo di `ARTTurnManager`, e questo file non ne include l'header di proposito
+	// (vedi la testa del file): l'overload del view model paga la dipendenza dove gia' esiste. Il manager nullo
+	// lo gestisce li'.
+	// ⛔ **`GetPlayerTeamId()` e non un letterale** ([D-242] (5)): un `PlayerTeamId = 0` scritto a mano
+	// alimenterebbe i filtri di privacy con una squadra che non e' per forza quella di chi guarda.
 	//
-	// ⚠️ **L'insieme e non il singolo** (`#2744`): in sessione presidiata contiene la sola `PlayerTeamId` e
-	// questa riga risponde come rispondeva; in autobattle contiene le squadre in campo, e la decisione
-	// resta una per voce dentro `Project` — non due proiezioni concatenate, che produrrebbero doppioni.
+	// ⚠️ **L'insieme e non il singolo** (`#2744`): in sessione presidiata contiene la sola `PlayerTeamId`, e il
+	// feed e' quello della propria squadra; in autobattle contiene le squadre in campo, e la decisione resta una
+	// per voce dentro `Project` — non due proiezioni concatenate, che produrrebbero doppioni.
 	return URTHudViewModel::BuildPlayerEventFeed(GetTurnManager(), ResolveObserverTeamIds());
 }
 
@@ -377,10 +371,9 @@ FText URTTurnHeaderWidget::GetRoundCounterText() const
 		return FText::FromString(TEXT("—"));
 	}
 
-	// La regola — `RoundLimit == 0` = «nessun limite», mai `Round 3/0` — vive in una sede sola da #2184:
-	// il Canvas di `ARTHUD` ne aveva una seconda copia, e con `rt.HUD.CanvasPanels` attivo i due contatori
-	// rendono nello stesso fotogramma, quindi potevano dissentire. Qui resta il solo vestito `FText`, che e'
-	// cio' che il binding vuole; la decisione la fa `URTHudViewModel::ComposeRoundCounter`.
+	// La regola — `RoundLimit == 0` = «nessun limite», mai `Round 3/0` — vive in una sede sola (#2184): qui
+	// resta il solo vestito `FText`, che e' cio' che il binding vuole; la decisione la fa
+	// `URTHudViewModel::ComposeRoundCounter`.
 	return FText::FromString(URTHudViewModel::ComposeRoundCounter(Header));
 }
 
@@ -411,7 +404,7 @@ bool URTTeamRosterWidget::IsReactionArmed(FName HeroId) const
 		if (!URTCombatLibrary::CanPlayerControlUnitInGroup(Unit->TeamId, Unit->ControlGroup, GetPlayerTeamId(),
 			GetPlayerControlGroup(), Unit->bIsBotControlled))
 		{
-			// `continue` e non `return false` (review di #3618): con lo stesso eroe in due squadre — un mirror —
+			// `continue` e non `return false` (#3618): con lo stesso eroe in due squadre — un mirror —
 			// l'avversaria puo' venire prima nell'ordine, e fermarsi qui spegnerebbe l'alleata. Il piano
 			// dell'avversaria resta non letto: la barriera e' questa riga, non l'uscita.
 			continue;
@@ -443,8 +436,7 @@ TArray<FRTUnitCardView> URTTeamRosterWidget::GetOpposingRoster() const
 		//
 		// 🔴 **La carta si fa dal punto di vista di chi guarda, non della squadra elencata** (#3636). `BuildTeamRoster`
 		// usa il suo secondo argomento sia come filtro sia come `PlayerTeamId`, e da li' viene `bIsAlly`: chiamata
-		// con `TeamId` diceva «alleata» per ogni avversaria, e il pallino della carta usciva `Cyan`. Finche' la
-		// carta non aveva il pallino, l'errore non si vedeva.
+		// con `TeamId` direbbe «alleata» per ogni avversaria, e il pallino della carta uscirebbe `Cyan`.
 		for (const ARTUnit* Unit : Units)
 		{
 			if (Unit && Unit->TeamId == TeamId)
@@ -475,7 +467,7 @@ const ARTUnit* URTSelectedUnitPanelWidget::GetSubject() const
 {
 	// 🔑 **Il comando VINCE sull'ispezione, e l'ordine e' la regola.** Se l'ispezione vincesse, guardare un
 	// nemico nasconderebbe l'unita' che stai comandando — cioe' ispezionare costerebbe qualcosa, che e'
-	// esattamente cio' che la decisione del 2026-09-11 ha escluso dicendo *«convive»*.
+	// esattamente cio' che la decisione d'autore registrata in `33aa79964` (#613) esclude dicendo *«convive»*.
 	if (const ARTUnit* Commanded = GetSelectedUnit())
 	{
 		return Commanded;
@@ -517,7 +509,7 @@ FRTUnitSlotsView URTSelectedUnitPanelWidget::GetSlots() const
 TArray<FRTPlanWarningView> URTSelectedUnitPanelWidget::GetPlanWarnings() const
 {
 	// La risoluzione si chiede alla vista dell'header, non al manager: questo file non include `RTTurnManager.h`, ed e'
-	// la condizione del distacco di #1821 (vedi la testa del file). Trovato da una build fuori dal blob unity (#3622).
+	// la condizione del distacco di #1821 (vedi la testa del file, e #3622).
 	if (!HasMatchContext() || URTHudViewModel::BuildMatchHeader(GetTurnManager()).bResolving)
 	{
 		return {}; // senza contesto non c'e' una partita; in Risoluzione l'elenco si nasconde (D-480 punto 1)
@@ -553,17 +545,17 @@ FText URTSelectedUnitPanelWidget::GetMovementSlotText() const
 	// raggiunge, qui `ScreenHud.MovementSlotSaysNothingWhenUnauthorized` lo pianta. Il binding diventa una
 	// chiamata sola, e cio' che puo' sbagliare sta dove qualcosa lo guarda.
 	//
-	// ⚠️ **Il segnaposto e' il trattino, come il binding faceva prima**: non e' un testo nuovo, e' quello
-	// che il pannello ha sempre mostrato per chi non si comanda.
+	// ⚠️ **Il segnaposto e' il trattino** (`RTHud.SlotUnauthorized`).
 	if (!Slots.bAuthorized)
 	{
 		return NSLOCTEXT("RTHud", "SlotUnauthorized", "-");
 	}
 
-	// Da qui in giu' nessuna regola: la sede e' `ARTHUD::DescribeMovementSlot`, la stessa da cui il Canvas
-	// compone. ⛔ La guardia NON sta li' dentro: quella funzione e' pura e la usano anche i test del
-	// Canvas, che costruiscono viste con `bAuthorized` al proprio default — spostarcela dentro renderebbe
-	// «-» ogni loro caso e trasformerebbe una regola di privacy in un difetto di composizione.
+	// Da qui in giu' nessuna regola: la sede e' `ARTHUD::DescribeMovementSlot`, la stessa da cui compone il chip
+	// del movimento del pannello (`URTSelectedUnitPanelWidget::RefreshLook`). ⛔ La guardia NON sta li' dentro:
+	// quella funzione e' pura e la usano anche i suoi test, che costruiscono viste con `bAuthorized` al proprio
+	// default — spostarcela dentro renderebbe «-» ogni loro caso e trasformerebbe una regola di privacy in un
+	// difetto di composizione.
 	return ARTHUD::DescribeMovementSlot(Slots);
 }
 
@@ -753,7 +745,7 @@ void URTActionDockWidget::EnsureLayerIndicator()
 		if (Posto == nullptr)
 		{
 			// Un pannello a figlio singolo gia' occupato (`Border`, `SizeBox`) rifiuta il secondo: lo si dice, e le porte
-			// restano vuote invece di puntare a un indicatore che non sta da nessuna parte (rilievo della review di #3693).
+			// restano vuote invece di puntare a un indicatore che non sta da nessuna parte (#3693).
 			UE_LOG(LogRT, Warning, TEXT("[RT] Dock: %s non accetta l'indicatore del piano: non montato"),
 				*Pannello->GetClass()->GetName());
 			return;
@@ -825,7 +817,7 @@ void URTActionDockWidget::EnsureActionPointPips()
 	// Dove posarli: nel pannello della lettura del movimento, come l'indicatore del piano.
 	UPanelWidget* Pannello = MovementReadout ? MovementReadout->GetParent() : nullptr;
 	// ⚠️ Su una dock senza quel pannello l'indicatore del piano diventa la radice (`EnsureLayerIndicator`), ed e' una riga: appesi a lei,
-	// gli AP sparirebbero col suo `Collapsed` su una mappa a un piano solo. Non e' il pannello di nessuno (revisione di #4150).
+	// gli AP sparirebbero col suo `Collapsed` su una mappa a un piano solo. Non e' il pannello di nessuno (#4150).
 	if (Pannello == nullptr && WidgetTree->RootWidget != LayerIndicator)
 	{
 		Pannello = Cast<UPanelWidget>(WidgetTree->RootWidget);
@@ -1132,7 +1124,7 @@ void URTTurnHeaderWidget::RefreshLook(bool bRecheckObjective)
 
 	if (PhaseText)
 	{
-		// La vista e' gia' in mano: niente seconda `BuildMatchHeader` per tick (review di #3635).
+		// La vista e' gia' in mano: niente seconda `BuildMatchHeader` per tick (#3635).
 		PhaseText->SetText(bContesto ? FText::FromString(URTHudViewModel::ComposePhaseWord(Header).ToUpper()) : FText::GetEmpty());
 		PhaseText->SetColorAndOpacity(FSlateColor(C(T::Cyan)));
 	}
@@ -1217,8 +1209,8 @@ void URTTurnHeaderWidget::RefreshLook(bool bRecheckObjective)
 		ObjectiveThresholdText->SetColorAndOpacity(FSlateColor(C(T::Text_Secondary)));
 	}
 	// La soglia tace anche senza obiettivo dichiarato, e lo decide il C++: non dipende da dove l'asset monta il
-	// testo (revisione di #3849). Senza questa condizione `(a 3)` si vedrebbe su una mappa senza obiettivo se il
-	// widget non stesse dentro `ObjectiveBox`.
+	// testo (#3849). Senza questa condizione `(a 3)` si vedrebbe su una mappa senza obiettivo se il widget non
+	// stesse dentro `ObjectiveBox`.
 	RTShowIf(ObjectiveThresholdText, bContesto && bMapDeclaresObjective && Header.ScoreToWin > 0);
 }
 
@@ -1251,11 +1243,11 @@ void URTPlanCommitWidget::RefreshButtons(bool bRecountWarnings)
 	}
 
 	const bool bUnita = HasCommandedUnit();
-	// 🔴 **`#3748` (decisione d'autore del 2026-10-31): `Conferma` NON dipende dalla barra.** Dichiarare il piano non lo scrive, e con la barra su un
-	// nemico il controller lascia passare la dichiarazione dell'unita' selezionata (`ToggleTurnPlanDeclared` guarda solo il mondo). Un pulsante spento
+	// 🔴 **`#3748` ([D-562] (11.2)): `Conferma` NON dipende dalla barra.** Dichiarare il piano non lo scrive, e con la barra su un nemico
+	// il controller lascia passare la dichiarazione dell'unita' selezionata (`ToggleTurnPlanDeclared` guarda solo il mondo). Un pulsante spento
 	// qui nasconderebbe un gesto che funziona. Rovescia il ruling R10 del piano `2026-10-30-barra-in-sola-lettura`. Durante la risoluzione il riquadro
 	// e' chiuso (sopra): li' il pulsante non si vede e non c'e' niente da spegnere. ⚠️ Non e' cosi' in una finestra di reazione e in un modale: il
-	// pulsante resta acceso e il rifiuto, se c'e', e' del controller, non di questa riga. ⛔ Rimettere `&& !IsDockReadOnly()` fa cadere
+	// pulsante resta acceso e il rifiuto, se c'e', e' del controller, non di questa riga. ⛔ Un `&& !IsDockReadOnly()` qui farebbe cadere
 	// `ConfirmStaysEnabledWhileTheBarIsReadOnly`.
 	if (ConfirmButton)
 	{
@@ -1266,7 +1258,7 @@ void URTPlanCommitWidget::RefreshButtons(bool bRecountWarnings)
 		: NSLOCTEXT("RTPlanCommit", "Confirm", "Conferma");
 	const FText VerboAnnulla = NSLOCTEXT("RTPlanCommit", "Undo", "Annulla");
 
-	// Il tasto sta nel suo badge quando il badge c'e'; altrimenti accanto al verbo, come prima della tavola.
+	// Il tasto sta nel suo badge quando il badge c'e'; altrimenti accanto al verbo, nello stesso testo.
 	if (ConfirmText)
 	{
 		ConfirmText->SetText(ConfirmKeyText ? Verbo
@@ -1447,7 +1439,7 @@ void URTActionSlotWidget::SetAction(const FRTAbilityCooldownView& InAction, bool
 	// dell'HUD e il dock riassegna lo slot a ogni frame — ed e' sicuro: nel frattempo il controller rifiuta di scrivere il piano, e l'hover di
 	// un nemico senza voce `Live` lo scarta il suo stesso cancello (`FRTPlanningOverlayArbiter::GatherSkillHover`).
 	//
-	// ⛔ **Vincolo per chi cambia l'innesco del dock** (review di `#2989`): questa e' l'UNICA scrittura di
+	// ⛔ **Vincolo per chi cambia l'innesco del dock** (`#2989`): questa e' l'UNICA scrittura di
 	// `BuiltForUnit`, quindi il dock deve richiamare `SetAction` dopo OGNI cambio di selezione. Oggi lo fa
 	// a ogni frame. Un innesco a evento che scattasse solo quando cambia la VISTA non basterebbe: due unita'
 	// con lo stesso kit hanno viste uguali, gli slot non verrebbero riassegnati, e ogni click legittimo
@@ -1459,23 +1451,22 @@ void URTActionSlotWidget::SetAction(const FRTAbilityCooldownView& InAction, bool
 	// ⚠️ L'evento va per ULTIMO: e' il Blueprint che disegna, e disegna leggendo i tre campi qui sopra. Se
 	// partisse prima, un'implementazione che chiama `GetResolvedIcon()` leggerebbe il catalogo del turno
 	// PRECEDENTE — un difetto che a schermo somiglia a un ritardo di un frame invece che a un errore.
-	// ── L'icona si risolve QUI, una volta per cambio azione, e non nel getter.
+	// ── L'icona si risolve QUI, in `SetAction`, e non nel getter: `GetResolvedIcon` rende la risoluzione fatta
+	// qui (`CachedResolvedIcon`) senza ricalcolare.
 	//
 	// 🔴 `ResolveIcon` logga le chiavi che non trova, ed e' cio' per cui esiste. Chiamarla da un property
-	// binding la valuta a ogni frame: la seduta del 2026-09-11 ha prodotto 16 388 righe per quattro chiavi.
-	// Il docstring di `GetResolvedIcon` prescriveva gia' «un evento, una volta per cambio azione» — questa
-	// riga e' quella prescrizione resa vera, invece che affidata a chi scrive il grafo.
+	// binding la valuterebbe a ogni frame, e il log ripeterebbe le stesse chiavi a ogni frame.
 	//
-	// 🔴 **Ma `SetAction` gira a OGNI FRAME** (il dock la chiama dal suo `Tick`: vedi il tooltip qui sotto), quindi
-	// "qui" non basta a dire "una volta per cambio azione" — e' una volta per frame, e `ResolveIcon` loggava otto
-	// avvisi per frame (`#3861`). Si ricalcola la RISOLUZIONE a ogni chiamata, senza log (un catalogo modificato mentre
-	// si gioca si vede subito), e si scrive la warning UNA volta per chiave mancante.
+	// 🔴 **Ma anche `SetAction` gira a OGNI FRAME** (il dock la chiama dal suo `Tick`: vedi il tooltip qui
+	// sotto), e `ResolveIcon` chiamata qui loggherebbe un avviso per slot a ogni frame (`#3861`). Si ricalcola la
+	// RISOLUZIONE a ogni chiamata, senza log (un catalogo modificato mentre si gioca si vede subito), e si scrive la
+	// warning UNA volta per chiave mancante.
 	const FName IconId = GetIconId();
 	CachedResolvedIcon = URTIconLibrary::ResolveIconQuiet(ReceivedCatalog, IconId);
 
 	// Uno slot senza azione NON chiede un'icona: `GetIconId` restituisce `None` apposta, per non comporre una chiave a
-	// vuoto, e dire "chiave sconosciuta" nominando `None` era l'altra meta' di `#3861`. Si mostra il missing-icon, come
-	// prima, senza log. Risolta o senza azione, la prossima chiave mancante e' di nuovo una novita'.
+	// vuoto, e un avviso "chiave sconosciuta" che nomina `None` sarebbe rumore (`#3861`). Si mostra il missing-icon,
+	// senza log. Risolta o senza azione, la prossima chiave mancante e' di nuovo una novita'.
 	const URTIconCatalogData* Catalogo = ReceivedCatalog;
 	if (CachedResolvedIcon.bResolved || IconId.IsNone())
 	{
@@ -1490,9 +1481,9 @@ void URTActionSlotWidget::SetAction(const FRTAbilityCooldownView& InAction, bool
 	}
 
 	// `#3499`: il tooltip si compone qui, ma si CONSEGNA solo quando cambia.
-	// 🔴 **Il dock chiama `SetAction` a ogni frame**, dal suo grafo in `Tick`: consegnarlo ogni volta rifaceva
+	// 🔴 **Il dock chiama `SetAction` a ogni frame**, dal suo grafo in `Tick`: consegnarlo ogni volta rifarebbe
 	// `SetToolTip`, cioe' un `SToolTip` nuovo a ogni frame, e Slate — che apre un tooltip solo se sotto il cursore
-	// resta lo stesso per tutta l'attesa — non lo apriva mai. Visto in PIE il 2026-10-06: «non vedo tooltip».
+	// resta lo stesso per tutta l'attesa — non lo aprirebbe mai.
 	const FRTActionTooltipView Nuovo = URTHudViewModel::BuildActionTooltip(Action, bArmed);
 	if (!URTHudViewModel::SameTooltip(Nuovo, TooltipView))
 	{
@@ -1589,8 +1580,8 @@ FText URTActionTooltipWidget::GetLinesText() const
 URTActionSlotWidget::URTActionSlotWidget(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
-	// I colori vengono dai token di §32 ([D-489], #3610), non da esadecimali scritti qui: prima di #3610 questo
-	// costruttore era una copia a mano della palette, e un colore cambiato in §32 non lo raggiungeva.
+	// I colori vengono dai token di §32 ([D-489], #3610), non da esadecimali scritti qui: una copia a mano della
+	// palette non seguirebbe un colore cambiato in §32.
 	using T = ERTUIToken;
 	const auto C = [](const ERTUIToken Token) { return URTUIPalette::ColorFor(Token); };
 
@@ -1741,7 +1732,7 @@ void URTActionSlotWidget::EnsurePlannedCountText()
 	Contatore->SetVisibility(ESlateVisibility::Collapsed);
 	UPanelSlot* Posto = Pannello->AddChild(Contatore);
 	// ⚠️ Un pannello a un figlio solo (un `Border`, un `SizeBox`) gia' pieno rifiuta il secondo: senza il posto il contatore sarebbe un
-	// orfano mai disegnato, con la visibilita' scritta a ogni `SetAction` (revisione di #4159).
+	// orfano mai disegnato, con la visibilita' scritta a ogni `SetAction` (#4159).
 	if (Posto == nullptr)
 	{
 		bPlannedCountMountFailed = true;
@@ -1751,7 +1742,7 @@ void URTActionSlotWidget::EnsurePlannedCountText()
 	}
 	PlannedCountText = Contatore;
 	// In alto a destra, ma A SINISTRA dell'angolo di `Planned` (18 px nell'asset) e delle marche di `Invalid` e `Warning`, che stanno
-	// nello stesso angolo: sopra di loro il numero si confonderebbe con il segno dello stato (revisione di #4159).
+	// nello stesso angolo: sopra di loro il numero si confonderebbe con il segno dello stato (#4159).
 	if (UOverlaySlot* InOverlay = Cast<UOverlaySlot>(Posto))
 	{
 		InOverlay->SetHorizontalAlignment(HAlign_Right);
@@ -1795,9 +1786,9 @@ void URTActionSlotWidget::RefreshLook()
 			? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 	}
 	// 🔑 Una reazione armata ha la propria resa: lo stato e' lo stesso, il colore no (#3498).
-	// ⚖️ **E' la resa dello SLOT `Reaction`, non `URTCatalogLibrary::ArmsReaction`** (`#3628`, decisione d'autore del
-	// 2026-10-11): l'Overwatch occupa lo slot principale e ha la resa di una principale selezionata. Il viola della
-	// reazione armata per qualunque canale e' il chip `REAZ.` del roster ([D-478]).
+	// ⚖️ **E' la resa dello SLOT `Reaction`, non `URTCatalogLibrary::ArmsReaction`** (`#3628`, decisione d'autore):
+	// l'Overwatch occupa lo slot principale e ha la resa di una principale selezionata. Il viola della reazione
+	// armata per qualunque canale e' il chip `REAZ.` del roster ([D-478]).
 	const bool bReazioneArmata = Stato == ERTActionSlotState::Selected && Action.Slot == ERTActionSlot::Reaction;
 	if (StateFrame)
 	{
@@ -1822,7 +1813,7 @@ void URTActionSlotWidget::RefreshLook()
 		}
 		else if (Contorno)
 		{
-			// Un `Border` a texture: un colore solo, quello del bordo — la resa di prima di #3498.
+			// Un `Border` a texture: un colore solo, quello del bordo, senza fondo ne' spessore per stato (#3498).
 			StateFrame->SetBrushColor(bReazioneArmata ? ReactionArmedFrame : *Contorno);
 		}
 	}
@@ -1967,7 +1958,7 @@ void URTActionSlotWidget::Activate()
 		// passa, e a rifiutare l'armo e' il controller, con la sua riga e il suo perche' (`IsPlanningWriteBlocked`): **nessun rifiuto qui**, la
 		// stessa porta del tasto e non una seconda. Il confronto serve all'altro verso: lo slot costruito per un nemico, con la barra tornata alla
 		// selezione, cade qui e non arma l'unita' propria con una posizione di kit che non e' sua. ⚠️ Il testo della riga dice «la selezione»
-		// anche quando l'unita' confrontata e' il soggetto della barra: e' la riga di `#2989`, invariata, e il nome fra apici e' quello vero.
+		// anche quando l'unita' confrontata e' il soggetto della barra: e' la riga di `#2989`, e il nome fra apici e' quello vero.
 		const ARTUnit* Selezionata = PC->GetDockUnit();
 		if (BuiltForUnit.Get() != Selezionata)
 		{
@@ -2053,10 +2044,9 @@ void URTActionSlotWidget::ApplyResolvedIconTo(UImage* Target)
 		return;
 	}
 
-	// 🔴 **`LoadSynchronous` e non `Get`, ed e' TUTTO il difetto di `#3178`.** Il grafo usava
-	// `Resolve Soft Reference`, che e' `Get()`: rende `nullptr` se l'asset non e' gia' in memoria, e a
-	// schermo restava il brush di default. Nessuno caricava la texture, e nessuno se ne accorgeva perche'
-	// la CHIAVE si risolveva: `ResolveIcon` non aveva niente da logare.
+	// 🔴 **`LoadSynchronous` e non `Get`** (`#3178`). `Get()` — il `Resolve Soft Reference` di un grafo — rende
+	// `nullptr` se l'asset non e' gia' in memoria, e a schermo resterebbe il brush di default senza che niente lo
+	// dica: la CHIAVE si risolve, e `ResolveIcon` non avrebbe niente da logare.
 	// #3498: la tinta per stato, PRIMA dell'uscita sulla texture — uno slot senza glifo e' comunque tinto.
 	{
 		const ERTActionSlotState Stato = URTHudViewModel::ResolveSlotState(Action, bArmed);
@@ -2074,8 +2064,7 @@ void URTActionSlotWidget::ApplyResolvedIconTo(UImage* Target)
 	{
 		// ⛔ **Questo ramo non e' il ripiego per una chiave sconosciuta** — quello lo decide `ResolveIcon`,
 		// che logga e rende `MissingIcon`. Qui siamo oltre: il catalogo ha dato un asset e l'asset non si
-		// carica. Va detto, perche' prima era silenzioso ed e' il motivo per cui `#3178` e' costata una
-		// seduta a schermo per essere vista.
+		// carica. Va detto: in silenzio, uno slot senza glifo si vedrebbe solo guardando lo schermo (`#3178`).
 		UE_LOG(LogRT, Warning,
 			TEXT("Icona non caricabile: '%s' richiesta da 'ActionSlot' — il catalogo la dichiara ma ")
 			TEXT("l'asset non si carica. Lo slot resta senza glifo."),
@@ -2083,16 +2072,15 @@ void URTActionSlotWidget::ApplyResolvedIconTo(UImage* Target)
 		return;
 	}
 
-	// `bMatchSize = false`: la dimensione la decide il layout dello slot, non la texture. E' lo stesso
-	// argomento che il grafo passava, e cambiarlo qui farebbe saltare il dock a schermo.
+	// `bMatchSize = false`: la dimensione la decide il layout dello slot, non la texture, e con `true` il dock a
+	// schermo salterebbe.
 	Target->SetBrushFromTexture(Texture, /*bMatchSize=*/ false);
 }
 
 FName URTActionSlotWidget::GetIconId() const
 {
-	// Un'azione senza `ActionId` — quelle create in codice prima del motore azioni — non ha icona, e
-	// restituire `None` e' meglio di comporre `UI.Icon.` a vuoto: la risoluzione direbbe «chiave sconosciuta»
-	// nominando una chiave che nessuno ha mai dichiarato.
+	// Un'azione senza `ActionId` non ha icona, e restituire `None` e' meglio di comporre `UI.Icon.` a vuoto: la
+	// risoluzione direbbe «chiave sconosciuta» nominando una chiave che nessuno ha mai dichiarato.
 	if (Action.ActionId.IsNone())
 	{
 		return NAME_None;
@@ -2135,7 +2123,7 @@ FText URTActionSlotWidget::GetActionLine() const
 	// Un inoltro, e la riga sopra e' il contratto: comporre qui sarebbe il secondo produttore della stessa
 	// stringa. `ComposeAbilityLine` sa gia' che il numero e' 1-based perche' e' il TASTO che il giocatore
 	// preme, e non l'indice del kit — e il dock mostra solo il kit numerato (`BuildAbilityCooldowns`), quindi
-	// quel numero e' davvero il tasto che arma questo slot. I cinque generici — `G` `B` `C` `X` `Z` di
+	// quel numero e' davvero il tasto che arma questo slot. I generici — `G` `B` `C` `X` `Z` di
 	// `RTInputKeys::GenericHotkeys` — non passano da qui e non hanno bisogno di un ramo.
 	return FText::FromString(ARTHUD::ComposeAbilityLine(Action, bArmed).Text);
 }
@@ -2143,7 +2131,7 @@ FText URTActionSlotWidget::GetActionLine() const
 // =====================================================================================================
 // Fast decision — la finestra di reazione (CP 14.6, #166)
 //
-// ⚠️ **Quattro corpi che INOLTRANO, e nessuno che decide.** E' il punto: se qui comparisse un ramo che
+// ⚠️ **Corpi che INOLTRANO, e nessuno che decide.** E' il punto: se qui comparisse un ramo che
 // sceglie, la DoD di questo checkpoint — «nessuna logica di gioco nel widget» — sarebbe falsa nel file che
 // esiste per renderla vera.
 // =====================================================================================================
@@ -2210,11 +2198,10 @@ URTFastDecisionOptionWidget* URTFastDecisionWidget::MakeOptionWidget(
 		return nullptr;
 	}
 
-	// 🔴 **NON `CreateWidget(this, ...)`, e la ragione e' misurata.** Quella forma pretende che il
-	// genitore abbia un `WidgetTree` — `UUserWidget.cpp:2708`, `ensure(ParentUserWidget && ...->WidgetTree)`
-	// — e un'istanza C++ costruita con `NewObject` non ce l'ha: l'albero arriva dalla classe generata dal
-	// Blueprint. In partita l'ensure non scatta; in una run headless si', e la funzione sarebbe verificabile
-	// solo aprendo l'Editor. Trovato dal test, non previsto.
+	// 🔴 **NON `CreateWidget(this, ...)`.** Quella forma pretende che il genitore abbia un `WidgetTree` —
+	// `UUserWidget::CreateWidgetInstance`, `ensure(ParentUserWidget && ...->WidgetTree)` — e un'istanza C++
+	// costruita con `NewObject` non ce l'ha: l'albero arriva dalla classe generata dal Blueprint. In partita
+	// l'ensure non scatta; in una run headless si', e la funzione sarebbe verificabile solo aprendo l'Editor.
 	//
 	// ⚠️ **Il proprietario resta quello giusto quando c'e'**: il bottone appartiene al giocatore che
 	// possiede la finestra, e solo in sua assenza si ripiega sul mondo. Il ripiego non e' una scorciatoia di
@@ -2276,9 +2263,9 @@ FText URTFastDecisionWidget::GetPromptText() const
 	// non un id stabile, e risolverlo nel widget nominerebbe l'unita' sbagliata in ogni partita in cui
 	// qualcuno e' gia' caduto.
 	//
-	// ✅ **Da `#3667` i nomi arrivano gia' scritti**: li risolve il turn manager nell'istante in cui costruisce
+	// ✅ **I nomi arrivano gia' scritti** (`#3667`): li risolve il turn manager nell'istante in cui costruisce
 	// la vista, contro l'array in cui l'indice vale. Qui si legge il titolo composto con cio' che la vista
-	// porta — «Guardia reattiva — Gadget» — e senza nomi resta «Reazione», come prima.
+	// porta — «Guardia reattiva — Gadget» — e senza nomi resta «Reazione».
 	RefreshWindowTexts();
 	return CachedTitle;
 }
@@ -2401,7 +2388,7 @@ bool URTFastDecisionWidget::PollWindowChanged()
 {
 	// 🔑 **L'identita' si CHIEDE al view model, non si deriva dalla vista.** `DeriveOpportunityId` e' un
 	// formato con un solo produttore: ricomporlo qui ne creerebbe un secondo, ed e' esattamente cio' che il
-	// view model ha gia' rifiutato di fare per se'.
+	// view model rifiuta di fare per se'.
 	const URTReactionWindowViewModel* ViewModel = GetReactionWindow();
 
 	// ⚠️ **Senza view model l'identita' e' VUOTA, non «invariata».** Un HUD che perde il proprio
@@ -2434,7 +2421,7 @@ void URTFastDecisionOptionWidget::SetOption(URTFastDecisionWidget* InOwner, cons
 	Option = InWindow.Options.IsValidIndex(InIndex) ? InWindow.Options[InIndex] : FRTReactionWindowOptionView();
 	OptionIndex = InIndex;
 	bIsSafeChoice = bInIsSafe;
-	// 🔑 **La frase si compone ADESSO, con la finestra che crea il bottone** (`#3788`, review della PR #3791): l'`HOLD`
+	// 🔑 **La frase si compone ADESSO, con la finestra che crea il bottone** (`#3788`, PR #3791): l'`HOLD`
 	// dell'Overwatch dice chi lascia passare, e quei nomi stanno sulle altre opzioni di QUESTA finestra.
 	Description = RTReactionResponseText::DescriptionFor(Option, InWindow);
 
@@ -2510,18 +2497,17 @@ namespace
 	 * il caso che si voleva vedere.
 	 *
 	 * 🔴 **Ma due strade portano allo stesso widget, e senza la guardia qui sotto il rapporto CONTA
-	 * DOPPIO.** Misurato in PIE il 2026-09-16: `ActionSlot: 20` con dieci slot in campo (`_23`..`_32`,
-	 * elencati due volte ciascuno), `EventLog: 2` con un solo feed.
+	 * DOPPIO**: dieci slot in campo darebbero `ActionSlot: 20`, ciascuno elencato due volte, e un solo feed
+	 * `EventLog: 2`.
 	 *
 	 * La causa e' `UWidgetTree::ForWidgetAndChildren`, che **scende gia' da se'** nei named slot del widget
 	 * che incontra: una `WBP_RT_HudZone` e' un `UUserWidget` con un `NamedSlot Content`, quindi camminare
-	 * l'albero della RADICE emette gia' il suo inquilino. Poi questa ricorsione entra anche nel
-	 * `WidgetTree` della zona e lo emette una seconda volta. Si vede nella forma dell'output: le `Zone_*`
-	 * compaiono una volta, i loro inquilini due.
+	 * l'albero della RADICE emette gia' il suo inquilino. Questa ricorsione entra poi anche nel `WidgetTree`
+	 * della zona, e senza la guardia lo emetterebbe una seconda volta. Si vedrebbe nella forma dell'output:
+	 * le `Zone_*` una volta, i loro inquilini due.
 	 *
 	 * ⚠️ **Non e' cosmesi.** Un diagnostico che dice «20» quando sono dieci manda a cercare widget che non
-	 * esistono, ed e' il contrario di cio' per cui il rapporto esiste. Ha gia' prodotto un dato da
-	 * rileggere: la seduta `U49` annoto' `EventLog: 1` e oggi si legge `2` — stesso widget, non uno in piu'.
+	 * esistono, ed e' il contrario di cio' per cui il rapporto esiste.
 	 *
 	 * ⚠️ `Contains` e non un `TSet` parallelo: l'albero del §4.1 sono decine di widget, e una seconda
 	 * struttura da tenere allineata a `Fuori` e' un modo in piu' di sbagliare per un guadagno che qui non
@@ -2618,14 +2604,9 @@ void URTTacticalHUDWidget::NativeConstruct()
 	// ⚠️ **Fotografia AL MONTAGGIO: non e' l'albero a regime**, e le due cose possono divergere. Per
 	// l'albero vivo, a partita avviata: `rt.Debug.ScreenHud`.
 	//
-	// 🔴 **La distinzione e' costata un equivoco, e va raccontata perche' era nel verso opposto a quello
-	// che sembrava.** Durante `U49`, il 2026-09-10, questo dump ha detto `[MANCA] ActionSlot: 0` e la prima
-	// spiegazione fu «li crea il grafo del dock DOPO la radice, e' solo il timing». **Falsa**: il `.uasset`
-	// di allora non li costruiva affatto, ed e' il difetto che `#2297` ha chiuso facendo costruire al dock
-	// i propri slot. La prova che sembrava smentirlo — migliaia di `Icona non risolta` firmate
-	// `'ActionSlot'` — veniva da una sessione con un asset diverso.
-	//
-	// ⚠️ Quindi uno zero su questa riga vuole una **seconda misura**, non una spiegazione: eseguire
+	// 🔴 **Uno zero su questa riga non si spiega col montaggio.** `[MANCA] ActionSlot: 0` puo' voler dire «li crea
+	// il grafo del dock DOPO la radice», ma anche un asset che gli slot non li costruisce affatto (`#2297`), e
+	// la fotografia non distingue i due casi. ⚠️ Vuole una **seconda misura**, non una spiegazione: eseguire
 	// `rt.Debug.ScreenHud` prima di concludere in un verso o nell'altro.
 	UE_LOG(LogRT, Display,
 		TEXT("Screen HUD 4.1 - fotografia AL MONTAGGIO; per l'albero a regime usa 'rt.Debug.ScreenHud'"));
@@ -2881,7 +2862,7 @@ void URTTeamRosterWidget::RefreshCards(bool bRecountReactions)
 {
 	if (!CardClass)
 	{
-		return; // la seduta non ha ancora dato la classe: il roster di oggi resta al grafo
+		return; // senza la classe della carta (`CardClass`) il roster resta al grafo
 	}
 
 	// Una carta per voce, nell'ordine dell'elenco. Si tengono le carte che ci sono: ricostruirle a ogni tick
@@ -2966,8 +2947,7 @@ void URTSelectedUnitPanelWidget::RefreshLook(bool bRecountWarnings)
 
 	// La carta del soggetto: nome e PV di chi si comanda o si ispeziona. Il chip dal piano, che per un'ispezionata
 	// non c'e' (`GetSlots()` non ne costruisce gli slot, e `bReactionArmed` resta falso).
-	// ⚠️ Anche senza soggetto: la carta si svuota invece di restare quella di prima, come faceva il grafo che la
-	// scriveva a ogni tick (review di #3656).
+	// ⚠️ Anche senza soggetto: la carta si svuota invece di restare quella del soggetto precedente (#3656).
 	if (SubjectCard)
 	{
 		SubjectCard->SetCard(GetCard(), Slots.bReactionArmed);
@@ -3218,8 +3198,8 @@ void URTPlayerEventLogWidget::TickFeed(float DeltaSeconds)
 {
 	// [D-603] (1), #4052: una riga d'attivazione nata da `ShowActivation` si mostra nel primo giro del widget dopo di lei,
 	// insieme al fumetto che la stessa chiamata ha fatto partire; che a schermo sia lo stesso frame lo misura la voce PIE. Il
-	// resto del feed si rilegge a 5 Hz, come prima. Il conteggio cambia anche quando il
-	// commit del turno azzera le righe: una rilettura in piu', innocua.
+	// resto del feed si rilegge a 5 Hz. Il conteggio cambia anche quando il commit del turno azzera le righe: una rilettura
+	// in piu', innocua.
 	SecondsSinceFeedReread += DeltaSeconds;
 	const int32 Attivazioni = URTHudViewModel::CountActivationLines(GetTurnManager());
 	const bool bRileggi = SecondsSinceFeedReread >= 0.2f || Attivazioni != SeenActivationLines;
