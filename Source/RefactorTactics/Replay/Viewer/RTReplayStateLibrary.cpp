@@ -28,8 +28,8 @@ namespace
 	 * `true` se la voce e' a `(Turno, Fase, MicroStep)` o prima, nell'ordine in cui la partita le ha
 	 * attraversate.
 	 *
-	 * `MicroStep == INDEX_NONE` significa **la fase intera**, che e' il comportamento storico e resta il
-	 * default: in quel caso la terza coordinata non filtra nulla e ogni voce della fase entra.
+	 * `MicroStep == INDEX_NONE` significa **la fase intera**, ed e' il default: in quel caso la terza
+	 * coordinata non filtra nulla e ogni voce della fase entra.
 	 */
 	bool NonOltre(const FRTTurnLogEntry& E, int32 TurnNumber, ERTMatchPhase Phase, int32 MicroStep)
 	{
@@ -175,8 +175,8 @@ TArray<FRTTracedUnitState> URTReplayStateLibrary::UnitsAtEnd(const TArray<FRTTur
 	const TArray<FRTTracedUnitState>& Initial)
 {
 	// L'ultimo turno e l'ultima fase che la traccia contiene davvero. ⚠️ **Non si assume `MatchEnded`**:
-	// `ERTMatchPhase` dichiara sette valori e il resolver ne emette cinque, quindi una costante scritta qui
-	// sarebbe un limite superiore che vale per fortuna. Si legge cio' che c'e'.
+	// il resolver non emette tutti i valori di `ERTMatchPhase` — mai `Planning` ne' `MatchEnded` — quindi una
+	// costante scritta qui sarebbe un limite superiore che vale per fortuna. Si legge cio' che c'e'.
 	int32 UltimoTurno = 0;
 	ERTMatchPhase UltimaFase = ERTMatchPhase::Planning;
 	for (const FRTTurnLogEntry& E : Entries)

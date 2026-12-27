@@ -117,8 +117,8 @@ public:
 	 * L'etichetta di **una riga** della lista: quando, quale formato, quanti turni, com'e' finita.
 	 *
 	 * ⛔ **Il testo lo compone questa funzione e non il Blueprint**, per la stessa ragione di
-	 * `GetOpenFailureText`: qui i rami sono cinque — quattro esiti piu' l'archivio incompleto — e cinque
-	 * rami in un graph node sono cinque occasioni di scriverne quattro.
+	 * `GetOpenFailureText`: qui i rami sono gli esiti piu' l'archivio incompleto, e in un graph node ogni
+	 * ramo e' un'occasione di dimenticarne uno.
 	 *
 	 * ⚠️ **`bReplayComplete` non e' un dettaglio estetico.** Una partita interrotta si apre e finisce prima
 	 * di dove il suo `TurnCount` promette: dirlo nella lista e' l'unico punto in cui chi guarda puo'
@@ -156,11 +156,11 @@ private:
  * il subsystem non puo' sapere: che il pulsante e' stato premuto (`TogglePlay` sceglie fra `Play` e `Pause` e non decide
  * altro) e che e' passato del tempo (`TickOn`), perche' il view model avanza solo se qualcuno glielo da'.
  *
- * 🔑 **Le porte opzionali di #3868** (`PlayPauseButton`, `PlayPauseLabel`, `PhaseEntriesText`, `BackButtonLabel`) sono
- * il pezzo che il grafo del WBP non aveva: nessun pulsante chiamava `Play`/`Pause`, nessuno chiamava `Tick` — quindi
- * anche con un Play il replay non avanzava —, nessuno mostrava `GetCurrentPhaseEntries`, e il pulsante indietro non
- * aveva etichetta. Qui il C++ lega il pulsante, fa avanzare il subsystem a ogni tick e scrive le etichette; i
- * pulsanti di passo restano nel grafo, come prima. Senza una porta il widget non fa quella cosa e non protesta.
+ * 🔑 **Le porte opzionali di #3868** (`PlayPauseButton`, `PlayPauseLabel`, `PhaseEntriesText`, `BackButtonLabel`)
+ * coprono cio' che il grafo del WBP non fa: legare `Play`/`Pause` a un pulsante, chiamare `Tick` — senza, anche con un
+ * Play il replay non avanza —, mostrare `GetCurrentPhaseEntries` ed etichettare il pulsante indietro. Qui il C++ lega
+ * il pulsante, fa avanzare il subsystem a ogni tick e scrive le etichette; i pulsanti di passo restano nel grafo.
+ * Senza una porta il widget non fa quella cosa e non protesta.
  */
 UCLASS(BlueprintType)
 class REFACTORTACTICS_API URTReplayViewerWidgetBase : public UUserWidget
@@ -205,10 +205,10 @@ public:
 	static bool BackToListOn(URTReplayViewerSubsystem* Replay, URTFrontendNavigator* Navigator);
 
 	/**
-	 * Il messaggio per un'apertura fallita, gia' distinto nei **quattro** esiti (criterio di `#472`).
+	 * Il messaggio per un'apertura fallita, gia' distinto **per esito** (criterio di `#472`).
 	 *
 	 * ⛔ **Il testo lo compone questa funzione e non il Blueprint**, per la stessa ragione di
-	 * `GetPhaseText()`: quattro rami in un graph node sono quattro occasioni di scriverne tre.
+	 * `GetPhaseText()`: in un graph node ogni ramo e' un'occasione di dimenticarne uno.
 	 * Vuoto su `Opened`: non c'e' niente da spiegare.
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|Replay")
@@ -244,7 +244,7 @@ public:
 	 * Fa avanzare il subsystem di `DeltaSeconds`. Ritorna se la posizione si e' mossa.
 	 *
 	 * ⚠️ Senza questa chiamata `Play` non fa niente: il view model avanza solo quando qualcuno gli da' il tempo, e il grafo del
-	 * WBP non lo faceva (nessun `CallFunc_Tick`).
+	 * WBP non lo fa (nessun `CallFunc_Tick`).
 	 */
 	static bool TickPlaybackOn(URTReplayViewerSubsystem* Replay, float DeltaSeconds);
 

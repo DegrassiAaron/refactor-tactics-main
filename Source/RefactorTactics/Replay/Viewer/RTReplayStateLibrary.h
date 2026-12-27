@@ -9,7 +9,7 @@
 /**
  * Dove sta un'unita' a un dato punto della traccia.
  *
- * ⚠️ **E' uno stato DI PRESENTAZIONE ricostruito, non uno stato di gioco.** Porta le tre cose che un
+ * ⚠️ **E' uno stato DI PRESENTAZIONE ricostruito, non uno stato di gioco.** Porta cio' che un
  * playback graybox deve disegnare — dov'e', da che parte guarda, se e' ancora in piedi — e nient'altro: chi
  * ha bisogno di salute, scudi o status legge la traccia, che li dichiara voce per voce.
  */
@@ -55,9 +55,9 @@ struct FRTTracedUnitState
  * il Replay Viewer aprendo una traccia gia' filtrata ([D-316]), lo Scenario Playback non filtrando affatto.
  *
  * ⛔ **Cosa NON ricostruisce, e perche' e' dichiarato invece che dimenticato.** Il §Scope di `#1625` elenca
- * dodici famiglie di eventi; qui ce ne sono **tre** — posizione, facing, KO — e sono quelle senza cui non
- * si vede *niente* muoversi. Le altre nove (linea d'attacco, AoE, danno/scudo, push/pull, status, terreno,
- * strutture, trigger e decisione di reazione) sono **eventi**, non stato: si disegnano leggendo le voci
+ * piu' famiglie di eventi; qui ci sono solo posizione, facing e KO, quelle senza cui non si vede *niente*
+ * muoversi. Le altre (linea d'attacco, AoE, danno/scudo, push/pull, status, terreno, strutture,
+ * trigger e decisione di reazione) sono **eventi**, non stato: si disegnano leggendo le voci
  * della fase corrente, che il ViewModel gia' consegna. Metterle qui vorrebbe dire ricostruire uno stato per
  * cose che non ne hanno uno.
  */
@@ -87,13 +87,12 @@ public:
 	 * Lo stato delle unita' al **boundary** `(TurnNumber, Phase, MicroStepIndex)` — la stessa terna che
 	 * `URTReplaySeekLibrary::SeekToBoundary` indirizza nella traccia (`#2272`).
 	 *
-	 * 🔑 **Chiude una asimmetria**: il seek indirizzava tre coordinate, la ricostruzione ne accettava due.
-	 * Si poteva chiedere *dove* comincia un micro-step, non *com'era il mondo* a quel micro-step — ed e' la
-	 * ragione per cui il criterio `playback ≡ seek` di `#1880` era rimasto aperto anche dopo che `#2260`
-	 * aveva popolato il campo.
+	 * 🔑 **Tiene simmetrici seek e ricostruzione**: entrambi accettano le stesse tre coordinate. Senza, si
+	 * potrebbe chiedere *dove* comincia un micro-step ma non *com'era il mondo* a quel micro-step, e il
+	 * criterio `playback ≡ seek` di `#1880` resterebbe indimostrabile.
 	 *
 	 * `MicroStepIndex == INDEX_NONE` significa **la fase intera**, ed e' esattamente cio' che
-	 * `UnitsAtPosition` chiede: quella funzione delega qui, e il comportamento storico e' preservato per
+	 * `UnitsAtPosition` chiede: quella funzione delega qui, e la ricostruzione a fase intera e' la stessa per
 	 * costruzione invece che per somiglianza.
 	 *
 	 * ⚠️ **LO STATO A UN BOUNDARY E' PARZIALE, E LO E' DI PROPOSITO.** Le voci che non appartengono a un

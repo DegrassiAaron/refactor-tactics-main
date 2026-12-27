@@ -74,7 +74,7 @@ struct FRTReplaySession
  * Nessuna di quelle catene arriva a `RTCombatResolver`, `RTHexSimLibrary` o `ARTTurnManager`, quindi qui
  * «il Player non chiama il resolver» non e' una promessa da mantenere: e' **l'assenza della possibilita' di
  * violarla** ([ADR-0009](../../../docs/decisions/adr-0009-replay-logico-canonico.md) §3, rischio `REPLAY-04`).
- * E' costruito accanto a `URTReplaySeekLibrary`, che aveva gia' questa proprieta', e non altrove.
+ * Sta accanto a `URTReplaySeekLibrary`, che ha la stessa proprieta', e non altrove.
  *
  * Il contratto e' quello dell'ADR §2: **autorevole la traccia**. Non calcola collisioni, danni, reazioni, KO,
  * legalita' dei percorsi ne' targeting. Li legge.

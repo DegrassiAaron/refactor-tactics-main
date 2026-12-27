@@ -10,10 +10,10 @@
 /**
  * In che stato si trova la riproduzione, dal punto di vista di chi la guarda (`#472`).
  *
- * ⚠️ **L'elenco e' chiuso e copre i quattro stati che il criterio di #472 nomina.** Non e' una comodita':
- * il criterio dice *«dichiara SEMPRE turno e fase correnti»*, e «sempre» e' verificabile solo se gli stati
- * in cui deve valere sono enumerati. Un quinto stato che comparisse senza entrare qui renderebbe il
- * criterio di nuovo indimostrabile.
+ * ⚠️ **L'elenco e' chiuso e copre gli stati che il criterio di #472 nomina.** Non e' una comodita': il
+ * criterio dice *«dichiara SEMPRE turno e fase correnti»*, e «sempre» e' verificabile solo se gli stati in
+ * cui deve valere sono enumerati. Uno stato nuovo che comparisse senza entrare qui renderebbe il criterio
+ * indimostrabile.
  */
 UENUM(BlueprintType)
 enum class ERTReplayPositionState : uint8
@@ -54,7 +54,7 @@ struct FRTReplayPosition
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|Replay")
 	ERTReplayPositionState State = ERTReplayPositionState::BeforeStart;
 
-	/** Valido **solo** con `State == AtPhase`. Negli altri tre stati e' `0` e non va mostrato come turno. */
+	/** Valido **solo** con `State == AtPhase`. Negli altri stati e' `0` e non va mostrato come turno. */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|Replay")
 	int32 TurnNumber = 0;
 
@@ -62,10 +62,10 @@ struct FRTReplayPosition
 	 * Valida con `AtPhase` e con `Unaddressable`. Con `BeforeStart` e `Ended` non c'e' fase corrente.
 	 *
 	 * 🔴 **Il default e' `Planning` perche' e' l'unico valore che NON puo' essere una fase mostrata**, ed
-	 * e' la stessa scelta che `TurnNumber = 0` fa per il turno. La prima stesura usava `Prep`, che e' una
-	 * fase osservabile vera: negli stati senza fase il campo portava un valore plausibile, e un binding
-	 * che lo leggesse senza guardare `State` avrebbe stampato «Prep» prima dell'inizio e di nuovo dopo la
-	 * fine. Trovato in code review — ed e' lo stesso default di `FRTMatchHeaderView::Phase`.
+	 * e' la stessa scelta che `TurnNumber = 0` fa per il turno. Con un default come `Prep`, che e' una
+	 * fase osservabile vera, negli stati senza fase il campo porterebbe un valore plausibile, e un binding
+	 * che lo leggesse senza guardare `State` stamperebbe «Prep» prima dell'inizio e di nuovo dopo la fine.
+	 * E' lo stesso default di `FRTMatchHeaderView::Phase`.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|Replay")
 	ERTMatchPhase Phase = ERTMatchPhase::Planning;
@@ -85,29 +85,22 @@ struct FRTReplayPosition
  *
  * ## Perche' esiste, invece di far chiamare le librerie ai widget
  *
- * Perche' `#472` dichiarava *«cablaggio e leggibilita', non logica nuova»* e la revisione del 2026-08-16
- * l'ha falsificato in due punti misurati
+ * Perche' *«cablaggio e leggibilita', non logica nuova»*, la formula di `#472`, non regge in due punti
  * ([`plans/replay-r6-spec-panel-2026-08-16.md`](../../../docs/roadmap/plans/replay-r6-spec-panel-2026-08-16.md) §4.3):
  * la posizione **non** si legge dal cursore, e play/pausa e' stato che nessuna libreria possiede —
  * `URTPlaybackLibrary` e' matematica pura senza clock. Quella logica esiste comunque: la scelta e' se
  * viva in un tipo che si prova, o dentro un `.uasset` che si ispeziona.
  *
- * E' lo stesso pattern che il repository ha gia' scelto due volte, per la stessa ragione:
- * `FRTMatchHeaderView` (l'HUD non ricalcola) e `FRTScreenStack` (*«la navigazione non e' UI: e' una
- * macchina a stati che governa la UI»*).
+ * E' lo stesso pattern che il repository usa altrove, per la stessa ragione: `FRTMatchHeaderView` (l'HUD
+ * non ricalcola) e `FRTScreenStack` (*«la navigazione non e' UI: e' una macchina a stati che governa la
+ * UI»*).
  *
- * ⚠️ **Il parallelo con quei due e' pero' incompleto oggi, e va detto invece di lasciarlo intendere.**
- * Entrambi hanno una superficie Blueprint — `FRTMatchHeaderView` passa dalle `UFUNCTION` di
- * `URTHudViewModel`, `FRTScreenStack` da quelle di `URTFrontendNavigator` — mentre questo tipo non ne ha
- * ancora nessuna: e' `USTRUCT()` e non `BlueprintType`, quindi **un widget UMG non puo' raggiungerlo**.
- * `FRTReplayPosition` e `ERTReplayPositionState` *sono* `BlueprintType`, quindi il dato da mostrare e'
- * gia' visibile a Blueprint mentre nulla, in Blueprint, puo' produrlo. Trovato in code review.
- *
- * Non e' una svista di questo file: e' il pezzo successivo di `#472` — un `UGameInstanceSubsystem` che
- * possieda il view model e lo esponga, come `URTFrontendNavigator` fa per lo stack. Finche' non esiste,
- * il lavoro da editor puo' produrre **layout**, non un viewer collegato. Le librerie replay hanno lo
- * stesso stato: `grep -c UFUNCTION` su `RTMatchHistoryLibrary.h`, `RTReplayPlayerLibrary.h` e
- * `RTReplaySeekLibrary.h` da' **zero** su tutte e tre.
+ * ⚠️ **Il parallelo con quei due passa da un ponte.** Entrambi hanno una superficie Blueprint —
+ * `FRTMatchHeaderView` passa dalle `UFUNCTION` di `URTHudViewModel`, `FRTScreenStack` da quelle di
+ * `URTFrontendNavigator` — e questo tipo no: e' `USTRUCT()` e non `BlueprintType`, quindi **un widget UMG
+ * non puo' raggiungerlo**. La sua superficie Blueprint e' `URTReplayViewerSubsystem` (`#999`), che possiede
+ * il view model e lo espone come `URTFrontendNavigator` fa per lo stack; `FRTReplayPosition` e
+ * `ERTReplayPositionState` *sono* `BlueprintType` perche' e' quel ponte a consegnarli a Blueprint.
  *
  * ## Cosa NON fa
  *
@@ -130,10 +123,10 @@ struct REFACTORTACTICS_API FRTReplayViewModel
 	GENERATED_BODY()
 
 	/**
-	 * Le fasi che un replay puo' davvero mostrare: **cinque**, non sette.
+	 * Le fasi che un replay puo' davvero mostrare: non tutte quelle dell'enum.
 	 *
-	 * ⚠️ `ERTMatchPhase` ne dichiara sette, ma nessun punto del resolver emette voci con `Planning` o
-	 * `MatchEnded`, quindi un seek a quelle due risponde **sempre** `PhaseNotFound`
+	 * ⚠️ `ERTMatchPhase` dichiara anche `Planning` e `MatchEnded`, ma nessun punto del resolver emette voci
+	 * con quelle due, quindi un seek a quelle due risponde **sempre** `PhaseNotFound`
 	 * (`RTReplaySeekLibrary.h`). Una UI che enumerasse l'enum disegnerebbe due comandi morti — ed e' il
 	 * motivo per cui questa lista sta qui e non nel widget: enumerare l'enum e' l'errore *naturale*, e va
 	 * reso non necessario invece che vietato in prosa.
@@ -143,7 +136,7 @@ struct REFACTORTACTICS_API FRTReplayViewModel
 	/**
 	 * Apre un archivio e si posiziona **prima** dell'inizio.
 	 *
-	 * Delega interamente a `URTReplayPlayerLibrary::OpenArchive`: i quattro esiti sono i suoi, e questa
+	 * Delega interamente a `URTReplayPlayerLibrary::OpenArchive`: gli esiti sono i suoi, e questa
 	 * funzione non ne aggiunge ne' ne nasconde. Su un esito diverso da `Opened` il view model resta
 	 * **inutilizzabile e lo dichiara** (`IsOpen() == false`), invece di restare a meta'.
 	 *
@@ -161,7 +154,7 @@ struct REFACTORTACTICS_API FRTReplayViewModel
 	 * uno scenario, che vive nel draft d'authoring e **non e' mai stata scritta su disco**. Senza questa porta
 	 * l'unico modo di riusare la navigazione sarebbe riscriverla nell'editor — cioe' avere due
 	 * implementazioni di *«fase successiva»* che possono divergere, che e' precisamente cio' che il secondo
-	 * consumatore doveva evitare.
+	 * consumatore deve evitare.
 	 *
 	 * ⚠️ **Nessun manifest, e non e' una dimenticanza.** Un'esecuzione di scenario non ha `MatchId`, ne'
 	 * topologia dichiarata, ne' osservatore: il manifest resta al suo default e chi apre di qui non deve
@@ -182,13 +175,13 @@ struct REFACTORTACTICS_API FRTReplayViewModel
 	 * `true` dopo che un `Open` e' stato **tentato**, comunque sia andato.
 	 *
 	 * 🔴 Esiste perche' `LastOpenResult()` da solo mente su un view model appena costruito: il suo valore
-	 * iniziale e' `ManifestUnreadable`, quindi «non ho mai provato ad aprire niente» e «il manifest e'
-	 * illeggibile» erano indistinguibili. Trovato in code review. L'enum non si estende — e' di
-	 * `URTReplayPlayerLibrary` e i suoi quattro esiti descrivono **aperture**, non l'assenza di una.
+	 * iniziale e' `ManifestUnreadable`, quindi senza questa domanda «non ho mai provato ad aprire niente»
+	 * e «il manifest e' illeggibile» sarebbero indistinguibili. L'enum non si estende — e' di
+	 * `URTReplayPlayerLibrary` e i suoi esiti descrivono **aperture**, non l'assenza di una.
 	 */
 	bool HasAttemptedOpen() const { return bOpenAttempted; }
 
-	/** L'esito dell'ultimo `Open`. La UI ne distingue quattro: e' un criterio di `#472`. Da leggere con
+	/** L'esito dell'ultimo `Open`. La UI li distingue tutti: e' un criterio di `#472`. Da leggere con
 	 *  `HasAttemptedOpen()`, che dice se la domanda si applica. */
 	ERTReplayOpenResult LastOpenResult() const { return OpenResult; }
 
@@ -196,10 +189,10 @@ struct REFACTORTACTICS_API FRTReplayViewModel
 	 * `true` = archivio aperto **e** completo. `false` copre due casi che la UI deve distinguere con
 	 * `IsOpen()`: archivio **parziale**, oppure nessun archivio.
 	 *
-	 * 🔴 La prima stesura leggeva `Session.bComplete` senza guardare `bOpen`, quindi un view model mai
-	 * aperto — o il cui `Open` era fallito — rispondeva `false`, che una schermata avrebbe rese come
-	 * «archivio parziale»: una partita guardabile ma troncata al posto di un manifest mancante. Trovato
-	 * in code review, ed e' lo stesso difetto del `0.f` che direbbe «scaduto adesso».
+	 * 🔴 Guarda anche `bOpen`: leggendo solo `Session.bComplete`, un view model mai aperto — o il cui
+	 * `Open` e' fallito — risponderebbe `false`, che una schermata renderebbe come «archivio parziale»: una
+	 * partita guardabile ma troncata al posto di un manifest mancante. E' lo stesso difetto del `0.f` che
+	 * direbbe «scaduto adesso».
 	 *
 	 * Un archivio parziale **non e' un archivio rotto**: e' la distinzione che la lista di `#416` gia' fa
 	 * — un manifest non chiuso e' una partita che il gioco non ha visto finire.
@@ -209,7 +202,7 @@ struct REFACTORTACTICS_API FRTReplayViewModel
 	/** L'header della partita aperta: esito, durata, conteggio turni. Vuoto se non c'e' un archivio. */
 	const FRTReplayManifest& GetManifest() const { return Session.Manifest; }
 
-	/** Dove siamo. Vale in tutti e quattro gli stati — e' il punto della struttura. */
+	/** Dove siamo. Vale in tutti gli stati — e' il punto della struttura. */
 	FRTReplayPosition Position() const { return Current; }
 
 	/**
@@ -229,8 +222,8 @@ struct REFACTORTACTICS_API FRTReplayViewModel
 	/**
 	 * Le voci della fase che si sta guardando: **cio' che il viewer disegna**.
 	 *
-	 * 🔴 Mancava, e senza di essa il view model diceva *dove* si e' senza dare niente da mostrare —
-	 * `#472` chiede di guardare una partita, non solo di sapere a che punto e'. Trovato in code review.
+	 * 🔴 Senza di essa il view model direbbe *dove* si e' senza dare niente da mostrare — `#472` chiede di
+	 * guardare una partita, non solo di sapere a che punto e'.
 	 *
 	 * Vuoto negli stati senza fase (`BeforeStart`, `Ended`), che e' la risposta giusta: non c'e' una fase
 	 * corrente di cui elencare le voci.
@@ -240,9 +233,9 @@ struct REFACTORTACTICS_API FRTReplayViewModel
 	/**
 	 * Le fasi che il turno corrente contiene davvero, in ordine cronologico. Vuoto fuori dalla sequenza.
 	 *
-	 * Serve alla barra dei salti di fase, e la sua assenza costringeva il widget a enumerare
-	 * `ERTMatchPhase` sondando `SeekToPhaseInCurrentTurn` — cioe' proprio l'errore che
-	 * `ObservablePhases()` esiste per rendere non necessario.
+	 * Serve alla barra dei salti di fase: senza, il widget dovrebbe enumerare `ERTMatchPhase` sondando
+	 * `SeekToPhaseInCurrentTurn` — cioe' proprio l'errore che `ObservablePhases()` esiste per rendere non
+	 * necessario.
 	 */
 	TArray<ERTMatchPhase> PhasesInCurrentTurn() const;
 
@@ -251,7 +244,7 @@ struct REFACTORTACTICS_API FRTReplayViewModel
 
 	// --- Movimento -------------------------------------------------------------------------------
 	//
-	// I quattro `Can*` non mutano nulla e rispondono alla domanda che disegna il pulsante: e' il
+	// I `Can*` non mutano nulla e rispondono alla domanda che disegna il pulsante: e' il
 	// criterio dei bordi di `#472` — «disabilitato, non silenzioso». Un comando che non fa nulla senza
 	// dirlo e' indistinguibile da uno rotto.
 
@@ -299,9 +292,9 @@ struct REFACTORTACTICS_API FRTReplayViewModel
 
 	// --- Riproduzione ----------------------------------------------------------------------------
 	//
-	// ⚠️ Questo e' lo stato che `#472` dichiarava di non dover creare. `URTPlaybackLibrary` non lo porta:
-	// e' matematica pura — interpolazione e stima di durate — senza clock e senza `bPlaying`. Il tempo
-	// entra qui da un punto solo, e decide *quando* avanzare, mai *cosa* mostrare.
+	// ⚠️ Questo e' uno stato che nessuna libreria possiede. `URTPlaybackLibrary` non lo porta: e' matematica
+	// pura — interpolazione e stima di durate — senza clock e senza `bPlaying`. Il tempo entra qui da un
+	// punto solo, e decide *quando* avanzare, mai *cosa* mostrare.
 
 	void Play();
 	void Pause();
@@ -341,17 +334,16 @@ private:
 	/**
 	 * Le fasi presenti in ciascuna traccia, **calcolate una volta sola** in `Open`.
 	 *
-	 * Le tracce sono immutabili dopo l'apertura, quindi ricalcolarle a ogni domanda era lavoro buttato: la
-	 * prima stesura lo faceva a ogni `Can*`/`Step*` — cinque scansioni della traccia e un'allocazione per
-	 * chiamata — e una UI che polla i quattro predicati per abilitare i pulsanti lo avrebbe pagato **per
-	 * frame**. Trovato in code review.
+	 * Le tracce sono immutabili dopo l'apertura, quindi ricalcolarle a ogni domanda sarebbe lavoro buttato:
+	 * a ogni `Can*`/`Step*` costerebbe una scansione della traccia per fase osservabile e un'allocazione, e
+	 * una UI che polla i predicati per abilitare i pulsanti lo pagherebbe **per frame**.
 	 */
 	TArray<TArray<ERTMatchPhase>> PhasesPerTrace;
 
 	/**
 	 * Le fasi che la traccia contiene DAVVERO, in ordine cronologico. Legge la cache.
 	 *
-	 * La cache e' costruita in `Open` interrogando `URTReplaySeekLibrary::SeekToPhase` sulle cinque
+	 * La cache e' costruita in `Open` interrogando `URTReplaySeekLibrary::SeekToPhase` sulle fasi
 	 * osservabili: e' il riuso del seek che `#472` richiede, non un secondo meccanismo che «guarda le
 	 * voci». Una traccia che non ne contiene nessuna — un turno senza voci — da' un array vuoto, e chi
 	 * naviga la salta.

@@ -84,8 +84,8 @@ namespace
 			//    metterla nel prodotto pubblico aggiungerebbe davvero la decisione a cio' che si vede.
 			{ GET_MEMBER_NAME_CHECKED(FRTTurnLogEntry, Verdict),              ERTReplayFieldVisibility::AuditOnly },
 			// · `VerdictSubject` — contro CHI quel verdetto e' stato congelato. Sta di qua per la stessa
-			//   ragione del verdetto, e il gate ha preteso che lo dichiarassi: aggiungerlo senza classificarlo
-			//   avrebbe reso rosso `EveryLoggedFieldIsClassified`, che e' esattamente il suo mestiere.
+			//   ragione del verdetto, e il gate lo pretende: un campo aggiunto senza classificarlo rende rosso
+			//   `EveryLoggedFieldIsClassified`, che e' esattamente il suo mestiere.
 			{ GET_MEMBER_NAME_CHECKED(FRTTurnLogEntry, VerdictSubject),       ERTReplayFieldVisibility::AuditOnly },
 			{ GET_MEMBER_NAME_CHECKED(FRTTurnLogEntry, OpportunityId),        ERTReplayFieldVisibility::AuditOnly },
 			{ GET_MEMBER_NAME_CHECKED(FRTTurnLogEntry, ReactionInstanceId),   ERTReplayFieldVisibility::AuditOnly },
@@ -110,7 +110,7 @@ namespace
 	 *
 	 * 🔴 Una copia scritta a mano campo per campo sarebbe una SECONDA lista, e la seconda lista e' il
 	 * difetto: chi classificasse un campo nuovo come pubblico, lo aggiungesse al tipo pubblico e si
-	 * dimenticasse la riga di assegnamento avrebbe tutti e quattro i test verdi e ogni voce del replay con
+	 * dimenticasse la riga di assegnamento avrebbe tutti i test verdi e ogni voce del replay con
 	 * quel campo a zero. Una classificazione che mente non e' un leak, ma e' lo stesso tipo di silenzio.
 	 */
 	const TArray<FRTPublicFieldBinding>& PublicFieldBindings()

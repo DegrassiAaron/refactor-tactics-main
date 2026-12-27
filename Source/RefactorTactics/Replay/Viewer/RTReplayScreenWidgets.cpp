@@ -270,7 +270,7 @@ FText URTReplayViewerWidgetBase::ComposePhaseEntriesText(const TArray<FRTPublicR
 
 void URTReplayViewerWidgetBase::RefreshLookOn(URTReplayViewerSubsystem* V)
 {
-	// L'etichetta del pulsante indietro non dipende dal replay: si scrive una volta (#3868, il pulsante non ne aveva).
+	// L'etichetta del pulsante indietro non dipende dal replay: si scrive una volta (#3868).
 	if (!bStaticLabelsWritten)
 	{
 		if (BackButtonLabel)

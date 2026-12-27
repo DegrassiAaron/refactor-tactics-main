@@ -11,9 +11,9 @@ class URTHexMapAsset;
 /**
  * Il checksum di stato a **un** boundary della traccia (`#2189`).
  *
- * 🔑 **Perche' esiste**: il progetto aveva un solo hash per partita — `FRTReplayManifest::FinalStateHash` —
- * quindi quando due esecuzioni divergevano il gate diceva **che** avevano divergiato, non **dove**. Questo
- * tipo porta la stessa domanda a una granularita' in cui la risposta e' utile.
+ * 🔑 **Perche' esiste**: con un solo hash per partita — `FRTReplayManifest::FinalStateHash` — quando due
+ * esecuzioni divergono il gate direbbe **che** hanno divergiato, non **dove**. Questo tipo porta la stessa
+ * domanda a una granularita' in cui la risposta e' utile.
  */
 USTRUCT(BlueprintType)
 struct FRTBoundaryChecksum
@@ -31,10 +31,9 @@ struct FRTBoundaryChecksum
 	/**
 	 * Il micro-step del boundary, o `INDEX_NONE` per **la fase intera** (`#2374`).
 	 *
-	 * 🔑 **E' la terza coordinata che `#2272` ha reso misurabile.** Fino ad allora la chiave era
-	 * `(TurnNumber, Phase)` perche' la ricostruzione non accettava di piu': due micro-step della stessa fase
-	 * avrebbero avuto lo stesso hash per costruzione. Ora `URTReplayStateLibrary::UnitsAtBoundary` accetta la
-	 * terna, e il checksum la porta.
+	 * 🔑 **E' la terza coordinata, misurabile da `#2272`.** `URTReplayStateLibrary::UnitsAtBoundary` accetta
+	 * la terna, e il checksum la porta: con la sola chiave `(TurnNumber, Phase)` due micro-step della stessa
+	 * fase avrebbero lo stesso hash per costruzione.
 	 *
 	 * ⚠️ **`INDEX_NONE` non e' l'assenza di un dato: e' la fase intera**, ed e' il boundary a cui appartengono
 	 * le voci fuori da un ciclo di micro-step — fra cui **tutte** le `Action.Move`. Sta **dopo** i boundary di
@@ -104,11 +103,9 @@ public:
 	/**
 	 * I boundary che la traccia attraversa, in ordine, ciascuno col checksum dello stato **a quel punto**.
 	 *
-	 * ✅ **Il boundary e' `(TurnNumber, Phase, MicroStepIndex)`** dal `#2374`. La versione precedente si
-	 * fermava a due coordinate e lo diceva: *«si aggiunge la terza quando la ricostruzione la accetta, non
-	 * prima — un campo che non discrimina e' peggio di un campo assente, perche' sembra una misura»*. `#2272`
-	 * ha portato `URTReplayStateLibrary::UnitsAtBoundary`, che la accetta. Questa e' la raccolta di quella
-	 * precondizione, non un allargamento opportunistico.
+	 * ✅ **Il boundary e' `(TurnNumber, Phase, MicroStepIndex)`** (`#2374`). La terza coordinata c'e' perche'
+	 * la ricostruzione la accetta (`URTReplayStateLibrary::UnitsAtBoundary`, `#2272`): un campo che non
+	 * discrimina sarebbe peggio di un campo assente, perche' sembrerebbe una misura.
 	 *
 	 * ## ⛔ `Version` non ha un default, ed e' voluto
 	 *
@@ -118,9 +115,9 @@ public:
 	 * `T2|Move#0` in tracce che un micro-step non l'hanno mai scritto.
 	 *
 	 * Sotto `WithMicroStep` questa funzione **degrada a un boundary per fase**, con `MicroStepIndex` a
-	 * `INDEX_NONE` — il comportamento storico, dichiarato invece che dedotto. Il parametro e' obbligatorio
-	 * perche' un default sceglierebbe **al posto** del chiamante quale delle due misure sta facendo, ed e'
-	 * esattamente il fallback silenzioso che questo tipo esiste per non avere.
+	 * `INDEX_NONE`: la degradazione e' dichiarata, non dedotta. Il parametro e' obbligatorio perche' un
+	 * default sceglierebbe **al posto** del chiamante quale delle due misure sta facendo, ed e' esattamente
+	 * il fallback silenzioso che questo tipo esiste per non avere.
 	 *
 	 * ## Cosa NON cambia
 	 *

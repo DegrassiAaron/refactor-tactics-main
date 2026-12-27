@@ -32,11 +32,10 @@ ERTReplayOpenResult FRTReplayViewModel::Open(const FString& ReplaysRoot, const F
 	bOpenAttempted = true;
 	BumpPositionRevision();
 
-	// ⚠️ Su un rifiuto non serve ripulire `Session`: `OpenArchive` costruisce in una sessione TEMPORANEA e
-	// la adotta solo a lettura riuscita, quindi l'out-parameter resta intatto. La prima stesura la
-	// riassegnava lo stesso, con un commento che avvertiva di un pericolo — «una sessione parzialmente
-	// popolata» — che il Player ha gia' eliminato per costruzione. Trovato in code review: era codice
-	// morto, e il commento faceva credere il contrario di cio' che `RTReplayPlayerLibrary.cpp:11` fa.
+	// ⚠️ Su un rifiuto non serve ripulire `Session`: `URTReplayPlayerLibrary::OpenArchive` costruisce in una
+	// sessione TEMPORANEA e la adotta solo a lettura riuscita, quindi l'out-parameter resta intatto e mai
+	// parzialmente popolato. Ripulirlo qui sarebbe codice morto, e farebbe credere il contrario di cio' che
+	// il Player fa.
 	OpenResult = URTReplayPlayerLibrary::OpenArchive(ReplaysRoot, MatchId, Session, ObserverTeamId);
 	if (OpenResult != ERTReplayOpenResult::Opened)
 	{
@@ -67,9 +66,9 @@ bool FRTReplayViewModel::OpenFromTraces(TArray<TArray<FRTTurnLogEntry>> Traces)
 	// perche'. Meglio non aperto, che e' una risposta che il chiamante puo' mostrare.
 	if (Traces.Num() == 0)
 	{
-		// ⚠️ `TraceUnreadable` e non `Opened`: i quattro esiti descrivono APERTURE DI ARCHIVIO e nessuno di
-		// essi nomina questa via. Si sceglie quello che il chiamante interpreta gia' come «c'era qualcosa da
-		// leggere e non si e' potuto usare», invece di inventarne un quinto per un caso che `IsOpen()` gia'
+		// ⚠️ `TraceUnreadable` e non `Opened`: gli esiti descrivono APERTURE DI ARCHIVIO e nessuno di essi
+		// nomina questa via. Si sceglie quello che il chiamante interpreta gia' come «c'era qualcosa da
+		// leggere e non si e' potuto usare», invece di inventarne uno nuovo per un caso che `IsOpen()` gia'
 		// distingue.
 		OpenResult = ERTReplayOpenResult::TraceUnreadable;
 		return false;
@@ -93,11 +92,11 @@ void FRTReplayViewModel::BumpPositionRevision()
 
 void FRTReplayViewModel::Rewind()
 {
-	// ⚠️ **Non si tocca `Session.Cursor`**, e la prima stesura chiamava qui `URTReplayPlayerLibrary::Rewind`.
-	// Non era sbagliato: era **fuorviante**. La posizione di questo tipo e' `Current` + `CurrentTraceIndex`
-	// — perfino `SeekToTurn` usa un cursore locale invece di quello della sessione — quindi mantenere il
-	// cursore lo faceva sembrare autorevole proprio nel file che spiega perche' non lo e'. Trovato in code
-	// review. Il cursore della sessione resta com'e' e **nessuno lo legge**.
+	// ⚠️ **Non si tocca `Session.Cursor`**, e non si chiama `URTReplayPlayerLibrary::Rewind`: non sarebbe
+	// sbagliato, sarebbe **fuorviante**. La posizione di questo tipo e' `Current` + `CurrentTraceIndex` —
+	// perfino `SeekToTurn` usa un cursore locale invece di quello della sessione — quindi mantenere il
+	// cursore lo farebbe sembrare autorevole proprio nel file che spiega perche' non lo e'. Il cursore della
+	// sessione resta com'e' e **nessuno lo legge**.
 	Current = FRTReplayPosition();
 	CurrentTraceIndex = INDEX_NONE;
 	bPlaying = false;
@@ -210,12 +209,11 @@ void FRTReplayViewModel::ApplyPosition(const FRTReplayPosition& NewPos, int32 Ne
 	PhaseElapsed = 0.f;
 	BumpPositionRevision();
 
-	// 🔴 **L'auto-pausa vive QUI e non in `Tick`**, e la prima stesura la teneva solo li'. Arrivare alla
-	// fine con i pulsanti — o con un seek — lasciava `bPlaying` a `true` su una sequenza finita: per un
-	// intero `SecondsPerPhase` la UI avrebbe mostrato un pulsante di pausa attivo su un replay concluso,
-	// che e' precisamente il difetto che l'header dichiara di prevenire. Trovato in code review.
-	// Mettendola nell'unico punto in cui la posizione cambia, la promessa vale per **tutti** i percorsi
-	// invece che per uno.
+	// 🔴 **L'auto-pausa vive QUI e non solo in `Tick`.** Se stesse solo li', arrivare alla fine con i
+	// pulsanti — o con un seek — lascerebbe `bPlaying` a `true` su una sequenza finita: per un intero
+	// `SecondsPerPhase` la UI mostrerebbe un pulsante di pausa attivo su un replay concluso, che e'
+	// precisamente il difetto che l'header dichiara di prevenire. Nell'unico punto in cui la posizione
+	// cambia, la promessa vale per **tutti** i percorsi invece che per uno.
 	if (Current.State == ERTReplayPositionState::Ended)
 	{
 		bPlaying = false;
@@ -413,7 +411,7 @@ bool FRTReplayViewModel::StepTurnBackward()
 ERTReplaySeekResult FRTReplayViewModel::SeekToTurn(int32 TurnNumber)
 {
 	// ⚠️ Senza archivio si risponde `TurnNotFound`, che **non distingue** «non c'e' nessuna partita
-	// aperta» da «quel turno non esiste». L'enum e' di `URTReplaySeekLibrary` e i suoi tre esiti
+	// aperta» da «quel turno non esiste». L'enum e' di `URTReplaySeekLibrary` e i suoi esiti
 	// descrivono una ricerca dentro una sequenza, non l'assenza della sequenza: estenderlo per un caso
 	// che il chiamante puo' gia' escludere con `IsOpen()` allargherebbe un contratto condiviso. Chi
 	// interpreta l'esito guarda prima `IsOpen()`.
@@ -454,12 +452,12 @@ ERTReplaySeekResult FRTReplayViewModel::SeekToPhaseInCurrentTurn(ERTMatchPhase P
 		return ERTReplaySeekResult::TurnNotFound;
 	}
 
-	// 🔴 **La fase richiesta va rifiutata PRIMA del seek se non e' osservabile**, e la prima stesura non
-	// lo faceva: il seek lavora sulla traccia grezza, che puo' contenere qualunque `ERTMatchPhase`, mentre
-	// ogni altro percorso di navigazione ragiona su `ObservablePhases()`. Atterrare su una fase fuori da
-	// quella lista lasciava il view model **bloccato per sempre** — `NextPhasePosition` non ritrova la
-	// fase corrente in `PhasesInTrace`, quindi i quattro `Can*` diventano `false`, i quattro `Step*`
-	// no-op e `Play` non parte: nessuna uscita se non `Rewind`. Trovato in code review.
+	// 🔴 **La fase richiesta va rifiutata PRIMA del seek se non e' osservabile**: il seek lavora sulla
+	// traccia grezza, che puo' contenere qualunque `ERTMatchPhase`, mentre ogni altro percorso di
+	// navigazione ragiona su `ObservablePhases()`. Atterrare su una fase fuori da quella lista lascerebbe il
+	// view model **bloccato per sempre** — `NextPhasePosition` non ritroverebbe la fase corrente in
+	// `PhasesInTrace`, quindi i `Can*` diventerebbero `false`, gli `Step*` no-op e `Play` non partirebbe:
+	// nessuna uscita se non `Rewind`.
 	//
 	// ⚠️ Che oggi il resolver non emetta `Planning` ne' `MatchEnded` e' una proprieta' **documentata e non
 	// imposta**: nessun punto la verifica, e il Player non la controlla in apertura. Un'unica porta
@@ -486,8 +484,8 @@ void FRTReplayViewModel::Play()
 {
 	// Su una sequenza finita `Play` non parte: un pulsante che si accende senza che nulla si muova e' il
 	// difetto che il criterio dei bordi vieta, e vale anche per il play. ⚠️ `bPlaying` va azzerato invece
-	// che lasciato com'era: la prima stesura usciva senza toccarlo, quindi chiamare `Play` mentre la
-	// sequenza era finita **confermava** uno stato di riproduzione che non riproduceva nulla.
+	// che lasciato com'era: uscendo senza toccarlo, chiamare `Play` a sequenza finita **confermerebbe** uno
+	// stato di riproduzione che non riproduce nulla.
 	if (!bOpen || !CanStepPhaseForward())
 	{
 		bPlaying = false;
@@ -496,11 +494,10 @@ void FRTReplayViewModel::Play()
 
 	bPlaying = true;
 
-	// 🔴 **Il primo passo si fa subito quando si parte da prima dell'inizio**, e la prima stesura
-	// aspettava `SecondsPerPhase`: `BeforeStart` non ha una fase, quindi premere Play mostrava una
-	// schermata vuota per un secondo e mezzo. E' la stessa schermata vuota che questo file rifiuta
-	// altrove, quando salta le tracce senza voci — raggiunta dal pulsante di play invece che dai salti.
-	// Trovato in code review.
+	// 🔴 **Il primo passo si fa subito quando si parte da prima dell'inizio**: `BeforeStart` non ha una
+	// fase, quindi aspettare `SecondsPerPhase` mostrerebbe una schermata vuota per un'intera fase. E' la
+	// stessa schermata vuota che questo file rifiuta altrove, quando salta le tracce senza voci — raggiunta
+	// dal pulsante di play invece che dai salti.
 	if (Current.State == ERTReplayPositionState::BeforeStart)
 	{
 		StepPhaseForward();

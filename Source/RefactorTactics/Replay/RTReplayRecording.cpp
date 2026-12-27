@@ -38,10 +38,10 @@ bool FRTReplayRecording::RecordTurn(const FString& Root, int32 TurnNumber,
 	const bool bRecorded = URTReplayRecorderLibrary::RecordTurn(Root, Manifest, TurnNumber, TurnLog);
 
 	// La riga della lista segue i turni mentre la partita gira (`#3871`). `Begin` la scrive con 0 turni e `Close` la
-	// completa (`#3859`), ma una partita che alla chiusura non arriva — un processo terminato, una cattura che si ferma
-	// a un numero di frame — restava per sempre «0 turni» mentre il manifest, riscritto a ogni turno, ne contava tre o
-	// quattro. `AppendOrUpdate` aggiorna la riga in luogo e `EntryFromManifest` legge cio' che il manifest dice ADESSO:
-	// esito ancora «in corso» e replay non completo, perche' i turni non fingono una chiusura.
+	// completa (`#3859`); senza questo aggiornamento, una partita che alla chiusura non arriva — un processo terminato,
+	// una cattura che si ferma a un numero di frame — resterebbe per sempre «0 turni» mentre il manifest, riscritto a
+	// ogni turno, ne conta di piu'. `AppendOrUpdate` aggiorna la riga in luogo e `EntryFromManifest` legge cio' che il
+	// manifest dice ADESSO: esito ancora «in corso» e replay non completo, perche' i turni non fingono una chiusura.
 	//
 	// Nessun ramo sull'esito del turno: se non e' stato registrato il manifest non si e' mosso e la riga si riscrive
 	// identica, e un ramo che nessun test puo' distinguere dal suo assente e' codice da non scrivere. L'esito
@@ -73,8 +73,7 @@ bool FRTReplayRecording::Close(const FString& Root, ERTMatchOutcome Outcome, uin
 	// La riga della lista si completa con quello che il manifest dice ADESSO: esito, turni, durata e la disponibilita'
 	// del replay, che e' la chiusura stessa. `AppendOrUpdate` aggiorna la riga scritta da `Begin`, non ne accoda una
 	// seconda. ⚠️ Si fa **anche se la chiusura e' fallita**: `bClosed` e' rimasto `false` e l'indice lo riporta, cosi' la
-	// lista non promette una partita intera che il disco non ha. (`#3859`: la chiamata c'era in `ARTTurnManager` e si e'
-	// persa nell'estrazione di `0e636014f`, `#2286`; da allora ogni riga restava «in corso, 0 turni».)
+	// lista non promette una partita intera che il disco non ha (`#3859`).
 	URTMatchHistoryLibrary::AppendOrUpdate(Root, URTMatchHistoryLibrary::EntryFromManifest(Manifest, StartedUtc));
 
 	return bClosed;

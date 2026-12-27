@@ -6,9 +6,9 @@
 #include "RTReplayManifest.generated.h"
 
 /**
- * Versione del formato del manifest. Versionato dal primo byte anche se oggi ha pochi campi, perche' il
- * TurnLog ha gia' dimostrato cosa succede altrimenti: e' alla `v7` e le versioni dalla 2 in poi restano
- * tutte leggibili **solo** perche' ogni estensione ha accodato campi invece di inserirli in mezzo.
+ * Versione del formato del manifest. Versionato dal primo byte anche se oggi ha pochi campi, per la
+ * ragione che `ERTTurnLogFormatVersion` mostra: le sue versioni dalla 2 in poi restano tutte leggibili
+ * **solo** perche' ogni estensione accoda campi invece di inserirli in mezzo.
  *
  * ⚠️ Non e' UENUM (uint16 esce dai vincoli UHT del BlueprintType uint8): e' una costante di formato interna,
  * come `ERTTurnLogFormatVersion`.
@@ -26,26 +26,20 @@ enum class ERTReplayManifestVersion : uint16
 	 * quegli archivi hanno davvero su disco: l'array nasce vuoto e il campo assente lo lascia vuoto. Non
 	 * serve un ramo di migrazione, e non e' fortuna — e' la ragione per cui il campo e' un elenco di cio'
 	 * che ESISTE invece di un flag `bFiltered` che un archivio vecchio non saprebbe smentire.
-	 *
-	 * ⛔ **Rivendicata il 2026-09-03 dopo aver misurato TUTTI i branch remoti** e non solo `main`: nessuno
-	 * rivendicava una `v2` di questo manifest. Il conto e' del giorno, e chi legge dopo lo rifaccia.
 	 */
 	WithObserverTraces = 2,
 
 	/**
 	 * `LocalObserverTeamId`: di CHI era questa registrazione ([D-317], `#2156`).
 	 *
-	 * 🔴 **La `v2` aveva consegnato il meccanismo senza il suo produttore.** `ObserverTeamIds` dice *quali
-	 * viste esistono* — `{0, 1}` e' vero per entrambi i giocatori di quella partita — e **non** quale sia la
+	 * 🔴 **La `v2` dice quali viste esistono; questa, quale aprire.** `ObserverTeamIds` dice *quali viste
+	 * esistono* — `{0, 1}` e' vero per entrambi i giocatori di quella partita — e **non** quale sia la
 	 * tua. Senza questo campo nemmeno una UI ben scritta saprebbe cosa passare a `OpenMatchAsTeam`, e ogni
 	 * replay si aprirebbe neutrale **per omissione** invece che per scelta.
 	 *
 	 * ⚠️ **`INDEX_NONE` su un manifest `v1`/`v2` e' il valore GIUSTO, non un ripiego**: quelle registrazioni
 	 * davvero non dichiarano un osservatore locale, e la lettura corretta e' «nessuno» — cioe' spettatore
-	 * neutrale, che e' il comportamento che avevano gia'. Nessun ramo di migrazione.
-	 *
-	 * ⛔ **Rivendicata il 2026-09-03 dopo aver misurato TUTTI i branch remoti**: nessuno rivendicava una
-	 * `v3`. E' la seconda versione in due giorni — il conto va rifatto, non ereditato.
+	 * neutrale. Nessun ramo di migrazione.
 	 */
 	WithLocalObserver = 3,
 
@@ -54,8 +48,8 @@ enum class ERTReplayManifestVersion : uint16
 	 * storico sopra, cosi' l'elenco resta la storia del formato invece di una riga riscritta ogni volta.
 	 *
 	 * ⚠️ **Un numero di versione e' una risorsa contesa** (`#471`): prima di prenderlo, controllare TUTTI i
-	 * branch remoti e non solo `main`. La `v6` del TurnLog fu rivendicata da due branch insieme, e il
-	 * duplicato non si rinumera da solo — corrompe tracce gia' scritte.
+	 * branch remoti e non solo `main`. Un numero rivendicato da due branch insieme non si rinumera da
+	 * solo — corrompe tracce gia' scritte.
 	 */
 	Current = WithLocalObserver
 };
@@ -65,7 +59,7 @@ enum class ERTReplayManifestVersion : uint16
  *
  * E' l'artefatto deciso da [D-077](../../../docs/decisions/RT_PDR_00_Decision_Log.md) — «un manifest per
  * partita piu' una traccia per turno» — e non e' un file in piu': e' **lo stesso** che l'indice di `#416`
- * chiede, e la casa che `D-062` aveva gia' assegnato a `HashTurnLogOrdered` senza che esistesse.
+ * chiede, e la casa che `D-062` assegna a `HashTurnLogOrdered`.
  *
  * JSON e non binario, per una ragione operativa: il payload sono le tracce, questo sono **metadati**, e un
  * archivio rotto lo si diagnostica leggendo l'header a occhio. `Json`/`JsonUtilities` sono gia' dipendenze
@@ -95,8 +89,8 @@ struct FRTReplayManifest
 	bool bHexTopology = true;
 
 	/**
-	 * `HashTurnLogOrdered` di ogni turno, in ordine di turno. `D-062` gli aveva assegnato «l'header del
-	 * Replay Archive», e `D-077` ha dato a quell'header questa forma: non e' ricalcolabile dai byte della
+	 * `HashTurnLogOrdered` di ogni turno, in ordine di turno. `D-062` gli assegna «l'header del Replay
+	 * Archive», e `D-077` da' a quell'header questa forma: non e' ricalcolabile dai byte della
 	 * traccia, perche' quelli sono in forma canonica (`D-SR-1`) e hanno perso l'ordine di append.
 	 *
 	 * `int64` e non `uint32` perche' `UPROPERTY` non supporta `uint32`: i valori sono hash a 32 bit senza
@@ -128,10 +122,10 @@ struct FRTReplayManifest
 	 * Di **CHI** era questa registrazione: la squadra del giocatore locale al momento in cui e' cominciata
 	 * ([D-317], `#2156`). `INDEX_NONE` = nessun osservatore locale.
 	 *
-	 * 🔴 **E' la risposta a una domanda che `ObserverTeamIds` NON risponde**, ed e' il difetto che [D-316]
-	 * aveva lasciato scoperto: quell'elenco dice *quali viste esistono* — `{0, 1}` e' vero per entrambi i
-	 * giocatori — mentre questo dice *quale sia la tua*. Senza, `OpenMatchAsTeam` non ha un argomento da
-	 * ricevere e ogni replay si apre neutrale per omissione.
+	 * 🔴 **E' la risposta a una domanda che `ObserverTeamIds` NON risponde** ([D-316] da sola la lascia
+	 * scoperta): quell'elenco dice *quali viste esistono* — `{0, 1}` e' vero per entrambi i giocatori —
+	 * mentre questo dice *quale sia la tua*. Senza, `OpenMatchAsTeam` non ha un argomento da ricevere e ogni
+	 * replay si apre neutrale per omissione.
 	 *
 	 * ⚠️ **`INDEX_NONE` non e' «non lo so»: e' «non c'era».** Un dedicated server registra una partita che
 	 * non e' di nessuno in locale, e la lettura giusta e' lo spettatore neutrale — non la squadra `0`. Per

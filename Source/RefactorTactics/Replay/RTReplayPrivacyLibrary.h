@@ -128,32 +128,30 @@ struct FRTPublicReplayEntry
  * dato e' azzerato, e `AllowsTeam` e' fail-closed: un filtro qui non nasconderebbe troppo poco,
  * nasconderebbe **tutto**.
  *
- * ⚠️ **L'attribuzione va tenuta dritta, perche' la prima stesura di questo file la sbagliava.** [D-223]
- * decide che un canale che racconta il PASSATO porta il verdetto **congelato quando il fatto e' accaduto**
- * invece di ricalcolarlo in lettura: non parla di serializzazione, e semmai ABILITA un'evidenza durevole,
- * perche' un verdetto congelato alla scrittura e' proprio cio' che si potrebbe persistere. A tenerlo fuori
- * dal formato e' la nota sul campo stesso — *«un verdetto e' una risposta alla presentazione, non un fatto
- * della simulazione»* — con le conseguenze che elenca: versione del formato, `EntryLess`, `MixEntryFields`
- * e i golden. Chi cerchera' in [D-223] il permesso di cambiare idea non lo trovera' ne' in un senso ne'
- * nell'altro.
- * ✅ **Il confine per le VOCI esiste dal 2026-09-03** — [D-316], `#2098`. Non e' stato ottenuto serializzando
- * il verdetto: e' stato ottenuto **spostando il momento**. Il verdetto e' vivo in memoria quando la voce
- * nasce (`ARTTurnManager::AppendLogEntry` lo congela li'), quindi il prodotto pubblico si filtra **alla
- * registrazione**, e la traccia archiviata non ha mai bisogno di portarlo.
+ * ⚠️ **L'attribuzione va tenuta dritta.** [D-223] decide che un canale che racconta il PASSATO porta il
+ * verdetto **congelato quando il fatto e' accaduto** invece di ricalcolarlo in lettura: non parla di
+ * serializzazione, e semmai ABILITA un'evidenza durevole, perche' un verdetto congelato alla scrittura e'
+ * proprio cio' che si potrebbe persistere. A tenerlo fuori dal formato e' la nota sul campo stesso — *«un
+ * verdetto e' una risposta alla presentazione, non un fatto della simulazione»* — con le conseguenze che
+ * elenca: versione del formato, `EntryLess`, `MixEntryFields` e i golden. Chi cerchera' in [D-223] il
+ * permesso di cambiare idea non lo trovera' ne' in un senso ne' nell'altro.
+ * ✅ **Il confine per le VOCI esiste** — [D-316], `#2098` — e non serializza il verdetto: **sposta il
+ * momento**. Il verdetto e' vivo in memoria quando la voce nasce (`ARTTurnManager::AppendLogEntry` lo
+ * congela li'), quindi il prodotto pubblico si filtra **alla registrazione**, e la traccia archiviata non
+ * ha mai bisogno di portarlo.
  *
- * ⚠️ **Per un anno la lettura corrente e' stata che «filtrare il replay richiede il verdetto nella
- * traccia»**, e quella frase e' vera solo se si decide **alla lettura**. Il dato non mancava: si cercava di
- * usarlo nel momento sbagliato.
+ * ⚠️ **«Filtrare il replay richiede il verdetto nella traccia» e' vero solo se si decide alla lettura.**
+ * Il dato non manca: la lettura e' il momento sbagliato per usarlo.
  *
- * 🔴 **Ed e' la sola forma che il canone ammetteva**, non una fra tre pari.
+ * 🔴 **Ed e' la sola forma che il canone ammette**, non una fra tre pari.
  * [`conoscenza-parziale-visibile-spec.md`](../../../docs/technical/systems/conoscenza-parziale-visibile-spec.md)
- * §3.5 mette il **combat log** nella colonna *«alla scrittura»* da [D-223]: filtrare in lettura avrebbe
- * contraddetto una decisione gia' presa, non aggiunto un'opzione.
+ * §3.5 mette il **combat log** nella colonna *«alla scrittura»* da [D-223]: filtrare in lettura
+ * contraddirebbe una decisione gia' presa, non aggiungerebbe un'opzione.
  *
  * ---
  *
- * 🔴 **E c'e' una TERZA domanda che nessuno dei due confini pone, misurata il 2026-09-20: *di chi e' la
- * cella che una voce nomina?***
+ * 🔴 **E c'e' una TERZA domanda che nessuno dei due confini pone: *di chi e' la cella che una voce
+ * nomina?***
  *
  * I due confini si dividono il lavoro per **riga** e per **colonna**. `FilterEntriesForObserver` chiede
  * *«posso vedere questo SOGGETTO?»* — e il soggetto e' **uno solo**, perche' `FRTVerdictSubjectRef` porta
@@ -227,9 +225,8 @@ public:
 	 * propria AC sui campi. Due confini sulla stessa superficie, perche' il suo destinatario e' un
 	 * osservatore **arbitrario** scelto da chi ispeziona: non il giocatore che quelle voci le ha vissute.
 	 *
-	 * ⏱️ *`#3308` misurava che `FilterEntriesForObserver` avesse un solo chiamante non di test,
-	 * `RTReplayRecorderLibrary`. Era vero su `940728be` e non lo e' piu': i chiamanti sono due, e il
-	 * secondo e' quel pannello. Rimisurarlo:*
+	 * ⚠️ *I chiamanti non di test di `FilterEntriesForObserver` sono `RTReplayRecorderLibrary` e il
+	 * pannello d'ispezione (`RTContextInspector.cpp`, `#2485`). Rimisurarlo:*
 	 * `grep -rn 'FilterEntriesForObserver' --include=*.cpp Source/RefactorTactics | grep -v /Tests/`
 	 */
 	static const TMap<FName, ERTReplayFieldVisibility>& FieldVisibility();

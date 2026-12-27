@@ -71,11 +71,10 @@ struct FRTAuditVerdictRecord
 	/**
 	 * La fase in cui la voce e' nata, e **decide contro quale istantanea il verdetto va ricalcolato**.
 	 *
-	 * 🔴 **Trovato dal test d'integrazione su una partita vera, non previsto a tavolino.** La prima stesura
-	 * ricalcolava tutto contro la conoscenza di Blast, e al turno 4 una voce divergeva: verdetto registrato
-	 * `0x03`, ricalcolato `0x01`. Non era un difetto del gioco — era il controllo a guardare l'istantanea
-	 * sbagliata. `TeamKnowledgeState` cambia **a meta' turno**, e una voce nata nel Dash porta il verdetto
-	 * della conoscenza di **Planning**, non di quella del Blast.
+	 * 🔴 **L'istantanea dipende dalla fase in cui la voce e' nata.** `TeamKnowledgeState` cambia **a meta'
+	 * turno**, e una voce nata nel Dash porta il verdetto della conoscenza di **Planning**, non di quella del
+	 * Blast. Ricalcolare tutto contro la conoscenza di Blast farebbe divergere il verdetto ricalcolato da
+	 * quello registrato senza un difetto del gioco: sarebbe il controllo a guardare l'istantanea sbagliata.
 	 *
 	 * ⚠️ La regola: fasi **prima** di `Blast` -> istantanea di Planning; da `Blast` in poi -> quella di Blast.
 	 * Sta qui e non si deduce dall'ordine di scrittura, perche' `SortTurnLog` riordina.
@@ -227,7 +226,7 @@ public:
 	 *
 	 * 🔴 **Quale istantanea, lo decide `Record.Phase`**: prima del `Blast` quella di Planning, dal `Blast` in
 	 * poi quella di Blast. `TeamKnowledgeState` ha due assegnazioni per turno, e una voce del Dash porta il
-	 * verdetto della prima — lo ha insegnato un rosso su una partita vera, non un ragionamento.
+	 * verdetto della prima.
 	 *
 	 * ⚠️ **Chiama `URTTeamKnowledgeLibrary::FreezeVerdict`, cioe' il predicato di PRODUZIONE.** Una copia
 	 * scritta qui confronterebbe la copia con l'originale invece di confrontare il registrato col
@@ -246,7 +245,7 @@ public:
 
 	/**
 	 * I verdetti **registrati** che non coincidono con quelli **ricalcolati**: e' l'anti-vacuita' di
-	 * [D-223], che nessuno aveva mai misurato.
+	 * [D-223].
 	 *
 	 * 🔑 **Gli basta l'artefatto**: niente voci, niente tabelle passate da fuori. La coerenza dei verdetti si
 	 * verifica leggendo **un file solo**, che e' cio' che un'evidenza d'audit dovrebbe permettere.
