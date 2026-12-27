@@ -71,8 +71,8 @@ namespace
 
 	/**
 	 * Perche' `IsWorldReadOnly()` e' vero, detto al giocatore e non al programmatore ([D-468], `#3510`). Un ordine
-	 * rifiutato nomina la CAUSA. Il ramo dell'autobattle prometteva anche «o fase che non accetta ordini», e la fase
-	 * non la guardava: durante il playback l'ordine passava, e la riga che l'avrebbe spiegato non esisteva.
+	 * rifiutato nomina la CAUSA, una per contesto: una frase generica come «o fase che non accetta ordini» prometterebbe
+	 * una guardia, e se nessuno guardasse la fase l'ordine passerebbe durante il playback senza la riga che lo spiega.
 	 */
 	const TCHAR* PercheIlMondoESoloLettura(ERTPointerContext Context)
 	{
@@ -201,7 +201,7 @@ void ARTPlayerController::BuildInputMappings()
 	SneakAction->ValueType = EInputActionValueType::Boolean;
 	PlaybackSpeedAction->ValueType = EInputActionValueType::Boolean;
 
-	// `#2858`: i due comandi che mancavano alla matrice di `#1881`. Nascono sempre — anche in Shipping,
+	// `#2858`: Pause e Step, gli altri due comandi della matrice di `#1881`. Nascono sempre — anche in Shipping,
 	// dove restano inerti perche' il manager non li accende: il fail-closed di `#1879` ha un solo owner, e
 	// una guardia in piu' qui sarebbe la sua seconda sede.
 	PlaybackPauseAction = NewObject<UInputAction>(this, TEXT("IA_TogglePlaybackPause"));
@@ -315,7 +315,7 @@ void ARTPlayerController::BuildInputMappings()
 
 	// #1771, #3749 — **entrambi** i `Ctrl` ([D-514]): chi tiene il destro con la mano sul mouse deve poter
 	// orbitare come chi tiene il sinistro. Enhanced Input consegna la stessa azione da due tasti senza
-	// doppioni. ⌫ *Fino al 2026-10-13 erano i due `Alt`.*
+	// doppioni.
 	MappingContext->MapKey(CameraModifierAction, EKeys::LeftControl);
 	MappingContext->MapKey(CameraModifierAction, EKeys::RightControl);
 
@@ -328,17 +328,16 @@ void ARTPlayerController::BuildInputMappings()
 	// `PlayerInput.HotkeysDoNotCollide`. ⚠️ Non `Alt` (`Alt`+`Invio` e' il pieno schermo) ne' `Invio` (Conferma).
 	MappingContext->MapKey(ShowAllHexBordersAction, EKeys::LeftShift);
 
-	// ⌫ *Qui stava `T`, la rotazione dichiarata a ciclo.* [D-367] la toglie dal gioco: il verso si sceglie col
-	// secondo click sull'esagono finale (`HandleFacingClick`, `#291`).
+	// ⛔ **Nessuna rotazione dichiarata a ciclo** ([D-367]): il verso si sceglie col secondo click sull'esagono
+	// finale (`HandleFacingClick`, `#291`).
 
 	// Velocita' di riproduzione, un tasto che CICLA `x1 · x2 · x4` (CP 47.7, #1015).
 	//
 	// ⚠️ **Un tasto solo e non tre, e la ragione e' che tre non ci sono.** `1/2/4` sarebbero i tasti
-	// ovvi per tre velocita' — e sono gia' posizioni del kit (`AbilityHotkeys()`, qui sopra), come ora lo
-	// e' l'intera fila `1`..`9` piu' `0`. Il ciclo evita la collisione senza spostare hotkey che il
-	// giocatore ha gia' imparato, e su una scala di tre valori costa al massimo due pressioni per arrivare
-	// ovunque.
-	// `V` e' libero: verificato sull'elenco completo dei `MapKey` di questa funzione.
+	// ovvi per tre velocita' — e sono gia' posizioni del kit (`AbilityHotkeys()`, qui sopra), come lo e'
+	// l'intera fila `1`..`9` piu' `0`. Il ciclo evita la collisione senza spostare hotkey che il giocatore
+	// ha gia' imparato, e su una scala di tre valori costa al massimo due pressioni per arrivare ovunque.
+	// `V` e' libero fra i `MapKey` di questa funzione: lo controlla `PlayerInput.HotkeysDoNotCollide`.
 	MappingContext->MapKey(PlaybackSpeedAction, EKeys::V);
 
 	// `P` come "pausa". ⚠️ **Non `ESC`** — quello apre il menu modale di CP 46.6 — e non `Spazio`, che e' il
@@ -417,10 +416,10 @@ void ARTPlayerController::BeginPlay()
 	// #1775 — il piano attivo parte da quello che la mappa ha davvero, non da `0`.
 	AlignActiveLayerToMap();
 
-	// `#2989` — **il modo di input della partita si DICHIARA, ed e' quello del frontend.** Prima qui c'era il
-	// solo `bShowMouseCursor = true`: la partita girava col modo che la mappa precedente aveva lasciato sul
-	// viewport — `GameAndUI` se si arrivava dal frontend, il default del progetto se si apriva la mappa.
-	// La ragione per esteso, e cosa e' misurato, sta in `RTInputMode.h`.
+	// `#2989` — **il modo di input della partita si DICHIARA, ed e' quello del frontend.** Col solo
+	// `bShowMouseCursor = true` la partita girerebbe col modo che la mappa precedente ha lasciato sul viewport
+	// — `GameAndUI` se si arriva dal frontend, il default del progetto se si apre la mappa.
+	// La ragione per esteso, e la sua evidenza, sta in `RTInputMode.h`.
 	RTInputMode::ApplyGameAndUI(*this);
 
 	BuildInputMappings();
@@ -465,7 +464,7 @@ void ARTPlayerController::BindInputActions(UEnhancedInputComponent& Component)
 	// ⚠️ **Anche `Canceled`, e non e' pedanteria**: se il trigger viene annullato — rimozione del
 	// mapping context, cambio pawn, un `FlushPressedKeys` parziale — `Completed` non arriva. Senza
 	// questa riga l'orbita resterebbe armata e da quel momento **ogni** movimento del mouse
-	// ruoterebbe la camera senza che nessun tasto sia premuto. Trovato in code review.
+	// ruoterebbe la camera senza che nessun tasto sia premuto.
 	EIC->BindAction(OrbitModifierAction, ETriggerEvent::Canceled, this, &ARTPlayerController::OnOrbitReleased);
 	EIC->BindAction(OrbitAction, ETriggerEvent::Triggered, this, &ARTPlayerController::OnOrbit);
 	EIC->BindAction(SelectAction, ETriggerEvent::Started, this, &ARTPlayerController::OnSelect);
@@ -538,7 +537,7 @@ void ARTPlayerController::BindInputActions(UEnhancedInputComponent& Component)
 
 	// #4192 — `Canceled` insieme a `Completed`, per sicurezza e come `CameraModifierAction`: se una finestra che perde il
 	// fuoco col tasto giu' non consegnasse il rilascio, i bordi resterebbero accesi. Che cosa consegni davvero l'input
-	// in quel caso (`Canceled`, `Completed` o niente) non e' stato misurato.
+	// in quel caso (`Canceled`, `Completed` o niente) resta da misurare.
 	EIC->BindAction(ShowAllHexBordersAction, ETriggerEvent::Started, this, &ARTPlayerController::OnShowAllHexBordersPressed);
 	EIC->BindAction(ShowAllHexBordersAction, ETriggerEvent::Completed, this, &ARTPlayerController::OnShowAllHexBordersReleased);
 	EIC->BindAction(ShowAllHexBordersAction, ETriggerEvent::Canceled, this, &ARTPlayerController::OnShowAllHexBordersReleased);
@@ -597,17 +596,14 @@ void ARTPlayerController::PlayerTick(float DeltaTime)
 	// in console. Se niente e' cambiato non scrive niente.
 	HexMap->SyncActiveLayerPresentation(ActiveLayer);
 
-	// 🔑 **Il layer viene dal PIANO ATTIVO, non dalla quota del colpo** (`D-255`, 2026-08-30).
+	// 🔑 **Il layer viene dal PIANO ATTIVO, non dalla quota del colpo** (`D-255`).
 	//
-	// Questa riga diceva l'opposto, e lo diceva in chiaro: *«Il layer viene dalla QUOTA del punto colpito:
-	// cliccando il ponte si evidenzia la cella del ponte (in editor lo decide invece ActiveLayer, perche'
-	// li' si dipinge su un piano scelto)»*. Il gioco e l'editor risolvevano la stessa domanda in due modi
-	// diversi, e in partita a scegliere il piano era **cio' che il raggio incontrava per primo** — che
-	// dipende dall'angolo della camera, non da una volonta' del giocatore.
+	// Il gioco e l'editor risolvono la stessa domanda nello stesso modo. Con la quota, in partita a scegliere
+	// il piano sarebbe **cio' che il raggio incontra per primo** — che dipende dall'angolo della camera, non da
+	// una volonta' del giocatore.
 	//
-	// ⚠️ Hover e click passano dalla **stessa** funzione, e non e' un dettaglio: erano due call site che
-	// chiamavano `WorldToCellId` per conto proprio, e nulla garantiva che evidenziassero e selezionassero
-	// la stessa cella.
+	// ⚠️ Hover e click passano dalla **stessa** funzione, e non e' un dettaglio: due call site che chiamassero
+	// `WorldToCellId` per conto proprio non garantirebbero di evidenziare e selezionare la stessa cella.
 	FRTCellId Cell;
 	bool bOnAnotherLayer = false;
 	const bool bCellResolved = ResolveCellUnderCursor(Cell, bOnAnotherLayer);
@@ -704,14 +700,13 @@ bool ARTPlayerController::StepActiveLayer(int32 Delta)
 
 void ARTPlayerController::AlignActiveLayerToMap()
 {
-	// 🔴 **`ActiveLayer` nasceva a `0` e nessuno lo allineava alla mappa** (code review, 2026-08-30), il che
-	// contraddiceva il ragionamento scritto dentro `SetActiveLayer`: li' i limiti si **misurano** sulle celle
-	// *«perche' assumere `[0, N]` darebbe piani vuoti su una mappa che comincia a quota 1»* — e il valore
-	// iniziale assumeva esattamente quello.
+	// 🔴 **`ActiveLayer` si allinea alla mappa**, per lo stesso ragionamento scritto dentro `SetActiveLayer`:
+	// li' i limiti si **misurano** sulle celle *«perche' assumere `[0, N]` darebbe piani vuoti su una mappa che
+	// comincia a quota 1»*, e un valore iniziale `0` assumerebbe esattamente quello.
 	//
-	// Su una mappa il cui piano piu' basso e' `1`, ogni hover e ogni click si risolvevano sul piano `0`
-	// vuoto: `ContainsCell` falso ovunque, nessuna evidenziazione, e `HandleClickOnCell` che riceveva una
-	// cella fuori mappa — finche' il giocatore non premeva `PageUp` senza sapere perche'.
+	// Su una mappa il cui piano piu' basso e' `1`, ogni hover e ogni click si risolverebbero sul piano `0`
+	// vuoto: `ContainsCell` falso ovunque, nessuna evidenziazione, e `HandleClickOnCell` che riceve una
+	// cella fuori mappa — finche' il giocatore non preme `PageUp` senza sapere perche'.
 	//
 	// ⚠️ `SetActiveLayer` clampa gia': ripassargli il valore corrente lo porta dentro l'intervallo reale.
 	SetActiveLayer(ActiveLayer);
@@ -787,18 +782,16 @@ bool ARTPlayerController::ResolveCellUnderCursor(FRTCellId& OutCell, bool& bOutH
 	const bool bHit = GetHitResultUnderCursor(ECC_Visibility, /*bTraceComplex=*/ false, Hit)
 		&& Hit.GetActor() != nullptr;
 
-	// 🔑 **Il colpo vale SOLO se e' sul piano attivo** (`D-255`). E' la meta' che mancava: la funzione pura
-	// `ResolveRayToCellOnLayer` esisteva dal 2026-08-17 con i suoi due test, ma in partita nessuno
-	// calcolava `bHasValidHit` — il gioco leggeva la quota del colpo e la trasformava in layer, cioe'
-	// lasciava decidere alla geometria quale cella si stesse indicando.
+	// 🔑 **Il colpo vale SOLO se e' sul piano attivo** (`D-255`). `bHasValidHit` lo calcola la funzione pura
+	// `ResolveRayToCellOnLayer`: leggere la quota del colpo e trasformarla in layer lascerebbe decidere alla
+	// geometria quale cella si stia indicando.
 	//
-	// 🔴 **Il layer NON si deduce dalla quota del colpo quando si colpisce un'UNITA'** (code review,
-	// 2026-08-30). `WorldToLayer` **arrotonda**: con `LayerHeight = 250`, ogni quota sopra `125` diventa
-	// layer 1. Un'unita' e' un cilindro che si estende fino a `UnitHalfHeight * 2 = 180` sopra la propria
-	// cella, quindi colpirne la parte alta rispondeva «layer 1» per un'unita' ferma sul layer 0 — e
-	// l'hover finiva sulla cella *dietro* di lei (a pitch -40, 180 uu di quota si proiettano in ~215 uu
-	// orizzontali, oltre una cella da 150). Peggio: la evidenziava come **valida**, quindi era
-	// indistinguibile da un hover corretto.
+	// 🔴 **Il layer NON si deduce dalla quota del colpo quando si colpisce un'UNITA'.** `WorldToLayer`
+	// **arrotonda**: con `LayerHeight = 250`, ogni quota sopra `125` diventa layer 1. Un'unita' e' un
+	// cilindro che si estende fino a `UnitHalfHeight * 2 = 180` sopra la propria cella, quindi colpirne la
+	// parte alta risponderebbe «layer 1» per un'unita' ferma sul layer 0 — e l'hover finirebbe sulla cella
+	// *dietro* di lei (a pitch -40, 180 uu di quota si proiettano in ~215 uu orizzontali, oltre una cella da
+	// 150). Peggio: la evidenzierebbe come **valida**, indistinguibile da un hover corretto.
 	//
 	// La riparazione e' chiedere all'attore invece di misurarne i pixel: un'unita' **sa** su quale cella
 	// sta, ed e' un dato di gameplay, non una deduzione geometrica.
@@ -956,14 +949,16 @@ bool ARTPlayerController::ToggleTurnPlanDeclared()
 
 	// 🔴 **[D-468] (`#3510`): durante la risoluzione nessun ordine passa, e dichiarare il piano lo e'.** Il
 	// Cleanup che azzera la dichiarazione gira PRIMA del playback (`ConcludeResolution`): un `Invio` premuto
-	// mentre la risoluzione scorre apriva il turno dopo con l'unita' gia' conclusa, e `N` la saltava.
+	// mentre la risoluzione scorre aprirebbe il turno dopo con l'unita' gia' conclusa, e `N` la salterebbe.
 	// ⛔ L'elenco di [D-468] non nomina `Invio`, ma la regola del titolo lo comprende: e' la porta del pulsante
 	// `Conferma`, e la stessa forma di `Sneak` — una dichiarazione sul piano dell'unita'.
-	// 🔴 **`#3748` (decisione d'autore del 2026-10-31): qui NON `IsPlanningWriteBlocked()`, e non e' una dimenticanza.** Dichiarare che le mosse sono
-	// decise non scrive il piano — nessun waypoint, nessun armo, nessun bersaglio —, e con la barra su un nemico il giocatore deve poterlo fare per la
-	// SUA unita' selezionata: la dichiarazione e' di `GetSelectedUnit()`, e la barra non la sposta. Rovescia il ruling R10 del piano
-	// `2026-10-30-barra-in-sola-lettura` (la barra in sola lettura fermava anche `Invio` e `Conferma`). Il rifiuto resta SOLO per il mondo in sola lettura
-	// ([D-468]), con la causa del mondo. ⛔ Rimetterci `IsPlanningWriteBlocked()` fa cadere `DeclaringThePlanStaysAliveWhileTheBarIsReadOnly`.
+	// 🔴 **[D-562] (`#3748`): qui NON `IsPlanningWriteBlocked()`, e non e' una dimenticanza.** Dichiarare
+	// che le mosse sono decise non scrive il piano — nessun waypoint, nessun armo, nessun bersaglio —, e con la barra
+	// su un nemico il giocatore deve poterlo fare per la SUA unita' selezionata: la dichiarazione e' di
+	// `GetSelectedUnit()`, e la barra non la sposta. Rovescia il ruling R10 del piano
+	// `2026-10-30-barra-in-sola-lettura` (con la barra in sola lettura ferma anche `Invio` e `Conferma`). Il rifiuto
+	// resta SOLO per il mondo in sola lettura ([D-468]), con la causa del mondo. ⛔ Rimetterci
+	// `IsPlanningWriteBlocked()` fa cadere `DeclaringThePlanStaysAliveWhileTheBarIsReadOnly`.
 	if (IsWorldReadOnly())
 	{
 		UE_LOG(LogRT, Display, TEXT("[RT] Enter ignorato: %s"), PercheIlMondoESoloLettura(GetPointerContext()));
@@ -972,8 +967,7 @@ bool ARTPlayerController::ToggleTurnPlanDeclared()
 
 	// ⚠️ **Qui la guardia `IsPlanningInputInert` SERVE**, al contrario di `N`: dichiarare che le mosse
 	// sono decise e' una decisione di turno, non un cambio di soggetto. In autobattle non c'e' niente da
-	// dichiarare. ⏱️ *Fino a `#3510` diceva anche «o in una fase che non accetta ordini»*: questa guardia la fase
-	// non la guarda, e la regola della fase e' quella qui sopra.
+	// dichiarare. Questa guardia non guarda la fase (`#3510`): la regola della fase e' quella qui sopra.
 	if (IsPlanningInputInert())
 	{
 		UE_LOG(LogRT, Display, TEXT("[RT] Enter ignorato: input di planning inerte"));
@@ -1178,8 +1172,6 @@ void ARTPlayerController::FocusCameraOnUnit(const ARTUnit* Unit)
 	// `GetActorLocation()` sta mezzo corpo **sopra** il piano. Inquadrare li' porterebbe il pivot di `F`
 	// a una quota che nessun'altra inquadratura usa — `Home` e l'avvio partita stanno sul piano — e le due
 	// divergerebbero di una costante.
-	// ⚠️ La prima stesura di #887 passava `GetActorLocation()` e giustificava il fix dicendo che il
-	// controller «passa l'unita' sul terreno»: falso, e trovato in code review.
 	if (const ARTHexMapActor* HexMap = ARTHexMapActor::FindInWorld(GetWorld()))
 	{
 		FVector Origin; float HexSize; float LayerHeight;
@@ -1328,10 +1320,10 @@ void ARTPlayerController::OnSelect(const FInputActionValue& Value)
 {
 	// Una schermata bloccante copre la partita: questo input non le arriva. Vedi `IsGameplayInputBlocked`.
 	//
-	// ⚠️ **Sta PRIMA del ramo del modificatore, e l'ordine e' la correzione di un difetto mio**: la prima stesura di
-	// #1772 armava il gesto camera e usciva *prima* di questa guardia, quindi con una modale aperta —
-	// pausa, fine partita — modificatore+trascinamento avrebbe continuato a orbitare dietro la schermata. Un
-	// comando di vista e' comunque un comando: se l'input di gioco e' bloccato, lo e' anche lui.
+	// ⚠️ **Sta PRIMA del ramo del modificatore, e l'ordine e' la regola** (#1772): un gesto camera armato prima
+	// di questa guardia, con una modale aperta — pausa, fine partita — farebbe continuare modificatore+trascinamento
+	// a orbitare dietro la schermata. Un comando di vista e' comunque un comando: se l'input di gioco e' bloccato,
+	// lo e' anche lui.
 	if (IsGameplayInputBlocked())
 	{
 		return;
@@ -1357,7 +1349,7 @@ void ARTPlayerController::OnSelect(const FInputActionValue& Value)
 	//
 	// ⛔ **Ma NON durante la risoluzione** (`#2518`): un clic che non puo' cambiare niente non e' «il
 	// giocatore che sta decidendo», e contarlo gonfierebbe `PIE-V01-MATCHLEN` con tempo in cui nessuna
-	// decisione era possibile. ⚠️ **Il clic prosegue lo stesso**, e dal 2026-09-06 e' il punto (`#2555`):
+	// decisione e' possibile. ⚠️ **Il clic prosegue lo stesso**, ed e' il punto (`#2555`):
 	// §5.3 consente `Inspect` durante il playback, quindi fermarlo qui lo negherebbe a tutti. A rifiutare
 	// sono i tre ingressi che MUTANO il piano, ciascuno al proprio punto di mutazione.
 	if (!IsWorldReadOnly())
@@ -1383,13 +1375,12 @@ void ARTPlayerController::OnSelect(const FInputActionValue& Value)
 
 	// ➕ **E CON LA FRASE MUORE IL SUO TRATTO, nello stesso punto e per la stessa ragione** (`#3064`).
 	//
-	// 🔴 **Il difetto che chiude, misurato per lettura**: `SetPreviewSightBlock` aveva **un solo** chiamante
-	// di produzione — il ramo di rifiuto in fondo a `HandleClickOnUnit`, dopo sei uscite anticipate — quindi
-	// un click su una cella, o un piano riuscito, non lo raggiungevano mai. Sequenza riproducibile:
-	// bersaglio coperto → tratto acceso; click altrove → «Coperto» sparisce **e il segmento resta**,
-	// indefinitamente, perche' l'actor lo riemette a ogni `Tick`. `RTPlanningPreview::Refresh(World, nullptr)`
-	// spegne ventaglio, area, mira, rotta e timeline, ma non questo canale — e non viene chiamata a ogni
-	// click.
+	// 🔴 **Il tratto si spegne a ogni click, non nel solo ramo di rifiuto.** Spento soltanto dal ramo di
+	// rifiuto in fondo a `HandleClickOnUnit`, dopo le uscite anticipate, un click su una cella o un piano
+	// riuscito non lo raggiungerebbero: bersaglio coperto → tratto acceso; click altrove → «Coperto» sparisce
+	// **e il segmento resta**, indefinitamente, perche' l'actor lo riemette a ogni `Tick`. Lo spegne anche
+	// `ARTHexMapActor::ClearPlanningPreview`, ma `RTPlanningPreview::Refresh` lo chiama solo senza unita', col
+	// fuoco o con la portata di una skill, e non a ogni click.
 	//
 	// 🔑 **`ARTHexMapActor::SetPreviewSightBlock` dichiara gia' che «lo fa ogni click che non finisce in
 	// copertura — inclusa la selezione a vuoto»: queste righe sono cio' che rende vera quella frase** invece
@@ -1409,19 +1400,17 @@ void ARTPlayerController::OnSelect(const FInputActionValue& Value)
 		RefusalHexMap->SetPreviewSightBlock(/*bBlocked=*/ false, FRTCellId(), FRTCellId());
 	}
 
-	// 🔴 **Il colpo a vuoto NON esce piu' di qui** (`#3063`). Questo `return` rendeva il click su una cella
-	// MAI OSSERVATA un non-evento: nessun piano, nessun rifiuto, nessuna riga di log. Una cella mai vista non
-	// ha geometria da colpire — il velo le da' scala zero ([D-225]) — quindi il trace fallisce e la cella
-	// restava irraggiungibile, benche' `ResolveCellUnderCursor` fosse stata scritta apposta per risolverla
+	// 🔴 **Il colpo a vuoto NON esce di qui** (`#3063`). Un `return` renderebbe il click su una cella MAI
+	// OSSERVATA un non-evento: nessun piano, nessun rifiuto, nessuna riga di log. Una cella mai vista non ha
+	// geometria da colpire — il velo le da' scala zero ([D-225]) — quindi il trace fallisce e la cella
+	// resterebbe irraggiungibile, benche' `ResolveCellUnderCursor` sia scritta apposta per risolverla
 	// **senza** colpo.
 	//
-	// ⚠️ Misurato in PIE il 2026-09-12: click su cella disegnata -> una riga di log; click su `(q=-4,r=3,L=0)`,
-	// dentro la mappa e mai vista -> **zero** righe. E lo stesso ripiego serviva gia' hover (`:794`) e pivot
-	// camera (`:993`), che infatti su quella cella funzionavano: solo il click di pianificazione non lo vedeva.
+	// ⚠️ Lo stesso ripiego serve l'hover e il pivot della camera, che su una cella mai vista funzionano: con un
+	// `return` sul colpo a vuoto, solo il click di pianificazione non la vedrebbe.
 	//
 	// ⛔ I rami che dipendono dall'ATTORE restano guardati da `HitActor`: senza colpo non c'e' unita' da
-	// cliccare, da selezionare o da rifiutare, e saltarli e' cio' che conserva il comportamento di prima nel
-	// caso in cui il raggio colpisce.
+	// cliccare, da selezionare o da rifiutare, e saltarli lascia invariato il caso in cui il raggio colpisce.
 	FHitResult Hit;
 	// #3661: fuori dalla scena UE estrapolerebbe il raggio, e un click sulla fascia prenderebbe un'unita'.
 	AActor* HitActor = IsCursorInsideScene() && GetHitResultUnderCursor(ECC_Visibility, /*bTraceComplex=*/ false, Hit)
@@ -1490,7 +1479,7 @@ void ARTPlayerController::OnSelect(const FInputActionValue& Value)
 		// `RTAutobattleEntry::FromCommandLine` prende sul valore non riconosciuto — un rifiuto che non spiega
 		// il proprio motivo costa piu' di quello che fa risparmiare.
 		//
-		// Da `#1124` i motivi sono TRE, non due: la guardia ora chiede anche il gruppo, e un'unita' della
+		// I motivi sono TRE, non due (`#1124`): la guardia chiede anche il gruppo, e un'unita' della
 		// propria squadra affidata a un altro giocatore la attraversa senza essere ne' avversaria ne' del bot.
 		// Nella v0.1 quel ramo non si raggiunge — un gruppo per squadra — ma il messaggio esiste prima del
 		// caso, perche' il giorno in cui i posti sono due il rifiuto non deve mentire sul proprio motivo.
@@ -1603,9 +1592,9 @@ void ARTPlayerController::SelectUnit(AActor* Actor, bool bRecordAsPlayerInput)
 	// telemetria) e averne due copie significa che una smettera' di essere aggiornata.
 	//
 	// Serve anche fuori dal clic: uno scenario che vuole mostrare l'anteprima deve selezionare come selezione
-	// il giocatore, non impostando `SelectedActor` di nascosto. Il primo tentativo passava da
-	// `HandleClickOnUnit`, che NON seleziona — presuppone una selezione e tratta l'argomento come BERSAGLIO —
-	// quindi usciva subito senza fare nulla, e a schermo non compariva niente.
+	// il giocatore, non impostando `SelectedActor` di nascosto. Non passa da `HandleClickOnUnit`, che NON
+	// seleziona — presuppone una selezione e tratta l'argomento come BERSAGLIO —: uscirebbe subito senza fare
+	// nulla, e a schermo non comparirebbe niente.
 	//
 	// 🔴 **La barra torna alla selezione QUI, come prima istruzione e PRIMA dell'uscita sotto** (`#3748`): il click sull'unita' propria
 	// gia' selezionata non cambia la selezione e esce subito, ma e' il gesto con cui si dice «torna alla mia unita'». Con questa riga sotto
@@ -1636,10 +1625,10 @@ void ARTPlayerController::SelectUnit(AActor* Actor, bool bRecordAsPlayerInput)
 	// `GetActorOfClass` e' un `TActorIterator` su tutto il livello.
 	ARTTurnManager* TurnManagerForSelection = PacingTurnManager(this);
 
-	// 🔴 **Il playback si decide QUI, sopra la telemetria, e l'ordine e' la correzione di un difetto mio**
-	// (`#2555`, code review). La guardia stava sotto: un clic di ispezione durante la risoluzione
-	// registrava un campione di pianificazione — esattamente cio' che la guardia gemella in `OnSelect`
-	// esiste per impedire. Avevo protetto il percorso `Click` e lasciato scoperto quello `Selection`.
+	// 🔴 **Il playback si decide QUI, sopra la telemetria, e l'ordine e' la regola** (`#2555`): con la guardia
+	// sotto, un clic di ispezione durante la risoluzione registrerebbe un campione di pianificazione —
+	// esattamente cio' che la guardia gemella in `OnSelect` esiste per impedire. Vale per il percorso `Click`
+	// come per quello `Selection`.
 	//
 	// ⚠️ **`IsResolving()` e non `IsWorldReadOnly()`, e la differenza e' sostanziale.** Quel predicato e'
 	// vero anche per `Modal` e `ReactionWindow`, ma il contrappeso che ripristina l'anteprima —
@@ -1665,10 +1654,10 @@ void ARTPlayerController::SelectUnit(AActor* Actor, bool bRecordAsPlayerInput)
 	// Guardare un'altra unita' mentre la risoluzione scorre e' `Inspect`, ed e' legittimo: la card e l'HUD
 	// seguono. Cio' che non deve tornare a schermo e' il piano, che il commit ha spento apposta.
 	//
-	// 🔴 **Questa guardia e' concedibile solo perche' esiste il contrappeso.** Fino al 2026-09-06 fermava
-	// l'intera funzione (`#2518`), e la ragione era che una selezione senza anteprima restava a meta' per
-	// sempre: nessuno rinfrescava a risoluzione finita. Ora lo fa `HandlePlaybackFinished`, agganciato a
-	// `OnResolvePlaybackFinished`. Togliere quello e lasciare questa riporterebbe il difetto.
+	// 🔴 **Questa guardia e' concedibile solo perche' esiste il contrappeso** (`#2518`): senza, una selezione
+	// senza anteprima resterebbe a meta' per sempre, perche' nessuno rinfrescherebbe a risoluzione finita. Lo
+	// fa `HandlePlaybackFinished`, agganciato a `OnResolvePlaybackFinished`. Togliere quello e lasciare questa
+	// riporterebbe il difetto.
 	if (bResolutionPlayback)
 	{
 		return;
@@ -1713,11 +1702,11 @@ bool ARTPlayerController::ArmedChargeTargets(const ARTUnit* Selected, const ARTU
 	const URTActionData* Armata = Selected->GetAbility(IndiceArmato);
 	// [D-516] (`#3736`): con una CARICA armata il nemico e' il bersaglio. «Nemico» con lo stesso predicato che la pianificazione
 	// usa per i bersagli della carica — squadra diversa da chi carica —, cosi' un'alleata di un altro gruppo continua a ispezionarsi.
-	// ⚠️ **E solo una carica che puo' pianificare adesso** (review della PR #3767): senza portata (`Root`) o col movimento
-	// gia' chiuso dal verso dichiarato, il click finirebbe in una delle uscite anticipate di `HandleClickOnCell` senza
-	// ispezionare niente, cioe' un click perso dove prima si ispezionava. ⏱️ *Fino a `#3833` l'elenco apriva con «in
-	// ricarica», e un congiunto `CanUseAbility` lo applicava*: da `#3830` una carica in ricarica non si arma, quindi in
-	// Pianificazione non puo' essere quella armata (`Turn.ACooldownActionLeavesTheTurnConsumedDisarmedAndNotRearmable`).
+	// ⚠️ **E solo una carica che puo' pianificare adesso** (PR #3767): senza portata (`Root`) o col movimento gia'
+	// chiuso dal verso dichiarato, il click finirebbe in una delle uscite anticipate di `HandleClickOnCell` senza
+	// ispezionare niente, cioe' un click perso dove senza carica si ispezionerebbe. La ricarica non serve guardarla:
+	// una carica in ricarica non si arma (`#3830`), quindi in Pianificazione non puo' essere quella armata
+	// (`Turn.ACooldownActionLeavesTheTurnConsumedDisarmedAndNotRearmable`).
 	// ⚠️ **Non controlla `IsAlive()` di `Selected`, ed e' deliberato** (`#3838`): una selezionata morta esiste solo fra il primo
 	// KO della risoluzione e `DestroyDefeatedUnits`. Nel playback `ResolveOutcome` esce in `ResolutionPlayback` (`Blocked`, o
 	// `Inspect` da `#3748`) prima di guardare questo risultato; nell'ultimo tratto, sincrono, dopo il playback, non c'e' input
@@ -1821,7 +1810,7 @@ bool ARTPlayerController::DispatchUnitClick(ARTUnit* ClickedUnit, ARTUnit* Selec
 {
 	// 🔑 **La riga di matrice la risponde una funzione PURA**, `URTPointerLibrary::ResolveOutcome`: il
 	// contesto decide, non una cascata di `if` sul tipo di Actor colpito — che e' una voce della DoD di
-	// `#705`. E' la casella ratificata il 2026-09-11: fuori da `Targeting` un'unita' che non comandi si
+	// `#705`. E' la casella della decisione d'autore: fuori da `Targeting` un'unita' che non comandi si
 	// **ispeziona** invece di non fare niente.
 	//
 	// ⚠️ **Sta qui e non dentro `OnSelect` perche' la decisione dev'essere misurabile senza un raycast**:
@@ -1849,8 +1838,9 @@ bool ARTPlayerController::DispatchUnitClick(ARTUnit* ClickedUnit, ARTUnit* Selec
 	//
 	// ⛔ **Non si scrive `SelectedActor`, e non e' una sottigliezza.** Da quel campo passa
 	// `GetSelectedUnit()`, che alimenta `GetSlots()` — il piano del turno — e `BuildAbilityCooldowns`, cioe'
-	// il dock: puntarli su un'avversaria mostrerebbe il suo piano e le sue ricariche vere. ➕ `#3748`: il kit e
-	// l'equipaggiamento sono pubblici (decisione del 2026-10-20) e la scheda li legge dal catalogo, non da qui.
+	// il dock: puntarli su un'avversaria mostrerebbe il suo piano e le sue ricariche vere. ➕ Il kit e
+	// l'equipaggiamento sono pubblici ([D-533]), e non passano da qui: il kit lo legge la barra dal catalogo
+	// (`URTHudViewModel::BuildPublicBar`), l'equipaggiamento la scheda (`ARTHUD::BuildInspectSubject`).
 	// ⚠️ E la selezione **non si tocca**: ispezionare non costa l'unita' comandata ne' l'azione armata.
 	if (Outcome == ERTPointerOutcome::Inspect)
 	{
@@ -1858,8 +1848,7 @@ bool ARTPlayerController::DispatchUnitClick(ARTUnit* ClickedUnit, ARTUnit* Selec
 		return true;
 	}
 
-	// `Confirm` — bersagliamento: il comportamento di prima, invariato. E' la meta' della decisione del
-	// 2026-09-11 che dice cosa NON cambia.
+	// `Confirm` — bersagliamento. E' la meta' della decisione d'autore su `#705` che dice cosa NON cambia.
 	// ⚠️ La condizione tiene anche `SelectedUnit && ClickedUnit != SelectedUnit`: `ResolveOutcome` sa del
 	// contesto, non di **chi** sia selezionato adesso, e `HandleClickOnUnit` esce da sola senza una
 	// selezione. Tenerla qui rende esplicito che l'esito non basta, invece di fidarsi di quell'uscita.
@@ -1879,8 +1868,9 @@ void ARTPlayerController::HandleClickOnUnit(ARTUnit* ClickedUnit)
 	// `#2518` — scrive `PlannedAbilityIndex` e `PlannedAttackTarget`: e' mutazione del piano, e durante la
 	// risoluzione non deve avvenire. La regola sta in `IsWorldReadOnly()`; qui si applica al proprio punto
 	// di mutazione, che e' anche l'unico raggiungibile da un test headless.
-	// ➕ `#3748`: vale anche con la barra su un'unita' che non si comanda (`IsPlanningWriteBlocked`). ⚠️ **Il mondo in sola lettura tace, com'era
-	// (`#2518`); la barra lo dice**: un click che non fa niente senza una riga e' indistinguibile da un click che non e' arrivato.
+	// ➕ `#3748`: vale anche con la barra su un'unita' che non si comanda (`IsPlanningWriteBlocked`). ⚠️ **Il mondo in
+	// sola lettura tace (`#2518`); la barra lo dice**: un click che non fa niente senza una riga e' indistinguibile
+	// da un click che non e' arrivato.
 	if (IsPlanningWriteBlocked())
 	{
 		if (IsDockReadOnly() && !IsWorldReadOnly())
@@ -1906,12 +1896,12 @@ void ARTPlayerController::HandleClickOnUnit(ARTUnit* ClickedUnit)
 		const URTActionData* Ability = SelectedUnit->GetAbility(AbilityIndex);
 
 		// Una CARICA si pianifica proprio cliccando il nemico: e' l'azione che punta LUI e si ferma addosso a
-		// lui. Prima di #145 l'unico modo era cliccare una cella oltre il bersaglio e sperare che la
-		// traiettoria lo incontrasse — un'affordance che nessuno indovina.
+		// lui (#145). Senza questo ramo l'unico modo sarebbe cliccare una cella oltre il bersaglio e sperare che
+		// la traiettoria lo incontri — un'affordance che nessuno indovina.
 		//
-		// 🔴 **Fino a `#3736` questo ramo si raggiungeva solo da `HandleClickOnUnitForTest`**: dal click vero
-		// `ResolveOutcome` rispondeva `Inspect`, perche' la carica e' mobilita' rapida e resta fuori da
-		// `Targeting`. Da [D-516] la matrice conosce la carica armata e risponde `Confirm` su un nemico osservato.
+		// 🔴 **Il click vero arriva a questo ramo** ([D-516], `#3736`): la carica e' mobilita' rapida e resta fuori
+		// da `Targeting`, ma la matrice di `ResolveOutcome` conosce la carica armata e su un nemico osservato
+		// risponde `Confirm`, non `Inspect`.
 		// Il resto e' la cella: in linea, oltre la portata, rifiutata — tutto come cliccando la sua cella.
 		if (Ability && Ability->Def.MovementStyle == ERTMovementStyle::LinearCharge)
 		{
@@ -1919,10 +1909,11 @@ void ARTPlayerController::HandleClickOnUnit(ARTUnit* ClickedUnit)
 			return;
 		}
 
-		// Una PREDITTIVA chiede una cella (`URTPointerLibrary::TargetKindForAction`, `#4088`), e un'unita' sopra la cella
-		// non la ruba (spec del puntatore §4.1, conseguenza 2): il click sulla sua mesh e' il click sulla sua cella. Senza,
-		// pianificava un bersaglio-UNITA', e al lock-in il turno non armava niente (`Predictive.PlayerClickOnAUnitLocksItsCell`,
-		// misurato); il ramo della predittiva consuma l'azione lo stesso (`ConsumeAbility`).
+		// Una PREDITTIVA chiede una cella (`URTPointerLibrary::TargetKindForAction`, `#4088`), e un'unita' sopra la
+		// cella non la ruba (spec del puntatore §4.1, conseguenza 2): il click sulla sua mesh e' il click sulla sua
+		// cella. Senza, pianificherebbe un bersaglio-UNITA', e al lock-in il turno non armerebbe niente
+		// (`Predictive.PlayerClickOnAUnitLocksItsCell`); il ramo della predittiva consuma l'azione lo stesso
+		// (`ConsumeAbility`).
 		// ⚠️ Solo la predittiva: un'AREA sulla mesh di un'unita' scrive ancora l'unita', che il Blast mira gia' sulla cella
 		// congelata al lock-in ([D-419]). Allinearla alla conseguenza 2 e' un'altra decisione, non questa.
 		if (Ability && Ability->Def.PredictiveTargeting != ERTPredictiveTargeting::None)
@@ -1952,17 +1943,17 @@ void ARTPlayerController::HandleClickOnUnit(ARTUnit* ClickedUnit)
 		// Combat.HexTargetingIsFailClosed) che dichiara anche il MOTIVO, cosi' il log non attribuisce alla
 		// copertura un bersaglio che era solo troppo lontano (test
 		// Combat.HexTargetingReasonDistinguishesRangeFromCover).
-		// ⏱️ *Fino a `#3833` qui c'era `bReady = CanUseAbility(AbilityIndex)`, e un ramo «non pronta (ricarica)» sotto*:
-		// da `#3830` un'azione in ricarica non si arma, quindi in Pianificazione quella armata e' sempre pronta.
-		// ⚠️ **La policy si passa anche qui, e da D-490 (#3608) MORDE**: l'attacco base, mirato a un'unita', porta
-		// `BlindAimDirect`, quindi il click su un nemico CONOSCIUTO dietro un ostacolo ora pianifica — il colpo si
-		// fermera' sull'ostacolo nel Blast. ⌫ *Fino a #3608 qui non cambiava niente: le sole azioni `NotRequired`
-		// del catalogo hanno `Shape::Area` e passano da `HandleTargetCell`.*
+		// La ricarica non si guarda: un'azione in ricarica non si arma (`#3830`), quindi in Pianificazione quella
+		// armata e' sempre pronta.
+		// ⚠️ **La policy si passa anche qui, e MORDE** (D-490, #3608): l'attacco base, mirato a un'unita', porta
+		// `BlindAimDirect`, quindi il click su un nemico CONOSCIUTO dietro un ostacolo pianifica — il colpo si
+		// fermera' sull'ostacolo nel Blast.
 		// ⛔ E non tocca la CONOSCENZA: la guardia `IsKnownToObserver()` qui sotto vale comunque (`#2741`).
 		// 🔴 **[D-464]: da dove l'azione MIRA, non da dove l'unita' sta.** Con uno scatto pianificato un `Attack` parte
 		// dalla cella dello scatto, e la risoluzione colpisce da li' (`CollectHexAttacks`): giudicare dalla cella
-		// corrente accettava bersagli che il resolver manca e ne rifiutava altri che colpira'. ⚠️ La stessa origine
-		// vale per TUTTO cio' che segue — rifiuto, portata efficace, linea di tiro: il tratto rosso parte da li'.
+		// corrente accetterebbe bersagli che il resolver manca e ne rifiuterebbe altri che colpira'. ⚠️ La stessa
+		// origine vale per TUTTO cio' che segue — rifiuto, portata efficace, linea di tiro: il tratto rosso parte
+		// da li'.
 		const FRTCellId DaDoveMira = SelectedUnit->AimOriginFor(Ability->Def.ResolutionPhase);
 		// [D-540] (#3848): l'eccezione dell'arco la concede l'AZIONE (`CrossLayerAimFor`), non il click: lo stesso valore
 		// lo leggono l'anteprima, lo stato dello slot e la timeline, perche' una mira ammessa qui e rifiutata la' sarebbe
@@ -1976,17 +1967,15 @@ void ARTPlayerController::HandleClickOnUnit(ARTUnit* ClickedUnit)
 		// il ramo qui sotto pianificherebbe l'attacco e `RTPlanningPreview::Refresh` disegnerebbe la zona
 		// colpita **sulla sua cella vera** — una posizione esatta a schermo, non una frase.
 		//
-		// ⚠️ **La motivazione originale era falsa, corretta il 2026-09-09 da `#2755`**: diceva che «il
-		// collider di un'unita' velata resta attivo, quindi un nemico invisibile e' cliccabile». Non lo e':
-		// `ARTUnit::RefreshComponentVisibility` chiude con `SetActorEnableCollision(bRender)` dal commit
-		// `678cc8fc`, e `RefactorTactics.Veil.HiddenEnemyIsNotPickable` lo misura sul trace del picking.
+		// ⚠️ **Un nemico velato NON e' cliccabile, e la guardia non esiste per quello** (`#2755`):
+		// `ARTUnit::RefreshComponentVisibility` chiude con `SetActorEnableCollision(bRender)`, e
+		// `RefactorTactics.Veil.HiddenEnemyIsNotPickable` lo misura sul trace del picking.
 		// La guardia resta perche' `bKnownToObserver` nasce `true` (`RTUnit.h`) e il velo lo corregge nel
 		// `Tick` dell'HUD: fra lo spawn di un'unita' e il primo tick la collisione e' accesa su un nemico
 		// mai visto. E' difesa in profondita' su quella finestra, non l'unica difesa.
 		//
-		// ⚠️ **Il rifiuto testuale da solo non bastava, ed e' il difetto che una code review ha trovato in
-		// questa stessa issue**: filtrare il ramo del RIFIUTO e lasciare aperto quello del SUCCESSO chiude
-		// il canale silenzioso e lascia quello che grida.
+		// ⚠️ **Il rifiuto testuale da solo non basta**: filtrare il ramo del RIFIUTO e lasciare aperto quello
+		// del SUCCESSO chiuderebbe il canale silenzioso e lascerebbe quello che grida.
 		//
 		// ⛔ L'uscita e' la stessa di una cella vuota: nessun piano e nessun messaggio. Non «non lo vedi»,
 		// che sarebbe di nuovo un rilevatore di presenze ([D-225]).
@@ -1998,9 +1987,9 @@ void ARTPlayerController::HandleClickOnUnit(ARTUnit* ClickedUnit)
 		if (Reason == ERTHexTargetReason::Ok)
 		{
 			SelectedUnit->DeclarePlannedMainAction(AbilityIndex); // `#3501`
-			// ⛔ **Ritira la dichiarazione OPPOSTA**, e senza questa riga il piano andava altrove (`#2884`):
-			// `bAttackTargetsCell` non lo azzerava nessuno, e il Blast lo legge PRIMA del bersaglio-unita'.
-			// Misurato: chi puntava una cella e poi cambiava idea su un nemico gli faceva `0` danni.
+			// ⛔ **Ritira la dichiarazione OPPOSTA**, e senza questa riga il piano andrebbe altrove (`#2884`):
+			// il Blast legge `bAttackTargetsCell` PRIMA del bersaglio-unita', e chi punta una cella e poi cambia
+			// idea su un nemico gli farebbe `0` danni.
 			SelectedUnit->DeclareAttackOnUnit(ClickedUnit);
 			// La zona colpita compare SUBITO, col fuoco amico gia' segnalato: e' il momento in cui il giocatore
 			// puo' ancora cambiare idea. Dopo il lock-in l'informazione non serve piu' a niente.
@@ -2022,8 +2011,8 @@ void ARTPlayerController::HandleClickOnUnit(ARTUnit* ClickedUnit)
 			{
 				// ⛔ **La portata che si stampa e' quella APPLICATA, non quella dichiarata** (`#2766`).
 				// `ClassifyHexTargeting` confronta la distanza con `EffectiveTargetingRange`, che il Fumo
-				// cappa a 2: stampare `RangeCells` faceva uscire «fuori portata (max 5)» per un bersaglio
-				// a distanza 3, e chi legge conclude che il classificatore e' rotto.
+				// cappa a 2: stampare `RangeCells` farebbe uscire «fuori portata (max 5)» per un bersaglio
+				// a distanza 3, e chi legge concluderebbe che il classificatore e' rotto.
 				//
 				// 🔑 **Stessa funzione del classificatore, non una seconda regola.** Si richiama
 				// `EffectiveTargetingRange` con gli stessi argomenti invece di riderivare il cap qui: una
@@ -2054,14 +2043,13 @@ void ARTPlayerController::HandleClickOnUnit(ARTUnit* ClickedUnit)
 			//    (`#2741`). ⛔ La conoscenza entra in `RefusalForObserver` e da nessun'altra parte: qui si
 			//    passa il flag che il velo ha gia' deciso, senza rileggerlo e senza una seconda regola.
 			//
-			// 🔴 **Perche' il flag serve davvero**, corretto il 2026-09-09 da `#2755`. La stesura
-			// precedente diceva che «il collider di un'unita' velata resta attivo, quindi un nemico
-			// invisibile e' CLICCABILE»: e' falso, `RefreshComponentVisibility` chiude con
-			// `SetActorEnableCollision(bRender)` e `RefactorTactics.Veil.HiddenEnemyIsNotPickable` lo
-			// misura sul trace del picking. La ragione vera e' piu' stretta: `bKnownToObserver` nasce
-			// `true` e il velo lo corregge nel `Tick` dell'HUD, quindi fra lo spawn di un'unita' e il primo
-			// tick la collisione e' accesa su un nemico mai visto. In quella finestra un click lo
-			// raggiunge, e senza questo filtro il rifiuto ne rivelerebbe la presenza ([D-225]).
+			// 🔴 **Perche' il flag serve davvero** (`#2755`). Il collider di un'unita' velata NON resta
+			// attivo: `RefreshComponentVisibility` chiude con `SetActorEnableCollision(bRender)` e
+			// `RefactorTactics.Veil.HiddenEnemyIsNotPickable` lo misura sul trace del picking. La ragione
+			// e' piu' stretta: `bKnownToObserver` nasce `true` e il velo lo corregge nel `Tick` dell'HUD,
+			// quindi fra lo spawn di un'unita' e il primo tick la collisione e' accesa su un nemico mai
+			// visto. In quella finestra un click lo raggiunge, e senza questo filtro il rifiuto ne
+			// rivelerebbe la presenza ([D-225]).
 			// ⚠️ **Il flag qui e' ridondante con la guardia sopra, e resta di proposito**: e' difesa in
 			// profondita'. Se qualcuno togliesse quella guardia — o aggiungesse un secondo percorso di
 			// targeting che non ce l'ha — questa riga continuerebbe a collassare il caso su `Nothing`.
@@ -2146,8 +2134,8 @@ FString ARTPlayerController::DescribeWaypointRejection(const FRTHexSnapshot& Sna
 
 	case ERTHexWaypointReason::Occupied:
 	{
-		// 🔴 **Qui stava il difetto (#1939)**: la frase prometteva un occupante e riceveva `SelectedUnit`,
-		// cioe' chi pianifica. Chi legge concludeva che la propria unita' fosse l'ostacolo.
+		// 🔴 **Il soggetto e' l'occupante, non chi pianifica** (#1939): con `SelectedUnit` la frase prometterebbe
+		// un occupante e consegnerebbe chi pianifica, e chi legge concluderebbe che la propria unita' sia l'ostacolo.
 		//
 		// ⚠️ L'id in `Occupancy` e' l'INDICE nell'array delle unita' vive, non uno `StableUnitId`:
 		// `RTPlanningSnapshot::For` lo dichiara, e `Units` viene da li' con gli stessi indici. Trattarlo come
@@ -2187,11 +2175,12 @@ namespace
 	/**
 	 * Toglie dalla fine i waypoint che il residuo di Action Point non paga, e ricompone il percorso (E38 CP 38.16, revisione della 38.16b).
 	 *
-	 * 🔑 **Vale per i soli gesti che RICOMPONGONO un percorso gia' tracciato**: lo scatto pianificato dopo il percorso ([D-628] (4): «quelli
-	 * che non ci stanno piu' cadono dalla fine, come in D-420») e la restituzione dei waypoint che un tetto aveva tolto ([D-444], annullando
-	 * lo `Sneak` o la riserva). Senza, il percorso ricomposto poteva chiedere un tratto in piu' e il piano usciva dal budget senza che
-	 * nessun gesto lo avesse chiesto. ⛔ Il click non passa di qui: un waypoint che il residuo non paga non si posa (`CanAffordMoving`).
-	 * Stessa forma del taglio di D-420, per waypoint interi: si scarta la dichiarazione, non il percorso calcolato.
+	 * 🔑 **Vale per i soli gesti che RICOMPONGONO un percorso gia' tracciato**: lo scatto pianificato dopo il percorso
+	 * ([D-628] (4): «quelli che non ci stanno piu' cadono dalla fine, come in D-420») e la restituzione dei waypoint
+	 * che un tetto ha tolto ([D-444], annullando lo `Sneak` o la riserva). Senza, il percorso ricomposto potrebbe
+	 * chiedere un tratto in piu' e il piano uscirebbe dal budget senza che nessun gesto lo abbia chiesto. ⛔ Il click
+	 * non passa di qui: un waypoint che il residuo non paga non si posa (`CanAffordMoving`). Stessa forma del taglio
+	 * di D-420, per waypoint interi: si scarta la dichiarazione, non il percorso calcolato.
 	 */
 	int32 TogliIWaypointCheIlResiduoNonPaga(const FRTHexSnapshot& Snapshot, int32 UnitId, const ARTUnit* Unit,
 		TArray<FRTCellId>& Waypoints, FRTHexPathResult& InOutPath)
@@ -2241,10 +2230,11 @@ int32 ARTPlayerController::TruncateWaypointsToBudget(const FRTHexSnapshot& Snaps
 
 void ARTPlayerController::HandleClickOnCell(const FRTCellId& Cell)
 {
-	// `#2518` — scrive `PlannedWaypoints`/`PlannedPath` e riaccende l'anteprima. Era la porta piu' grande
-	// rimasta aperta dopo la prima stesura del fix: un clic sulla mappa durante il playback non solo
-	// riportava il piano a schermo, ma piantava waypoint che sopravvivevano al turno successivo.
-	// ⚠️ `#3748`: **qui resta il solo mondo**, e tace com'era. Il rifiuto della barra in sola lettura sta PIU' SOTTO, dopo il ramo che ispeziona.
+	// `#2518` — scrive `PlannedWaypoints`/`PlannedPath` e riaccende l'anteprima. Senza questa guardia un clic
+	// sulla mappa durante il playback non solo riporterebbe il piano a schermo, ma pianterebbe waypoint che
+	// sopravvivono al turno successivo.
+	// ⚠️ `#3748`: **qui resta il solo mondo**, e tace. Il rifiuto della barra in sola lettura sta PIU' SOTTO, dopo il
+	// ramo che ispeziona.
 	if (IsWorldReadOnly())
 	{
 		return;
@@ -2298,11 +2288,10 @@ void ARTPlayerController::HandleClickOnCell(const FRTCellId& Cell)
 
 	// ➕ **IL DISPATCH MONDO→BERSAGLIO: da qui il click del giocatore raggiunge `HandleTargetCell`** (`#3063`).
 	//
-	// 🔴 **Prima di questa riga non lo raggiungeva nessuno.** `URTPointerLibrary::ResolveTarget` — il router
-	// che la spec §4.1 progetta — non aveva chiamanti di produzione, e `spec-pointer-interaction.md` §556 lo
-	// dichiarava codice morto: *«solo dichiarazione, definizione e test»*. 🔑 E `HandleTargetCell`,
-	// `HandleTargetUnit` e `HandleTargetEdge` non erano tre orfani indipendenti — sono i tre bracci di QUESTO
-	// dispatch, ed e' il motivo per cui avevano zero chiamanti non-test tutti e tre insieme.
+	// 🔴 **Questa riga e' il chiamante di produzione di `URTPointerLibrary::ResolveTarget`**, il router che la
+	// spec §4.1 progetta. 🔑 Dei bracci che la spec prevede, questo dispatch cabla il solo `HandleTargetCell`:
+	// `HandleTargetEdge` non ha chiamanti di produzione, e un `HandleTargetUnit` non esiste: il bersaglio-unita'
+	// passa da `DispatchUnitClick` e `HandleClickOnUnit`.
 	//
 	// ⚠️ **E' una fetta DICHIARATA di `#705`**, non un ramo su misura: si costruiscono i candidati e si chiede
 	// al router, che e' la forma progettata. Cio' che `#705` conserva non passa di qui — precedenza
@@ -2349,8 +2338,8 @@ void ARTPlayerController::HandleClickOnCell(const FRTCellId& Cell)
 			// La cella finale apre la scelta del verso: la propria da fermo ([D-462] punto 4), la destinazione in
 			// marcia ([D-463]). Senza un lato puntato — il centro, o un chiamante senza cursore — non sceglie, e
 			// non duplica il waypoint.
-			// ⏱️ *Fino a [D-463], in marcia, questo click scriveva solo una riga di log*: in PIE il secondo click
-			// cadeva sul segno del waypoint, cioe' al centro, e il verso non si sceglieva mai.
+			// In marcia il click non si riduce a una riga di log ([D-463]): il secondo click cade sul segno del
+			// waypoint, cioe' al centro, e senza questo ramo il verso non si sceglierebbe mai.
 			TryOpenFacingSelector(Cell);
 			return;
 		}
@@ -2358,8 +2347,8 @@ void ARTPlayerController::HandleClickOnCell(const FRTCellId& Cell)
 		{
 			// 🔑 **Col selettore aperto un'altra cella e' una DIREZIONE** ([D-463]), non un waypoint: il movimento e'
 			// chiuso finche' non si sceglie un verso o un Back non chiude il selettore.
-			// ⏱️ *Fino a [D-463] chiudeva il selettore e continuava come movimento*, ed e' stato il difetto visto in
-			// PIE il 2026-10-06: da fermo il click «sul lato» cadeva sulla cella accanto e diventava un passo.
+			// Chiudere il selettore e continuare come movimento farebbe del click «sul lato», da fermo, un passo
+			// sulla cella accanto.
 			ERTHexDirection Verso = ERTHexDirection::E;
 			if (URTPointerLibrary::FacingSectorTowardCell(Finale, Cell, Verso))
 			{
@@ -2385,8 +2374,8 @@ void ARTPlayerController::HandleClickOnCell(const FRTCellId& Cell)
 	const URTActionData* SelAb = SelectedUnit->GetAbility(SelIdx);
 	if (SelAb && URTCatalogLibrary::IsFastMovement(SelAb->Def))
 	{
-		// ⏱️ *Fino a `#3833` qui c'era un rifiuto «Scatto non pronto (ricarica)»*: da `#3830` uno scatto in ricarica non si
-		// arma, quindi in Pianificazione quello armato e' sempre pronto.
+		// La ricarica non si guarda: uno scatto in ricarica non si arma (`#3830`), quindi in Pianificazione quello
+		// armato e' sempre pronto.
 		// Portata letta come la legge ResolveDash: dal CATALOGO se l'azione ne fa parte, altrimenti dal campo
 		// legacy dell'asset. Leggere un numero diverso da quello del resolver significa accettare piani che
 		// poi non si eseguono (o negarne di buoni). La regola sta in `EffectiveDashRangeOf`, la stessa del resolver.
@@ -2399,9 +2388,9 @@ void ARTPlayerController::HandleClickOnCell(const FRTCellId& Cell)
 		}
 
 		// 🔑 **Una destinazione di SCATTO e' un ordine, come un waypoint** (`#3400`). `ERTPlanningInput::Order`
-		// e' «abilita' **o destinazione**» (`Turn/Pacing/RTPacing.h`), e i due rami qui sotto uscivano con `return`
-		// prima dell'unica chiamata della funzione, che sta in coda al ramo del waypoint: una cella d'arrivo
-		// dichiarata con uno scatto non contava.
+		// e' «abilita' **o destinazione**» (`Turn/Pacing/RTPacing.h`), e i due rami qui sotto escono con `return`
+		// prima della chiamata in coda al ramo del waypoint: senza una chiamata propria, una cella d'arrivo
+		// dichiarata con uno scatto non conterebbe.
 		//
 		// ⚠️ **Si registra DOPO l'accettazione, mai prima** (`RecordDestinationOrder`): e' la stessa regola del
 		// waypoint. I rami di rifiuto qui sotto — non allineata, terreno, fuori budget — sono tentativi
@@ -2444,15 +2433,15 @@ void ARTPlayerController::HandleClickOnCell(const FRTCellId& Cell)
 			const bool bNemicoSullaCella = Verdetto.bEnemyOnTarget;
 			if (!Verdetto.bAccepted)
 			{
-				// Il ternario che stava qui rendeva «traiettoria bloccata» tutto cio' che non fosse
-				// `NotAligned`, e con `TerrainDeniesDash` avrebbe mandato il giocatore a cercare un muro su
-				// una cella che si percorre benissimo a piedi — la lettura opposta a quella utile.
+				// Un ternario che rendesse «traiettoria bloccata» tutto cio' che non e' `NotAligned`, con
+				// `TerrainDeniesDash` manderebbe il giocatore a cercare un muro su una cella che si percorre
+				// benissimo a piedi — la lettura opposta a quella utile.
 				const TCHAR* Perche = TEXT("traiettoria bloccata");
 				switch (Linear.Stop)
 				{
 				case ERTLinearStop::NotAligned:
-					// ⌫ *Fino a [D-524] diceva «non allineata o fuori portata».* Ogni cella dello stesso piano ha una
-					// retta: restano la distanza e il piano.
+					// Non dice «non allineata» ([D-524]): ogni cella dello stesso piano ha una retta, e restano la
+					// distanza e il piano.
 					Perche = TEXT("fuori portata o su un altro piano"); break;
 				case ERTLinearStop::TerrainDeniesDash:
 					Perche = TEXT("il terreno non si attraversa di corsa"); break;
@@ -2486,8 +2475,8 @@ void ARTPlayerController::HandleClickOnCell(const FRTCellId& Cell)
 				*SelectedUnit->GetName(), Cell.X, Cell.Y, Cell.Layer,
 				bCharges ? TEXT(" con impatto")
 					: bChargesBeyondRange ? TEXT(" oltre la portata: si fermera' prima") : TEXT(""));
-			// 🔑 **La timeline del piano si ricompone qui** (review della PR #3767): lo scatto e' una fase del piano, e
-			// fino a qui la timeline posata restava quella di prima del click — il fantasma dello scatto compariva
+			// 🔑 **La timeline del piano si ricompone qui** (PR #3767): lo scatto e' una fase del piano, e senza questa
+			// riga la timeline posata resterebbe quella di prima del click — il fantasma dello scatto comparirebbe
 			// solo al gesto successivo. Lo stesso del waypoint, che ricompone dopo averlo accettato.
 			RefreshPlanningOverlay(SelectedUnit);
 			RecordDestinationOrder(this);
@@ -2496,11 +2485,10 @@ void ARTPlayerController::HandleClickOnCell(const FRTCellId& Cell)
 
 		// Mobilita' a BUDGET: risolve col pathfinding, quindi si valida col pathfinding.
 		//
-		// ⚠️ **Nessuna azione spedita arriva qui oggi** (`#3400`). Il ramo era nato per `Action.Sprint`, che ora
-		// risolve nel movimento normale; e ogni mobilita' rapida del catalogo e del roster dichiara uno stile
-		// lineare. Lo asserisce `PlayerInput.DashDestinationCountsAsAnOrder`, che per esercitare questo ramo
-		// monta un'azione sintetica: il giorno in cui un'azione spedita ci arrivera', quella premessa cade e
-		// lo dice.
+		// ⚠️ **Nessuna azione spedita arriva qui oggi** (`#3400`). `Action.Sprint` risolve nel movimento normale,
+		// e ogni mobilita' rapida del catalogo e del roster dichiara uno stile lineare. Lo asserisce
+		// `PlayerInput.DashDestinationCountsAsAnOrder`, che per esercitare questo ramo monta un'azione
+		// sintetica: se un'azione spedita ci arrivasse, quella premessa cadrebbe e lo direbbe.
 		const TSet<FRTCellId> Occupied = [&Snapshot, UnitId]()
 		{
 			TSet<FRTCellId> Set;
@@ -2537,9 +2525,9 @@ void ARTPlayerController::HandleClickOnCell(const FRTCellId& Cell)
 	{
 		SelectedUnit->PopPlannedWaypoint(); // rifiutato: si torna al piano precedente, non a uno a meta'
 
-		// #79: il rifiuto sopravvive al `Pop`. Prima di questa riga non restava NIENTE del tentativo — il
-		// waypoint tornava indietro, il `UE_LOG` qui sotto e' diagnostico e non entra nel TurnLog — e la fase
-		// Move classificava `Stayed`, cioe' «non pianificava movimento», su un'unita' che aveva pianificato.
+		// #79: il rifiuto sopravvive al `Pop`. Senza questa riga non resterebbe NIENTE del tentativo — il
+		// waypoint torna indietro, il `UE_LOG` qui sotto e' diagnostico e non entra nel TurnLog — e la fase
+		// Move classificherebbe `Stayed`, cioe' «non pianifica movimento», su un'unita' che ha pianificato.
 		// La voce non si scrive qui: il TurnLog e' un formato ordinato e riprodotto, e ogni click
 		// esplorativo diventerebbe un fatto del replay. Si registra l'INTENTO, e la fase Move decide.
 		SelectedUnit->NoteMovePlanRejection(Snapshot, UnitId, Cell);
@@ -2583,9 +2571,9 @@ void ARTPlayerController::HandleClickOnCell(const FRTCellId& Cell)
 	// ⚠️ **Il pacing sta QUI e non in cima alla funzione**, e la posizione è il contenuto della regola:
 	// un waypoint **rifiutato** non è un ordine impartito, è un tentativo respinto, e i suoi sei rami di
 	// uscita passano sopra questa riga. `ERTPlanningInput::Order` è documentato come «abilità **o
-	// destinazione**» (`Turn/Pacing/RTPacing.h:21`) e fino a `#3400` la metà «destinazione» non era cablata:
-	// `OrderCount` restava 0 su un turno in cui il giocatore aveva dato una destinazione, e nessun test
-	// lo vedeva perché i contatori erano esercitati chiamando `RecordPlanningInput` a mano.
+	// destinazione**», e questa riga cabla la metà «destinazione» (`#3400`): senza, `OrderCount` resterebbe 0
+	// su un turno in cui il giocatore ha dato una destinazione, e un test che chiama `RecordPlanningInput` a
+	// mano non lo vedrebbe.
 	// Le destinazioni di SCATTO passano dalla stessa funzione più sopra, nei loro due rami: escono con
 	// `return` prima di arrivare qui.
 	//
@@ -2594,8 +2582,8 @@ void ARTPlayerController::HandleClickOnCell(const FRTCellId& Cell)
 	RecordDestinationOrder(this);
 
 	// 🔑 **Il denominatore e' il budget dello SNAPSHOT**, come nel rifiuto di `DescribeWaypointRejection`: e' quello
-	// che il profilo dichiarato o riservato ha gia' applicato. ⏱️ *Fino a `#3501` era `GetEffectiveMoveRange()`, la
-	// portata nuda*, e sotto `Withdraw` la stessa unita' risultava «di 1» nel rifiuto e «1/5» qui.
+	// che il profilo dichiarato o riservato ha gia' applicato. Con `GetEffectiveMoveRange()`, la portata nuda, sotto
+	// `Withdraw` la stessa unita' risulterebbe «di 1» nel rifiuto e «1/5» qui (`#3501`).
 	const int32 BudgetDelPiano = Snapshot.Units.IsValidIndex(UnitId) ? Snapshot.Units[UnitId].MoveBudget : 0;
 	UE_LOG(LogRT, Log, TEXT("[RT] Piano: %s -> %d waypoint (costo %d/%d)"),
 		*SelectedUnit->GetName(), SelectedUnit->GetPlan().PlannedWaypoints().Num(), Composite.TotalCost, BudgetDelPiano);
@@ -2627,19 +2615,18 @@ void ARTPlayerController::OnLockIn(const FInputActionValue& Value)
 		}
 		else
 		{
-			// 🔴 **Il lock-in del giocatore era MUTO, e una diagnosi ci si e' rotta sopra** (`#1957`). L'unica
-			// riga che abbia mai parlato di lock-in e' quella di `OnPlanningTimeout`, quindi un turno chiuso da
-			// chi gioca e un turno chiuso **da solo** lasciavano il log identico: nessun evento fra l'apertura
-			// del turno e la risoluzione. Un referto di playtest ne ha concluso che il turno 1 «si chiude da
-			// solo dopo 6 s»; l'esperimento `RefactorTactics.HexMatch.FirstTurnDoesNotCloseItself` mostra che
-			// non si chiude affatto, e quei 6 s erano il tempo che il giocatore ha impiegato a premere.
+			// 🔴 **Il lock-in del giocatore non e' muto** (`#1957`). Senza questa riga l'unica a parlare di lock-in
+			// sarebbe quella di `OnPlanningTimeout`, e un turno chiuso da chi gioca e un turno chiuso **da solo**
+			// lascerebbero il log identico: nessun evento fra l'apertura del turno e la risoluzione.
+			// `RefactorTactics.HexMatch.FirstTurnDoesNotCloseItself` prova che il turno 1 non si chiude da solo;
+			// questa riga lo rende leggibile anche nel log.
 			//
 			// ⚠️ **Diagnostica, non combat log**: `AddLogEvent` la mostrerebbe a chi gioca, che questa riga
 			// non riguarda. Serve a chi legge `RefactorTactics.log` dopo una seduta.
 			UE_LOG(LogRT, Log, TEXT("[RT] Lock-in del giocatore -> risoluzione anticipata (turno %d)"),
 				TurnManager->GetTurnNumber());
 
-			// 🔴 **L'anteprima NON muore qui, e dal 2026-09-04 e' il punto** (`#2193`). Fra il Ready e il commit
+			// 🔴 **L'anteprima NON muore qui, ed e' il punto** (`#2193`). Fra il Ready e il commit
 			// c'e' un countdown annullabile: spegnere il piano al Ready renderebbe falso il criterio che dice
 			// *«premendo Unready si torna alla pianificazione senza aver perso il piano»* — i dati ci sarebbero,
 			// e per chi gioca un piano invisibile e' un piano perso.
@@ -2647,14 +2634,14 @@ void ARTPlayerController::OnLockIn(const FInputActionValue& Value)
 			// Muore al **commit**, che e' un fatto del `TurnManager` e non di questo tasto: `OnLockInCommitted`
 			// scatta dentro `LockInAndResolve`, quindi da qualunque dei percorsi ci si arrivi.
 			//
-			// ⚠️ **Resta anche qui, e non e' ridondanza.** Dal 2026-09-05 l'iscrizione la fa gia' `SelectUnit`
+			// ⚠️ **Resta anche qui, e non e' ridondanza.** L'iscrizione la fa gia' `SelectUnit`
 			// (`#2390`), ma un Ready puo' arrivare senza che si sia selezionato niente — e il turno si chiude
 			// lo stesso. Le due chiamate sono idempotenti: la sede della regola e' una,
 			// `EnsureTurnPresentationSubscriptions`, e `AddUniqueDynamic` le rende innocue a ripetersi.
 			EnsureTurnPresentationSubscriptions(TurnManager);
 
-			// 🔴 **Il Ready si risolve da CHI COMANDA, non dall'unita' selezionata** (`#2193`, estensione
-			// 2026-09-07). La selezione qui non compare, e l'assenza e' il punto: questo tasto arriva anche
+			// 🔴 **Il Ready si risolve da CHI COMANDA, non dall'unita' selezionata** (`#2193`, estensione).
+			// La selezione qui non compare, e l'assenza e' il punto: questo tasto arriva anche
 			// senza niente selezionato — sopra c'e' scritto — e farlo dipendere dalla selezione riaprirebbe la
 			// domanda *«quale dei due Hero e' Ready?»*, che con un Player che ne comanda due non ha risposta.
 			//
@@ -2668,12 +2655,11 @@ void ARTPlayerController::OnLockIn(const FInputActionValue& Value)
 
 void ARTPlayerController::HandleLockInCommitted()
 {
-	// L'anteprima muore col COMMIT, non col Ready: da qui in poi mostrerebbe una minaccia gia' risolta.
-	// E' la riga che stava in `OnLockIn` fino a `#2193`.
+	// L'anteprima muore col COMMIT, non col Ready (`#2193`): da qui in poi mostrerebbe una minaccia gia' risolta.
 	//
-	// ⚠️ **Questo commento diceva che «la traccia del percorso la sostituisce `LastMoveRoutes`», ed era
-	// falso**: `ARTHUD` disegna quella scia su un canale diverso e IN AGGIUNTA, non al posto. La rotta la
-	// spegne il ramo `!Unit` di `RTPlanningPreview::Refresh`, che fino al 2026-09-06 non lo faceva.
+	// ⚠️ **`LastMoveRoutes` non sostituisce la traccia del percorso**: `ARTHUD` disegna quella scia su un
+	// canale diverso e IN AGGIUNTA, non al posto. La rotta la spegne il ramo `!Unit` di
+	// `RTPlanningPreview::Refresh`.
 	RefreshPlanningOverlay(nullptr);
 	// Il selettore del verso non sopravvive al commit (`#291`): il turno dopo si apre da capo.
 	EndFacingDeclaration();
@@ -2689,10 +2675,9 @@ void ARTPlayerController::HandlePlaybackFinished()
 
 void ARTPlayerController::HandleMatchEndedPresentation(const FRTMatchResult& Result, const FRTMatchState& State)
 {
-	// 🔴 **L'ultimo turno riaccendeva e nessuno spegneva piu'** (`#2555`, code review):
-	// `OnResolvePlaybackFinished` scatta prima che `ConcludeTurn` imposti `MatchEnded`, quindi
-	// `HandlePlaybackFinished` ridipingeva il ventaglio dietro la schermata dei risultati. Qui si chiude,
-	// e da qui in poi non arriva piu' nessun evento che possa riaccendere.
+	// 🔴 **L'ultimo turno riaccende, e qui si spegne** (`#2555`): `OnResolvePlaybackFinished` scatta prima
+	// che `ConcludeTurn` imposti `MatchEnded`, quindi `HandlePlaybackFinished` ridipinge il ventaglio dietro
+	// la schermata dei risultati. Qui si chiude, e da qui in poi non arriva nessun evento che possa riaccendere.
 	RefreshPlanningOverlay(nullptr);
 }
 
@@ -2709,8 +2694,8 @@ void ARTPlayerController::EnsureTurnPresentationSubscriptions(ARTTurnManager* Tu
 	TurnManager->OnLockInCommitted.AddUniqueDynamic(this, &ARTPlayerController::HandleLockInCommitted);
 
 	// 🔑 **La coppia, non la singola.** `OnLockInCommitted` spegne l'anteprima al commit;
-	// `OnResolvePlaybackFinished` la riaccende a risoluzione finita (`#2555`). Iscriverne una sola lascia
-	// uno stato a meta': era il motivo per cui `Inspect` non si poteva concedere durante il playback.
+	// `OnResolvePlaybackFinished` la riaccende a risoluzione finita (`#2555`). Iscriverne una sola lascerebbe
+	// uno stato a meta', e con quello `Inspect` non si potrebbe concedere durante il playback.
 	TurnManager->OnResolvePlaybackFinished.AddUniqueDynamic(this, &ARTPlayerController::HandlePlaybackFinished);
 
 	// 🔑 **E il terzo, che chiude la coppia invece di lasciarla aperta in fondo.** A partita finita non
@@ -2718,9 +2703,10 @@ void ARTPlayerController::EnsureTurnPresentationSubscriptions(ARTTurnManager* Tu
 	// resto della sessione.
 	TurnManager->OnMatchEnded.AddUniqueDynamic(this, &ARTPlayerController::HandleMatchEndedPresentation);
 
-	// ➕ **Il quarto non riguarda l'anteprima: fa cadere la fissazione dell'ispezione a ogni turno nuovo** (`#3748`, decisione d'autore del
-	// 2026-10-31). Sta nella stessa funzione perche' chi puo' avere una fissazione da far cadere — la selezione o `PinInspection` — passa gia'
-	// di qui, e un secondo punto di iscrizione sarebbe un secondo posto da cui dimenticarla.
+	// ➕ **Il quarto non riguarda l'anteprima: fa cadere la fissazione dell'ispezione a ogni turno nuovo** (`#3748`,
+	// [D-562]). Sta nella stessa funzione perche' chi puo' avere una fissazione da far cadere — la
+	// selezione o `PinInspection` — passa gia' di qui, e un secondo punto di iscrizione sarebbe un secondo posto da
+	// cui dimenticarla.
 	TurnManager->OnTeamKnowledgeRefreshed.AddUniqueDynamic(this, &ARTPlayerController::HandleTeamKnowledgeRefreshed);
 }
 
@@ -2750,12 +2736,11 @@ void ARTPlayerController::CyclePlaybackSpeed()
 	// concede per rispondere — cioe' far decidere alla presentazione quanto dura una regola.
 	//
 	// ⚠️ **E' una RESTRIZIONE di una feature chiusa, non la correzione di un difetto.** CP 47.2 e CP 47.7
-	// sono atterrate, e questo corpo dichiarava *«nessun vincolo di fase»* — vero allora, quando nessuna
-	// finestra poteva aprirsi in partita. Lo ha reso falso `#2723`, che ha reso la finestra raggiungibile.
+	// sono chiuse; *«nessun vincolo di fase»* reggerebbe solo se nessuna finestra potesse aprirsi in partita,
+	// e `#2723` la rende raggiungibile.
 	//
-	// ✅ **Il commento originale conteneva gia' la meta' giusta**, e vale la pena conservarla: *«chi guarda
-	// una partita non presidiata sceglie il ritmo in anticipo»* — la manopola e' nata per l'autobattle, che
-	// e' proprio il caso che la guardia lascia passare.
+	// ✅ **Resta la meta' giusta di quella premessa**: *«chi guarda una partita non presidiata sceglie il ritmo
+	// in anticipo»* — la manopola e' dell'autobattle, che e' proprio il caso che la guardia lascia passare.
 	if (LocalUnitCanReceiveReactionWindow())
 	{
 		return;
@@ -2913,9 +2898,10 @@ void ARTPlayerController::OnRestart(const FInputActionValue& Value)
 		return;
 	}
 
-	// 🔑 **La regola «solo a partita finita» vale fuori dal banco** ([D-632], `#4166`): li' `R` ricarica il livello corrente
-	// solo quando la partita e' conclusa. Una scena del banco gioca un turno e si ferma senza `MatchEnded`, quindi con la regola
-	// di sempre `R` non faceva niente: nel banco `R` rifa' la scena in qualsiasi momento. La scelta e' `RestartChoiceFor`.
+	// 🔑 **La regola «solo a partita finita» vale fuori dal banco** ([D-632], `#4166`): li' `R` ricarica il livello
+	// corrente solo quando la partita e' conclusa. Una scena del banco gioca un turno e si ferma senza `MatchEnded`,
+	// quindi con la regola di fuori `R` non farebbe niente: nel banco `R` rifa' la scena in qualsiasi momento. La
+	// scelta e' `RestartChoiceFor`.
 	//
 	// ⚠️ **La guardia sta qui sopra e viene prima**: una schermata bloccante copre la partita e a lei `R` non arriva, ne' per
 	// ricaricare ne' per rifare la scena.
@@ -3072,9 +3058,10 @@ FString ARTPlayerController::DisarmPlannedAction()
 		return FString();
 	}
 
-	// 🔴 **Se lo slot che si disarma e' una REAZIONE, escono solo lei e la sua condizione** (`#3896`, `#3927`, [D-555],
-	// [D-557]). `PlannedReactionAbility` e' un campo proprio — la reazione ha il proprio slot — e le righe sotto non lo
-	// azzeravano: lo slot passava a neutro mentre il piano e la timeline continuavano a portarla, e il resolver legge il piano.
+	// 🔴 **Se lo slot che si disarma e' una REAZIONE, escono solo lei e la sua condizione** (`#3896`, `#3927`,
+	// [D-555], [D-557]). `PlannedReactionAbility` e' un campo proprio — la reazione ha il proprio slot — e le righe
+	// sotto non lo azzerano: senza questo ramo lo slot passerebbe a neutro mentre il piano e la timeline
+	// continuerebbero a portarla, e il resolver legge il piano.
 	//
 	// ⛔ **E NON tocca la principale**: l'azione gia' pianificata, il suo attacco, il lato, il suo marcatore dei waypoint, il
 	// tetto riservato e i waypoint troncati restano com'erano. Reazione e principale sono due cose chieste separatamente, e
@@ -3157,7 +3144,7 @@ void ARTPlayerController::SelectAbilityForCurrent(int32 Index, ERTAbilityRequest
 	// ripetuta dieci volte, cosi' un tasto abilita' in piu' la eredita per costruzione.
 	//
 	// ⚠️ `Display` e non `Warning`: nessuna di queste uscite e' un errore. Rifiutare l'input durante la
-	// risoluzione e' il comportamento corretto — cio' che mancava era dirlo.
+	// risoluzione e' il comportamento corretto, e va detto.
 	//
 	// 🔴 **E la verbosita' e' UNA per tutto il percorso** (`#2986`). Le tre guardie qui sotto loggavano a
 	// `Display` e i rami di esito a `Log`: nella stessa indagine meta' delle uscite compariva col filtro di
@@ -3169,11 +3156,11 @@ void ARTPlayerController::SelectAbilityForCurrent(int32 Index, ERTAbilityRequest
 	}
 
 	// 🔴 **[D-468] (`#3510`): durante la risoluzione il mondo e' in sola lettura anche per la tastiera.** I click
-	// sul mondo escono su `IsWorldReadOnly()` da `#2518`; questa porta — tasti, generiche, slot del dock — no.
-	// Un tasto premuto durante il playback armava, riaccendeva la portata che il commit aveva spento e, per
-	// un'azione su se stessi, scriveva il piano. E la risoluzione consuma il piano e il Cleanup disarma PRIMA del
-	// playback (`LockInAndResolve`, poi `ConcludeResolution`): quell'armo entrava nel turno dopo, un pre-armo che
-	// nessuno aveva deciso.
+	// sul mondo escono su `IsWorldReadOnly()` (`#2518`); questa porta — tasti, generiche, slot del dock — ha la
+	// guardia propria. Senza, un tasto premuto durante il playback armerebbe, riaccenderebbe la portata che il commit
+	// ha spento e, per un'azione su se stessi, scriverebbe il piano. E la risoluzione consuma il piano e il Cleanup
+	// disarma PRIMA del playback (`LockInAndResolve`, poi `ConcludeResolution`): quell'armo entrerebbe nel turno
+	// dopo, un pre-armo che nessuno ha deciso.
 	//
 	// ⚠️ Vale anche per il DISARMO, che passa di qui (`ArmKitAbility`): non ha niente da togliere, perche' il
 	// Cleanup ha gia' disarmato, e lasciarlo passare sarebbe un secondo canale con regole proprie.
@@ -3190,8 +3177,8 @@ void ARTPlayerController::SelectAbilityForCurrent(int32 Index, ERTAbilityRequest
 	// #971 — secondo dei cinque siti `Order`, e vale per tutti e dieci i tasti abilita' per la stessa
 	// ragione del commento qui sopra.
 	//
-	// ⏱️ *Fino a `#3510` la riga prometteva «autobattle, o fase che non accetta ordini»*, e la fase questa
-	// guardia non la guarda: la promessa la mantiene ora `IsWorldReadOnly()` qui sopra, con la sua causa.
+	// Questa guardia non guarda la fase (`#3510`): la fase che non accetta ordini la ferma `IsWorldReadOnly()`
+	// qui sopra, con la sua causa.
 	if (IsPlanningInputInert())
 	{
 		UE_LOG(LogRT, Display, TEXT("[RT] %s ignorata: input di planning inerte, l'autobattle e' attivo"),
@@ -3220,31 +3207,29 @@ void ARTPlayerController::SelectAbilityForCurrent(int32 Index, ERTAbilityRequest
 		TM->RecordPlanningInput(ERTPlanningInput::Order);
 	}
 
-	// 🔑 **Il DISARMO ha un ramo proprio, e prima non ce l'aveva.** `SelectAbility` dichiara `INDEX_NONE` un
-	// ingresso legittimo — e' il ritorno al neutro di [D-128] con cui la porta di `#2826` spegne uno slot —
-	// ma qui cadeva in quello del kit vuoto: la riga di successo aveva gia' annunciato «armata la posizione
-	// -1» e l'uscita vera era muta.
+	// 🔑 **Il DISARMO ha un ramo proprio.** `SelectAbility` dichiara `INDEX_NONE` un ingresso legittimo — e'
+	// il ritorno al neutro di [D-128] con cui la porta di `#2826` spegne uno slot —, e nel ramo del kit vuoto
+	// la riga di successo annuncerebbe «armata la posizione -1» e l'uscita vera sarebbe muta.
 	if (Index == INDEX_NONE)
 	{
 		// 🔴 **Il disarmo tocca il PIANO, non solo la selezione** (`#3417`, [D-444]).
 		//
-		// ⏱️ *Fino al 2026-09-30 questo ramo chiamava il solo `SelectAbility(INDEX_NONE)`*, che scrive
-		// `SelectedAbilityIndex` e nient'altro. `PlannedAbilityIndex` restava, quindi `MakePlanFor` continuava
-		// ad aggiungere l'azione al piano e `ReservedProfileForPlan` a rispondere `Withdraw`: chi armava
-		// l'`Overwatch` e ci ripensava camminava a un quarto del raggio per tutto il turno, con lo slot spento.
+		// ⚠️ **Non basta `SelectAbility(INDEX_NONE)`**, che scrive `SelectedAbilityIndex` e nient'altro:
+		// `PlannedAbilityIndex` resterebbe, quindi `MakePlanFor` continuerebbe ad aggiungere l'azione al piano e
+		// `ReservedProfileForPlan` a rispondere `Withdraw` — chi arma l'`Overwatch` e ci ripensa camminerebbe a
+		// un quarto del raggio per tutto il turno, con lo slot spento.
 		//
-		// ⏱️ *Il corpo stava qui fino a `#3501`*: ora e' `DisarmPlannedAction`, perche' anche il Back disarma.
+		// Il corpo e' `DisarmPlannedAction` (`#3501`), perche' anche il Back disarma.
 		const FString Coda = DisarmPlannedAction();
 		UE_LOG(LogRT, Display, TEXT("[RT] %s: '%s' torna senza azione armata%s"),
 			*Richiesta, *Unit->GetName(), *Coda);
 		return;
 	}
 
-	// 🔴 **La posizione vuota si valida PRIMA di scrivere il modello.** Con la vecchia sequenza la riga di
-	// successo era gia' stata emessa e questo `return` era muto: per una posizione che il kit non copre il
-	// log diceva «armata» e non era vero. La diagnosi che quella riga prometteva — *«se compare, l'azione e'
-	// sul modello»* — diventava falsa nel solo caso in cui serviva, e mandava a cercare il difetto in
-	// presentazione.
+	// 🔴 **La posizione vuota si valida PRIMA di scrivere il modello.** Con la riga di successo emessa prima,
+	// questo `return` sarebbe muto: per una posizione che il kit non copre il log direbbe «armata» e non
+	// sarebbe vero. La diagnosi che quella riga promette — *«se compare, l'azione e' sul modello»* —
+	// diventerebbe falsa nel solo caso in cui serve, e manderebbe a cercare il difetto in presentazione.
 	const URTActionData* Ability = Unit->GetAbility(Index);
 	if (!Ability)
 	{
@@ -3254,21 +3239,19 @@ void ARTPlayerController::SelectAbilityForCurrent(int32 Index, ERTAbilityRequest
 		return;
 	}
 
-	// 🔴 **Un rifiuto non lascia il modello ad affermare il contrario** (`#2986`). `SelectAbility` era gia'
-	// stato chiamato quando questi rami rifiutavano: `SelectedAbilityIndex` restava scritto e il dock
-	// accendeva lo slot, mentre `PlannedReactionAbility` non veniva mai posato. Il giocatore vedeva armato
-	// cio' che non lo era, e lo scopriva a turno risolto — che e' testualmente il difetto contro cui il log
-	// del rifiuto era stato scritto, applicato al solo log.
+	// 🔴 **Un rifiuto non lascia il modello ad affermare il contrario** (`#2986`). Con `SelectAbility` chiamato
+	// prima che questi rami rifiutino, `SelectedAbilityIndex` resterebbe scritto e il dock accenderebbe lo slot,
+	// mentre `PlannedReactionAbility` non verrebbe mai posato: il giocatore vedrebbe armato cio' che non lo e', e
+	// lo scoprirebbe a turno risolto — testualmente il difetto contro cui il log del rifiuto esiste, applicato
+	// al solo log.
 	//
-	// ⚠️ **Il rifiuto in se' resta corretto e non cambia**: una reazione o un supporto in ricarica non si
-	// armano. A essere sbagliato era lo stato lasciato indietro, non la decisione.
+	// ⚠️ **Il rifiuto in se' e' corretto**: una reazione o un supporto in ricarica non si armano. Cio' che
+	// conta e' lo stato lasciato indietro, non la decisione.
 	//
-	// 🔴 **Da `#3828` (decisione d'autore del 2026-10-19) la guardia copre OGNI azione, non solo le due forme che
-	// gia' interrogavano `CanUseAbility`.** ⏱️ *Fino ad allora* un'azione attiva in ricarica si armava ancora e la
-	// fermava il targeting, *«com'era»*: `#3517` lo lasciava fuori perche' *«chiede una decisione propria»*. Lo slot
-	// restava `Selected` e il click sul mondo non rispondeva come l'autore si aspettava — misurato il 2026-10-19 con
-	// `Scarica lineare` a 1 turno dalla fine. Vale per tutti i canali, perche' passano tutti da qui: il tasto, lo slot
-	// del dock e le generiche.
+	// 🔴 **La guardia copre OGNI azione** (`#3828`, [D-531]): senza, un'azione attiva in ricarica si
+	// armerebbe e la fermerebbe solo il targeting, lo slot resterebbe `Selected` e il click sul mondo non
+	// risponderebbe come l'autore si aspetta. Vale per tutti i canali, perche' passano tutti da qui: il tasto, lo
+	// slot del dock e le generiche.
 	//
 	// ⚠️ **Il rifiuto lascia il modello com'era**: se un'altra azione era gia' armata, resta armata. Disarmare chi
 	// chiede l'azione sbagliata sarebbe un secondo effetto, e la regola e' sulla richiesta, non sullo stato.
@@ -3281,7 +3264,7 @@ void ARTPlayerController::SelectAbilityForCurrent(int32 Index, ERTAbilityRequest
 	// stesso passaggio che la fa scorrere. Le uniche due scritture che ARMANO `SelectedAbilityIndex` sono questa e
 	// l'anteprima del harness al turno 1 (le altre sono disarmi, `INDEX_NONE`).
 	//
-	// ⚠️ **L'eccezione, misurata dalla revisione di `#3833`**: un'unita' UCCISA nel Cleanup (per esempio dal Burning)
+	// ⚠️ **L'eccezione** (`#3833`): un'unita' UCCISA nel Cleanup (per esempio dal Burning)
 	// resta armata e in ricarica, perche' il ciclo la salta. `DestroyDefeatedUnits` la toglie in `ConcludeTurn`, e fra la
 	// morte e la distruzione l'input non c'e': senza playback e' un solo passaggio sincrono; con un playback che ha qualcosa
 	// da mostrare dura quanto lui, a mondo in sola lettura (`IsWorldReadOnly`), e l'ultimo tratto, da `bIsResolving = false`
@@ -3310,19 +3293,19 @@ void ARTPlayerController::SelectAbilityForCurrent(int32 Index, ERTAbilityRequest
 
 	Unit->SelectAbility(Index);
 
-	// 🔑 **La riga che rende la diagnosi POSITIVA invece che per esclusione — e ora non mente.** Se compare,
+	// 🔑 **La riga che rende la diagnosi POSITIVA invece che per esclusione.** Se compare,
 	// l'azione e' stata armata sul modello: cio' che resta da spiegare e' perche' il dock non la mostri, ed
 	// e' un difetto di presentazione (`#2764`), non di input. Sta qui e non piu' in alto per la ragione che
 	// la rende utile: sopra di lei non c'e' piu' nessun ramo capace di rifiutare.
 	UE_LOG(LogRT, Display, TEXT("[RT] %s: armata su '%s'"), *Richiesta, *Unit->GetName());
 
 	// REAZIONE (`#601`): slot proprio, e va dichiarata prima degli altri due rami. Senza questo ramo una
-	// reazione selezionata finiva nello slot PRINCIPALE — dove il pass delle reazioni non la guarda mai — o
-	// apriva un targeting per un bersaglio che una reazione non ha: chi subira' la reazione lo decide il
+	// reazione selezionata finirebbe nello slot PRINCIPALE — dove il pass delle reazioni non la guarda mai — o
+	// aprirebbe un targeting per un bersaglio che una reazione non ha: chi subira' la reazione lo decide il
 	// trigger durante la risoluzione, non il giocatore in pianificazione.
 	//
-	// E' l'anello che mancava alla catena di E5: il campo, le regole, i cinque punti di valutazione e i sette
-	// moduli esistevano, ma `PlannedReactionAbility` lo scrivevano **solo i test**.
+	// E' l'anello della catena di E5 che scrive `PlannedReactionAbility` in produzione: il campo, le regole, i
+	// punti di valutazione e i moduli stanno altrove, e senza questo ramo lo scriverebbero **solo i test**.
 	if (bReazione)
 	{
 		// 🔴 **Il piano si scrive PRIMA del rinfresco** (`#3891`), come nel ramo di sotto (`#3418`). La timeline legge
@@ -3339,25 +3322,24 @@ void ARTPlayerController::SelectAbilityForCurrent(int32 Index, ERTAbilityRequest
 
 	// 🔑 **L'anteprima si ricalcola DOPO che il piano e' cambiato, non prima** (`#3418`).
 	//
-	// ⏱️ *Fino al 2026-09-30 le due chiamate stavano dentro il ramo della riserva, dodici righe SOPRA la
-	// scrittura del piano.* `RTPlanningPreview::Refresh` disegna il ventaglio verde col tetto che
-	// `RTPlanningSnapshot::For` legge da `ReservedProfileForPlan(MakePlanFor(Unit))`, e `MakePlanFor` legge
-	// `PlannedAbilityIndex`: a quel punto l'azione appena armata non era ancora nel piano, quindi nessun
-	// tetto entrava nel calcolo e il verde restava quello del budget pieno. Il percorso ciano invece era
-	// **gia' troncato** — le due meta' della stessa anteprima dicevano cose diverse nello stesso fotogramma,
-	// ed e' la divergenza che `#877` aveva chiuso da un altro cammino.
+	// 🔴 **Le due chiamate stanno DOPO la scrittura del piano.** `RTPlanningPreview::Refresh` disegna il
+	// ventaglio verde col tetto che `RTPlanningSnapshot::For` legge da `ReservedProfileForPlan(MakePlanFor(Unit))`,
+	// e `MakePlanFor` legge `PlannedAbilityIndex`: prima, l'azione appena armata non sarebbe ancora nel piano,
+	// nessun tetto entrerebbe nel calcolo e il verde resterebbe quello del budget pieno, mentre il percorso
+	// ciano sarebbe **gia' troncato** — le due meta' della stessa anteprima direbbero cose diverse nello stesso
+	// fotogramma, la divergenza che `#877` chiude da un altro cammino.
 	//
-	// ⚠️ **Il ritardo valeva un fattore 8 nel caso peggiore**: `Sprint` e' `200` e `Withdraw` `25`
-	// ([D-412], `RTMovementProfileLibrary.cpp:92` e `:113`).
+	// ⚠️ **Un ritardo varrebbe un fattore 8 nel caso peggiore**: `Sprint` e' `200` e `Withdraw` `25`
+	// ([D-412], `URTMovementProfileLibrary`).
 	//
 	// 🔑 **Perche' una lambda e non una riga in coda alla funzione**: il ramo `bSelfTarget` esce con
 	// `return`, ed e' precisamente il cammino che conta — `Action.Overwatch` e' **l'unica** azione che
-	// riserva lo slot (`RTCatalogLibrary.cpp:1341`, una sola scrittura in produzione) e porta
+	// riserva lo slot (`ReservesMovementProfileId` in `URTCatalogLibrary`, una sola scrittura in produzione) e porta
 	// `bSelfTarget = true`. Un refresh messo solo alla fine salterebbe esattamente il caso per cui questa
 	// correzione esiste.
 	//
-	// ⏱️ *Fino a `#3507` qui c'era «E **non** si aggiorna quando la riserva non c'e'»*: armare un'azione a bersaglio
-	// non cambiava niente a schermo. Ora accende la portata, e l'aggiornamento c'e' anche senza riserva, in fondo.
+	// Armare un'azione a bersaglio accende la portata (`#3507`), quindi l'aggiornamento c'e' anche senza riserva,
+	// in fondo.
 	bool bAnteprimaDaAggiornare = false;
 	const auto AggiornaAnteprima = [this, Unit, &bAnteprimaDaAggiornare]()
 	{
@@ -3371,25 +3353,24 @@ void ARTPlayerController::SelectAbilityForCurrent(int32 Index, ERTAbilityRequest
 	// 🔴 **Un'azione che RISERVA lo slot movimento TRONCA il piano gia' dichiarato al budget del profilo
 	// riservato** ([D-401], innesco «imposto»; `AC-5` nei due ordini).
 	//
-	// ⏱️ *Fino al 2026-09-15 lo AZZERAVA*, e i due inneschi di [D-401] differivano: un percorso corto
-	// sopravviveva a un cambio VOLONTARIO di profilo e non sopravviveva qui, con la ragione che il
-	// `Withdraw` *«si pianifica in Planning insieme al settore e al facing»* ([D-070]).
+	// Tronca e non azzera, cosi' i due inneschi di [D-401] coincidono: un percorso corto sopravvive a un
+	// cambio VOLONTARIO di profilo, e sopravvive anche qui, benche' il `Withdraw` *«si pianifichi in Planning
+	// insieme al settore e al facing»* ([D-070]).
 	//
 	// 🔑 **Cio' che [D-070] riserva e' il PROFILO, non il percorso**, e la distinzione regge il cambio: chi
 	// arma l'Overwatch non sceglie il `Withdraw` — quello resta imposto — ma il percorso che *sta* nel
-	// `Withdraw` e' un percorso legale, e cancellarlo faceva ricliccare una dichiarazione che il budget
-	// nuovo accettava. Col troncamento la regola dei due inneschi diventa una sola: **si tiene cio' che il
-	// profilo nuovo consente**.
+	// `Withdraw` e' un percorso legale, e cancellarlo farebbe ricliccare una dichiarazione che il budget
+	// nuovo accetta. Col troncamento la regola dei due inneschi e' una sola: **si tiene cio' che il profilo
+	// nuovo consente**.
 	//
 	// ⛔ E il rifiuto registrato si azzera **solo se il piano e' cambiato** ([D-404]): un percorso che regge
 	// intatto porta con se' il proprio rifiuto, come nell'innesco volontario.
 	if (!Ability->Def.ReservesMovementProfileId.IsNone())
 	{
-		// ⏱️ *Fino al 2026-09-15 questa riga scriveva anche `Unit->PlannedMovementProfileId`.* Con [D-425]
-		// quel campo porta la sola **dichiarazione** del giocatore — oggi lo `Sneak` — mentre cio' che
-		// l'`Overwatch` impone si legge dal PIANO, via `ReservedProfileForPlan`. ⛔ Copiarlo sull'unita'
-		// sarebbe una seconda verita' sullo stesso vincolo: disarmare l'azione avrebbe lasciato il campo a
-		// `Withdraw`, cioe' un ripiegamento imposto da niente.
+		// ⛔ **Questa riga non scrive il profilo dichiarato dell'unita'.** Con [D-425] quel campo porta la sola
+		// **dichiarazione** del giocatore — oggi lo `Sneak` — mentre cio' che l'`Overwatch` impone si legge dal
+		// PIANO, via `ReservedProfileForPlan`. Copiarlo sull'unita' sarebbe una seconda verita' sullo stesso
+		// vincolo: disarmare l'azione lascerebbe il campo a `Withdraw`, cioe' un ripiegamento imposto da niente.
 		const FRTMovementProfile Reserved =
 			URTMovementProfileLibrary::FindProfile(Ability->Def.ReservesMovementProfileId);
 		const int32 UnitRange = Unit->GetEffectiveMoveRange();
@@ -3457,12 +3438,12 @@ void ARTPlayerController::SelectAbilityForCurrent(int32 Index, ERTAbilityRequest
 		}
 
 		// Supporto: si pianifica immediatamente su se stessi (nessun bersaglio da cliccare). La ricarica
-		// l'ha gia' verificata la guardia comune qui sopra, ed e' il punto: prima il controllo stava qui, e
-		// il suo ramo negativo usciva lasciando l'azione selezionata sul modello.
+		// l'ha gia' verificata la guardia comune qui sopra, ed e' il punto: un controllo qui avrebbe un ramo
+		// negativo che esce lasciando l'azione selezionata sul modello.
 		Unit->DeclarePlannedMainAction(Index); // `#3501`: dopo il troncamento della riserva
 		// Un supporto su se stessi non ha bersaglio: si spengono ENTRAMBE le forme (`#2884`).
 		Unit->ClearPlannedAttack();
-		// 🔴 **Qui, e non dodici righe sopra**: il piano ora contiene l'azione, quindi il tetto che
+		// 🔴 **Qui, dopo la scrittura del piano**: il piano contiene l'azione, quindi il tetto che
 		// `ReservedProfileForPlan` impone entra nel ventaglio verde (`#3418`).
 		AggiornaAnteprima();
 		UE_LOG(LogRT, Display, TEXT("[RT] %s pianifica %s (supporto)"), *Unit->GetName(), *Ability->DisplayName.ToString());
@@ -3478,14 +3459,14 @@ void ARTPlayerController::SelectAbilityForCurrent(int32 Index, ERTAbilityRequest
 	// seconda azione che riservasse lo slot senza essere self-target troverebbe il ventaglio giusto senza
 	// che nessuno debba ricordarsene.
 	// 🔑 **Un'azione a bersaglio cambia l'anteprima anche senza riserva** (`#3507`): la portata prende il posto del
-	// ventaglio. ⏱️ *Fino a `#3507` qui si aggiornava solo con la riserva*, perche' armare non cambiava niente a schermo.
+	// ventaglio.
 	//
-	// 🔴 **E armare porta il piano attivo a quello da cui si mira** (`DR-5`, decisione d'autore del 2026-10-06,
-	// `#3517`). Il click si risolve sul piano attivo: con la portata disegnata sul piano del tiratore e il piano attivo
-	// altrove, ogni cella della portata cliccata diventava la cella di un altro piano, e `HandleTargetCell` la
-	// rifiutava con «su un altro piano». ⚠️ Solo all'armo: se poi il giocatore cambia piano a mano, la portata resta
-	// dov'e' e il click altrove riceve quel rifiuto. Al disarmo il piano attivo non torna a quello di prima: e' la
-	// `Q6` del referto del 2026-10-06, e non e' decisa.
+	// 🔴 **E armare porta il piano attivo a quello da cui si mira** (`DR-5`, decisione d'autore, `#3517`). Il click
+	// si risolve sul piano attivo: con la portata disegnata sul piano del tiratore e il piano attivo altrove, ogni
+	// cella della portata cliccata diventerebbe la cella di un altro piano, e `HandleTargetCell` la rifiuterebbe con
+	// «su un altro piano». ⚠️ Solo all'armo: se poi il giocatore cambia piano a mano, la portata resta dov'e' e il
+	// click altrove riceve quel rifiuto. Al disarmo il piano attivo non torna a quello di prima: e' la `Q6` di
+	// `docs/roadmap/plans/raggio-di-mira-spec-panel-2026-10-06.md`, e non e' decisa (`#3517`).
 	if (RTPlanningPreview::MostraLaPortata(Unit, *Ability))
 	{
 		SetActiveLayer(RTPlanningPreview::OrigineDiMira(Unit, *Ability).Layer);
@@ -3499,14 +3480,15 @@ void ARTPlayerController::SelectAbilityForCurrent(int32 Index, ERTAbilityRequest
 // `ERTResolutionPhase::FastMovement` e non ha un tasto dedicato: sta dove la mette il suo eroe. Un
 // commento che promettesse un'azione a un tasto invecchierebbe al primo cambio di roster.
 //
-// 🔴 **Questa riga diceva `ERTResolutionPhase::Dash`, e quel valore non esiste.** `Dash` e' la MACRO-fase
-// (`ERTMatchPhase::Dash`); la fase dichiarata dall'azione e' `FastMovement`, e le due sono separate proprio
-// perche' il codice 20 del catalogo si sdoppia (ADR-0003 §3). La conversione e' `MapResolutionPhase`.
+// 🔴 **La fase di uno scatto e' `ERTResolutionPhase::FastMovement`, e un `ERTResolutionPhase::Dash` non
+// esiste.** `Dash` e' la MACRO-fase (`ERTMatchPhase::Dash`); la fase dichiarata dall'azione e' `FastMovement`,
+// e le due sono separate proprio perche' il codice 20 del catalogo si sdoppia (ADR-0003 §3). La conversione
+// e' `MapResolutionPhase`.
 //
-// ⚠️ **E diceva «nel roster ce n'e' una», che era un conteggio e si e' invecchiato da solo** — l'errore
-// esatto contro cui la riga qui sopra metteva in guardia. Le azioni di fase `FastMovement` si nominano:
-// `Hero.Ivrin.PassingBlade` la dichiara direttamente, `Hero.Muiren.FluidTrail` e `Hero.Riktor.Ram` la
-// ereditano dai core `Action.Dodge` e `Action.Charge` via `MakeHeroActionFromCore`.
+// ⚠️ **Le azioni di fase `FastMovement` si nominano, non si contano**: un conteggio invecchierebbe da solo,
+// l'errore esatto contro cui la riga qui sopra mette in guardia. `Hero.Ivrin.PassingBlade` la dichiara
+// direttamente, `Hero.Muiren.FluidTrail` e `Hero.Riktor.Ram` la ereditano dai core `Action.Dodge` e
+// `Action.Charge` via `MakeHeroActionFromCore`.
 void ARTPlayerController::OnAbility1(const FInputActionValue& Value)  { OnKitHotkey(0); }
 void ARTPlayerController::OnAbility2(const FInputActionValue& Value)  { OnKitHotkey(1); }
 void ARTPlayerController::OnAbility3(const FInputActionValue& Value)  { OnKitHotkey(2); }
@@ -3592,10 +3574,9 @@ void ARTPlayerController::OnUndoWaypoint(const FInputActionValue& Value)
 {
 	// Una schermata bloccante copre la partita: questo input non le arriva. Vedi `IsGameplayInputBlocked`.
 	//
-	// 🔴 **Stava DOPO il ramo del modificatore, ed e' lo stesso difetto che avevo corretto in `OnSelect` lasciandolo
-	// qui** (code review, 2026-08-30). Correggere un ordering su un pulsante e non sul suo gemello e' peggio
-	// che non correggerlo: il comportamento diventa asimmetrico fra destro e sinistro senza che niente lo
-	// dichiari.
+	// 🔴 **Sta PRIMA del ramo del modificatore, come in `OnSelect`.** Correggere un ordering su un pulsante e non
+	// sul suo gemello e' peggio che non correggerlo: il comportamento diventerebbe asimmetrico fra destro e
+	// sinistro senza che niente lo dichiari.
 	if (IsGameplayInputBlocked())
 	{
 		return;
@@ -3606,9 +3587,9 @@ void ARTPlayerController::OnUndoWaypoint(const FInputActionValue& Value)
 	// peggio di non avere il dolly.
 	//
 	// ⚠️ **Si verifica il TASTO, non solo il modificatore.** `UndoAction` e' mappata su `RightMouseButton`
-	// **e** su `BackSpace` (due `MapKey`, riga 360-361), e `FInputActionValue` non porta con se' quale dei
-	// due l'ha prodotta: senza questo controllo modificatore+`BackSpace` armava il dolly, e da li' in poi ogni
-	// movimento del mouse zoomava **senza nessun pulsante premuto**. Trovato in code review.
+	// **e** su `BackSpace` (due `MapKey` in `BuildInputMappings`), e `FInputActionValue` non porta con se' quale
+	// dei due l'ha prodotta: senza questo controllo modificatore+`BackSpace` armerebbe il dolly, e da li' in poi
+	// ogni movimento del mouse zoomerebbe **senza nessun pulsante premuto**.
 	if (CameraGestures.IsModifierDown() && IsInputKeyDown(EKeys::RightMouseButton))
 	{
 		CameraGestures.ArmSecondary();
@@ -3634,13 +3615,13 @@ void ARTPlayerController::UndoStep()
 		return;
 	}
 
-	// 🔑 **Durante il countdown questo tasto e' l'Unready** (`#2193`, deciso il 2026-09-04).
+	// 🔑 **Durante il countdown questo tasto e' l'Unready** (`#2193`).
 	//
 	// Non e' un secondo significato contemporaneo: gli stati sono **mutuamente esclusivi**. Con il countdown
 	// armato la pianificazione e' chiusa, quindi non c'e' nessun waypoint da annullare, e il tasto Annulla
-	// annulla cio' che e' annullabile adesso. E' anche il motivo per cui l'Unready non e' un tasto nuovo: il
-	// kit v0.1 ha gia' nove voci piu' quattro generiche (`E48` #1408), e un gesto attivo tre secondi a turno
-	// era il candidato peggiore per allungarlo.
+	// annulla cio' che e' annullabile adesso. E' anche il motivo per cui l'Unready non e' un tasto nuovo: i
+	// tasti del kit e delle generiche sono gia' molti (`E48` #1408), e un gesto attivo tre secondi a turno e'
+	// il candidato peggiore per allungarne l'elenco.
 	//
 	// ⛔ **E non e' un toggle su Spazio**: chi preme due volte per abitudine annullerebbe senza volerlo, cioe'
 	// l'opposto esatto del difetto che il countdown esiste per prevenire.
@@ -3668,27 +3649,25 @@ void ARTPlayerController::UndoStep()
 	// waypoint montato il destro toglieva il waypoint e lasciava il targeting acceso — l'opposto
 	// dell'ordine che §5.5 dichiara e che `URTPointerLibrary::ResolveBack` codifica.
 	//
-	// 🔑 **Non e' un livello aggiunto, e' una seconda autorita' tolta.** `ResolveBack` e `ApplyBack`
-	// esistevano gia', con i loro test, e `ApplyBack` non aveva **nessun chiamante fuori dai test**: la
-	// regola era scritta, ordinata e verificata, e il tasto che il giocatore preme non la usava. Finche'
-	// sono rimaste due, il modulo puro poteva restare verde mentre il destro faceva un'altra cosa — ed e'
-	// esattamente cio' che era successo.
+	// 🔑 **Non e' un livello aggiunto, e' una seconda autorita' tolta.** `ResolveBack` e `ApplyBack` hanno i
+	// loro test, e il tasto che il giocatore preme passa da `ApplyBack`: con un secondo ordinamento qui, il
+	// modulo puro potrebbe restare verde mentre il destro fa un'altra cosa.
 	//
 	// ⚠️ Le quattro guardie qui sopra NON scendono dentro `ApplyBack()`, e non e' una dimenticanza: non
 	// sono livelli del Back. Una schermata bloccante, il dolly di `Ctrl`, una sessione non presidiata e
 	// l'Unready del countdown decidono **se** il tasto ha una funzione di gioco adesso; `ResolveBack`
 	// decide **quale**, e solo dopo che le prime hanno lasciato passare.
 	//
-	// ⚠️ **La telemetria di ritmo la registra `ApplyBack()`**, e con una distinzione che qui non c'era:
+	// ⚠️ **La telemetria di ritmo la registra `ApplyBack()`**, e con una distinzione propria:
 	// solo il livello `Waypoint` conta come `ERTPlanningInput::Undo`. Chiudere un inspector o uscire da un
 	// targeting sono attivita', non ripensamenti — registrarli come `Undo` gonfierebbe la metrica che
 	// `PIE-V01-MATCHLEN` legge. Ripeterla qui la conterebbe due volte.
 	const ERTPointerBackStep Step = ApplyBack();
 
-	// ⚠️ **La riga nomina il LIVELLO, e non solo l'effetto.** Prima diceva «Annullato waypoint: X -> N» e
-	// non poteva dire altro, perche' altro non sapeva fare; adesso il destro ha sette esiti possibili e un
-	// log che ne stampasse uno solo renderebbe illeggibile in PIE proprio la distinzione che questa
-	// correzione introduce. I waypoint restano nella riga: sono l'informazione che la seduta M6-8 leggeva.
+	// ⚠️ **La riga nomina il LIVELLO, e non solo l'effetto.** Il destro ha piu' esiti possibili
+	// (`ERTPointerBackStep`), e un log che ne stampasse uno solo — «Annullato waypoint: X -> N» — renderebbe
+	// illeggibile in PIE proprio la distinzione fra i livelli. I waypoint restano nella riga: sono
+	// l'informazione che la seduta M6-8 legge.
 	const ARTUnit* Unit = GetSelectedUnit();
 	UE_LOG(LogRT, Log, TEXT("[RT] Back: livello %s (%s -> %d waypoint)"),
 		*UEnum::GetValueAsString(Step),
@@ -3713,8 +3692,7 @@ void ARTPlayerController::ToggleSneakDeclaration()
 	// [D-468] (`#3510`): dichiarare `Sneak` e' un ordine, e durante la risoluzione nessun ordine passa. La
 	// dichiarazione la azzera il Cleanup a fine turno ([D-609], #4080), ma il Cleanup gira PRIMA del playback
 	// (`ConcludeResolution`), quindi un `M` premuto mentre la risoluzione scorre cambierebbe il passo del turno
-	// dopo, deciso quando il piano era in sola lettura. ⌫ *Fino a #4080: «La dichiarazione non la azzera nessuno —
-	// resta finche' non la si ritira ([D-425])».*
+	// dopo, deciso quando il piano era in sola lettura.
 	// ➕ `#3748`: vale anche con la barra su un'unita' che non si comanda (`IsPlanningWriteBlocked`), e la riga dice quale delle due cause.
 	if (IsPlanningWriteBlocked())
 	{
@@ -3740,9 +3718,9 @@ void ARTPlayerController::ToggleSneakDeclaration()
 		return;
 	}
 
-	// ⏱️ *Fino al 2026-09-15 questo tasto CICLAVA fra quattro profili.* [D-425] lo ha smontato: `Move` e
-	// `Sprint` non si dichiarano — si leggono da quanto si e' pianificato — e il ciclo chiedeva al giocatore
-	// di dichiarare cio' che il suo percorso gia' diceva.
+	// ⛔ **Questo tasto non cicla fra i profili** ([D-425]): `Move` e `Sprint` non si dichiarano — si leggono
+	// da quanto si e' pianificato — e un ciclo chiederebbe al giocatore di dichiarare cio' che il suo percorso
+	// gia' dice.
 	//
 	// 🔑 **Quello che resta e' un INTERRUTTORE per un profilo solo, e il suo effetto e' un numero**: `Sneak`
 	// dimezza il tetto ([D-412] ×0,5). Non e' un'etichetta appiccicata sopra un movimento — e' la rinuncia
@@ -3752,8 +3730,8 @@ void ARTPlayerController::ToggleSneakDeclaration()
 	Unit->SetPlannedMovementProfile(bWasSneaking ? NAME_None : URTMovementProfileLibrary::ProfileSneak);
 
 	// 🔴 **Annullare lo `Sneak` restituisce i waypoint che aveva tolto** (`#3417`, [D-444]), e vale per
-	// questo innesco quanto per la riserva: [D-401] ha reso i due inneschi **una sola regola**, e un
-	// ripristino su uno solo ricreerebbe l'asimmetria che quella decisione ha rimosso.
+	// questo innesco quanto per la riserva: [D-401] rende i due inneschi **una sola regola**, e un
+	// ripristino su uno solo ricreerebbe l'asimmetria che quella decisione rimuove.
 	//
 	// ⚠️ **Prima della lambda, non dentro**: il suo primo ramo esce quando `PlannedWaypoints` e' vuoto, che
 	// e' precisamente il caso di un piano troncato **a zero** — quello che ha piu' bisogno di essere
@@ -3770,11 +3748,10 @@ void ARTPlayerController::ToggleSneakDeclaration()
 	// sta in una lambda e il ridisegno dopo, invece che in fondo a ciascun ramo: cosi' non e' una riga da
 	// ricordarsi, e un ramo nuovo non puo' dimenticarla.
 	//
-	// ⏱️ *Fino al 2026-09-17 `RTPlanningPreview::Refresh` stava nel solo ramo del troncamento*, e i due rami che
-	// escono prima — piano vuoto, e percorso che ci sta gia' — la saltavano. 🔴 **Il primo e' il caso
-	// normale**: chi preme `M` prima di cliccare vedeva le celle raggiungibili restare quelle del tetto
-	// vecchio, cioe' un'anteprima che mente sul budget con cui il turno si risolvera'. Trovato in PIE
-	// dall'utente, non da un test — e il test che lo avrebbe preso e' quello che questo commit aggiunge.
+	// Con `RTPlanningPreview::Refresh` nel solo ramo del troncamento, i due rami che escono prima — piano vuoto,
+	// e percorso che ci sta gia' — la salterebbero. 🔴 **Il primo e' il caso normale**: chi preme `M` prima di
+	// cliccare vedrebbe le celle raggiungibili restare quelle del tetto vecchio, cioe' un'anteprima che mente sul
+	// budget con cui il turno si risolvera'.
 	[&]()
 	{
 	// La dichiarazione e' SEMPRE accettata: quello che puo' cadere e' il percorso, non la scelta. Il tetto
@@ -3836,7 +3813,7 @@ void ARTPlayerController::ToggleSneakDeclaration()
 		Reason = TEXT("percorso non piu' percorribile");
 	}
 
-	// ⏱️ *Fino al 2026-09-15 il piano si AZZERAVA qui.* Ora si **tronca**: si scartano i waypoint dalla fine
+	// Il piano si **tronca**, non si azzera: si scartano i waypoint dalla fine
 	// finche' cio' che resta sta nel budget nuovo, e il giocatore riparte da dove il profilo lo lascia
 	// arrivare invece che da capo. Il perche' del taglio per waypoint interi sta su
 	// `TruncateWaypointsToBudget`.
@@ -4328,8 +4305,9 @@ void ARTPlayerController::PinInspection(ARTUnit* Unit)
 		// perche' passano tutti di qui; lo spegne il primo `SelectUnit`.
 		bDockFollowsInspection = true;
 
-		// #3748, decisione d'autore del 2026-10-31: la fissazione e' di UN turno. Si stampiglia il turno di adesso — `HandleTeamKnowledgeRefreshed`
-		// la fa cadere al primo rinfresco che ne porta un altro — e ci si assicura di ascoltarlo.
+		// [D-562] (`#3748`): la fissazione e' di UN turno. Si stampiglia il turno di adesso —
+		// `HandleTeamKnowledgeRefreshed` la fa cadere al primo rinfresco che ne porta un altro — e ci si assicura di
+		// ascoltarlo.
 		//
 		// 🔴 **L'iscrizione sta QUI e non solo in `SelectUnit`**: un nemico si puo' fissare prima di aver selezionato qualcosa, e in quel caso il
 		// controller non ha mai incontrato `SelectUnit` — niente iscrizione, e la fissazione sopravviverebbe a ogni turno. `AddUniqueDynamic` rende
@@ -4424,20 +4402,21 @@ ERTPointerBackStep ARTPlayerController::ApplyBack()
 			UE_LOG(LogRT, Display, TEXT("[RT] Back: '%s' toglie l'ultima azione di Prep dichiarata"), *Unit->GetName());
 			break;
 		}
-		// ⚠️ Chiudere il selettore del verso non tocca l'azione armata (`#291`): fino a qui deselezionava anche quella.
+		// ⚠️ Chiudere il selettore del verso non tocca l'azione armata (`#291`).
 		if (Unit && !bEraFacing)
 		{
 			// 🔴 **Un'azione armata e GIA' nel piano si disarma** (`#3501`, decisione d'autore): il Back disfa
 			// l'ultimo gesto, e per un supporto su se stessi — o per un attacco col bersaglio gia' dichiarato —
-			// l'ultimo gesto ha scritto il piano. ⏱️ *Fino a `#3501` qui c'era il solo `SelectAbility(INDEX_NONE)`*:
-			// lo slot si spegneva, l'azione restava nel piano e con lei il tetto che imponeva ([D-444]).
+			// l'ultimo gesto ha scritto il piano. Il solo `SelectAbility(INDEX_NONE)` spegnerebbe lo slot e
+			// lascerebbe l'azione nel piano, e con lei il tetto che impone ([D-444]).
 			//
 			// ⛔ Un'azione armata ma NON nel piano — un targeting senza bersaglio — esce e basta: un'altra azione
 			// gia' pianificata, che il Back non ha toccato, resta (`BackOnATargetingKeepsThePlannedAction`).
 			// 🔴 **Una REAZIONE armata e' nel piano dal momento in cui la si arma** (`#3927`, decisione d'autore, [D-557]):
-			// scrive `PlannedReactionAbility` e mai `PlannedAbilityIndex`, e fino a `#3927` questo predicato guardava solo il
-			// secondo. Il Back spegneva lo slot e la lasciava nel piano. I due predicati sono DISTINTI di proposito: una
-			// principale e una reazione possono stare nel piano insieme ([D-555]), e il Back disarma quella che e' ACCESA.
+			// scrive `PlannedReactionAbility` e mai `PlannedAbilityIndex`, quindi con un predicato che guardasse solo
+			// il secondo il Back spegnerebbe lo slot e la lascerebbe nel piano. I due predicati sono DISTINTI di
+			// proposito: una principale e una reazione possono stare nel piano insieme ([D-555]), e il Back disarma
+			// quella che e' ACCESA.
 			const bool bPrincipaleNelPiano = !bEraFacing && Unit->SelectedAbilityIndex != INDEX_NONE
 				&& Unit->SelectedAbilityIndex == Unit->GetPlan().PlannedAbilityIndex();
 			const bool bReazioneNelPiano = !bEraFacing && Unit->SelectedAbilityIndex != INDEX_NONE
@@ -4503,12 +4482,11 @@ ERTPointerBackStep ARTPlayerController::ApplyBack()
 		break;
 
 	case ERTPointerBackStep::Modal:
-		// 🔴 **Ha un produttore dal 2026-08-24 — la pausa di CP 46.6 — e finche' non l'ha avuto questo ramo
-		// era innocuo. Adesso no**: cadeva insieme a `ReactionFallback` e usciva con `Step != None`, quindi
-		// la coda di questa funzione scriveva `RecordPlanningInput(Click)` nel `TurnManager`. Un `BACK`
-		// premuto **a partita in pausa** sporcava la telemetria di ritmo che `PIE-V01-MATCHLEN` legge, e
-		// contraddiceva il criterio del checkpoint — *«la pausa non tocca la simulazione»* — in un punto che
-		// nessuno guardava. Trovato in code review sulla PR #1304.
+		// 🔴 **Ha un produttore — la pausa di CP 46.6 — e quindi non e' innocuo**: cadendo insieme a
+		// `ReactionFallback` uscirebbe con `Step != None`, e la coda di questa funzione scriverebbe
+		// `RecordPlanningInput(Click)` nel `TurnManager`. Un `BACK` premuto **a partita in pausa** sporcherebbe
+		// la telemetria di ritmo che `PIE-V01-MATCHLEN` legge, e contraddirebbe il criterio del checkpoint —
+		// *«la pausa non tocca la simulazione»* — in un punto che nessuno guarda.
 		//
 		// ⛔ **E non chiude la pausa**: il `BACK` del contratto del puntatore smonta stati di *pianificazione*
 		// (inspector, targeting, waypoint). La pausa e' del navigatore, e la chiude `ESC` o il pulsante
@@ -4570,9 +4548,9 @@ bool ARTPlayerController::HandleTargetCell(const FRTCellId& Cell)
 	// che ci sta sopra — un'area si centra dove si vuole, anche su un varco vuoto, e una predittiva blocca la cella in cui
 	// qualcuno entrera' (`#4088`).
 	//
-	// ⌫ **Il valore di ritorno non si scarta piu'** (`#3064`): e' l'`ARTHexMapActor` su cui vive il tratto
+	// 🔑 **Il valore di ritorno non si scarta** (`#3064`): e' l'`ARTHexMapActor` su cui vive il tratto
 	// di tiro interrotto (`#2742`), e cercarlo una seconda volta piu' sotto sarebbe una seconda risposta
-	// alla stessa domanda. La chiamata era gia' qui; cambia solo che qualcuno la ascolta.
+	// alla stessa domanda.
 	FVector Origin; float HexSize; float LayerH; const URTHexMapAsset* Map = nullptr;
 	ARTHexMapActor* HexMap = HexMapWithContext(GetWorld(), Origin, HexSize, LayerH, Map);
 	// [D-465] (3), `#2794`: la mira della cella si giudica sulla stessa mappa del percorso.
@@ -4593,10 +4571,10 @@ bool ARTPlayerController::HandleTargetCell(const FRTCellId& Cell)
 	// invece che dato per scontato. Un'abilita' `NotRequired` puo' cosi' centrare una cella non visibile —
 	// granata, mortaio, velo — mentre ogni altra continua a essere rifiutata come prima.
 	//
-	// ⌫ **`ClassifyHexTargeting` non si chiama piu' direttamente da qui** (`#3064`). Al suo posto c'e'
+	// ⛔ **`ClassifyHexTargeting` non si chiama direttamente da qui** (`#3064`): si passa da
 	// `DescribeCellTargetRefusal`, che lo chiama e restituisce in un colpo solo l'esito MOSTRABILE, la
 	// portata applicata e la geometria della linea. La ragione e' di firma, non di comodita': per parlare al
-	// giocatore serviva tradurre `ERTHexTargetReason` in `ERTTargetRefusal`, e l'unica porta che lo faceva —
+	// giocatore serve tradurre `ERTHexTargetReason` in `ERTTargetRefusal`, e l'altra porta che lo fa —
 	// `RefusalForObserver` — chiede un flag di conoscenza **di un'unita' bersaglio**, che qui non esiste.
 	//
 	// ⛔ **E il rifiuto NON diventa piu' informativo per questo.** Questa funzione continua a non guardare
@@ -4612,12 +4590,12 @@ bool ARTPlayerController::HandleTargetCell(const FRTCellId& Cell)
 		Map, DaDoveMira, Cell, Ability->RangeCells, Ability->Def.LineOfSightPolicy, Ability->Def.MinRangeCells,
 		URTCombatLibrary::CrossLayerAimFor(Ability->Def));
 
-	// ── IL CANALE DEL GIOCATORE, che su questo percorso non esisteva (`#3064`).
+	// ── IL CANALE DEL GIOCATORE su questo percorso (`#3064`).
 	//
-	// 🔴 **Il difetto che chiude**: fino a qui una cella rifiutata produceva una riga di `UE_LOG` e **niente
-	// altro**. Chi gioca non legge l'Output Log: a schermo non cambiava nulla, e un click che non produce
-	// niente e' indistinguibile da un click non registrato. E' il verdetto d'autore che `#2741` cita —
-	// *«non si capisce perche' non parte»* — rimasto aperto per meta'.
+	// 🔴 **Una cella rifiutata non produce soltanto una riga di `UE_LOG`.** Chi gioca non legge l'Output Log:
+	// senza questo canale a schermo non cambierebbe nulla, e un click che non produce niente e'
+	// indistinguibile da un click non registrato. E' il verdetto d'autore che `#2741` cita — *«non si
+	// capisce perche' non parte»*.
 	//
 	// ⚠️ **Chiamata SEMPRE, anche con esito `None`**, e non solo sul ramo di rifiuto: e' cio' che cancella il
 	// messaggio del click precedente quando questo va a segno. La durata dichiarata e' *«vive finche' il
@@ -4657,20 +4635,18 @@ bool ARTPlayerController::HandleTargetCell(const FRTCellId& Cell)
 
 	if (Verdetto.IsRefused())
 	{
-		// ── Il canale DIAGNOSTICO, il cui pubblico e' chi sviluppa — e fino a `#3064` mentiva due volte.
+		// ── Il canale DIAGNOSTICO, il cui pubblico e' chi sviluppa (`#3064`), e i due modi in cui mentirebbe.
 		//
-		// 🔴 **(1) Il ternario binario etichettava `OtherLayer` come «bloccata»**, mandando a cercare un muro
-		// chi aveva puntato un altro PIANO: precisamente l'errore per cui [D-393] ha creato
-		// `ERTHexTargetReason::OtherLayer` come valore distinto, commesso nel posto che quell'enum doveva
-		// proteggere.
+		// 🔴 **(1) Un ternario binario etichetterebbe `OtherLayer` come «bloccata»**, mandando a cercare un muro
+		// chi ha puntato un altro PIANO: precisamente l'errore per cui [D-393] fa di
+		// `ERTHexTargetReason::OtherLayer` un valore distinto.
 		//
-		// 🔴 **(2) Stampava `Ability->RangeCells`, la portata DICHIARATA**, mentre il classificatore confronta
-		// con quella effettiva: con un'abilita' a portata 4 e una cella a distanza 3 col Fumo in mezzo usciva
-		// *«fuori portata, portata 4»*, e chi legge conclude che il classificatore e' rotto — `3 <= 4` — e
-		// cerca un difetto che non c'e'. E' l'inganno che `#2766` aveva gia' tolto dal sito a unita', rimasto
-		// qui perche' nessuno dei due siti sapeva dell'altro.
+		// 🔴 **(2) Stampare la sola `Ability->RangeCells`, la portata DICHIARATA**, mentre il classificatore
+		// confronta con quella effettiva: con un'abilita' a portata 4 e una cella a distanza 3 col Fumo in mezzo
+		// uscirebbe *«fuori portata, portata 4»*, e chi legge concluderebbe che il classificatore e' rotto —
+		// `3 <= 4` — cercando un difetto che non c'e'. E' lo stesso inganno che `#2766` toglie dal sito a unita'.
 		//
-		// 🔑 **Adesso non possono piu' divergere per costruzione**: l'etichetta nasce dallo stesso
+		// 🔑 **Non possono divergere per costruzione**: l'etichetta nasce dallo stesso
 		// `Verdetto.Refusal` che alimenta la frase a schermo — non da una seconda lettura del motivo interno —
 		// e il ramo della distanza riusa `OutOfRangeDiagnostic`, cioe' la coda identica del sito a unita'.
 		FString Diagnosi;

@@ -28,16 +28,15 @@ struct FRTHexPathResult;
 /**
  * Da dove arriva una richiesta di armamento, per la TRACCIA e per nient'altro.
  *
- * 🔑 **Esiste perche' i percorsi sono due e il sintomo e' uno solo** (`#2986`). Fino a `#2826` l'unica
- * strada per armare era la tastiera, e «premo e non succede niente» aveva un'origine sola da indagare; ora
- * la stessa uscita puo' venire da un tasto o da un click su uno slot, e un log che non lo dicesse
- * costringerebbe a indovinare quale dei due canali ha prodotto la riga.
+ * 🔑 **Esiste perche' i percorsi sono due e il sintomo e' uno solo** (`#2986`): «premo e non succede niente»
+ * puo' venire da un tasto o da un click su uno slot (`#2826`), e un log che non lo dicesse costringerebbe a
+ * indovinare quale dei due canali ha prodotto la riga.
  *
  * ⛔ **Non e' un reason code e non governa niente.** Nessun ramo di `SelectAbilityForCurrent` cambia
  * decisione in base a questo valore: il toggle che distingue davvero un click da un tasto vive in
- * `ArmKitAbility`, dove `#2826` l'ha messo di proposito. Se un giorno un ramo leggesse questo enum per
- * decidere un esito, sarebbero due percorsi con regole proprie — cioe' esattamente cio' che la porta del
- * dock e' stata scritta per NON essere.
+ * `ArmKitAbility`, dove `#2826` lo mette di proposito. Se un ramo leggesse questo enum per decidere un
+ * esito, sarebbero due percorsi con regole proprie — cioe' esattamente cio' che la porta del dock esiste
+ * per NON essere.
  *
  * ⚠️ **Nessun default sul parametro che lo porta**, ed e' deliberato: un chiamante nuovo deve dichiarare
  * la propria origine invece di ereditare in silenzio quella del vicino.
@@ -73,10 +72,10 @@ public:
 	/**
 	 * Il presenter del velo di QUESTO client, creato alla prima richiesta.
 	 *
-	 * 🔑 **Il viewer appartiene al giocatore, non alla partita** (`E-SOLID` fetta 4). Fino a quel refactor la
-	 * domanda «di chi e' la vista?» la rispondeva `ARTGameMode`, cioe' l'oggetto che in multiplayer e' **uno
-	 * solo e sta sul server**: la risposta giusta e' qui, dove `ARTPlayerState::TeamIdOf` risale — la stessa
-	 * fonte che `ARTCameraPawn::FrameOwnTeam` e `CanPlayerControlUnit` leggono.
+	 * 🔑 **Il viewer appartiene al giocatore, non alla partita** (`E-SOLID` fetta 4). La domanda «di chi e' la
+	 * vista?» non la risponde `ARTGameMode`, cioe' l'oggetto che in multiplayer e' **uno solo e sta sul
+	 * server**: la risposta giusta e' qui, dove `ARTPlayerState::TeamIdOf` risale — la stessa fonte che
+	 * `ARTCameraPawn::FrameOwnTeam` e `CanPlayerControlUnit` leggono.
 	 *
 	 * ⚠️ **Uno per controller, e l'`Outer` E' il viewer**: il presenter risale al proprio `ARTPlayerState` da
 	 * `GetOuter()`, quindi questo presenter non tiene una seconda sede del valore da tenere allineata.
@@ -178,11 +177,9 @@ public:
 	/**
 	 * Costruisce (se serve) e restituisce il mapping context, **per i test**.
 	 *
-	 * 🔴 Esiste perche' `PlayerInput.HotkeysDoNotCollide` non esisteva: un commento di
-	 * `GenericHotkeys()` dichiarava *«e' un controllo che `PlayerInput.HotkeysDoNotCollide` rifa'»*, e
-	 * `grep -rn "DoNotCollide" Source/` rispondeva **una sola riga** — quel commento. L'unica verifica
-	 * dell'assenza di collisioni era la lista scritta a mano in un altro commento, cioe' una promessa che
-	 * invecchia al primo tasto aggiunto. E i tasti aggiunti da `#1771` sono quattro.
+	 * 🔴 Esiste perche' l'assenza di collisioni non sia una lista scritta a mano in un commento, cioe' una
+	 * promessa che invecchia al primo tasto aggiunto: i commenti di `RTInputKeys` rimandano a
+	 * `PlayerInput.HotkeysDoNotCollide`, che legge il contesto vero.
 	 */
 	const UInputMappingContext* BuildAndGetMappingContextForTest()
 	{
@@ -251,10 +248,10 @@ protected:
 	 * Un `UInputAction` per POSIZIONE del kit, nell'ordine di `AbilityHotkeys()`: l'indice qui e' l'indice
 	 * nell'elenco dell'unita' selezionata.
 	 *
-	 * 🔴 **Erano quattro campi distinti — `Ability1Action`..`Ability4Action` — e la forma era il difetto.**
-	 * Con quattro campi *«quante posizioni del kit raggiunge l'input»* non era una domanda interrogabile, e
-	 * un test poteva solo confrontare il letterale `4`, cioe' invecchiare al primo tasto aggiunto. La
-	 * collezione e' cio' che [#1409] e [#1034] dichiarano parte del proprio lavoro proprio per questo.
+	 * 🔴 **Una collezione e non un campo per tasto, perche' la forma decide cosa si puo' chiedere.** Con un
+	 * campo per posizione *«quante posizioni del kit raggiunge l'input»* non sarebbe una domanda
+	 * interrogabile, e un test potrebbe solo confrontare un letterale, cioe' invecchiare al primo tasto
+	 * aggiunto. La collezione e' cio' che [#1409] e [#1034] dichiarano parte del proprio lavoro proprio per questo.
 	 */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UInputAction>> AbilityActions;
@@ -271,8 +268,8 @@ protected:
 	TObjectPtr<UInputAction> UndoAction;
 
 	/**
-	 * `N` — passa alla propria unita' successiva senza toccare il mouse ([#3145]). Fino al 2026-10-10 era `TAB`,
-	 * che [D-488] ha dato alla vista strategica: cambia il tasto, non la regola di [D-421].
+	 * `N` — passa alla propria unita' successiva senza toccare il mouse ([#3145]). Non e' `TAB`, che [D-488] da'
+	 * alla vista strategica: la regola resta quella di [D-421].
 	 *
 	 * ⚠️ **Non e' una comodita'**: `progettazione-hud.md` §47-bis.2 chiede *percorso tastiera e controller
 	 * equivalente a quello del mouse* per ogni Decision Window, e la selezione dell'unita' e' il **primo**
@@ -311,9 +308,9 @@ protected:
 	 * `#1771`, `#3749` — **il modificatore camera** (`Ctrl`, sinistro e destro: [D-514]). Arma i gesti di
 	 * vista senza toccare quelli di gioco.
 	 *
-	 * ⌫ *Fino al 2026-10-13 erano i due `Alt`*, e questo commento avvertiva che il modificatore non collideva
-	 * con la scorciatoia di fullscreen del motore (`bAltEnterTogglesFullscreen` in `DefaultInput.ini`). Con
-	 * `Ctrl` il caso non si pone: l'opzione del motore resta com'e', su una combinazione che qui non e' mappata.
+	 * Con `Ctrl` il modificatore non incontra la scorciatoia di fullscreen del motore
+	 * (`bAltEnterTogglesFullscreen` in `DefaultInput.ini`): l'opzione del motore resta com'e', su una combinazione
+	 * che qui non e' mappata.
 	 *
 	 * ⚠️ `AltGr` arma il modificatore, prima e dopo il cambio: su una tastiera italiana arriva a Windows come
 	 * `Ctrl` sinistro piu' `Alt` destro. Non verificato a schermo: lo guarda la parte (c) del passo 17 di
@@ -355,9 +352,8 @@ protected:
 	/**
 	 * Dichiara o annulla lo **`Sneak`** per l'unita' selezionata (`#1410` `AC-1`, [D-425] punto (7)).
 	 *
-	 * ⏱️ *Fino al 2026-09-15 questo input CICLAVA fra quattro profili.* [D-425] lo ha smontato: `Move` e
-	 * `Sprint` si **leggono** da quanto si e' pianificato, e un ciclo chiedeva al giocatore di dichiarare
-	 * cio' che il suo percorso gia' diceva.
+	 * ⛔ **Questo input non cicla fra i profili** ([D-425]): `Move` e `Sprint` si **leggono** da quanto si e'
+	 * pianificato, e un ciclo chiederebbe al giocatore di dichiarare cio' che il suo percorso gia' dice.
 	 *
 	 * 🔑 **Resta un interruttore per UN profilo, e il suo effetto e' un numero**: `Sneak` dimezza il
 	 * tetto. ⛔ Non passa dalla tabella delle hotkey per `ActionId` di `#1409` — quella assegna un tasto a
@@ -383,7 +379,7 @@ protected:
 	 *
 	 * ⚠️ **Sta accanto a `PlaybackSpeedAction`**, e per la stessa ragione: e' un comando dello
 	 * **spettatore**, non l'ennesimo del giocatore. Delle tre voci della matrice di `#1881` — Speed, Pause,
-	 * Step — la prima aveva un ingresso e queste due no.
+	 * Step — la prima e' `PlaybackSpeedAction`, e queste sono le altre due.
 	 *
 	 * ⛔ **Inerte senza `rt.Debug.PlaybackControls`**: il tasto esiste sempre, il comando no. Il
 	 * fail-closed vive nel manager (`#1879`) e non qui, perche' una guardia nel controller sarebbe una
@@ -461,12 +457,13 @@ protected:
 	 * `BuildAbilityCooldowns`, cioe' l'Action Dock, che mescola catalogo e partita (ricariche vere, piano).
 	 * Scriverci un'avversaria mostrerebbe al giocatore il suo **piano** e le sue **ricariche vere**.
 	 *
-	 * ➕ `#3748`, decisione d'autore del 2026-10-20: **il kit dell'eroe e l'equipaggiamento di un nemico osservato
-	 * sono PUBBLICI**, e la scheda li mostra. Cio' che resta privato e' il piano, gli slot del turno, l'azione armata e
-	 * le ricariche vere. ⌫ *Fino ad allora questo commento chiamava «fuga» anche il kit*: non lo e' piu', ma il canale
-	 * resta lo stesso campo separato, perche' la scheda legge il catalogo (`ARTHUD::BuildInspectSubject`) e non il dock.
+	 * ➕ [D-533] (`#3748`): **il kit dell'eroe e l'equipaggiamento di un nemico osservato sono PUBBLICI**: il kit
+	 * lo mostra la barra in sola lettura dal solo catalogo (`URTHudViewModel::BuildPublicBar`, [D-562]),
+	 * l'equipaggiamento la scheda (`ARTHUD::BuildInspectSubject`). Cio' che resta privato e' il piano, gli slot del
+	 * turno, l'azione armata e le ricariche vere. Il kit non e' una fuga, ma il canale resta lo stesso campo
+	 * separato, perche' barra e scheda leggono il catalogo e non `BuildAbilityCooldowns`.
 	 *
-	 * ⚠️ **Convive con la selezione, non la sostituisce** (decisione del 2026-09-11): ispezionare un nemico
+	 * ⚠️ **Convive con la selezione, non la sostituisce** (decisione d'autore su `#705`): ispezionare un nemico
 	 * non fa perdere l'unita' comandata ne' l'azione armata. Persiste finche' non se ne ispeziona un'altra, o finche'
 	 * il tasto destro non la chiude (passo `Inspector` del Back, `#3748`), o finche' l'unita' non ha piu' una voce `Live`
 	 * nella vista di conoscenza (`ReleaseInspectionUnlessLive`).
@@ -475,8 +472,9 @@ protected:
 	 * guardando, non *quanto* se ne puo' mostrare: il filtro e' di chi disegna, e per il pannello e' `#613`,
 	 * con la regola di `#2757` — carta si', slot mai, **e nemmeno vuoti**.
 	 *
-	 * ➕ `#2988`: debole per la stessa ragione di `SelectedActor`. «Persiste finche' non se ne ispeziona
-	 * un'altra» valeva anche oltre la distruzione dell'unita', e il pannello ne mostrava la carta.
+	 * ➕ `#2988`: debole per la stessa ragione di `SelectedActor`. Con un puntatore forte «persiste finche' non
+	 * se ne ispeziona un'altra» varrebbe anche oltre la distruzione dell'unita', e il pannello ne mostrerebbe
+	 * la carta.
 	 */
 	UPROPERTY()
 	TWeakObjectPtr<class ARTUnit> InspectedUnit;
@@ -527,8 +525,8 @@ protected:
 	 * Conversione **pixel → valore d'asse** per i gesti che riusano `AddPlanarMovement`, che si aspetta un
 	 * asse (`WASD` consegna 1) e non un delta di puntatore. Taratura aperta.
 	 *
-	 * 🔴 Esiste perche' il precision pan era piu' veloce del pan normale: mancava l'unita' di misura, e
-	 * nessuna scala poteva ripararlo.
+	 * 🔴 Esiste perche' senza un'unita' di misura il precision pan puo' risultare piu' veloce del pan normale,
+	 * e nessuna scala lo ripara.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RefactorTactics|Camera",
 		meta = (ClampMin = "1.0"))
@@ -598,14 +596,14 @@ public:
 	 * La riga di diagnosi di un waypoint rifiutato: **quale** motivo, e chi sono i soggetti in gioco
 	 * (`#1939`).
 	 *
-	 * 🔴 **Il ramo `Occupied` nominava chi PIANIFICA.** La frase *«cella occupata da un'altra unita' (%s)»*
-	 * riceveva `SelectedUnit`, quindi prometteva un occupante e consegnava il pianificante: chi legge
-	 * conclude che la propria unita' sia l'ostacolo. Negli altri tre rami quel soggetto e' corretto — dicono
-	 * *di chi e' il piano* e non nominano nessun secondo attore — ed e' per questo che il difetto era
-	 * invisibile: tre righe su quattro erano giuste.
+	 * 🔴 **Il ramo `Occupied` nomina l'OCCUPANTE, non chi pianifica.** La frase *«cella occupata da un'altra
+	 * unita' (%s)»* con `SelectedUnit` prometterebbe un occupante e consegnerebbe il pianificante: chi legge
+	 * concluderebbe che la propria unita' sia l'ostacolo. Negli altri tre rami quel soggetto e' corretto —
+	 * dicono *di chi e' il piano* e non nominano nessun secondo attore — ed e' per questo che lo scambio non si
+	 * vedrebbe: tre righe su quattro sarebbero giuste.
 	 *
-	 * Statica e testabile per la stessa disciplina di `FRTCameraGestures::Orbit`: finche' il testo nasceva dentro
-	 * `HandleClickOnCell`, verificarlo voleva un click, e nessun test lo esercitava.
+	 * Statica e testabile per la stessa disciplina di `FRTCameraGestures::Orbit`: un testo che nascesse dentro
+	 * `HandleClickOnCell` vorrebbe un click per essere verificato.
 	 *
 	 * @param Snapshot     lo snapshot di pianificazione; `Occupancy` porta l'id dell'occupante.
 	 * @param Units        gli Actor **agli stessi indici** dello snapshot (`RTPlanningSnapshot::For`).
@@ -614,12 +612,11 @@ public:
 	 * @param Cell         la cella cliccata.
 	 * @param SpentCost    quanto costa il percorso ancora valido (solo per il ramo del budget).
 	 *
-	 * 🔴 **Il budget NON e' un parametro, e non lo e' piu' da `#1410`.** Lo legge dallo snapshot, che e'
-	 * l'autorita' che ha prodotto il rifiuto. Finche' arrivava da fuori, il chiamante di produzione
-	 * passava `GetEffectiveMoveRange()` — la portata **nuda** dell'unita' — mentre a rifiutare era il
-	 * budget del **profilo**, che per [D-412] ne e' una percentuale: sotto `Sprint` la riga prometteva
-	 * un tetto di `5` dopo averne spesi `10`. Un argomento che si puo' sbagliare si sbaglia; tolto
-	 * l'argomento, il difetto non e' piu' esprimibile.
+	 * 🔴 **Il budget NON e' un parametro** (`#1410`). Lo legge dallo snapshot, che e' l'autorita' che ha
+	 * prodotto il rifiuto. Da fuori arriverebbe facilmente `GetEffectiveMoveRange()` — la portata **nuda**
+	 * dell'unita' — mentre a rifiutare e' il budget del **profilo**, che per [D-412] ne e' una percentuale:
+	 * sotto `Sprint` la riga prometterebbe un tetto piu' basso di quanto gia' speso. Un argomento che si puo'
+	 * sbagliare si sbaglia; tolto l'argomento, il difetto non e' esprimibile.
 	 */
 	static FString DescribeWaypointRejection(const FRTHexSnapshot& Snapshot, const TArray<ARTUnit*>& Units,
 		int32 PlannerIndex, const FRTCellId& Cell, int32 SpentCost);
@@ -776,7 +773,7 @@ private:
 	void HandlePlaybackFinished();
 
 	/**
-	 * La partita e' finita: l'anteprima si spegne, e nessuno la riaccendera' piu' (`#2555`, code review).
+	 * La partita e' finita: l'anteprima si spegne, e nessuno la riaccende (`#2555`).
 	 *
 	 * 🔴 **Senza questa, l'ultimo turno lasciava il ventaglio acceso dietro la schermata dei risultati.**
 	 * `OnResolvePlaybackFinished` scatta PRIMA che `ConcludeTurn` imposti `MatchEnded`, quindi al momento
@@ -788,7 +785,7 @@ private:
 
 	/**
 	 * Un rinfresco della conoscenza di squadra: se porta un turno diverso da quello a cui appartiene l'ispezione, e' cominciato un turno nuovo
-	 * di pianificazione e la fissazione cade (`#3748`, decisione d'autore del 2026-10-31).
+	 * di pianificazione e la fissazione cade (`#3748`, [D-562]).
 	 *
 	 * 🔑 **E' l'aggancio che scatta su OGNI percorso che apre un turno**, ed e' il motivo per cui non e' `OnResolvePlaybackFinished`: quello non
 	 * scatta quando il turno si conclude in linea — senza playback (`bEnablePlayback` spento: headless, automation) o con una risoluzione che non ha niente
@@ -915,10 +912,9 @@ private:
 	 * toccato, e lo stato armato dell'unita' che si lascia (`SelectedAbilityIndex`) resta dov'e'.
 	 *
 	 * ⚠️ **Il filtro «solo le unita' non ancora pronte» NON e' implementato, e non e' una dimenticanza: non
-	 * ha un soggetto.** Misurato il 2026-09-15: il lock-in e' del TURNO (`ARTTurnManager::LockInAndResolve`,
-	 * `IsReadyCountdownActive`), e `ARTUnit` non porta alcuno stato di «dichiarazione conclusa» —
-	 * `git grep -n "LockedIn\|bReady" -- Source/RefactorTactics/Unit/RTUnit.h` non stampa nulla. Il giorno in
-	 * cui quello stato esistesse, il filtro e' una riga in piu' in questo ciclo.
+	 * ha un soggetto.** Il lock-in e' del TURNO (`ARTTurnManager::LockInAndResolve`,
+	 * `IsReadyCountdownActive`), e `ARTUnit` non porta alcuno stato di «dichiarazione conclusa». Se quello
+	 * stato esistesse, il filtro sarebbe una riga in piu' in questo ciclo.
 	 *
 	 * @return vero se la selezione e' cambiata.
 	 */
@@ -944,10 +940,10 @@ private:
 	 * Il punto comune di ogni richiesta di armamento: i dieci tasti, le cinque generiche e la porta del dock.
 	 *
 	 * 🔴 **Nessuna uscita e' muta, e l'ORDINE dei rami e' il contratto** (`#2986`). La riga che dichiara
-	 * l'azione armata sta DOPO l'ultimo ramo capace di rifiutare: prima stava sopra, e per una posizione di
-	 * kit vuota o una reazione in ricarica affermava un successo che la funzione non aveva prodotto. Chi
-	 * leggeva concludeva «armata, e' la presentazione a non mostrarla», cioe' mandava l'indagine su `#2764`
-	 * invece che sul kit.
+	 * l'azione armata sta DOPO l'ultimo ramo capace di rifiutare: sopra, per una posizione di kit vuota o una
+	 * reazione in ricarica affermerebbe un successo che la funzione non ha prodotto, e chi legge
+	 * concluderebbe «armata, e' la presentazione a non mostrarla», cioe' manderebbe l'indagine sulla
+	 * presentazione (`#2764`) invece che sul kit.
 	 *
 	 * ⛔ **E un rifiuto non lascia `SelectedAbilityIndex` scritto.** `Unit->SelectAbility` si chiama dopo le
 	 * validazioni e non prima: uno stato armato sul modello con la reazione NON pianificata accendeva lo
@@ -955,7 +951,7 @@ private:
 	 * scopriva a turno risolto.
 	 *
 	 * ⚠️ `INDEX_NONE` e' il DISARMO e non un rifiuto: ha un ramo proprio, perche' passando da quello del
-	 * kit vuoto annunciava «armata la posizione -1».
+	 * kit vuoto annuncerebbe «armata la posizione -1».
 	 */
 	void SelectAbilityForCurrent(int32 Index, ERTAbilityRequestSource Source);
 
@@ -969,8 +965,8 @@ private:
 	 * per argomento potrebbe essere un'altra — rilascerebbe il tetto di una e ricostruirebbe il percorso dell'altra.
 	 *
 	 * 🔑 **Una funzione sola per le due porte che disarmano**: il secondo click sullo slot (`#3417`) e il Back
-	 * su un'azione gia' nel piano (`#3501`). Fino a `#3501` il Back chiamava il solo `SelectAbility(INDEX_NONE)`,
-	 * cioe' la riga che [D-444] nomina come difetto, e il tetto `Withdraw` restava dopo «Annulla».
+	 * su un'azione gia' nel piano (`#3501`). Il solo `SelectAbility(INDEX_NONE)` e' la riga che [D-444] nomina come
+	 * difetto: il tetto `Withdraw` resterebbe dopo «Annulla».
 	 *
 	 * 🔴 **Se lo slot che si disarma e' una REAZIONE, escono solo lei e la sua condizione** (`#3896`, `#3927`, [D-555],
 	 * [D-557]): `PlannedReactionAbility` e' un campo proprio e il disarmo non lo azzerava. Vale nei due sensi — la reazione
@@ -1016,10 +1012,12 @@ public:
 	class ARTUnit* GetInspectedUnit() const;
 
 	/**
-	 * **Di CHI e' il kit che la barra delle skill mostra** (`#3748`, decisione d'autore del 2026-10-30): l'unita' ispezionata e fissata se
-	 * non la si comanda e l'ultimo click su un'unita' l'ha fissata (`IsDockReadOnly`); altrimenti la selezione.
+	 * **Di CHI e' il kit che la barra delle skill mostra** (`#3748`, [D-562]): l'unita' ispezionata e
+	 * fissata se non la si comanda e l'ultimo click su un'unita' l'ha fissata (`IsDockReadOnly`); altrimenti la
+	 * selezione.
 	 *
-	 * ⚠️ **Puo' essere un NEMICO**, ed e' il punto: il kit di un'unita' osservata e' pubblico (decisione d'autore del 2026-10-20), il resto no.
+	 * ⚠️ **Puo' essere un NEMICO**, ed e' il punto: il kit di un'unita' osservata e' pubblico ([D-533],
+	 * `#3748`), il resto no.
 	 * ⛔ **Chi la legge per costruire le righe della barra deve leggere il CATALOGO** (`URTHudViewModel::BuildPublicBar`), mai
 	 * `BuildAbilityCooldowns`: quella mescola catalogo e partita — ricariche vere, piano, azione armata — e puntata su un'avversaria li
 	 * mostrerebbe a chi guarda. Il discrimine fra le due letture e' `IsDockReadOnly()`.
@@ -1105,7 +1103,7 @@ public:
 	 *
 	 * Da non confondere con `HandleClickOnUnit`, che **non seleziona**: quella presuppone una selezione e
 	 * tratta l'argomento come BERSAGLIO. Scambiarle non produce un errore, produce silenzio — la chiamata
-	 * esce subito e a schermo non cambia niente (successo il 2026-08-08).
+	 * esce subito e a schermo non cambia niente.
 	 *
 	 * @param bRecordAsPlayerInput false quando a selezionare non e' una persona (uno scenario che allestisce
 	 *        un'anteprima): la telemetria di ritmo misura quanto impiega un GIOCATORE a decidere, e una
@@ -1280,11 +1278,10 @@ public:
 	/**
 	 * Hook per i test: percorre il **tasto destro** senza Enhanced Input. Gemello di `OnLockInForTest`.
 	 *
-	 * 🔴 **Esiste perche' senza di esso il Back era verificato solo a valle.** `ResolveBack` e `ApplyBack`
-	 * hanno test propri, ma nessuno guardava il percorso che il giocatore usa davvero: l'`RMB` entra da
-	 * `OnUndoWaypoint`, e finche' quella funzione ordinava i livelli per conto suo il modulo puro poteva
-	 * restare verde mentre il tasto faceva un'altra cosa. E' la distinzione fra testare una regola e
-	 * testare chi la applica.
+	 * 🔴 **Esiste perche' senza di esso il Back sarebbe verificato solo a valle.** `ResolveBack` e
+	 * `ApplyBack` hanno test propri, ma non guardano il percorso che il giocatore usa davvero: l'`RMB` entra
+	 * da `OnUndoWaypoint`, e se quella funzione ordinasse i livelli per conto suo il modulo puro resterebbe
+	 * verde mentre il tasto fa un'altra cosa. E' la distinzione fra testare una regola e testare chi la applica.
 	 */
 	void OnUndoWaypointForTest();
 
@@ -1292,9 +1289,8 @@ public:
 	 * Hook per i test: percorre i gesti `K` e `L` senza Enhanced Input (`#2858`).
 	 *
 	 * 🔑 **Esistono perche' il criterio d'accettazione parla del GESTO, non della funzione del manager.**
-	 * Chiamare `TM->PausePlayback()` da un test dimostra che il manager funziona — cosa che `#1879` ha gia'
-	 * dimostrato — e non che qualcuno possa premerlo. Questi due percorrono la stessa strada del tasto, che
-	 * e' cio' che a questa issue mancava.
+	 * Chiamare `TM->PausePlayback()` da un test dimostra che il manager funziona — cosa che `#1879` copre —
+	 * e non che qualcuno possa premerlo. Questi due percorrono la stessa strada del tasto.
 	 */
 	void OnTogglePlaybackPauseForTest();
 	void OnStepPlaybackMicroStepForTest();
@@ -1346,12 +1342,11 @@ public:
 	 * 🔴 **La porta che il dock chiama: arma — o DISARMA — la posizione `KitIndex` del kit dell'unita'
 	 * selezionata** (`#2826`).
 	 *
-	 * 🔑 **Esiste perche' il dock era a schermo e non serviva a niente.** `#2759`, `#2760` e `#2784` hanno
-	 * chiuso i tre difetti di montaggio: gli slot mostrano azione, icona, cooldown e stato armato — e
-	 * cliccarli non faceva nulla, perche' `SelectAbilityForCurrent` e' `private:` e senza `UFUNCTION`.
-	 * L'unica strada per armare era la tastiera. Il contrasto sta nello stesso progetto:
-	 * `URTFastDecisionWidget::ChooseOption` e' `BlueprintCallable` e porta il click fino al core — la
-	 * finestra di reazione una porta ce l'ha, il dock no.
+	 * 🔑 **Esiste perche' il dock non sia solo a schermo.** Gli slot mostrano azione, icona, cooldown e stato
+	 * armato (`#2759`, `#2760`, `#2784`), ma `SelectAbilityForCurrent` e' `private:` e senza `UFUNCTION`:
+	 * senza questa porta l'unica strada per armare sarebbe la tastiera. Il contrasto sta nello stesso
+	 * progetto: `URTFastDecisionWidget::ChooseOption` e' `BlueprintCallable` e porta il click fino al core —
+	 * la porta della finestra di reazione; questa e' quella del dock.
 	 *
 	 * ⛔ **DELEGA, non duplica.** Il corpo resta uno solo: cooldown, slot reazione e self-target sono
 	 * decisi da `SelectAbilityForCurrent`, e un click non puo' aggirare un controllo che il tasto
@@ -1404,15 +1399,13 @@ public:
 	 *
 	 * 🔑 **E' un INSIEME di contesti, non un valore.** `spec-pointer-interaction.md` §5.3 li elenca insieme
 	 * — `ResolutionPlayback`, `ReactionWindow`, `Modal` — e `URTPointerLibrary::ResolveTarget` li tratta
-	 * gia' come un caso solo (`RTPointerInteraction.cpp:142`). Scriverlo come uguaglianza a un valore
-	 * smetterebbe di guardare appena un contesto a precedenza piu' alta ne prende il posto: `Modal` precede
-	 * gia' il playback in `GetPointerContext()`, e `ReactionWindow` fara' lo stesso quando E14 lo produrra'.
+	 * gia' come un caso solo. Scriverlo come uguaglianza a un valore smetterebbe di guardare appena un
+	 * contesto a precedenza piu' alta ne prende il posto: `Modal` precede gia' il playback in
+	 * `GetPointerContext()`, e `ReactionWindow` fara' lo stesso quando E14 lo produrra'.
 	 *
-	 * ⚠️ **§5.3 vorrebbe `Inspect` consentito durante il playback, e qui invece il clic sul mondo viene
-	 * fermato del tutto.** Non e' una svista: `Inspect` oggi non esiste — `ResolveTarget` calcola un
-	 * bersaglio che nessuno consuma (nessun chiamante di produzione) — e l'unica cosa che la selezione fa
-	 * davvero e' accendere il piano. Fermare il clic e' una deviazione piu' piccola dal contratto che
-	 * lasciare una selezione a meta'. La riga di §5.3 resta aperta finche' `Inspect` non ha un produttore.
+	 * ⚠️ **Non ferma il clic sul mondo**: §5.3 consente `Inspect` durante il playback, e `OnSelect` lascia
+	 * passare il clic (`#2555`). A rifiutare sono gli ingressi che MUTANO il piano, ciascuno al proprio punto
+	 * di mutazione; l'esito `Inspect` lo risponde `URTPointerLibrary::ResolveOutcome` (`#3748`).
 	 */
 	bool IsWorldReadOnly() const;
 
@@ -1425,11 +1418,13 @@ public:
 	 * piano e' di `GetSelectedUnit()` — l'unita' che si comanda — e con la barra su un nemico scriverlo vorrebbe dire dare un ordine a un'unita'
 	 * che lo schermo non sta mostrando. Il rimedio e' sempre lo stesso: il tasto destro chiude la scheda, selezionare un'unita' propria riporta la barra.
 	 *
-	 * ⛔ **`Invio` e il pulsante `Conferma` (`ToggleTurnPlanDeclared`) NON la chiedono, ed e' una decisione d'autore (2026-10-31), non una svista**:
-	 * dichiarare che le mosse sono decise non scrive il piano — nessun waypoint, nessun armo, nessun bersaglio —, e con la barra su un nemico il
-	 * giocatore deve poterlo fare per la SUA unita' selezionata. Quel sito guarda solo `IsWorldReadOnly()` (playback, finestra di reazione, modale),
-	 * come prima di `#3748`. Rovescia il ruling R10 del piano `2026-10-30-barra-in-sola-lettura`; lo fissa
-	 * `PlayerInput.DeclaringThePlanStaysAliveWhileTheBarIsReadOnly`. Chi aggiunge un gesto: scrive il piano? allora chiede questa funzione; dichiara e basta? no.
+	 * ⛔ **`Invio` e il pulsante `Conferma` (`ToggleTurnPlanDeclared`) NON la chiedono, ed e' una decisione
+	 * ([D-562]), non una svista**: dichiarare che le mosse sono decise non scrive il piano — nessun waypoint,
+	 * nessun armo, nessun bersaglio —, e con la barra su un nemico il giocatore deve poterlo fare per la SUA
+	 * unita' selezionata. Quel sito guarda solo `IsWorldReadOnly()` (playback, finestra di reazione, modale).
+	 * Rovescia il ruling R10 del piano `2026-10-30-barra-in-sola-lettura`; lo fissa
+	 * `PlayerInput.DeclaringThePlanStaysAliveWhileTheBarIsReadOnly`. Chi aggiunge un gesto: scrive il piano?
+	 * allora chiede questa funzione; dichiara e basta? no.
 	 *
 	 * ⛔ **Non e' `IsWorldReadOnly()` con un'altra causa, e non va usata dove si legge e basta**: la telemetria di ritmo di `OnSelect`, la
 	 * selezione (`SelectUnit`), l'ispezione (`DispatchUnitClick`) e il Back (`ApplyBack`) restano vivi con la barra in sola lettura, perche' non
@@ -1485,13 +1480,10 @@ public:
 	/**
 	 * **Una schermata bloccante copre la partita**: nessun input di gioco deve arrivare al mondo.
 	 *
-	 * 🔴 **Esiste perche' il contesto `Modal` da solo NON toglieva niente, e per un'intera revisione la
-	 * pausa e' stata una promessa.** `GetPointerContext()` era letto da tre soli consumatori —
-	 * `HandleTargetCell`, `HandleTargetUnit`, `HandleDeclareFacing`, cioe' i **click sul mondo** — mentre
-	 * `OnLockIn` (Spazio), `OnSelect`, `OnRestart`, le `OnAbility*` e `OnUndoWaypoint` non lo guardavano
-	 * affatto. Con la pausa aperta, **Spazio risolveva il turno dietro la schermata**. Il DoD dice «una
-	 * schermata copre la partita e le toglie il puntatore»: era vero del puntatore e falso della tastiera.
-	 * Trovato in code review sulla PR #1304.
+	 * 🔴 **Esiste perche' il contesto `Modal` da solo NON toglie niente ai tasti.** `GetPointerContext()`
+	 * decide cosa significa un click sul mondo, non se un input arriva: senza questa guardia, con la pausa
+	 * aperta **Spazio** (`OnLockIn`) **risolverebbe il turno dietro la schermata**. Il DoD dice «una
+	 * schermata copre la partita e le toglie il puntatore»: sarebbe vero del puntatore e falso della tastiera.
 	 *
 	 * ⚠️ **Non blocca la CAMERA**, ed e' deliberato: pan, zoom, orbita e recenter non toccano il piano ne'
 	 * la simulazione. Bloccare anche quelli sarebbe un contratto piu' largo di quello che serve, e la
@@ -1503,14 +1495,12 @@ public:
 	/**
 	 * **La sessione non e' presidiata**: la pianificazione umana non deve agganciare niente (#971).
 	 *
-	 * Con l'autobattle in vigore entrambe le squadre sono del bot, ma il percorso di input non lo sapeva:
-	 * `URTCombatLibrary::CanPlayerControlUnit` decide su `UnitTeamId == ARTPlayerState::TeamIdOf(this)` e
-	 * per lui la squadra 0 resta del giocatore. Un click selezionava ancora, un ordine si scriveva ancora,
-	 * e `PlanBots` lo sovrascriveva il turno dopo senza dirlo. La modalita' esiste per essere **registrata
-	 * in video**: il difetto e' di coerenza, e il filmato e' l'artefatto.
+	 * Con l'autobattle in vigore entrambe le squadre sono del bot. Un input di pianificazione che agganciasse
+	 * qualcosa scriverebbe un ordine che `PlanBots` sovrascrive il turno dopo senza dirlo (#971). La modalita'
+	 * esiste per essere **registrata in video**: il difetto sarebbe di coerenza, e il filmato e' l'artefatto.
 	 *
-	 * 🔴 **Perche' non e' una seconda causa dentro `IsGameplayInputBlocked`**, che sarebbe stata una riga
-	 * sola e copriva sei punti d'ingresso per costruzione: quel funnel include `OnRestart`, che agisce
+	 * 🔴 **Perche' non e' una seconda causa dentro `IsGameplayInputBlocked`**, che sarebbe una riga sola e
+	 * coprirebbe i punti d'ingresso per costruzione: quel funnel include `OnRestart`, che agisce
 	 * **solo a `MatchEnded`, fuori dal banco** ([D-632]). Bloccarlo toglierebbe allo spettatore l'unico modo di rilanciare la demo
 	 * finita — un input che non produce nessun piano e non tocca nessuna simulazione in corso. Le due
 	 * cause hanno insiemi diversi, quindi restano due predicati.
@@ -1716,8 +1706,8 @@ private:
 	bool bDockFollowsInspection = false;
 
 	/**
-	 * La fissazione cade al turno nuovo: soggetto, pin e fissazione della barra si azzerano, come il passo `Inspector` del Back (#3748, decisione
-	 * d'autore del 2026-10-31). Selezione e azione armata NON si toccano — l'ispezione convive con loro.
+	 * La fissazione cade al turno nuovo: soggetto, pin e fissazione della barra si azzerano, come il passo
+	 * `Inspector` del Back (#3748, [D-562]). Selezione e azione armata NON si toccano — l'ispezione convive con loro.
 	 *
 	 * 🔴 **Perche' cade, e perche' proprio qui**: una fissazione che attraversa un turno e' una barra coi tasti spenti e nessuna spiegazione di
 	 * perche', al momento in cui il giocatore riapre la pianificazione; e cio' che si sapeva del nemico puo' essere cambiato nella risoluzione —

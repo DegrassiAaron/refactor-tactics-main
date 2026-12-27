@@ -9,10 +9,9 @@ class APlayerController;
 /**
  * L'IDENTITA' DI SQUADRA DEL GIOCATORE, e la sua unica porta di lettura.
  *
- * 🔑 **Il viewer e' del giocatore, non della partita.** Fino a questa fetta viveva su
- * `ARTPlayerController::PlayerTeamId`, un `EditDefaultsOnly` che valeva `0` e che nessuno assegnava a
- * runtime: con due client varrebbe `0` per entrambi, e si romperebbe **in silenzio** perche' `0` e' una
- * risposta plausibile.
+ * 🔑 **Il viewer e' del giocatore, non della partita.** Un campo del controller — un `EditDefaultsOnly` a `0`
+ * che nessuno assegnasse a runtime — con due client varrebbe `0` per entrambi, e si romperebbe **in
+ * silenzio** perche' `0` e' una risposta plausibile.
  *
  * ⛔ **`TeamId` non e' editabile**: e' stato di runtime, scritto da `AssignSeat` (e da `AssignTeam` nelle fixture). Quando la replicazione
  * arrivera' il campo diventa `Replicated` con condizione owner-only e il seam e' gia' al posto giusto.
@@ -75,16 +74,14 @@ public:
 	 * 🔑 **L'UNICA porta.** Risale dal controller al proprio `ARTPlayerState` e ripiega su `0`.
 	 *
 	 * 🔴 **Perche' una porta e non un letterale ad ogni chiamata**: un `= 0` sparso non ha un modo di
-	 * fallire chiuso, ed e' il debito che [D-242] punto (5) lasciava scritto — prima di questa porta, sia
-	 * `ARTHUD::DrawHUD` che gli altri lettori di squadra avevano ciascuno la propria copia della stessa
-	 * domanda («di chi e' la vista?»), e uno di questi era proprio un letterale `PlayerTeamId = 0` che
-	 * alimentava sei consumatori a valle, quattro dei quali filtri di privacy. Centralizzare la domanda
-	 * qui rende il ripiego una decisione sola, verificabile in un posto solo, invece di N copie che
-	 * potrebbero divergere.
+	 * fallire chiuso, ed e' il debito che [D-242] punto (5) registra. Senza questa porta ogni lettore di
+	 * squadra — `ARTHUD::DrawHUD` compreso — avrebbe la propria copia della stessa domanda («di chi e' la
+	 * vista?»), e a valle ci sono filtri di privacy. Centralizzare la domanda qui rende il ripiego una
+	 * decisione sola, verificabile in un posto solo, invece di copie che potrebbero divergere.
 	 *
 	 * ⚠️ **Il ripiego ha TRE cause e una sola risposta**: controller nullo, nessun PlayerState, PlayerState
 	 * della classe sbagliata — quest'ultimo e' cio' che `InitializeActorsForPlay` produce nei mondi di
-	 * prova, misurato il 2026-08-30. Tutte e tre valgono `0`.
+	 * prova. Tutte e tre valgono `0`.
 	 *
 	 * ⛔ **`0` e non `INDEX_NONE`**, e la ragione non e' pigrizia: `URTIntentPrivacyLibrary::FilterForTeam`
 	 * decide con `Intent.TeamId == ObserverTeamId`, quindi un osservatore invalido non nasconde **di

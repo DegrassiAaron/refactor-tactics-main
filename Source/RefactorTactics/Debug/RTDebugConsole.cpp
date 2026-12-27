@@ -5,10 +5,10 @@
 // contenuto sia verificabile headless mentre un `FAutoConsoleCommand` non lo e'.
 //
 // ⚠️ **`rt.Debug.DrawCells` e `rt.Debug.Pacing` NON stanno qui**, e non e' una dimenticanza: vivono in
-// `Map/Actor/RTHexOverlayConsole.cpp` e `Turn/Pacing/RTPacingConsole.cpp`, dov'e' il dominio che ispezionano — il
-// precedente del repository, cinque file su cinque. Il gate «gli otto comandi esistono» non si verifica
-// guardando questa cartella ma interrogando il namespace a runtime:
-// `RefactorTactics.Debug.NamespaceDeclaresAllCommands`.
+// `Map/Actor/RTHexOverlayConsole.cpp` e `Turn/Pacing/RTPacingConsole.cpp`, dov'e' il dominio che ispezionano, come
+// le altre console del repository (`Map/Vision/RTHexLosConsole.cpp`, `UI/HUD/RTScreenHudConsole.cpp`). Che i
+// comandi `rt.Debug.*` esistano tutti non si verifica guardando questa cartella ma interrogando il namespace a
+// runtime: `RefactorTactics.Debug.NamespaceDeclaresAllCommands`.
 //
 // **Sola lettura**: nessuno di questi comandi modifica lo stato di gioco. Uno strumento d'ispezione che
 // muove cio' che ispeziona produce sessioni di debug che non si possono confrontare fra loro.

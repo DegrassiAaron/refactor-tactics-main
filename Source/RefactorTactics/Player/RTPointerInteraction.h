@@ -383,8 +383,8 @@ public:
 	 *
 	 * - a selettore chiuso conta solo l'esagono finale: un punto fuori e' `OtherCell`, cioe' movimento;
 	 * - 🔑 **col selettore aperto ogni punto e' una direzione** ([D-463]): un click sull'esagono vicino sceglie il
-	 *   lato verso di lui. ⏱️ *Fino a [D-463] usciva come `OtherCell`, e diventava un waypoint*: da fermo il corpo
-	 *   copre quasi tutta la cella, e il click «sul lato» cadeva sulla cella accanto. Misurato in PIE il 2026-10-06.
+	 *   lato verso di lui. Non esce come `OtherCell`, che diventerebbe un waypoint: da fermo il corpo copre quasi
+	 *   tutta la cella, e il click «sul lato» cade sulla cella accanto.
 	 *
 	 * Pura e senza viewport: la estrae dal controller il follow-up di `#3504`, che la dichiarava non testata.
 	 */
@@ -421,11 +421,9 @@ public:
 	/**
 	 * §5 — **Che cosa significa un `LMB` su un'unita', dato il contesto**: la riga di matrice, non l'effetto.
 	 *
-	 * 🔴 **`ERTPointerOutcome` esisteva e non aveva NESSUN produttore.** Misurato il 2026-09-11 su
-	 * `origin/main` `755931f8`: `grep -rc "ERTPointerOutcome" Source/` dava **una** occorrenza, la propria
-	 * dichiarazione, e nessuna firma lo restituiva — con `ERTPointerTargetKind` a 34 su cinque file come
-	 * controllo positivo. Gli otto esiti erano un vocabolario che nessuno parlava, e la prima casella della
-	 * DoD di `#705` — *«ogni combinazione rilevante produce uno degli otto esiti»* — non aveva una sede.
+	 * 🔴 **Questa funzione e' il produttore di `ERTPointerOutcome`.** Senza, gli otto esiti sarebbero un
+	 * vocabolario che nessuno parla, e la prima casella della DoD di `#705` — *«ogni combinazione rilevante
+	 * produce uno degli otto esiti»* — non avrebbe una sede.
 	 *
 	 * ⚠️ **Torna il SIGNIFICATO, non l'azione.** Chi chiama decide cosa farne: `Confirm` non applica un
 	 * bersaglio, `Blocked` non scrive un log. E' la stessa separazione di `ResolveBack`, e per la stessa

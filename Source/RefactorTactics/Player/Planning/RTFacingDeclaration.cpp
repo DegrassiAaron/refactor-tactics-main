@@ -202,7 +202,7 @@ FRTCellId FRTFacingDeclaration::CellFor(const ARTUnit* Unit)
 	}
 	// 🔑 **Il Move finisce per ultimo** (E38 CP 38.16, [D-584] (1)): scatto e Move stanno nello stesso piano, e il Move risolve nella
 	// macro-fase Move, dopo il Dash, partendo dalla cella d'arrivo dello scatto ([D-628] (4)). La sua ultima cella e' quella in cui
-	// l'unita' finira'. ⏱️ *Fino a CP 38.16 lo scatto sostituiva il movimento, e il suo ramo veniva prima.*
+	// l'unita' finira'.
 	// [D-569]: un Move che lo stordimento nega non sposta l'unita', e il verso si dichiara da dove restera'.
 	if (Unit->GetPlan().PlannedPath().Num() > 1 && !Unit->PlannedNormalMoveDeniedByStun())
 	{
@@ -251,9 +251,9 @@ void FRTFacingDeclaration::PlannedMovement(const FRTFacingHost& Host, const ARTU
 			//
 			// 🔑 **[D-524] Non basta la retta fino alla cella pianificata.** Una carica si ferma ADIACENTE al nemico, e
 			// una carica oltre la portata si ferma alla portata: l'ultimo passo PERCORSO e' quello, e su una retta fuori
-			// asse e' un passo diverso dall'ultimo della retta intera — sull'asse coincidono, per questo non si
-			// vedeva. ⏱️ *Fino a [D-524] la rotta si cercava camminando le sole sei direzioni, e su un bersaglio fuori
-			// asse restava la sola partenza: il controller proponeva versi che il resolver poi rifiutava.*
+			// asse e' un passo diverso dall'ultimo della retta intera, mentre sull'asse coincidono. Cercare la rotta
+			// camminando le sole sei direzioni lascerebbe, su un bersaglio fuori asse, la sola partenza: il controller
+			// proporrebbe versi che il resolver poi rifiuta.
 			if (URTMovementActionLibrary::IsLinear(Scatto->Def.MovementStyle))
 			{
 				FRTHexSnapshot Snapshot;
@@ -300,8 +300,8 @@ bool FRTFacingDeclaration::IsLegalForPlan(const FRTFacingHost& Host, const ARTUn
 	}
 	// Lo stile e la rotta su cui si misura la legalita' sono quelli del movimento PIANIFICATO, letti come li
 	// applica il resolver: uno scatto col proprio stile di catalogo, un percorso a budget, o fermo (sei direzioni).
-	// ⏱️ *Fino a `#291` qui c'era `PlannedPath.Num() > 1 ? Budget : None`*: uno scatto pianificato veniva giudicato
-	// sul budget Move, e il controller accettava versi che il resolver poi rifiutava ([D-367]).
+	// Uno scatto pianificato giudicato sul budget Move farebbe accettare al controller versi che il resolver poi
+	// rifiuta ([D-367], `#291`).
 	//
 	// ⚠️ Questa e' una PREVISIONE, non il verdetto. Il resolver rivalida a fine Move su `MovementStyleThisTurn`
 	// e `WalkedThisTurn`, cioe' su quel che e' successo davvero: un percorso puo' essere interrotto, e la
@@ -397,7 +397,7 @@ bool FRTFacingDeclaration::HandleClick(FRTFacingHost& Host, const FRTCellId& Cel
 		return true;
 	}
 	// Illegale: nessuna correzione. Un selettore APERTO resta aperto per un altro lato ([D-463]); un click diretto sul
-	// lato, in marcia, non ne aveva uno, e lasciarlo aperto mangerebbe il click successivo.
+	// lato, in marcia, non ne ha uno aperto, e lasciarlo aperto mangerebbe il click successivo.
 	if (!bEraAperto)
 	{
 		End(Host);

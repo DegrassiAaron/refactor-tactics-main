@@ -40,7 +40,7 @@ ERTPointerTargetKind URTPointerLibrary::TargetKindForAction(const FRTActionDef& 
 
 	// Una PREDITTIVA blocca una CELLA e colpisce chi ci entra (`LockCell`, D-016): il turno la arma solo da un piano a
 	// cella. ⚠️ Prima della forma, perche' `Hero.Ivrin.InterceptShot` e' `Shape::Single`: classificata `Unit`, il giocatore
-	// non aveva un gesto che la armasse (`#4088`, misurato).
+	// non avrebbe un gesto che la armi (`#4088`).
 	if (Def.PredictiveTargeting != ERTPredictiveTargeting::None)
 	{
 		return ERTPointerTargetKind::Cell;
@@ -419,10 +419,9 @@ ERTPointerOutcome URTPointerLibrary::ResolveOutcome(ERTPointerContext Context, b
 	// 🔴 L'ordine conta: guardando prima `bCommandable`, un'avversaria nascosta produrrebbe `Inspect`, e la
 	// sequenza stessa direbbe che li' c'e' qualcosa.
 	//
-	// 🔴 **E l'esito conta quanto l'ordine.** Una prima stesura rispondeva `Blocked`, citando la DoD di
-	// `#705` — *«ogni rifiuto porta un reason code»* — e si contraddiceva con il proprio commento accanto,
-	// che prometteva un comportamento *«indistinguibile da una cella vuota»*. Una cella vuota da' `NoOp`:
-	// `Blocked` sarebbe stato **distinguibile**, e un reason code su un'unita' che non dovresti sapere
+	// 🔴 **E l'esito conta quanto l'ordine.** La DoD di `#705` chiede che *«ogni rifiuto porti un reason
+	// code»*, ma un'unita' nascosta deve essere *«indistinguibile da una cella vuota»*, e una cella vuota da'
+	// `NoOp`: `Blocked` sarebbe **distinguibile**, e un reason code su un'unita' che non dovresti sapere
 	// esistere e' esattamente il canale che questa riga esiste per chiudere. Cio' che il velo nasconde non
 	// e' un rifiuto — e' un nulla, e va risposto come tale ([D-225]).
 	//
@@ -447,16 +446,15 @@ ERTPointerOutcome URTPointerLibrary::ResolveOutcome(ERTPointerContext Context, b
 	// 🔑 **Un'unita' comandabile si seleziona SEMPRE, `Targeting` incluso**, e non e' una semplificazione:
 	// e' il comportamento di oggi. Il ramo che bersaglia (`RTPlayerController.cpp`) pretende
 	// `ClickedUnit->TeamId != SelectedUnit->TeamId`, quindi cliccare una propria unita' mentre si mira la
-	// **ri-seleziona** invece di bersagliarla. ⌫ Una prima stesura di questa funzione metteva il ramo
-	// `Targeting` per primo e rispondeva `Confirm` anche per le proprie: avrebbe fatto bersagliare le
-	// compagne, che e' un cambio di gameplay travestito da riordino.
+	// **ri-seleziona** invece di bersagliarla. Mettere il ramo `Targeting` per primo, con `Confirm` anche
+	// per le proprie, farebbe bersagliare le compagne: un cambio di gameplay travestito da riordino.
 	if (bCommandable)
 	{
 		return ERTPointerOutcome::Select;
 	}
 
 	// Non comandabile. In `Targeting` il click e' la conferma del bersaglio, ed e' la parte della decisione
-	// del 2026-09-11 che dice **cosa NON cambia**: la lettura «larga» — `LMB` non bersaglia mai — e' stata
+	// d'autore su `#705` che dice **cosa NON cambia**: la lettura «larga» — `LMB` non bersaglia mai — e'
 	// scartata perche' toglierebbe il gesto a ogni abilita' a bersaglio singolo.
 	// ⚠️ `Confirm` NON significa «il bersaglio e' legale»: portata, linea di tiro e slot restano di chi
 	// chiama. Significa «questo click e' una conferma di bersaglio», che e' l'unica cosa che il contesto sa.
@@ -464,8 +462,9 @@ ERTPointerOutcome URTPointerLibrary::ResolveOutcome(ERTPointerContext Context, b
 	// 🔑 Fuori da `Targeting`, `Inspect`. **`Inspect` e `Select` sono esiti DIVERSI e non due nomi della
 	// stessa cosa**: selezionare significa comandare, e cio' che segue la selezione — il pannello degli slot,
 	// il dock delle azioni — leggerebbe di un'avversaria il piano e le ricariche vere. (Il kit e l'equipaggiamento
-	// sono pubblici dal 2026-10-20, `#3748`, e la scheda li legge dal catalogo.) L'esito separato esiste perche'
-	// il soggetto ispezionato sia un'altra cosa dal soggetto comandato.
+	// sono pubblici, [D-533]: il kit lo legge la barra dal catalogo, `URTHudViewModel::BuildPublicBar`,
+	// l'equipaggiamento la scheda, `ARTHUD::BuildInspectSubject`.) L'esito separato esiste perche' il soggetto
+	// ispezionato sia un'altra cosa dal soggetto comandato.
 	if (Context == ERTPointerContext::Targeting)
 	{
 		return ERTPointerOutcome::Confirm;
@@ -473,9 +472,9 @@ ERTPointerOutcome URTPointerLibrary::ResolveOutcome(ERTPointerContext Context, b
 
 	// 🔑 **[D-516] Con una CARICA armata il nemico e' il bersaglio, anche fuori da `Targeting`** (`#3736`). La carica
 	// e' mobilita' rapida — chiede una destinazione, e `GetPointerContext` la tiene fuori da `Targeting` di
-	// proposito — ma la sua destinazione E' il nemico ([D-296]): ispezionarlo toglieva il gesto che #145 aveva dato.
+	// proposito — ma la sua destinazione E' il nemico ([D-296]): ispezionarlo toglierebbe il gesto di #145.
 	// Solo `Planning` e `Pathing`, i due contesti in cui una carica armata puo' stare: in `Facing` il click e' una
-	// direzione, e resta com'era.
+	// direzione, e la carica non lo cambia.
 	// ⚠️ `Confirm` non dice che la carica e' legale: linea, portata e terreno restano di chi chiama, che la
 	// rifiuta come se si fosse cliccata la cella del nemico.
 	if (bArmedChargeTargetsUnit && (Context == ERTPointerContext::Planning || Context == ERTPointerContext::Pathing))

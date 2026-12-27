@@ -39,11 +39,11 @@ namespace RTPlanningPreview
 	 *   `Action.Wait` contornava di viola l'unita' stessa;
 	 * - **tiratore vivo** — `AC-10`: un'unita' caduta, ancora selezionata a fine playback, non mira.
 	 *
-	 * ⏱️ **Fino a `#3833` c'era un terzo congiunto, `CanUseAbility`** — `DR-8`, decisione d'autore del 2026-10-06: *«con
-	 * un'azione in ricarica armata, nessuna portata»*. Da `#3830` un'azione in ricarica non si arma e un'unita' viva, in
-	 * Pianificazione, non ne ha una armata (l'armo si rifiuta in `SelectAbilityForCurrent`, la ricarica nasce solo in
-	 * risoluzione, il Cleanup disarma): la condizione non poteva piu' essere vera, ed e' stata tolta. L'invariante la pinna
-	 * `Turn.ACooldownActionLeavesTheTurnConsumedDisarmedAndNotRearmable`.
+	 * ⛔ **Nessun congiunto sulla ricarica** (`#3833`): `DR-8` — nessuna portata con un'azione in ricarica armata —
+	 * vale per costruzione. Un'azione in ricarica non si arma (`#3830`) e un'unita' viva, in Pianificazione, non ne
+	 * ha una armata (l'armo si rifiuta in `SelectAbilityForCurrent`, la ricarica nasce solo in risoluzione, il
+	 * Cleanup disarma), quindi la condizione non sarebbe mai vera.
+	 * L'invariante la pinna `Turn.ACooldownActionLeavesTheTurnConsumedDisarmedAndNotRearmable`.
 	 *
 	 * ⚠️ **Non decide il ventaglio**: quello lo spegne un'azione che chiede un bersaglio con una portata positiva
 	 * (`Refresh`).
@@ -55,8 +55,8 @@ namespace RTPlanningPreview
 	 * per il piano attivo** (`DR-5`, `#3517`): se divergessero, la portata starebbe su un piano e il click su un altro.
 	 *
 	 * Dipende dalla FASE dell'azione ([D-464], `#3509`): con uno scatto pianificato un `Attack` mira dalla cella dello
-	 * scatto, un `Environment` da quella corrente. ⏱️ *Fino a #3509 era `Unit->Cell`*, e `HandleTargetCell` e il click su
-	 * un'unita' la leggevano da li' per conto proprio: ora chiedono tutti `ARTUnit::AimOriginFor`.
+	 * scatto, un `Environment` da quella corrente. In pianificazione nessuno la legge da `Unit->Cell` per conto
+	 * proprio: `HandleTargetCell` e il click su un'unita' chiedono tutti `ARTUnit::AimOriginFor`.
 	 */
 	REFACTORTACTICS_API FRTCellId OrigineDiMira(const ARTUnit* Unit, const URTActionData& Armata);
 

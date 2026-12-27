@@ -7,8 +7,8 @@ struct FRTHexSnapshot;
 
 /**
  * **LA FOTOGRAFIA SU CUI SI PIANIFICA** (#4065, S5): lo snapshot che il controller usa per scrivere un piano e per
- * mostrarne l'anteprima. Stava nel namespace anonimo del controller; la leggono ora anche la dichiarazione del verso e lo
- * scrittore dell'anteprima, che stanno fuori.
+ * mostrarne l'anteprima. La leggono anche la dichiarazione del verso e lo scrittore dell'anteprima, che stanno fuori dal
+ * controller.
  */
 namespace RTPlanningSnapshot
 {

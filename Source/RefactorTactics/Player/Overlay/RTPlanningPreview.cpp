@@ -67,9 +67,9 @@ void RTPlanningPreview::Refresh(const UWorld* World, const ARTUnit* Unit, ARTHex
 	}
 	if (HexMap && FocusAreas != nullptr)
 	{
-		// 🔑 **Il fuoco ha la mappa, e il piano cede** (`#3750`, spec §6.3): l'arbitro ha detto `Focus`, quindi si parte da
-		// una mappa pulita dallo STESSO reset e si scrive il solo canale del fuoco. E' ancora questa funzione l'unica che
-		// scrive i setter delle anteprime: la sorgente e' un ingresso, non una seconda sede.
+		// 🔑 **Il fuoco ha la mappa, e il piano cede** (`#3750`, spec §6.3): l'arbitro ha detto `Focus`, quindi si
+		// parte da una mappa pulita dallo STESSO reset e si scrive il solo canale del fuoco. Anche col fuoco il suo
+		// canale (`SetPreviewFocusAreas`) lo scrive questa funzione: la sorgente e' un ingresso, non una seconda sede.
 		//
 		// Sta PRIMA di `PlayerAimMap`: la mira e la copia ottimistica servono al piano, e il fuoco le scarterebbe (review).
 		//
@@ -118,10 +118,10 @@ void RTPlanningPreview::Refresh(const UWorld* World, const ARTUnit* Unit, ARTHex
 	}
 	if (!Unit)
 	{
-		// 🔑 **Il reset sta in UN punto, sull'attore** (`ARTHexMapActor::ClearPlanningPreview`, `#3511`): qui c'era
-		// l'elenco dei setter, e ogni canale dimenticato restava a schermo — la rotta durante la risoluzione (`#2390`),
-		// la timeline (`#172`), il tratto di LOS rimasto indefinitamente (`#3064`). Chi aggiunge un'area la spegne
-		// accanto al proprio setter, e questo ramo non cresce piu'.
+		// 🔑 **Il reset sta in UN punto, sull'attore** (`ARTHexMapActor::ClearPlanningPreview`, `#3511`): con un elenco
+		// di setter qui, ogni canale dimenticato resterebbe a schermo — la rotta durante la risoluzione (`#2390`), la
+		// timeline (`#172`), il tratto di LOS rimasto indefinitamente (`#3064`). Chi aggiunge un'area la spegne accanto
+		// al proprio setter, e questo ramo non cresce.
 		//
 		// ⚠️ **`LastMoveRoutes` non sostituisce la rotta**: `ARTHUD::DrawHUD` disegna la scia grigia dei percorsi DAVVERO
 		// avvenuti su un canale diverso, quindi le due tracce convivevano invece di darsi il cambio.
@@ -139,9 +139,9 @@ void RTPlanningPreview::Refresh(const UWorld* World, const ARTUnit* Unit, ARTHex
 
 	// 🔴 **La ROTTA si scrive dal piano, qui, e da nessun altro** (`#3511`, review; `#3892`). Con la regola derivata dallo
 	// stato le aree si spengono e tornano senza un evento: `ClearPlanningPreview` azzera anche la rotta, e il ritorno dalla
-	// pausa con un piano gia' tracciato la lasciava spenta mentre ventaglio, portata e timeline tornavano.
-	// ⏱️ *Fino a `#3892` sei siti la scrivevano a mano prima di chiamare il rinfresco: erano ridondanti, e facevano due
-	// verita' sul percorso.* Chi cambia il piano chiama `RefreshPlanningOverlay` e basta.
+	// pausa con un piano gia' tracciato la lascerebbe spenta mentre ventaglio, portata e timeline tornano. Siti che la
+	// scrivessero a mano prima di chiamare il rinfresco sarebbero ridondanti, e farebbero due verita' sul percorso: chi
+	// cambia il piano chiama `RefreshPlanningOverlay` e basta.
 	HexMap->SetPreviewPath(Unit->GetPlan().PlannedPath());
 
 	// Dove puo' ANCORA arrivare: budget, blocchi, occupanti e archi sono gia' applicati, e i waypoint gia'
@@ -185,13 +185,13 @@ void RTPlanningPreview::Refresh(const UWorld* World, const ARTUnit* Unit, ARTHex
 			RTMovementBands::InputsFor(*Unit, BudgetPagato));
 	}
 
-	// 🔑 **In targeting la PORTATA prende il posto del ventaglio** (`#3507`, decisione d'autore del 2026-10-06): con
+	// 🔑 **In targeting la PORTATA prende il posto del ventaglio** (`#3507`, decisione d'autore): con
 	// un'azione a bersaglio armata la domanda e' «dove posso mirare», non «dove posso andare».
 	// ⛔ Le celle vengono da `TargetableRangeCells`, la classificazione del click, dall'origine di mira.
 	//
 	// ⚠️ **Spegnere il ventaglio e mostrare la portata sono due domande** (`#3517`). `Action.Wait` ha portata `0`,
-	// cioe' nessuna area di mira che prenda il posto del ventaglio: il ventaglio resta, e la portata che contornava
-	// la cella dell'unita' sparisce (referto del 2026-10-06, §13: erano due difetti).
+	// cioe' nessuna area di mira che prenda il posto del ventaglio: il ventaglio resta, e nessuna portata contorna
+	// la cella dell'unita'.
 	bool bMira = false;
 	TArray<FRTCellId> Portata;
 	if (const URTActionData* Armata = Unit->GetAbility(Unit->SelectedAbilityIndex))
@@ -212,17 +212,17 @@ void RTPlanningPreview::Refresh(const UWorld* World, const ARTUnit* Unit, ARTHex
 	// Da dove agira' e su cosa. La derivazione sta in `URTHexCombatLibrary::MakeBlastPreview`, che e'
 	// pura e testabile headless: qui si TRADUCE il piano, non si decide.
 	//
-	// 🔴 **Il ramo del bersaglio a CELLA e' la meta' che prima mancava.** Il codice leggeva il solo
-	// `PlannedAttackTarget`, che `HandleTargetCell` azzera per costruzione (il bersaglio e' la cella):
-	// dichiarare un'area su un varco vuoto SPEGNEVA l'anteprima invece di mostrarla — il caso che `#737`
-	// aveva dichiarato coperto («l'area colpita in preview prima del click»).
+	// 🔴 **Il ramo del bersaglio a CELLA e' l'altra meta'.** Col solo `PlannedAttackTarget`, che
+	// `HandleTargetCell` azzera per costruzione (il bersaglio e' la cella), dichiarare un'area su un varco
+	// vuoto SPEGNEREBBE l'anteprima invece di mostrarla — il caso che `#737` dichiara coperto («l'area
+	// colpita in preview prima del click»).
 	//
-	// 🔴 **E l'origine non e' piu' `Unit->Cell` in ogni caso.** La fase Dash precede il Blast, quindi chi
-	// ha pianificato uno scatto e poi un attacco sparera' da dove sara' arrivato. `PlannedDashMoves()` e' la
-	// stessa domanda che `ResolveDash` si pone, rifiuto dello stato compreso ([D-471]). ⚠️ Da #3509 decide anche
-	// la FASE dell'azione, e la carica ne resta fuori ([D-464], `AimOriginCell`).
+	// 🔴 **E l'origine non e' sempre `Unit->Cell`.** La fase Dash precede il Blast, quindi chi ha
+	// pianificato uno scatto e poi un attacco sparera' da dove sara' arrivato. `PlannedDashMoves()` e' la
+	// stessa domanda che `ResolveDash` si pone, rifiuto dello stato compreso ([D-471]). ⚠️ Decide anche la
+	// FASE dell'azione (#3509), e la carica ne resta fuori ([D-464], `AimOriginCell`).
 	// La traduzione sta in `URTHudViewModel::MakeBlastPreviewPlan` ([D-492], #3620): la usano anche i segni sulle
-	// unita' dell'HUD, cosi' anteprima e overlay non possono piu' dire due cose diverse sullo stesso piano.
+	// unita' dell'HUD, cosi' anteprima e overlay non possono dire due cose diverse sullo stesso piano.
 	const FRTBlastPreviewPlan PreviewPlan = URTHudViewModel::MakeBlastPreviewPlan(*Unit, UnitId, Units);
 	const TArray<FRTHexCombatUnit> HexUnits = URTHudViewModel::MakeHexCombatUnits(Units);
 
@@ -253,14 +253,14 @@ void RTPlanningPreview::Refresh(const UWorld* World, const ARTUnit* Unit, ARTHex
 		FRTPlanPreviewInput Timeline;
 		Timeline.UnitId = UnitId;
 
-		// 🔴 **La reazione e' armata da `PlannedReactionAbility`, NON da `ReactionProfileId`**, e la
-		// prima stesura leggeva il secondo. Quello e' configurazione persistente dell'eroe — sta accanto
-		// ad `Affinity` e `Weakness`, e la pianificazione non lo scrive mai — quindi sbagliava in
-		// **entrambi** i versi: un eroe con un profilo configurato risultava armato ogni turno anche senza
-		// aver pianificato niente, e chi arma sul profilo base (`NAME_None`) spariva dalla timeline. Lo
-		// slot per-turno e' quello che `ClearReactionPlan` azzera.
+		// 🔴 **La reazione e' armata da `PlannedReactionAbility`, NON da `ReactionProfileId`.** Il secondo
+		// e' configurazione persistente dell'eroe — sta accanto ad `Affinity` e `Weakness`, e la
+		// pianificazione non lo scrive mai — quindi sbaglierebbe in **entrambi** i versi: un eroe con un
+		// profilo configurato risulterebbe armato ogni turno anche senza aver pianificato niente, e chi arma
+		// sul profilo base (`NAME_None`) sparirebbe dalla timeline. Lo slot per-turno e' quello che
+		// `ClearReactionPlan` azzera.
 		// ⚖️ **E non `URTCatalogLibrary::ArmsReaction`, perche' la domanda e' un'altra** (`#3628`, decisione
-		// d'autore del 2026-10-11). Il roster chiede «quest'unita' ha armato qualcosa che aprira' una finestra?» e
+		// d'autore). Il roster chiede «quest'unita' ha armato qualcosa che aprira' una finestra?» e
 		// conta anche l'Overwatch ([D-478]). Qui si chiede «c'e' una voce di Prep per l'azione dello slot
 		// `Reaction`?». L'Overwatch come principale ha gia' la sua voce di Prep (`bAzioneNelPrep` in
 		// `MakePlanPreview`): contarlo qui la disegnerebbe due volte. E il dato `FRTReactionPreview` — che oggi nessuno
@@ -275,9 +275,9 @@ void RTPlanningPreview::Refresh(const UWorld* World, const ARTUnit* Unit, ARTHex
 
 		// 🔴 **E lo scatto si legge da `PlannedDashAbility`.** `PlannedDashCell` e' dichiarata
 		// *«valida solo se `PlannedDashAbility` e' impostata»*, si costruisce a `(0,0,0)` e nessuno la
-		// azzera — `ResolveDash` pulisce la sola abilita'. Confrontarla con la cella corrente, come faceva
-		// la prima stesura, dava uno scatto FANTASMA verso l'origine della mappa a ogni unita' che non ci
-		// stesse sopra, e dopo un turno risolto ridisegnava la destinazione dello scatto PRECEDENTE.
+		// azzera — `ResolveDash` pulisce la sola abilita'. Confrontarla con la cella corrente darebbe uno
+		// scatto FANTASMA verso l'origine della mappa a ogni unita' che non ci stia sopra, e dopo un turno
+		// risolto ridisegnerebbe la destinazione dello scatto PRECEDENTE.
 		Timeline.bDashPlanned = Unit->GetPlan().PlannedDashAbility() != INDEX_NONE
 			&& !(Unit->GetPlan().PlannedDashCell() == Unit->Cell);
 		Timeline.bDashResolves = Unit->PlannedDashMoves(); // [D-471]
@@ -294,15 +294,14 @@ void RTPlanningPreview::Refresh(const UWorld* World, const ARTUnit* Unit, ARTHex
 
 		Timeline.PlannedWaypoints = Unit->GetPlan().PlannedWaypoints();
 		Timeline.bMoveResolves = !Unit->PlannedNormalMoveDeniedByStun(); // [D-569]: la domanda del resolver, non un secondo giudizio
-		// ⚠️ **Ogni fase riempita porta il proprio `ActionId`**, e la prima stesura riempiva il solo
-		// Blast. La entry dichiara che `NAME_None` significa «fase che il piano non riempie»: con tre fasi
-		// su quattro vuote, un consumatore non poteva distinguere le due cose.
+		// ⚠️ **Ogni fase riempita porta il proprio `ActionId`**, non il solo Blast. La entry dichiara che
+		// `NAME_None` significa «fase che il piano non riempie»: con l'`ActionId` sul solo Blast, un
+		// consumatore non potrebbe distinguere una fase vuota da una riempita.
 		Timeline.MoveActionId = TEXT("Action.Move");
 
-		// ➕ **Il motivo del rifiuto, calcolato sul bersaglio DEL PIANO** (`#172`).
-		//
-		// ⌫ **Una prima stes		// ➕ **Ogni voce principale e ogni voce di Prep del piano, non solo la prima** (HUD-AP.5b, #4159). L'ordine in cui le si
-		// passa non conta: la pila la ordina `MakePlanPreview`, come il resolver. Qui si traducono le voci e le loro chiavi.
+		// ➕ **Ogni voce principale e ogni voce di Prep del piano, non solo la prima** (HUD-AP.5b, #4159).
+		// L'ordine in cui le si passa non conta: la pila la ordina `MakePlanPreview`, come il resolver. Qui si
+		// traducono le voci e le loro chiavi.
 		const TArray<FRTPlanEntry>& Voci = Unit->GetPlan().GetEntries();
 		for (int32 Posizione = 0; Posizione < Voci.Num(); ++Posizione)
 		{
@@ -333,21 +332,21 @@ void RTPlanningPreview::Refresh(const UWorld* World, const ARTUnit* Unit, ARTHex
 
 			// ➕ **Il motivo del rifiuto, calcolato sul bersaglio DEL PIANO** (`#172`), per ogni voce.
 			//
-			// ⌫ **Una prima stesura trasportava `ARTHUD::LastRefusal`, ed era sbagliato.** Quel campo e'
-			// dichiarato *«nasce da un click e muore col click seguente»*: e' legato all'ULTIMO CLICK, non al
-			// bersaglio corrente del piano. Pianificando un attacco valido su A e poi cliccando B fuori
-			// portata, ogni refresh successivo che non fosse un click — un waypoint annullato, la fine del
-			// playback — rileggeva `Range` e declassava a `Uncertain` un piano che non aveva niente che non
-			// andasse. E preso da `GetFirstPlayerController()` sarebbe stato, in split-screen, il rifiuto di
-			// un ALTRO osservatore: proprio la lettura incrociata che [D-225] vieta.
+			// ⛔ **Non si trasporta `ARTHUD::LastRefusal`.** Quel campo e' dichiarato *«nasce da un click e
+			// muore col click seguente»*: e' legato all'ULTIMO CLICK, non al bersaglio corrente del piano.
+			// Pianificando un attacco valido su A e poi cliccando B fuori portata, ogni refresh successivo che
+			// non fosse un click — un waypoint annullato, la fine del playback — rileggerebbe `Range` e
+			// declasserebbe a `Uncertain` un piano che non ha niente che non vada. E preso da
+			// `GetFirstPlayerController()` sarebbe, in split-screen, il rifiuto di un ALTRO osservatore:
+			// proprio la lettura incrociata che [D-225] vieta.
 			//
 			// 🔑 **Si COMPONGONO le due funzioni canoniche, non se ne riscrive una.** `ClassifyHexTargeting`
 			// piu' `RefusalForObserver` e' la stessa coppia, nello stesso ordine, che usa il sito del click; il
 			// flag di conoscenza e' quello del bersaglio pianificato, letto qui e non altrove.
 			if (!Voce.bAttackTargetsCell && Bersaglio)
 			{
-				// La coppia ha ora un nome, e lo stesso nome lo leggono gli slot di [D-459] (#3483).
-				// [D-464]: dall'origine della fase, come il click. ⏱️ *Fino a #3509 da `Unit->Cell`*.
+				// La coppia ha un nome, `RefusalForKnownTarget`, e lo leggono anche gli slot di [D-459] (#3483).
+				// [D-464] (#3509): dall'origine della fase, come il click, non da `Unit->Cell`.
 				Principale.TargetRefusal = URTCombatLibrary::RefusalForKnownTarget(
 					Map, Unit->AimOriginFor(Azione->Def.ResolutionPhase), Bersaglio->Cell, Azione->RangeCells,
 					Azione->Def.LineOfSightPolicy, Bersaglio->IsKnownToObserver(), Azione->Def.MinRangeCells,

@@ -43,8 +43,8 @@ FRTHoverTargetFacts RTHoverTarget::Gather(const ARTPlayerController& PC, const A
 	}
 
 	// Le stesse uscite del click, nello stesso ordine: dove il click non mostrerebbe un rifiuto, nemmeno lo
-	// slot lo mostra. Input inerte, nessun targeting — il click li tace o li dice altrove. ⏱️ *Fino a `#3833` apriva
-	// l'elenco anche «azione non pronta»*: da `#3830`, in Pianificazione, quella armata e' sempre pronta.
+	// slot lo mostra. Input inerte, nessun targeting — il click li tace o li dice altrove. Non c'e' «azione non
+	// pronta»: in Pianificazione quella armata e' sempre pronta (`#3830`).
 	Facts.bInputInert = PC.IsPlanningInputInert();
 	if (Facts.bInputInert)
 	{
@@ -199,7 +199,7 @@ FRTHoverTargetFacts RTHoverTarget::Gather(const ARTPlayerController& PC, const A
 
 namespace
 {
-	/** La regola del rifiuto per cella, quella che la funzione del controller aveva: e' cio' che lo slot mostra ([D-459]). */
+	/** La regola del rifiuto per cella: e' cio' che lo slot mostra ([D-459]). */
 	ERTTargetRefusal HoverTargetSlotRefusal(const FRTHoverTargetFacts& Facts)
 	{
 		if (Facts.bInputInert || Facts.Context != ERTPointerContext::Targeting || !Facts.bHasUnit || !Facts.bHasAbility
