@@ -273,7 +273,7 @@ public:
 	static constexpr int32 GuardReductionDefault = 100;
 
 	/**
-	 * `Status.Burning`: 8 danni nel Cleanup, per la durata dello stato (catalogo terreni §2, CP 8.2).
+	 * `Status.Burning`: il danno nel Cleanup, per la durata dello stato (catalogo terreni §2, CP 8.2).
 	 *
 	 * Non e' un danno diretto: `Guard`, `Brace` e `Deflect` non lo riducono (i loro delta si applicano ai
 	 * colpi del Blast), e il catalogo lo conferma escludendo `Counter` dal danno ambientale.
@@ -281,14 +281,14 @@ public:
 	static constexpr int32 BurningCleanupDamage = 80;
 
 	/**
-	 * Scudo BASE di ogni unita' ([D-224]): 5 punti che non crescono e tornano pieni a fine turno.
+	 * Scudo BASE di ogni unita' ([D-224]): `BaseShield` punti che non crescono e tornano pieni a fine turno.
 	 *
 	 * Sta qui e non in `Config/` perche' non e' un parametro di formato come `RoundLimit`: e' una regola del
-	 * combattimento, e le altre nove vivono in questa stessa lista.
+	 * combattimento, e le altre regole del combattimento vivono in questa stessa lista.
 	 *
-	 * ⚠️ Ferma solo il danno `Direct`. La ragione e' misurata: a 5 punti indistinti un contrattacco da 10
-	 * perderebbe meta' del suo peso e `BurningCleanupDamage` due terzi, e le fonti di danno piccole
-	 * diventerebbero ornamentali.
+	 * ⚠️ Ferma solo il danno `Direct`. La ragione e' misurata ([D-224]): se lo scudo fermasse ogni danno,
+	 * `BurningCleanupDamage` perderebbe quasi due terzi del suo peso e il `Counter` di catalogo quasi un terzo, e
+	 * le fonti di danno piccole diventerebbero ornamentali.
 	 */
 	static constexpr int32 BaseShield = 50;
 

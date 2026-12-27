@@ -60,8 +60,8 @@ namespace
 		}
 
 		// ⛔ **Senza argomenti si COMPONE davvero e si stampa**, non si stampa l'uso: la spec promette un
-		// dry-run, e un messaggio d'aiuto che dice «stampo cosa comporrei» senza comporre niente era la
-		// promessa scritta due volte e mantenuta zero. Un prefisso vuoto seleziona tutto il corpus.
+		// dry-run, e un messaggio d'aiuto che dicesse «stampo cosa comporrei» senza comporre niente sarebbe
+		// la promessa scritta due volte e mantenuta zero. Un prefisso vuoto seleziona tutto il corpus.
 		// Un secondo argomento `dry` fa lo stesso su un selettore, senza avviare.
 		const bool bSoloStampa = Args.Num() == 0
 			|| (Args.Num() > 1 && Args[1].Equals(TEXT("dry"), ESearchCase::IgnoreCase));

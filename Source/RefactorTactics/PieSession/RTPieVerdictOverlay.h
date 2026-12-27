@@ -21,10 +21,10 @@
 /**
  * DOVE si posa il pannello del verdetto.
  *
- * 🔴 E' un dato e non quattro numeri sparsi nel layout, per una ragione misurata: il default —
- * nessun allineamento, quindi in alto a sinistra — lo posava sopra `URTTeamRosterWidget`, cioe' sopra
- * i nomi degli eroi, e alla prima seduta reale il prompt era illeggibile (#3242). Un posizionamento
- * che vive dentro `RebuildWidget` non ha modo di essere verificato senza uno schermo; questo si'.
+ * 🔴 E' un dato e non quattro numeri sparsi nel layout, per una ragione misurata (#3242): il default —
+ * nessun allineamento, quindi in alto a sinistra — lo poserebbe sopra `URTTeamRosterWidget`, cioe' sopra
+ * i nomi degli eroi, e il prompt sarebbe illeggibile. Un posizionamento che vive dentro `RebuildWidget`
+ * non ha modo di essere verificato senza uno schermo; questo si'.
  */
 struct FRTPieOverlayPlacement
 {

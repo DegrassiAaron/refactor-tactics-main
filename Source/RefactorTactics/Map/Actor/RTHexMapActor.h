@@ -1185,7 +1185,7 @@ public:
 
 	/**
 	 * Le cue del profilo FX nel fotogramma corrente (#3578, spec «il profilo FX» §2.4, R10): attivazione, `Marker`,
-	 * `AreaPulse`, `ConeSweep`. Le consegna `ARTTurnManager::PushPlaybackCues` e le SOSTITUISCE in blocco, come i
+	 * `AreaPulse`, `ConeSweep`. Le consegna `FRTPlaybackDirector::PushPlaybackCues` e le SOSTITUISCE in blocco, come i
 	 * tracer: sono funzione dell'orologio. Un canale proprio, separato dal tracer, che resta com'e'.
 	 * ⛔ Nessun filtro qui: la conoscenza l'ha gia' applicata chi consegna.
 	 */

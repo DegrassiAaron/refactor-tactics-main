@@ -31,8 +31,8 @@ namespace
 	{
 		// ⛔ Il discrimine e' CHI l'ha emesso, non quale sia. Un `NOT_JUDGEABLE` premuto da una persona
 		// e' una risposta completa; lo stesso verdetto scritto dal conduttore senza motivo e' un buco.
-		// Prima il criterio era il valore, e il tasto `3` stampava «(motivo non registrato)» ogni volta:
-		// l'unico tasto di giudizio che il design offre marchiava un difetto falso a ogni pressione.
+		// Con un criterio sul valore, il tasto `3` stamperebbe «(motivo non registrato)» ogni volta:
+		// il tasto con cui il design fa dire «non giudicabile» marchierebbe un difetto falso a ogni pressione.
 		return Step.Source == ERTPieVerdictSource::Conductor;
 	}
 }
@@ -51,10 +51,10 @@ FString URTPieSessionWriter::ReadHeadCommit()
 	FString GitDir = FPaths::Combine(FPaths::ProjectDir(), TEXT(".git"));
 
 	// 🔴 **In un WORKTREE `.git` non e' una cartella, e' un FILE** che contiene `gitdir: <percorso>`.
-	// Questo progetto ne ha uno vivo (`D:/Repositories/rt-wt-2989-dock`), quindi non e' un caso teorico:
-	// senza questo ramo, una seduta condotta da un worktree perde la propria attribuzione al commit —
-	// in un progetto la cui regola e' che una misura vale solo su un commit dichiarato — e i test del
-	// commit diventano rossi li' per una ragione ambientale. Trovato in code review il 2026-09-20.
+	// Il progetto lavora per worktree, quindi non e' un caso teorico: senza questo ramo, una seduta
+	// condotta da un worktree perderebbe la propria attribuzione al commit — in un progetto la cui regola
+	// e' che una misura vale solo su un commit dichiarato — e i test del commit diventerebbero rossi li'
+	// per una ragione ambientale.
 	if (FPaths::FileExists(GitDir))
 	{
 		FString Puntatore;

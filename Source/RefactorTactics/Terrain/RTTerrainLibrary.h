@@ -112,7 +112,7 @@ public:
 	 * Vero se **entrare** su questa superficie infligge danno (CP 7.5, `#505`).
 	 *
 	 * Criterio preso dal catalogo, non da un elenco scritto qui: la superficie e' pericolosa quando i suoi
-	 * `OnEnterEffects` dichiarano un `Damage`. Oggi lo fa solo `Fire` (10 danni piu' `Burning`), e la
+	 * `OnEnterEffects` dichiarano un `Damage`. Oggi lo fa solo `Fire` (100 danni piu' `Burning`), e la
 	 * definizione resta vera per la prossima superficie che nascera' dannosa senza che nessuno debba
 	 * ricordarsi di aggiungerla.
 	 *

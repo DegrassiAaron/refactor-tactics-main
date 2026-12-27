@@ -14,11 +14,13 @@
 /**
  * Il verdetto di un passo di seduta.
  *
- * ⛔ **Nessuno dei cinque significa «verde perche' il gate era verde».** L'esito macchina di uno
- * scenario e il giudizio di chi guarda sono due cose diverse, e il progetto ne produce regolarmente la
- * coppia contraddittoria: nella seduta `U54` il feed passava a verde mentre il dock falliva. Se un
- * giorno qualcuno facesse scendere questo campo da `FRTTestResult`, il gate
- * `RefactorTactics.PieSession.VerdictIsNotDeducedFromMachineOutcome` diventa rosso.
+ * ⛔ **Nessun valore significa «verde perche' il gate era verde».** L'esito macchina di uno scenario e il
+ * giudizio di chi guarda sono due cose diverse, e il progetto ne produce regolarmente la coppia
+ * contraddittoria (la seduta `U54` ne ha registrata una: feed verde, dock rotto). Se qualcuno facesse
+ * scendere questo campo da `FRTTestResult` in `URTPieSessionSubsystem::OnScenarioFinished`, su un esito
+ * rosso diventerebbe rosso `RefactorTactics.PieSession.FailedExpectStillAsksForAVerdict`, e su un esito
+ * verde, di sponda, `RefactorTactics.PieSession.RejectsAVerdictOnlyTheConductorMayWrite`. Che lo scrittore
+ * tenga separati i due campi lo tiene `RefactorTactics.PieSession.VerdictIsNotDeducedFromMachineOutcome`.
  */
 UENUM()
 enum class ERTPieVerdict : uint8
