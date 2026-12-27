@@ -2,13 +2,13 @@
 //
 // La DECISIONE dei bot, fuori dall'orchestratore (#3013, fetta di #1818).
 //
-// 🔑 **Qui non c'e' un mondo, ed e' tutto il punto.** `ARTTurnManager::PlanBots` teneva 1 054 righe di
-// decisione dentro un `Actor`: per provarne una sola serviva spawnare una partita. Questa libreria riceve
-// lo snapshot, i fatti delle unita' e i pesi, e restituisce i piani — piu' le righe di log, che prima
-// erano un effetto collaterale e ora sono un'uscita.
+// 🔑 **Qui non c'e' un mondo, ed e' tutto il punto.** Dentro un `Actor` la decisione si proverebbe solo
+// spawnando una partita. Questa libreria riceve lo snapshot, i fatti delle unita' e i pesi, e restituisce
+// i piani — piu' le righe di log, che sono un'uscita e non un effetto collaterale.
 //
-// ⛔ **Non decide NULLA di nuovo.** La fetta dichiara gameplay invariato: stesse scelte, stesso ordine,
-// stesso TurnLog. Il corpus golden e' l'oracolo che lo sorveglia.
+// ⛔ **E' l'unica sede della PIANIFICAZIONE del turno dei bot, non una sua variante**: l'orchestratore
+// ne applica i piani. La risposta a una finestra di reazione sta in
+// `URTHexBotLibrary::DecideReactionResponse`. Il corpus golden ne sorveglia scelte, ordine e TurnLog.
 
 #pragma once
 

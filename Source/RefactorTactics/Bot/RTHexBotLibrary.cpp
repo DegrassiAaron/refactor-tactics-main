@@ -38,24 +38,21 @@ namespace
 	/**
 	 * Quanti PASSI separano davvero due celle sul grafo della mappa.
 	 *
-	 * 🔴 **E' lo strato 1 di #1287, che quel fix ha nominato e non ha toccato.** Il suo consuntivo scrive
-	 * «La metrica mente: `(-1,1)` e `(1,-1)` distano 2, ma sono ai lati opposti di `(0,0)`, che blocca vista
-	 * e passo» — e poi ha corretto gli strati 2 e 3, cioe' il dominio delle candidate e la meta della ricerca.
-	 * Il risultato e' stato un ciclo di periodo due: la cella cieca resta la piu' vicina IN LINEA D'ARIA,
-	 * quindi appena il filtro si spegne il bot ci torna. Misurato su `L_HexArena` il 2026-08-23: otto
-	 * alternanze in dodici turni, e la partita che non si decide in quaranta.
+	 * 🔴 **E' lo strato 1 di #1287** — «La metrica mente: `(-1,1)` e `(1,-1)` distano 2, ma sono ai lati
+	 * opposti di `(0,0)`, che blocca vista e passo» (`#1296`). In linea d'aria la cella cieca resterebbe la
+	 * piu' vicina, quindi appena il filtro si spegne il bot ci tornerebbe: un ciclo di periodo due, e una
+	 * partita che non si decide.
 	 *
-	 * 🔴 **BFS a peso uniforme, e NON `FindPath`.** La prima stesura leggeva `Path.Num() - 1` da
-	 * `URTHexPathLibrary::FindPath`, che e' un A* sul COSTO (`GScore` accumula `TotalMoveCost`): quel numero
-	 * e' la lunghezza del percorso a costo minimo, che su una mappa con terreni diversi **non e' il numero
-	 * di passi**. Su `ArenaV01` non e' un caso limite — entrambe le porte sono `Rough`, costo 2 — e il
-	 * commento prometteva «passi, non costo» consegnando l'opposto. Trovato in code review.
+	 * 🔴 **BFS a peso uniforme, e NON `FindPath`.** `Path.Num() - 1` di `URTHexPathLibrary::FindPath`, che
+	 * e' un A* sul COSTO (`GScore` accumula `TotalMoveCost`), e' la lunghezza del percorso a costo minimo,
+	 * che su una mappa con terreni diversi **non e' il numero di passi**. Su `ArenaV01` non e' un caso
+	 * limite: entrambe le porte sono `Rough`, costo 2.
 	 *
 	 * ⚠️ **Sono passi e non costo per una ragione di scala.** Il costo somma il `MoveCost` del terreno e
 	 * cambierebbe la taratura di `WApproach` su ogni mappa con fango o ghiaccio — cioe' bilanciamento, che
 	 * ha la sua sede in #149 e non qui. Con i passi, su un campo a costo uniforme il numero coincide
-	 * **esattamente** con `HexDistance` quando non ci sono ostacoli: ogni punteggio gia' pinnato resta
-	 * quello di prima, e a muoversi e' solo cio' che sta dietro un muro.
+	 * **esattamente** con `HexDistance` quando non ci sono ostacoli: a cambiare punteggio e' solo cio' che
+	 * sta dietro un muro.
 	 *
 	 * ⚠️ **Il grafo si percorre AL CONTRARIO.** `GraphNeighbors(C)` da' le celle raggiungibili DA `C`, e a
 	 * servire qui e' `dist(X -> Goal)` per ogni `X`. Una BFS in avanti dal goal risponderebbe a
@@ -66,8 +63,8 @@ namespace
 	 *
 	 * ⚠️ **Il ripiego e' la distanza esagonale, e non e' neutro**: quando il cammino non esiste — grafo
 	 * disconnesso, bersaglio murato — nessun avvicinamento e' possibile, e qualunque numero qui e' una
-	 * finzione. Si sceglie quello di prima perche' e' l'unico che non introduce un comportamento nuovo in un
-	 * caso che questo lavoro non ha misurato.
+	 * finzione. Si sceglie la distanza esagonale perche' non introduce un comportamento nuovo in un caso che
+	 * nessuna misura copre.
 	 */
 	/**
 	 * ⚠️ **Il puntatore vale fino alla prossima chiamata**, e va letto subito: una chiamata con un goal
@@ -90,19 +87,16 @@ namespace
 		//
 		// 🔴 **Una voce per NEMICO, non una sola** (`#1436`). `ScorePlan` chiama `ApproachSteps` dentro il
 		// ciclo sui nemici, quindi il goal cambia a ogni chiamata: con una cache da una voce sola due nemici
-		// se la sfrattano a vicenda e il tasso di successo crolla a **zero** — proprio nella configurazione
-		// che la v0.1 spedisce, il 2v2. Il commento che stava qui dichiarava «una BFS per nemico» ed era
-		// falso da quando l'avvicinamento si misura in passi.
+		// se la sfratterebbero a vicenda e il tasso di successo crollerebbe a **zero** — proprio nella
+		// configurazione che la v0.1 spedisce, il 2v2.
 		//
 		// 🔴 **L'identita' dell'asset e' `FObjectKey`, NON il puntatore.** Un puntatore grezzo non distingue
 		// due oggetti diversi che il GC ha messo allo stesso indirizzo: se `Goal` coincide e `Revision` pure,
 		// la chiave regge e il bot valuta i piani sulla topologia della mappa PRECEDENTE. `FObjectKey` porta
 		// indice **e serial number**, che e' cio' che rende due oggetti distinti anche a parita' d'indirizzo.
 		//
-		// ⚠️ Non era un rischio teorico nemmeno prima, ma [D-196] l'ha allargato: `MakeFlatArena` muoveva
-		// `Revision` una volta per cella, quindi due arene di raggio diverso portavano numeri diversi e si
-		// discriminavano **per caso**. Ora ogni arena piatta nasce con `Revision == 1`, e quel caso non
-		// discrimina piu' niente.
+		// ⚠️ Non e' un rischio teorico ([D-196]): ogni arena piatta di `MakeFlatArena` nasce con
+		// `Revision == 1`, quindi due arene di raggio diverso non si distinguono per `Revision`.
 		//
 		// ⚠️ La chiave include `Revision` perche' la mappa cambia IN PARTITA — una porta che si apre, un
 		// ponte che compare — ed e' esattamente il campo che l'asset espone per invalidare le cache.
@@ -258,8 +252,8 @@ int32 URTHexBotLibrary::ScoreObjectiveTerm(const URTHexMapAsset* Map, const FRTC
 	//
 	// ⚠️ **`ApproachSteps` e non `HexDistance`**: il campo di distanze e' cachato per goal (`#1436`), quindi
 	// l'obiettivo aggiunge UNA voce alla cache e una BFS per turno — non una per candidata. E' la stessa
-	// misura con cui si paga l'avvicinamento al nemico dal 2026-08-23, e usarne una diversa qui rimetterebbe
-	// in gioco la metrica che mente (`#1287`): dietro un muro, «vicino» e «raggiungibile» non coincidono.
+	// misura con cui si paga l'avvicinamento al nemico (`#1296`), e usarne una diversa qui rimetterebbe in
+	// gioco la metrica che mente (`#1287`): dietro un muro, «vicino» e «raggiungibile» non coincidono.
 	//
 	// ⚠️ **Non c'e' un caso «nessun cammino», e non e' una svista.** `ApproachSteps` risponde SEMPRE: quando
 	// il grafo non collega le due celle ripiega sulla distanza esagonale, con la stessa scelta — dichiarata
@@ -342,11 +336,11 @@ int32 URTHexBotLibrary::ScorePlan(const URTHexMapAsset* Map, const FRTHexBotPlan
 			// ([D-319], `#2253`) — niente reazione per il turno, Overwatch disarmato con la charge persa,
 			// predictive persa, e un punto movimento per rialzarsi.
 			//
-			// 🔑 **Perche' esiste un termine MIRATO invece del canale generico.** Il bot e' cieco agli
-			// status: `Source/RefactorTactics/Bot/` non aveva una sola occorrenza di `HasStatus`, ne' di
-			// `Push`/`Pull`. Senza intervento la catena sarebbe stata **a senso unico** nella v0.1, che e'
-			// 2v2 offline contro il bot: uno strumento del giocatore invece di una minaccia. Il framework
-			// che fa leggere ogni stato dipende da `STA-4`, aperta; un singolo termine no.
+			// 🔑 **Perche' esiste un termine MIRATO invece del canale generico.** Il bot legge un solo
+			// status, `Status.Unbalanced` (`FRTBotUnitFacts::bUnbalanced`, filtrato per conoscenza in
+			// `PlanTurn`), e lo legge per questo termine. Senza di esso la catena sarebbe **a senso unico**
+			// nella v0.1, che e' 2v2 offline contro il bot: uno strumento del giocatore invece di una minaccia.
+			// Il framework che fa leggere ogni stato dipende da `STA-4`, aperta; un singolo termine no.
 			//
 			// ⚠️ **Debito dichiarato con il successore gia' nominato**: la Fase 2 sostituisce queste righe e
 			// porta con se' `Exposed`, `Marked` e `Guarded`, oggi ugualmente ignorati.
@@ -373,7 +367,7 @@ int32 URTHexBotLibrary::ScorePlan(const URTHexMapAsset* Map, const FRTHexBotPlan
 			// ⚠️ **Guard resta fuori, ed e' deliberato**: anche lei viene annullata da un colpo posteriore
 			// (`RTTurnManager`, `bGuardHolds`), ma al momento della pianificazione «il bersaglio si guardera'» e'
 			// un INTENTO, cioe' informazione privata dell'altra squadra. Contarla renderebbe il bot piu' informato
-			// del giocatore — l'opposto di cio' che CP 13.5 ha appena finito di garantire.
+			// del giocatore — l'opposto di cio' che CP 13.5 garantisce.
 			if (Context.EnemyFacings.IsValidIndex(I))
 			{
 				const int32 Nominal = URTHexCombatLibrary::HexCoverDamageReduction(
@@ -464,17 +458,18 @@ int32 URTHexBotLibrary::ScorePlan(const URTHexMapAsset* Map, const FRTHexBotPlan
 			// `WKiteViolation` per cella; sopra costa `WApproach` per cella, cioe' quanto costa a un
 			// mischia stare lontano. A `MinDist == KiteStandoff` entrambi i termini valgono zero.
 			//
-			// 🔴 **Il ramo `else` non c'era, e lasciava un buco che l'invariante di #1088 non copriva.**
-			// Sopra lo standoff nessun termine di distanza si applicava, quindi per un kiter l'elevazione
-			// diventava l'UNICO termine posizionale: restare in quota batteva scendere con qualunque
-			// `WElevation > 0`, e `WElevation * MaxLayer < WApproach` non proteggeva nulla — `WApproach`
-			// non era nemmeno in gioco. Il conto su Muiren a portata di CATALOGO (`PressureJet` 5 -> standoff 3
-			// — in partita `Weapon.Impact` la porta a 4 e lo standoff a 0, vedi `RTHexBotLibrary.h`), su una
-			// mappa dove puo' salire: restare a L1 e distanza 4 valeva `+WElevation`, scendere valeva 0.
+			// 🔴 **Il ramo `else` chiude un buco che l'invariante di #1088 non copre.** Senza, sopra lo
+			// standoff nessun termine di distanza si applicherebbe, quindi per un kiter l'elevazione
+			// diventerebbe l'UNICO termine posizionale: restare in quota batterebbe scendere con qualunque
+			// `WElevation > 0`, e `WElevation * MaxLayer < WApproach` non proteggerebbe nulla — `WApproach`
+			// non sarebbe nemmeno in gioco. Il conto su Muiren a portata di CATALOGO (`PressureJet` 5 ->
+			// standoff 3 — in partita `Weapon.Impact` la porta a 4 e lo standoff a 0, vedi
+			// `RTHexBotLibrary.h`), su una mappa dove puo' salire: restare a L1 e distanza 4 varrebbe
+			// `+WElevation`, scendere 0.
 			//
-			// ⚠️ Non toglie il kiting: allontanarsi OLTRE la distanza utile e' sempre stato inutile, e ora
-			// costa. Il comportamento «resta a standoff e spara» e' esattamente il punto in cui entrambi i
-			// termini si annullano.
+			// ⚠️ Non toglie il kiting: allontanarsi OLTRE la distanza utile e' inutile, e costa. Il
+			// comportamento «resta a standoff e spara» e' esattamente il punto in cui entrambi i termini si
+			// annullano.
 			if (MinDist < Context.KiteStandoff)
 			{
 				Score -= Context.WKiteViolation * (Context.KiteStandoff - MinDist);
@@ -487,11 +482,10 @@ int32 URTHexBotLibrary::ScorePlan(const URTHexMapAsset* Map, const FRTHexBotPlan
 				// Gadget e Ivrin. `DeriveKiteStandoff` dice che «chi colpisce da lontano ha qualcosa da
 				// guadagnare a restare lontano», e questo termine gliene toglie una parte.
 				//
-				// ⚠️ **L'alternativa e' stata scritta e MISURATA, e riapre il difetto.** Facendo partire la
-				// penalita' dalla portata invece che dallo standoff, la banda `[standoff, portata]` resta
-				// piatta — e li' l'elevazione torna a essere l'unico termine posizionale, quindi il kiter si
-				// parcheggia in quota esattamente come prima. Provato il 2026-08-23:
-				// `ElevationNeverOutweighsClosingOneCell` e' tornato rosso con `scelto (0,0,L2)`.
+				// ⚠️ **L'alternativa riapre il difetto.** Facendo partire la penalita' dalla portata invece che
+				// dallo standoff, la banda `[standoff, portata]` resterebbe piatta — e li' l'elevazione
+				// tornerebbe a essere l'unico termine posizionale, quindi il kiter si parcheggerebbe in quota:
+				// `HexBot.ElevationNeverOutweighsClosingOneCell` diventerebbe rosso.
 				//
 				// ∴ le due cose sono incompatibili con un termine di distanza: o il kiter tiene la gittata e
 				// puo' parcheggiarsi, o scende e non si parcheggia. Si sceglie la seconda perche' un bot che
@@ -518,9 +512,9 @@ int32 URTHexBotLibrary::ScorePlan(const URTHexMapAsset* Map, const FRTHexBotPlan
 	//
 	// 🔴 **Il decadimento non e' un dettaglio del termine: e' il termine.** Un bonus posizionale fisso sulla
 	// linea di tiro paga per GUARDARE, e la cella che massimizza il guardare e' una vedetta da cui non si
-	// spara: lo stato assorbente di #1088 sotto un altro nome. Misurato il 2026-08-24, intero per intero,
-	// non esiste alcun valore fisso che passi entrambi gli oracoli di parcheggio — l'arena generata cade da
-	// 7, la mappa d'autore si sblocca da 11, e in mezzo sono rossi tutti e due.
+	// spara: lo stato assorbente di #1088 sotto un altro nome. Nessun valore fisso, intero per intero,
+	// passa entrambi gli oracoli di parcheggio — l'arena generata cade da 7, la mappa d'autore si sblocca
+	// da 11, e in mezzo sono rossi tutti e due (#1300).
 	//
 	// ⚠️ **Solo sui piani senza attacco**, e non e' una guardia difensiva: un piano che spara vale gia'
 	// `WDamage * danno`, due ordini di grandezza sopra, quindi il bonus li' non cambierebbe nessun
@@ -528,8 +522,8 @@ int32 URTHexBotLibrary::ScorePlan(const URTHexMapAsset* Map, const FRTHexBotPlan
 	//
 	// ⚠️ **La linea si chiede nel verso OFFENSIVO** (`DestCell -> nemico`), lo stesso di `BuildCandidates`.
 	// Non e' pedanteria: `HexLine` costruisce la linea sul layer del TIRATORE, quindi fra piani diversi i
-	// due versi non coincidono — su `DA_HexMap_Arena` ci sono 91 coppie asimmetriche su 2016, tutte fra
-	// layer diversi, e dalla piattaforma L1 si vedono 64 celle su 64.
+	// due versi non coincidono — su `DA_HexMap_Arena` le coppie asimmetriche sono tutte fra layer diversi,
+	// e dalla piattaforma L1 si vede ogni cella.
 	if (!Plan.bHasAttack && Context.WEngage > 0)
 	{
 		for (const FRTCellId& Enemy : Context.Enemies)
@@ -548,14 +542,11 @@ int32 URTHexBotLibrary::ScorePlan(const URTHexMapAsset* Map, const FRTHexBotPlan
 		}
 	}
 
-	// OBIETTIVO — la condizione di vittoria del formato spedito, che fino a `#2269` il punteggio non nominava.
+	// OBIETTIVO — la condizione di vittoria del formato spedito (`#2269`).
 	//
-	// 🔴 **Non e' una rifinitura: senza, il bot gioca un gioco diverso da quello che vince.** Misurato il
-	// 2026-09-04, 2v2 bot contro bot su `L_HexArena` con `Format.Skirmish2v2`: partita chiusa allo scadere
-	// dei round con `obiettivo 0-3`, un KO per parte, e i tre punti presi da un Riktor che in dodici turni
-	// non ha inflitto un solo danno. Era finito sulla cella `(0,-3,L0)` tre volte come migliore candidata di
-	// solo movimento, a punteggio **negativo** — cioe' per avvicinamento, minaccia e quota. Il punto arrivava
-	// dopo, nel Cleanup, e nessuno dei due bot lo stava giocando.
+	// 🔴 **Non e' una rifinitura: senza, il bot gioca un gioco diverso da quello che vince.** I punti
+	// andrebbero a chi finisce sulla cella per avvicinamento, minaccia e quota, come migliore candidata di
+	// solo movimento; il punto arriverebbe dopo, nel Cleanup, e nessuno dei due bot lo starebbe giocando.
 	//
 	// ⚠️ **Vale su OGNI piano, con o senza attacco**, al contrario del bonus di ingaggio qui sopra. La
 	// ragione e' che le due domande sono diverse: `WEngage` chiede «da qui potro' sparare», che un piano che
@@ -569,23 +560,22 @@ int32 URTHexBotLibrary::ScorePlan(const URTHexMapAsset* Map, const FRTHexBotPlan
 
 	// Elevazione: premia la quota della cella di destinazione.
 	//
-	// 🔴 **QUI SI E' FORMATO LO STATO ASSORBENTE DI #1088, e la difesa e' UN NUMERO — non questa formula.**
+	// 🔴 **QUI SI FORMA LO STATO ASSORBENTE DI #1088, e la difesa e' UN NUMERO — non questa formula.**
 	// Il termine compete con l'avvicinamento: finche' `WElevation * Layer` supera quello che `WApproach`
-	// rende scendendo, restare in alto batte muoversi e il bot si parcheggia. Misurato su
-	// `GeneratedTestArena` con `WElevation` 20: Riktor saliva sulla piattaforma al turno 3 e non scendeva
-	// fino al 12 — restare valeva `+20 - 40 = -20` contro `-30` dello scendere.
+	// rende scendendo, restare in alto batte muoversi e il bot si parcheggia. Su `GeneratedTestArena` con
+	// `WElevation` 20, restare in quota varrebbe `+20 - 40 = -20` contro `-30` dello scendere.
 	//
 	// ⛔ **Non si prova a renderlo RELATIVO all'origine: sarebbe un no-op.** `Context.Origin` e' fisso per
 	// l'intera chiamata di `ChooseBestPlan`, quindi `- WElevation * Origin.Layer` e' la stessa costante
-	// sottratta a OGNI candidata: sposta tutti i punteggi e non cambia ne' l'argmax ne' il tie-break.
-	// E' stato scritto, misurato e tolto il 2026-08-22 — con la forma relativa e `WElevation` 20 il
-	// parcheggio si riproduce identico (`-40` contro `-50`, stesso ordine di `-20` contro `-30`).
+	// sottratta a OGNI candidata: sposta tutti i punteggi e non cambia ne' l'argmax ne' il tie-break. Con
+	// la forma relativa e `WElevation` 20 il parcheggio si riprodurrebbe identico (`-40` contro `-50`,
+	// stesso ordine di `-20` contro `-30`).
 	//
 	// ⛔ **E non si condiziona a `bHasAttack`.** La ragione NON e' che il bot perderebbe la candidata con cui
 	// sale — quella resta: `BuildCandidates` emette un piano di solo movimento per OGNI cella raggiungibile,
 	// prima di qualunque controllo di gittata. E' che il bonus finirebbe quasi solo sui piani che NON si
 	// muovono: i piani con attacco nascono in gran parte da `StaySnapshot` con `MoveBudget = 0`, cioe' dalla
-	// cella attuale. La guardia avrebbe premiato lo stare fermi — la stessa asimmetria dello stato
+	// cella attuale. La guardia premierebbe lo stare fermi — la stessa asimmetria dello stato
 	// assorbente, condizionata.
 	//
 	// ⚠️ **INVARIANTE: `WElevation * MaxLayer < WApproach`.** E' l'unica difesa reale, ed e' un vincolo
@@ -721,21 +711,14 @@ TArray<FRTHexBotPlan> URTHexBotLibrary::BuildCandidates(const FRTHexSnapshot& Sn
 		}
 	}
 
-	// ⛔ **QUI STAVA IL «LIVELLO 2» DI #1287, e con la metrica corretta la sua premessa non esiste piu'.**
+	// ⛔ **Le candidate NON si filtrano alle sole celle DA CUI SI VEDE** (il «livello 2» di #1287, `#1296`).
 	//
-	// Filtrava le candidate alle sole celle DA CUI SI VEDE, e solo quando il bot non poteva colpire **e non
-	// vedeva gia' nessuno**. La sua giustificazione era scritta: «senza questo filtro il bot che ha perso il
-	// tiro sceglie col punteggio geometrico, che misura la distanza in linea d'aria dal contatto noto: una
-	// cella cieca a due passi batte una che vede a tre». Vero finche' l'avvicinamento si misurava in linea
-	// d'aria; falso da quando si misura in PASSI (`ApproachSteps`), perche' una cella dietro un muro adesso
-	// **e' lontana**, e il punteggio la scarta da solo.
+	// Con l'avvicinamento in PASSI (`ApproachSteps`) una cella dietro un muro **e' lontana**, e il punteggio
+	// la scarta da solo: il filtro non servirebbe.
 	//
-	// 🔴 **E la condizione lo rendeva un ciclo di periodo due.** Il commento affermava che restringere il
-	// dominio «spezza l'oscillazione fra cerca e avvicinati senza introdurre stato», perche' «uscire dalla
-	// ricerca non puo' riportare su una cella cieca: quelle non sono piu' candidate». Uscire dalla ricerca
-	// significa pero' `bVedeGia == true`, e con quella condizione il filtro **e' spento**: le celle cieche
-	// tornano candidate nello stesso istante. Misurato su `L_HexArena` il 2026-08-23 — Riktor fra
-	// `(1,-1,L0)` e la piattaforma `(3,-3,L1)`, otto alternanze in dodici turni — e pinnato da
+	// 🔴 **E acceso solo quando il bot non puo' colpire e non vede nessuno, sarebbe un ciclo di periodo
+	// due.** Uscire dalla ricerca significa `bVedeGia == true`, e con quella condizione il filtro **e'
+	// spento**: le celle cieche tornerebbero candidate nello stesso istante. Lo sorveglia
 	// `Match.Autobattle.NobodyOscillatesOnTheAuthoredMap`.
 	//
 	// ⚠️ **Il livello 3 resta** (`PlanBots`, punto di osservazione): risponde a una domanda diversa — dove
@@ -756,12 +739,10 @@ TArray<FRTHexReachableCell> URTHexBotLibrary::CandidateCells(const FRTHexSnapsho
 	{
 		// Una cella occupata resta RAGGIUNGIBILE — [D-445] — ma non e' una destinazione che il bot sceglie.
 		//
-		// 🔴 **Da SE' STESSO, pero', non ci si scarta**, ed e' l'errore che la prima stesura ha fatto:
-		// `ReachableCells` include la cella di partenza perche' **restare fermi e' una candidata legittima**, e
-		// quella cella sta in `Occupancy`. Filtrandola, il bot perdeva l'opzione di non muoversi — e la misura
-		// e' stata inequivoca: da 37 a 51 rossi, coi test di DETERMINISMO fra i nuovi
-		// (`DeterminismSurvivesUnitPermutation`, `SameSeedGivesSameResult`), perche' un bot che non puo' stare
-		// fermo oscilla. E' la stessa esclusione che `BlockedCellsFor` faceva con `Entry.Value == ForUnitId`.
+		// 🔴 **Da SE' STESSO, pero', non ci si scarta**: `ReachableCells` include la cella di partenza perche'
+		// **restare fermi e' una candidata legittima**, e quella cella sta in `Occupancy`. Filtrandola, il bot
+		// perderebbe l'opzione di non muoversi, e un bot che non puo' stare fermo oscilla: i test di
+		// DETERMINISMO (`DeterminismSurvivesUnitPermutation`, `SameSeedGivesSameResult`) diventerebbero rossi.
 		const int32* Occupante = Snapshot.Occupancy.Find(R.Cell);
 		if (Occupante == nullptr || *Occupante == UnitId)
 		{
@@ -774,28 +755,23 @@ TArray<FRTHexReachableCell> URTHexBotLibrary::CandidateCells(const FRTHexSnapsho
 TArray<FRTCellId> URTHexBotLibrary::ReservePlannedRoute(FRTHexSnapshot& Snapshot, int32 UnitId,
 	const FRTCellId& DestCell)
 {
-	// 🔴 **Si prenota la sola DESTINAZIONE, e non piu' la rotta** ([D-445]).
-	//
-	// ⏱️ *Fino al 2026-10-01 questa funzione prenotava ogni cella del percorso*, e poggiava su un
-	// invariante che diceva: *«la rotta viene da `FindPathForUnit`, che le celle altrui le evita»*. [D-445]
-	// ha ritirato quell'invariante — nessuna unita' blocca il transito, quindi **le rotte si incrociano per
-	// progetto**. Il guardiano che notificava la sovrapposizione ha iniziato a scattare sul caso NORMALE:
-	// *«Prenotazione rotta u1: la cella (q=-1,r=0,L=0) risulta gia' di u0 — invariante rotta a monte»*, ed
-	// e' cosi' che il difetto si e' misurato.
+	// 🔴 **Si prenota la sola DESTINAZIONE, non la rotta** ([D-445]): nessuna unita' blocca il transito,
+	// quindi **le rotte si incrociano per progetto**, e un guardiano sulla sovrapposizione delle rotte
+	// scatterebbe sul caso NORMALE.
 	//
 	// 🔑 **La contesa vive dove e' rimasta esclusiva: il terminus** ([D-289]). Due compagne possono
 	// attraversare la stessa cella e non possono finirvi, quindi prenotare la destinazione e' sufficiente a
-	// tenere la proprieta' che `#1088` chiedeva — due compagne non scelgono la stessa cella — e prenotare
-	// il transito non aggiungeva nulla a quella proprieta' nemmeno prima.
+	// tenere la proprieta' che `#1088` chiede — due compagne non scelgono la stessa cella — e prenotare il
+	// transito non aggiungerebbe nulla a quella proprieta'.
 	//
-	// ⚠️ **Il NOME e' ora piu' largo del comportamento**, e non lo si cambia qui: `ReservePlannedRoute`
-	// e' nominata in una riga del Decision Log, che e' l'owner di record, e rinominarla di passaggio
-	// vorrebbe dire riscrivere una decisione per una questione di etichetta. Chi fara' quel giro lo faccia
-	// per intero — tre siti nell'header, due nei test, quattro nei documenti.
+	// ⚠️ **Il NOME e' piu' largo del comportamento**, e non lo si cambia qui: `ReservePlannedRoute` e'
+	// nominata in una riga del Decision Log, che e' l'owner di record, e rinominarla di passaggio vorrebbe
+	// dire riscrivere una decisione per una questione di etichetta. Chi fara' quel giro lo faccia per
+	// intero — header, test e documenti (`git grep -n ReservePlannedRoute`).
 	//
-	// ⛔ **Non si chiama piu' `FindPathForUnit`**: serviva solo a conoscere la rotta da prenotare, e una
+	// ⛔ **Non si chiama `FindPathForUnit`**: servirebbe solo a conoscere una rotta che non si prenota, e una
 	// chiamata il cui risultato nessuno usa e' lavoro per niente — qui, dentro la pianificazione del bot,
-	// e' un A* per unita' per turno.
+	// un A* per unita' per turno.
 
 	// Restare fermi e' il caso NORMALE, non un fallimento: la cella dell'unita' e' gia' in `Occupancy` e
 	// non c'e' niente da prenotare. Si distingue confrontando la destinazione con la posizione.
@@ -883,16 +859,14 @@ FString URTHexBotLibrary::DecideReactionResponse(const FRTReactionOpportunity& O
 	// Si risponde esplicitamente invece di lasciare la stringa vuota: vuota significa «non ho risposto»,
 	// cioe' una scadenza, e il bot non e' scaduto — ha deciso, e non aveva altro da decidere.
 	//
-	// 🔴 **`SafeResponse` e non la costante `HoldResponse()`, dal 2026-08-19.** Era `HOLD` fisso, e con
-	// l'arrivo del `Brace` di [D-047] quella costante e' diventata una risposta **illegale**: una finestra di
-	// `Brace` offre `{Hold Ground, SIDESTEP}`, dove `HOLD` non compare. Il resolver la rifiutava con
-	// `HoldRejected` — l'esito riservato a una risposta *stale o inventata* — quindi ogni bot in `Brace` con
-	// un profilo si vedeva registrare come illegale una risposta perfettamente ragionevole. In v0.1, che e'
-	// **2v2 offline vs bot**, quello era il caso normale e non un caso limite.
+	// 🔴 **`SafeResponse` e non la costante `HoldResponse()`.** Col `Brace` di [D-047] `HOLD` e' una risposta
+	// **illegale**: una finestra di `Brace` offre `{Hold Ground, SIDESTEP}`, dove `HOLD` non compare. Il
+	// resolver la rifiuterebbe con `HoldRejected` — l'esito riservato a una risposta *stale o inventata* —
+	// quindi ogni bot in `Brace` con un profilo si vedrebbe registrare come illegale una risposta
+	// ragionevole. In v0.1, che e' **2v2 offline vs bot**, sarebbe il caso normale e non un caso limite.
 	//
-	// ⚠️ Questo era un **omonimo**: la stessa correzione era gia' stata applicata ai sei ripieghi di
-	// `ARTTurnManager::AskReactionDecision` e non era stata cercata qui, che e' il settimo produttore della
-	// stessa scelta. `grep` della forma corretta, non la memoria di dove si e' scritto.
+	// ⚠️ E' un **omonimo** dei ripieghi di `ARTTurnManager::AskReactionDecision`, che producono la stessa
+	// scelta: si trovano col `grep` della forma corretta, non con la memoria di dove si e' scritto.
 	return URTReactionOpportunityLibrary::SafeResponse(Opportunity);
 }
 
@@ -994,7 +968,7 @@ FRTReactionChoice URTHexBotLibrary::SelectReaction(const TArray<FRTReactionCandi
 	// L'ordine e' TOTALE, e per questo permutare le candidate non cambia l'esito: punteggio decrescente,
 	// poi il kit prima del loadout ([D-268] retrocede [D-220] a spareggio), poi l'indice piu' basso.
 	// Senza l'ultima chiave due reazioni di kit a pari punteggio si scioglierebbero per ordine di
-	// enumerazione, che e' l'accidente che [D-220] aveva gia' smesso di usare.
+	// enumerazione, che e' l'accidente che [D-220] esclude.
 	const FRTReactionCandidate* Best = nullptr;
 	for (const FRTReactionCandidate& Candidate : Candidates)
 	{
