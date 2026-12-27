@@ -13,10 +13,10 @@
  * byte parte senza che nessun test logico se ne accorga. È la distinzione che PDR-04 chiama *leak diretto*
  * contro *leak indiretto*.
  *
- * ⚠️ **Nasce verde per assenza, e per questo il controllo positivo non è opzionale.** Misurato su
- * `fac75cff`: zero proprietà `Replicated` in tutto `Source/` — l'unica occorrenza della parola è dentro un
- * commento (`Player/RTPlayerState.h`). Uno sweep che non può fallire è indistinguibile da un checker rotto,
- * quindi `RTServerOnlyGuardFixtures.h` pianta un leak vero e un test asserisce che la guardia lo trovi.
+ * ⚠️ **Oggi è verde per assenza, e per questo il controllo positivo non è opzionale.** Il codice di
+ * produzione non ha `UPROPERTY(Replicated)` — le sole sono nella fixture di test — e uno sweep che non può
+ * fallire è indistinguibile da un checker rotto: quindi `RTServerOnlyGuardFixturesForTest.h` pianta un leak
+ * vero e un test asserisce che la guardia lo trovi.
  * Senza quel secondo test, «zero leak» e «guardia cieca» sono lo stesso output.
  *
  * ⛔ **Cosa NON copre, perché nessuno lo deduca dal nome.**

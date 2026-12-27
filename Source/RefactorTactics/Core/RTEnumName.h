@@ -5,30 +5,23 @@
 #include "UObject/ReflectedTypeAccessors.h" // StaticEnum: e' qui che vive, non in Class.h
 
 /**
- * IL NOME DI UN VALORE D'ENUM, dichiarato una volta invece che due.
+ * IL NOME DI UN VALORE D'ENUM, dichiarato una volta.
  *
- * ## Il duplicato che questo header chiude
+ * ## Perche' un header e non una copia per `.cpp`
  *
- * `EnumName` esisteva in `Turn/Log/RTTurnLogLibrary.cpp` e in `Debug/RTDebugReportLibrary.cpp`, entrambe come
- * `template <typename TEnum> FString EnumName(TEnum)` in un namespace ANONIMO. UE compila piu' `.cpp` in
- * un'unica translation unit, e i namespace anonimi di quei file diventano lo stesso namespace: due omonimi
- * sono una ridefinizione, e la compilazione muore appena il raggruppamento li mette insieme (#1548, stessa
- * famiglia di #1530). Un `inline`/`template` in un namespace NOMINATO scioglie il vincolo, perche' e' la
- * stessa entita' e non due omonime.
+ * Un `template` in un namespace ANONIMO, ripetuto in due `.cpp`, diventa una ridefinizione appena la unity
+ * build mette quei file nella stessa translation unit: i loro namespace anonimi diventano lo stesso namespace
+ * (#1548, stessa famiglia di #1530). Una definizione sola, in un header `#pragma once`, la unity build la vede
+ * una volta; il namespace nominato la rende la stessa entita' in ogni translation unit che la include.
  *
- * ## Le due versioni NON erano equivalenti, e questa e' quella giusta
+ * ## Un valore fuori enum si mostra GREZZO
  *
- * Quella di `RTTurnLogLibrary` ripiega sul numero quando il **nome** e' vuoto; quella di
- * `RTDebugReportLibrary` solo quando `StaticEnum` e' **nullo**. La differenza si vede con un valore fuori
- * enum — un cast di un intero che nessun enumeratore copre: `GetNameStringByValue` torna stringa vuota, e la
- * seconda versione la restituiva tale e quale. Un campo che si svuota invece di mostrare cio' che contiene e'
- * la peggiore delle due risposte: sparisce dal report senza dire che c'era qualcosa.
+ * Il ripiego sul numero scatta quando il **nome** e' vuoto, non solo quando `StaticEnum` e' **nullo**. Un
+ * valore fuori enum — un cast di un intero che nessun enumeratore copre — ha `GetNameStringByValue` vuoto, e
+ * restituirlo tale e quale farebbe sparire il campo dal report senza dire che c'era qualcosa.
  *
- * Vince quindi la semantica gia' documentata in `RTTurnLogLibrary`, e per la sua stessa ragione:
- *
- *     «NON uno switch scritto a mano: sarebbe un secondo elenco degli stessi valori [...] Con la reflection
- *      un valore fuori enum si mostra GREZZO, che e' l'unica risposta onesta: stesso criterio, e stesse
- *      parole, di `URTScenarioLoader::DescribeLogEvent`.»
+ * Non e' uno `switch` scritto a mano: sarebbe un secondo elenco degli stessi valori. Stesso criterio di
+ * `URTTurnLogLibrary::DescribeOutcome`.
  *
  * ⚠️ **Serve un `UENUM()`.** Senza reflection `StaticEnum<TEnum>()` e' nullo e si ottiene il numero: e'
  * degradazione voluta, non un errore da diagnosticare.
@@ -41,11 +34,9 @@ namespace RTReflection
 	 * ⚠️ Il nome torna **senza** il prefisso del tipo (`GetNameStringByValue` da' `Move`, non
 	 * `ERTMatchPhase::Move`): chi lo scrive in un report o in un log lo qualifica se serve.
 	 *
-	 * 🔴 **Questa riga diceva `ERTResolutionPhase::Move`, e quel valore non esiste**: quell'enum ha
-	 * `FastMovement` e `NormalMovement`, sdoppiati apposta (ADR-0003 §3, il codice 20 del catalogo). Un
-	 * esempio che nomina un enumeratore inventato insegna il nome sbagliato a chi lo copia — e qui il
-	 * tipo giusto e' `ERTMatchPhase`, che e' davvero cio' su cui questa funzione viene chiamata
-	 * (`FRTTurnLogEntry::Phase`, in `RTTurnLogLibrary.cpp` e `RTDebugReportLibrary.cpp`).
+	 * L'esempio e' `ERTMatchPhase` perche' e' uno dei tipi su cui questa funzione viene chiamata
+	 * (`FRTTurnLogEntry::Phase`). ⚠️ Non `ERTResolutionPhase`: quell'enum non ha `Move`, ha `FastMovement`
+	 * e `NormalMovement` (ADR-0003 §3).
 	 */
 	template <typename TEnum>
 	FString EnumName(TEnum Value)
