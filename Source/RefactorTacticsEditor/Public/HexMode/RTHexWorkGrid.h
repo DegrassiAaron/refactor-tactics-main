@@ -8,17 +8,15 @@
 /**
  * LA GRIGLIA DI LAVORO — il piano di lavoro **dove le celle non esistono ancora** (#622).
  *
- * 🔑 **Il difetto che chiude**: nell'Hex Map mode si vede cio' che *esiste gia'*. Sul bordo della mappa si
- * disegna al buio, e la cella nuova appare dove capita. Qui si decide **quali** coordinate vuote marcare;
- * la resa la posa `ARTHexWorkGridActor`, e le due cose sono separate apposta.
+ * 🔑 **Perche' esiste**: l'Hex Map mode mostra cio' che *esiste gia'*, e sul bordo della mappa si
+ * disegnerebbe al buio, con la cella nuova che appare dove capita. Qui si decide **quali** coordinate vuote
+ * marcare; la resa la posa `ARTHexWorkGridActor`, e le due cose sono separate apposta.
  *
  * ## ⛔ Perche' questo namespace non vede ne' un `AActor` ne' un `UWorld`
  *
- * La issue vieta esplicitamente di *«riusare `DemoRadius` come sorgente della griglia»* — il campo
- * dell'actor che, quando l'asset manca, fa disegnare alla board 61 esagoni che il dato non contiene. E'
- * l'episodio che `docs/technical/tooling/brief-editor-map-viz.md` §1 registra: *«per un'ora la mappa
- * mostrava 61 esagoni mentre `rt.Arena.Check` diceva "non ha celle"»*, e che `RTHexEditorMode.cpp:192-194`
- * cita nominando questa issue.
+ * La issue vieta esplicitamente di *«riusare `DemoRadius` come sorgente della griglia»*: e' il campo
+ * dell'actor che, quando l'asset manca, fa disegnare alla board 61 esagoni che il dato non contiene
+ * (`docs/technical/tooling/brief-editor-map-viz.md` §1).
  *
  * 🔑 **Qui quel divieto e' garantito dal TIPO, non da una riga di prosa**: `BuildPlan` riceve delle
  * coordinate e dei numeri. Non puo' leggere `DemoRadius` perche' non ha da dove.
@@ -27,7 +25,7 @@
  *
  * Le costanti qui sotto sono meta' della risposta al secondo criterio del DoD, e vanno lette insieme a
  * `ARTHexWorkGridActor`. In breve: **le celle vere TASSELLANO** — i loro anelli di bordo
- * (`ARTHexMapActor::CellBorders`, acceso per default, `RTHexMapActor.h:965`) condividono i lati e formano
+ * (`ARTHexMapActor::CellBorders`, acceso per default: `bCellBordersVisible`) condividono i lati e formano
  * un alveare continuo — mentre la griglia di lavoro e' fatta di **isole staccate**, separate da fondo
  * scoperto largo piu' di mezza cella. E' un canale **topologico**, non una tinta: sopravvive alla luce,
  * allo zoom e alla propria taratura.
@@ -37,17 +35,17 @@ namespace RTHexWorkGrid
 	/**
 	 * Il circumraggio dell'anello fantasma, **in frazioni di `HexSize`**.
 	 *
-	 * ⚠️ **In `HexSize` e non in unita' di mesh, ed e' una scelta.** `RTMapVisuals.h:116-121` avverte che
+	 * ⚠️ **In `HexSize` e non in unita' di mesh, ed e' una scelta.** `RTMapVisuals.h` avverte che
 	 * confrontare le due scale di mesh *«direbbe il falso»*: il glifo porta il proprio `0.95` **dentro** la
-	 * mesh, il prisma lo porta **fuori** in `PlanarScale`. Quel `0.95` e' oggi un letterale ripetuto in tre
-	 * punti di `RTHexMapActor.cpp` (`:616`, `:1298`, `:1884`) e non e' esportato da nessun header: copiarlo
-	 * qui sarebbe il difetto di #983 al quarto giro. Espresso in `HexSize` questo numero non ne dipende — e
+	 * mesh, il prisma lo porta **fuori** in `PlanarScale`. Quel `0.95` vive in `RTHexMapActor.cpp`
+	 * (`RTGlyphOuterScale`, e come letterale accanto a `PlanarScale`) e non e' esportato da nessun header:
+	 * copiarlo qui sarebbe il difetto di #983. Espresso in `HexSize` questo numero non ne dipende — e
 	 * l'unico fatto che serve e' geometrico e non si puo' muovere: **due celle adiacenti distano `√3·HexSize`**.
 	 *
 	 * 🔑 **`0.52` non e' scelto a occhio, e' scelto per stare in una banda libera.** Gli anelli del glifo di
-	 * costo (`D-183`) occupano da `0.95` verso l'interno a passo `0.0947` (`RTHexMapActor.cpp:82-85`): il
-	 * piu' interno dei quattro arriva a `0.6133` di mesh, cioe' `0.583·HexSize`. Sotto quella soglia non c'e'
-	 * altro inchiostro esagonale nella board.
+	 * costo (`D-183`) occupano da `0.95` verso l'interno a passo `0.0947` (`RTGlyphThickness` +
+	 * `RTGlyphGap`): il piu' interno dei quattro arriva a `0.6133` di mesh, cioe' `0.583·HexSize`. Sotto
+	 * quella soglia non c'e' altro inchiostro esagonale nella board.
 	 */
 	constexpr float OuterScaleInHexSize = 0.52f;
 
@@ -66,10 +64,9 @@ namespace RTHexWorkGrid
 	/**
 	 * Quota dell'anello fantasma sopra il piano del layer.
 	 *
-	 * ⚠️ **Derivata, mai un letterale.** `RTMapVisuals.h:145-148` registra che un numero riscritto a mano
-	 * qui e' gia' finito dentro il prisma due volte, e che dal 2026-08-28 `RTCellTopZ` e' passato da `2,5` a
-	 * `7,5` — quindi oggi una copia sbaglierebbe **di piu'** di allora. Il fantasma sta sul piano che le
-	 * facce delle celle definiscono: cosi' la griglia di lavoro e la mappa si leggono complanari.
+	 * ⚠️ **Derivata, mai un letterale** (`RTMapVisuals.h`): un numero riscritto a mano qui finirebbe dentro
+	 * il prisma, e una copia di `RTCellTopZ` resterebbe indietro al primo cambio. Il fantasma sta sul piano
+	 * che le facce delle celle definiscono: cosi' la griglia di lavoro e la mappa si leggono complanari.
 	 */
 	constexpr float LiftZ = RTCellTopZ;
 
@@ -162,14 +159,14 @@ namespace RTHexWorkGrid
 		bool bClamped = false;
 
 		/**
-		 * Nemmeno il PRIMO anello entrava nel tetto, e se n'e' preso un pezzo.
+		 * Nemmeno il PRIMO anello entra nel tetto, e se ne prende un pezzo.
 		 *
 		 * 🔴 **E' la sola eccezione al troncamento per anelli interi, e vale la pena dire perche'.**
 		 * Su un layer con molte migliaia di celle di bordo — una board enorme, o un piano frammentato
 		 * in centinaia di isole — gia' il primo anello supera il tetto. Con la sola regola degli anelli
-		 * interi la griglia **spariva del tutto**: cioe' proprio dove vedere il bordo serve di piu', il
-		 * primo criterio del DoD non era soddisfatto. Un pezzo di anello, preso in ordine stabile e
-		 * **dichiarato**, e' una vista che manca a meta'; nessun fantasma era una vista che manca e basta.
+		 * interi la griglia **sparirebbe del tutto**: cioe' proprio dove vedere il bordo serve di piu', il
+		 * primo criterio del DoD non sarebbe soddisfatto. Un pezzo di anello, preso in ordine stabile e
+		 * **dichiarato**, e' una vista che manca a meta'; nessun fantasma e' una vista che manca e basta.
 		 */
 		bool bPartialRing = false;
 	};
@@ -281,9 +278,10 @@ namespace RTHexWorkGrid
 	 * DOVE la griglia si posa, tenuto separato da COSA la compone.
 	 *
 	 * 🔑 **La separazione esiste per una ragione misurabile.** Trascinare l'actor mappa col gizmo cambia
-	 * `Origin` a ogni fotogramma, ma **non cambia l'insieme di celle**: tenerli in un'unica chiave faceva
+	 * `Origin` a ogni fotogramma, ma **non cambia l'insieme di celle**: tenerli in un'unica chiave farebbe
 	 * rifare la dilatazione, la `TSet`, l'ordinamento e la ricostruzione di migliaia di istanze sessanta
-	 * volte al secondo, per un risultato identico traslato. Ora un cambio di sola posa **ri-posa** e basta.
+	 * volte al secondo, per un risultato identico traslato. Separati, un cambio di sola posa **ri-posa** e
+	 * basta.
 	 */
 	struct FPlacement
 	{

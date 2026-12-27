@@ -71,8 +71,8 @@ public:
 	 *
 	 * 🔑 **Esiste perche' trascinare l'actor mappa non cambia QUALI celle sono vuote.** Le istanze
 	 * sono posate in spazio **locale** al portatore, quindi seguire la mappa e' una traslazione dell'actor
-	 * e non una ricostruzione del buffer: senza questo, un gizmo trascinato per tre secondi svuotava e
-	 * riempiva migliaia di istanze sessanta volte al secondo per un risultato identico, spostato.
+	 * e non una ricostruzione del buffer: senza questo, un gizmo trascinato per tre secondi svuoterebbe e
+	 * riempirebbe migliaia di istanze sessanta volte al secondo per un risultato identico, spostato.
 	 *
 	 * ⚠️ Vale per la sola ORIGINE. Se cambiano `HexSize` o `LayerHeight` le distanze fra i
 	 * fantasmi cambiano davvero, e li' serve una posa nuova.
@@ -93,12 +93,12 @@ private:
 	 * Tinta dell'anello fantasma.
 	 *
 	 * ⚠️ **Default `M_HexCell`, ed e' un PRESTITO dichiarato** — l'unico materiale versionato del progetto
-	 * che legge i `PerInstanceCustomData` per istanza, come Emissive (`RTHexMapActor.h:236-247`). Il nome
+	 * che legge i `PerInstanceCustomData` per istanza, come Emissive (`ARTHexMapActor::CellMaterial`). Il nome
 	 * parla della griglia di gioco e non della griglia di lavoro: se un giorno questa vorra' una resa
 	 * propria, la sostituzione e' **questa riga**.
 	 *
 	 * 🔴 **Il riuso su un ISM che non e' della board e' un rischio che `D-183` dichiara NON verificato**
-	 * (`RTScenarioPreviewActor.h:109-113`). Se a schermo l'anello non si tinge, il degrado e' **silenzioso**
+	 * (`ARTScenarioPreviewActor::BodyMaterial`). Se a schermo l'anello non si tinge, il degrado e' **silenzioso**
 	 * — grigio, non un errore. Lo dice la seduta `PIE-MAPED-GRID`, non un test.
 	 */
 	UPROPERTY(EditAnywhere, Category = "RefactorTactics|WorkGrid")

@@ -6,11 +6,11 @@
 /**
  * LE IMPOSTAZIONI DEL MODE Hex Map — una sola istanza per sessione di editing (#921).
  *
- * 🔴 **Nasce fuori dai `UInteractiveToolPropertySet`, ed e' il punto.** #921 ha misurato il difetto:
- * `bShowOverlay` viveva in due `PropertySet` distinti, ciascuno con la propria istanza creata in `Setup()`,
- * quindi accenderlo in Select non lo accendeva in Paint e cambiando strumento l'impostazione «si perdeva».
- * Uno stato che deve sopravvivere al cambio di strumento non puo' stare dentro lo strumento — e' la stessa
- * ragione per cui la selezione condivisa vive in `URTHexSelectionStore` (#1864).
+ * 🔴 **Nasce fuori dai `UInteractiveToolPropertySet`, ed e' il punto.** Ogni `PropertySet` ha la propria
+ * istanza, creata in `Setup()`: un flag acceso in Select non sarebbe acceso in Paint, e cambiando strumento
+ * l'impostazione si perderebbe. Uno stato che deve sopravvivere al cambio di strumento non puo' stare
+ * dentro lo strumento — e' la stessa ragione per cui la selezione condivisa vive in `URTHexSelectionStore`
+ * (#1864).
  *
  * ⚠️ **L'alternativa scartata e' una property set base condivisa fra i tool**: lascerebbe il flag nel
  * pannello di *ogni* strumento, cioe' sette posti che mostrano la stessa impostazione. `UEdMode` ha gia' il
@@ -88,11 +88,10 @@ public:
 	/**
 	 * CHE COSA CONTIENE la mappa aperta (#1186) — sola lettura, e si vede **senza premere nulla**.
 	 *
-	 * 🔑 **Nasce da mezza giornata persa in seduta `U21`**, dove la domanda «quanti piani ha
-	 * questa mappa?» ha prodotto in sequenza una misura headless che rispondeva a un'altra domanda, un
-	 * numero letto dal Play che descriveva un'altra mappa, una prenotazione su una necessita' inesistente e
-	 * un cambio di `MapAsset` che nessuno aveva notato. La risposta e' arrivata solo da `Frame Map`, cioe'
-	 * da un comando che si **preme**: un dato che si consulta guardando deve vedersi guardando.
+	 * 🔑 **Perche' esiste** (seduta `U21`, `PIE-MAPED-DICHIARA`): senza questi campi la domanda «quanti piani
+	 * ha questa mappa?» troverebbe risposta solo in un comando che si **preme**, come `Frame Map` — la misura
+	 * headless, `rt.Arena.Check`, risponde sulle celle e non sui layer. Un dato che si consulta guardando
+	 * deve vedersi guardando.
 	 *
 	 * ⛔ **Nessuno di questi campi e' modificabile**, ed e' un vincolo della issue: `ActiveLayer` si
 	 * imposta gia' dai tool (#567), e un readout che scrive e' un tool. Sono `VisibleAnywhere` — la
@@ -118,14 +117,13 @@ public:
 	/**
 	 * CHE COSA DICE IL VALIDATORE, senza premere niente (#1864, casella 8).
 	 *
-	 * 🔴 **E' il canale che mancava.** La issue chiede *«si rifiuta il gesto **o si segnala**»*: il rifiuto
-	 * tipizzato esisteva (`ERTMapEditOutcome`), il segnalare no — nel modulo Editor `ValidateMap` non era
-	 * chiamata da nessuna riga di produzione.
+	 * 🔴 **E' il canale che SEGNALA.** La issue chiede *«si rifiuta il gesto **o si segnala**»*: il rifiuto
+	 * tipizzato e' `ERTMapEditOutcome`, il segnalare e' questo readout.
 	 *
 	 * ⛔ **Non un `UE_LOG`, e non un bottone.** L'Output Log e' un pannello che si deve avere aperto, ed e'
-	 * il difetto che `RTMapTemplateValidationHookTests` documenta: regole scritte, testate e verdi che non
-	 * eseguiva nessuno. Un bottone e' il difetto di `U21`, che questo pannello esiste per chiudere — *«un
-	 * dato che si consulta guardando deve vedersi guardando»*.
+	 * il difetto che `RTMapTemplateValidationHookTests` documenta: regole scritte, testate e verdi che, senza
+	 * l'aggancio di `StartupModule`, non eseguirebbe nessuno. Un bottone e' il difetto di `U21`, che questo
+	 * pannello esiste per chiudere — *«un dato che si consulta guardando deve vedersi guardando»*.
 	 *
 	 * 🔑 **Si aggiorna sullo STESSO trigger degli altri readout**, cioe' quando `Revision` cambia e non a
 	 * ogni fotogramma: e' la guardia che `#1186` ha gia' costruito, e senza di essa una `ValidateMap()` per

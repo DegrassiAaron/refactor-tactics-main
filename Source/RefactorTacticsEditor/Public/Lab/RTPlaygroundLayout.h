@@ -18,10 +18,8 @@
  * `EditorUtilityWidget` e' un Blueprint. Il ponte e' `URTPlaygroundPanelLibrary::GetStations()`, che
  * DELEGA qui invece di ricopiare gli otto rettangoli.
  *
- * ⛔ **La stesura precedente diceva che il pannello «consuma» questa tabella, e non poteva**:
- * `grep -cE "UCLASS|UFUNCTION|USTRUCT"` su questo header da' **0**. Era un'intenzione scritta come
- * capacita' — lo stesso difetto per cui #1992 ha dovuto esporre `FacingRotation`. Senza, quegli stessi numeri sarebbero trascritti a mano in un secondo posto — che e' il
- * difetto di `#1459`, dove tre elenchi della stessa cosa non coincidevano con il codice.
+ * ⛔ **Senza quel ponte** gli stessi numeri sarebbero trascritti a mano in un secondo posto: il difetto di
+ * `#1459`, dove tre elenchi della stessa cosa non coincidevano con il codice.
  *
  * ⛔ **Nessuna regola di gioco.** Questa e' presentazione d'editor: nessun `FRTCellId`, nessuna cella,
  * nessun costo, nessuna occupancy. Le coordinate sono **metri di scena**, e il loro unico consumatore e'
@@ -83,8 +81,7 @@ namespace RTPlayground
 	 * Non corrisponde a `FRTCellId`, non e' un nodo A\*, non e' topologia, non e' distanza di gameplay,
 	 * non e' occupancy, non e' pathfinding. Serve a chi modella per sapere quanto e' grande una cosa.
 	 *
-	 * ⚠️ **La regola e' `D-304`, non l'aritmetica** — e la distinzione conta, perche' la prima stesura di
-	 * quella decisione si appoggiava a un'aritmetica sbagliata. Vedi
+	 * ⚠️ **La regola e' `D-304`, non l'aritmetica.** Vedi
 	 * `RefactorTactics.Playground.MetreGuideIsNotTheHexPitch`, che misura la relazione vera fra guida e
 	 * passo esagonale invece di affermarla.
 	 */

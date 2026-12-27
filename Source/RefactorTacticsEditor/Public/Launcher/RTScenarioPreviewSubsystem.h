@@ -98,10 +98,9 @@ public:
 	/**
 	 * Le righe dei **boundary checksum** della corsa in playback, e dove diverge dalla corsa precedente.
 	 *
-	 * 🔴 **E' il consumer che `#2374` non aveva.** `URTBoundaryChecksumLibrary::DescribeDivergence` esisteva,
-	 * era testata e nessuno la chiamava fuori dai test: la capacita' di dire *«la risoluzione e' cambiata a
-	 * `T1|Move#1`»* era costruita e irraggiungibile. Qui diventa raggiungibile, e da un attore che ha una
-	 * ragione per chiederlo — il designer che ha appena modificato lo scenario.
+	 * 🔴 **E' un consumer di produzione di `URTBoundaryChecksumLibrary::DescribeDivergence`** (`#2486`): la
+	 * capacita' di dire *«la risoluzione e' cambiata a `T1|Move#1`»* arriva a un attore che ha una ragione
+	 * per chiederlo — il designer che ha appena modificato lo scenario.
 	 *
 	 * ⚠️ **Questa e' la sola via che possiede `Initial`.** `ChecksumsAlongTrace` ha bisogno dello schieramento
 	 * di partenza e la traccia non lo porta: `ARTTurnManager` espone lo stato CORRENTE, non quello iniziale,
@@ -228,10 +227,9 @@ private:
 	// 🔴 **I DUE ATTORI SI TENGONO DEBOLI, E NON E' UNA MICRO-OTTIMIZZAZIONE — `#2115`.**
 	//
 	// Questo e' un `UEditorSubsystem`: **sopravvive a ogni mondo**. Gli attori qui sotto vivono invece nel
-	// `PersistentLevel` del mondo corrente. Con un `UPROPERTY` FORTE il sottosistema dichiarava «questi
-	// attori mi appartengono e vivono quanto me», che e' falso — vivono quanto il **livello** — e la
-	// conseguenza non era una svista di stile: aprire un altro livello con un'anteprima a schermo
-	// **terminava l'editor**.
+	// `PersistentLevel` del mondo corrente. Un `UPROPERTY` FORTE dichiarerebbe «questi attori mi
+	// appartengono e vivono quanto me», che e' falso — vivono quanto il **livello** — e la conseguenza non e'
+	// di stile: aprire un altro livello con un'anteprima a schermo **terminerebbe l'editor**.
 	//
 	//     UnrealEdEngine::AddReferencedObjects( RTScenarioPreviewSubsystem )
 	//       -> URTScenarioPreviewSubsystem::PreviewUnits = RTScenarioPreviewActor
@@ -291,9 +289,9 @@ private:
 	 * Promuove la corsa in playback a **termine di paragone** e azzera quella corrente.
 	 *
 	 * 🔴 **Esiste perche' lo smontaggio avviene in DUE posti** — `ClearPreview` e `ClosePlayback` — e la
-	 * promozione deve avvenire in entrambi, mentre la corsa uscente e' ancora intatta. La prima stesura
-	 * provava a catturarla in `OpenPlayback`: troppo tardi, perche' il pulsante Run passa da
-	 * `ShowScenario()` → `ClearPreview()`, che l'aveva gia' azzerata.
+	 * promozione deve avvenire in entrambi, mentre la corsa uscente e' ancora intatta. Non in
+	 * `OpenPlayback`: e' troppo tardi, perche' il pulsante Run passa da `ShowScenario()` → `ClearPreview()`,
+	 * che l'ha gia' azzerata.
 	 *
 	 * ⚠️ `bWasOpen` arriva dal CHIAMANTE e non si legge da `bPlaybackOpen`: entrambi gli smontaggi azzerano
 	 * quel flag fra le prime righe, quindi leggerlo qui dentro renderebbe la promozione dipendente
@@ -310,14 +308,13 @@ private:
 	/**
 	 * I boundary della corsa PRECEDENTE: il termine di paragone.
 	 *
-	 * 🔴 **Sopravvive a `ClearPreview`, e la prima stesura sbagliava proprio qui.** Il pulsante Run del
-	 * pannello fa `ShowScenario()` e poi `OpenPlayback()`, e `ShowScenario` comincia con `ClearPreview()`:
-	 * azzerare il paragone li' lo azzerava a **ogni** corsa, e il verdetto di divergenza non partiva mai.
-	 * Era la stessa catena morta che questa issue esiste per chiudere, un anello piu' in fuori.
+	 * 🔴 **Sopravvive a `ClearPreview`.** Il pulsante Run del pannello fa `ShowScenario()` e poi
+	 * `OpenPlayback()`, e `ShowScenario` comincia con `ClearPreview()`: azzerare il paragone li' lo
+	 * azzererebbe a **ogni** corsa, e il verdetto di divergenza non partirebbe mai.
 	 *
-	 * ⛔ La sicurezza contro il confronto fra scenari diversi NON viene piu' dall'azzeramento: viene
-	 * dall'identita', qui sotto. Affidarla a «chi chiama cosa» significava dipendere da un percorso che
-	 * nessun test attraversava.
+	 * ⛔ La sicurezza contro il confronto fra scenari diversi NON viene dall'azzeramento: viene
+	 * dall'identita', qui sotto. Affidarla a «chi chiama cosa» vorrebbe dire dipendere da un percorso che
+	 * nessun test attraversa.
 	 */
 	TArray<FRTBoundaryChecksum> PreviousRunBoundaries;
 
@@ -350,9 +347,9 @@ public:
 	 *
 	 * ⚠️ **La conseguenza e' che un test che apre un playback ne cambia uno che gira dopo di lui.**
 	 * `DevSandboxLauncher.PlaybackComparesWithThePreviousRun` asserisce che alla prima corsa il paragone non
-	 * ci sia, e quell'asserzione reggeva solo perche' era il primo test della suite ad aprirne uno — misurato
-	 * il 2026-09-12, quando i test del pannello di #3074 lo hanno preceduto in ordine alfabetico e l'hanno
-	 * fatto diventare rosso senza toccare una riga del suo codice. Chi apre un playback in un test chiude
+	 * ci sia, e quell'asserzione regge solo se nessun test prima di lui lascia acceso `bHasPreviousRun`: uno
+	 * che lo precede in ordine alfabetico e apre un playback senza chiamare questa funzione lo farebbe
+	 * diventare rosso senza toccare una riga del suo codice (#3074). Chi apre un playback in un test chiude
 	 * anche questa memoria.
 	 *
 	 * ⛔ Nessun effetto sul comportamento del pannello o del subsystem in produzione: la guardia lo toglie
