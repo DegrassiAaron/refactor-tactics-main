@@ -10,14 +10,10 @@ class URTHexMapAsset;
 /**
  * Perche' un attacco lineare si e' fermato dove si e' fermato.
  *
- * ⚠️ **Questa riga diceva «e' il reason code del TurnLog», e il TurnLog non lo riceve** — misurato il
- * 2026-09-01 (`#2035`): fuori da questa libreria e dai suoi test `ERTLineStop` **non ha consumatori**, e
- * `spec-turnlog.md` §12 registra che `BlockedByCover` fu *rimosso* dai reason del combat il 2026-08-03. E'
- * un'aspirazione scritta al presente, non un fatto — la stessa forma del dato dichiarato e mai letto che
- * `LineCells` documenta per `MaxTargetingRangeThrough`.
+ * ⚠️ **Il TurnLog non lo riceve**: fuori da questa libreria e dai suoi test `ERTLineStop` **non ha
+ * consumatori** (`#2035`, `spec-turnlog.md` §12).
  *
- * Cio' che resta vero e' la DISCIPLINA: i valori si aggiungono **in coda**, perche' il giorno in cui il log
- * lo riceva davvero gli ordinali saranno gia' stabili, e il costo di farlo oggi e' zero.
+ * I valori si aggiungono comunque **in coda**: se un log lo ricevera', gli ordinali saranno gia' stabili.
  */
 UENUM(BlueprintType)
 enum class ERTLineStop : uint8
@@ -30,11 +26,8 @@ enum class ERTLineStop : uint8
 	 * Interrotta da una CELLA che blocca la linea di tiro (`FRTHexCellData::bBlocksLineOfSight`): un ostacolo
 	 * pieno, non una copertura.
 	 *
-	 * ⚠️ **Il nome dice «Cover» e il dato non e' una copertura, ed e' storia da non riscrivere.** Fino al
-	 * 2026-09-01 questo valore era l'unico che potesse fermare la linea, e la sua riga diceva *«una COPERTURA
-	 * ALTA: una cella che blocca la linea di tiro»* — due cose diverse messe insieme perche' il 2026-08-06,
-	 * quando questo enum e' nato, `FRTHexCover` non esisteva ancora: nasce il giorno dopo con `CP 9.2`. Il
-	 * valore nuovo e' `BlockedByEdgeCover`, in coda; questo conserva il significato che ha sempre avuto.
+	 * ⚠️ **Il nome dice «Cover» e il dato non e' una copertura** (`#2035`): e' un ostacolo di cella. La
+	 * copertura alta di bordo e' `BlockedByEdgeCover`.
 	 */
 	BlockedByCover,
 	/** Uscita dalla mappa: la linea finisce dove finisce il livello. */
@@ -56,8 +49,7 @@ enum class ERTLineStop : uint8
 	 *
 	 * ⚠️ **In CODA, e non e' estetica**: infilare un valore in mezzo rinumererebbe `OffMap`, `NotAligned` e
 	 * `NoMap`. E' la disciplina che `ERTIntraCellTraversal` dichiara per se stesso — *«va aggiunto in coda
-	 * insieme al suo produttore»* — e il produttore, qui, arriva nello stesso commit. Vale anche se oggi
-	 * nessun log riceve questo enum: vedi il cappello sopra.
+	 * insieme al suo produttore»*. Vale anche se nessun log riceve questo enum: vedi il cappello sopra.
 	 */
 	BlockedByInteriorGeometry,
 
@@ -65,9 +57,8 @@ enum class ERTLineStop : uint8
 	 * Interrotta dal BORDO attraversato: `URTHexCoverLibrary::BlocksTraversal` — copertura ALTA o porta
 	 * chiusa/bloccata (`CP 9.2`/`9.3`, `#2035`).
 	 *
-	 * 🔑 **E' il valore che il catalogo descriveva da sempre e che nessun ramo produceva.** `Line Attack`
-	 * dice *«una copertura alta interrompe la linea»*, e la copertura sta sui BORDI: fino al 2026-09-01
-	 * questa marcia leggeva solo `bBlocksLineOfSight`, che copertura non e'. Il gemello sulla vista e'
+	 * 🔑 **E' il valore della regola del catalogo**: `Line Attack` dice *«una copertura alta interrompe la
+	 * linea»*, e la copertura sta sui BORDI, non in `bBlocksLineOfSight`. Il gemello sulla vista e'
 	 * `ERTLineOfSightBlock::EdgeBlocker`, e come quello **non distingue** il muro dalla porta: chi vuole il
 	 * dettaglio chiede a `URTHexCoverLibrary`, che ne e' l'autorita'.
 	 *

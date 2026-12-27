@@ -32,13 +32,12 @@ struct FRTUnitCombatState
  * GLI STADI che un valore d'abilita' attraversa fra il catalogo e gli HP — `#1951`.
  *
  * 🔑 **Non e' un ordine nuovo: e' il nome di quello che gia' esiste.** La catena e' orchestrata in un
- * punto solo (`ARTTurnManager`, la composizione di `ApplyEligibleHitDelta(ApplyAbsorptionPool(ApplyDamageDelta(ToAttacks(Plan))))`;
- * ⏱️ *fino al 2026-11-10 c'era `ApplyFirstHitDelta` in mezzo, per `Exposed`: da E53 CP 53.3b `Exposed` e' gia' nel piano*)
+ * punto solo (`ARTTurnManager`, la composizione di `ApplyEligibleHitDelta(ApplyAbsorptionPool(ApplyDamageDelta(ToAttacks(Plan))))`)
  * e ogni stadio e' motivato da una decisione accettata. Questo enum li rende **nominabili** perche' il
  * TurnLog possa registrarli; non decide niente.
  *
  * ⚠️ L'ordine dei valori e' l'ordine di applicazione, ed e' cio' che rende ordinabile un elenco
- * raccolto da punti diversi del codice. ⛔ **Con una eccezione, dal 2026-09-20**: la Guardia scrive `EveryHitDelta` e si
+ * raccolto da punti diversi del codice. ⛔ **Con una eccezione** ([D-408]): la Guardia scrive `EveryHitDelta` e si
  * applica dopo `AbsorptionPool` (vedi la doc di quest'ultimo), quindi per quella coppia l'elenco si legge dall'inserimento.
  */
 UENUM(BlueprintType)
@@ -53,31 +52,27 @@ enum class ERTDamageStage : uint8
 	/** Copertura, per-colpo e direzionale: dipende da dove sta chi SUBISCE (`D-206`). */
 	Cover,
 	/**
-	 * Delta di primo colpo per bersaglio. Vale una volta. ⏱️ *Era la sede di `Status.Exposed` (`+5`, poi `+50`) fino al 2026-11-10:
-	 * da E53 CP 53.3b `Exposed` e' un moltiplicatore nello stadio `Mod` ([D-595] (2)) e NESSUN delta di primo colpo esiste piu' in
-	 * produzione; lo stadio resta perche' l'enum e' append-only e `ApplyFirstHitDelta` resta nel contratto.* ⚠️ `Status.Marked` NON passa da qui: ha un pass proprio nel Blast
+	 * Delta di primo colpo per bersaglio. Vale una volta. NESSUN delta di primo colpo esiste in produzione: `Status.Exposed` e' un
+	 * moltiplicatore nello stadio `Mod` ([D-595] (2), E53 CP 53.3b); lo stadio resta perche' l'enum e' append-only e
+	 * `ApplyFirstHitDelta` resta nel contratto. ⚠️ `Status.Marked` NON passa da qui: ha un pass proprio nel Blast
 	 * (`RTTurnManager.cpp`, `MarkSpentOn`) che mette il `+60` nel Base del primo colpo qualificato nell'ordine canonico, prima
 	 * della difesa ([D-634] (35), #4189: `URTHexCombatLibrary::AddBonusToHitBase`).
-	 * ⛔ **`Action.Deflect` NON e' piu' qui**: da [D-309] e' un pool e produce `AbsorptionPool`. La riga lo
-	 * nominava, e questo enum e' cio' che etichetta lo stadio nel breakdown di danno — cioe' l'unico posto
-	 * in cui un lettore del TurnLog scopre da dove viene un numero.
+	 * ⛔ **`Action.Deflect` NON passa da qui**: e' un pool ([D-309]) e produce `AbsorptionPool`. Questo enum
+	 * etichetta lo stadio nel breakdown di danno, l'unico posto in cui un lettore del TurnLog scopre da dove
+	 * viene un numero.
 	 */
 	FirstHitDelta,
 	/**
-	 * Delta su OGNI colpo: `Action.Brace` `-60`, senza il gate «una volta sola» (CP 5.2), e dal 2026-09-20 la `Guard`
+	 * Delta su OGNI colpo: `Action.Brace` `-60`, senza il gate «una volta sola» (CP 5.2), e la `Guard`
 	 * (`Status.Guarded`, `-100` su ogni colpo FRONTALE, [D-408] + [D-206]; valori [D-602]) via `ApplyEligibleHitDelta`. A distinguerle e' il
 	 * `SourceId` della voce, non lo stadio: `URTCombatLibrary::GuardPerHitSource`.
 	 */
 	EveryHitDelta,
 	/**
-	 * Assorbimento a POOL. Da [D-408] ha UNA sola fonte: la riduzione da REAZIONE (20 di base, nessuna clausola d'arco),
+	 * Assorbimento a POOL. Da [D-408] ha UNA sola fonte: la riduzione da REAZIONE (200 di base, nessuna clausola d'arco),
 	 * la cui provenienza e' `URTCombatLibrary::ReactionReductionPoolSource`.
 	 *
-	 * ⏱️ *Fino al 2026-09-20 ne era fonte anche la `Guard` ([D-292]), e un colpo poteva produrre due voci di questo
-	 * stadio: l'ordine canonico `Deflect` prima di `Guard` ([D-312]) era quello di INSERIMENTO, non ricostruibile ordinando
-	 * per `Stage`.*
-	 *
-	 * ⚠️ **Oggi la Guardia scrive `EveryHitDelta` ma si applica DOPO questo stadio**: la catena del resolver e'
+	 * ⚠️ **La Guardia scrive `EveryHitDelta` ma si applica DOPO questo stadio**: la catena del resolver e'
 	 * `ApplyEligibleHitDelta(ApplyAbsorptionPool(...))` (`RTTurnManager.cpp`, [D-312]). Per quella coppia l'ordine dei valori
 	 * dell'enum non e' l'ordine di applicazione: l'ordine di una traccia si legge dall'INSERIMENTO, non dal valore di `Stage`. Un
 	 * consumatore che ordinasse per `Stage` metterebbe sempre la Guardia prima del `Deflect`, contraddicendo una decisione di
@@ -87,8 +82,8 @@ enum class ERTDamageStage : uint8
 	/** Somma per bersaglio sullo stato iniziale (invariante #3). */
 	TargetSum,
 	/**
-	 * Temporaneo → base → HP: la base ferma SOLO il danno diretto (`D-224`), e dal #4189 non la parte elementale della somma
-	 * ([D-634] (5)); il temporaneo consuma prima quella (`URTCombatLibrary::ApplyDamageParts`).
+	 * Temporaneo → base → HP: la base ferma SOLO il danno diretto (`D-224`), e non la parte elementale della somma
+	 * ([D-634] (5), #4189); il temporaneo consuma prima quella (`URTCombatLibrary::ApplyDamageParts`).
 	 */
 	ShieldAbsorption,
 	/**
@@ -120,11 +115,9 @@ enum class ERTDamageStage : uint8
 };
 
 /**
- * LE SETTE OPERAZIONI REALI della catena, e non ce ne sono altre — `#1951`. ⏱️ *Erano cinque fino al 2026-11-09 e
- * sei fino al 2026-11-10: `Mitigate` e' la forma moltiplicativa `100/(100+DEF)` di [D-589] (E53, CP 53.2c) e
- * `Multiply` e' il `Mod` di [D-589] (3) con il suo primo moltiplicatore, `Exposed` 120 ([D-595] (2), CP 53.3b).
- * Aggiungerle qui e' stato esattamente «cambiare la catena», come la riga sotto avverte — ed e' avvenuto con una
- * decisione accettata, non per arricchire il registro.*
+ * LE OPERAZIONI REALI della catena, e non ce ne sono altre — `#1951`. `Mitigate` e' la forma moltiplicativa
+ * `100/(100+DEF)` di [D-589] (E53, CP 53.2c) e `Multiply` e' il `Mod` di [D-589] (3), col suo primo moltiplicatore
+ * `Exposed` 120 ([D-595] (2), CP 53.3b): ciascuna e' entrata con una decisione accettata.
  *
  * ⛔ **Non esiste un solo moltiplicatore**, e i cinque tipi `Flat`/`Percent`/`Multiplier`/`Override`/`Clamp`
  * che un sistema di modificatori generico userebbe **non descrivono questo sistema**: la issue li mette
@@ -224,7 +217,7 @@ struct FRTAttack
 	 * CHI ha tirato ([D-212]). In coda, e con un default che vale «non lo so»: i costruttori esistenti
 	 * continuano a compilare e chi non riempie il campo non finge di saperlo.
 	 *
-	 * Serve perche' una mitigazione DIREZIONALE non e' esprimibile senza: `ApplyDamageDelta` e la vecchia
+	 * Serve perche' una mitigazione DIREZIONALE non e' esprimibile senza: `ApplyDamageDelta` e
 	 * `ApplyFirstHitDelta` prendono un delta **per bersaglio**, e «questo colpo arriva dall'arco frontale» e'
 	 * una proprieta' del COLPO. Senza questo campo il resolver puo' solo guardare il primo colpo dell'array e
 	 * decidere per tutti — che e' il ripiego che [D-292] rimuove.
@@ -240,8 +233,8 @@ struct FRTAttack
 	 * decide in quale parte della somma per bersaglio il colpo entra, perche' lo scudo base ferma solo la parte `Direct`
 	 * ([D-634] (5); `URTCombatLibrary::ApplyDamageParts`).
 	 *
-	 * ⚠️ **Nasce `NAME_None`**: un colpo costruito senza dichiararlo (un contrattacco, un test) resta `Direct`, cioe' il
-	 * comportamento di prima del campo. Come il resto di `FRTAttack` non entra in nessun hash ne' in un replay.
+	 * ⚠️ **Nasce `NAME_None`**: un colpo costruito senza dichiararlo (un contrattacco, un test) resta `Direct`. Come il
+	 * resto di `FRTAttack` non entra in nessun hash ne' in un replay.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RefactorTactics|Combat")
 	FName ElementId;
@@ -301,10 +294,10 @@ public:
 		const TArray<FRTAttack>& Attacks, TMap<int32, FRTDamageBreakdown>& OutByTarget);
 
 	/**
-	 * Applica un delta PIATTO che vale UNA VOLTA SOLA per bersaglio. ⏱️ *Fino al 2026-11-10 era la strada di
-	 * `Status.Exposed` (+5 al primo danno diretto, poi +50): da E53 CP 53.3b `Exposed` e' un moltiplicatore applicato sul
-	 * piano (`URTHexCombatLibrary::ApplyExposedToFirstHit`) e nessun chiamante di produzione passa piu' da qui; la funzione
-	 * resta nel contratto e nei test.* La Guardia non passa da qui (non da [D-292], e dal 2026-09-20 e' una riduzione per colpo, [D-408]). `DeltaByTarget[i]` e' il delta dell'unita' `i`
+	 * Applica un delta PIATTO che vale UNA VOLTA SOLA per bersaglio. Nessun chiamante di produzione passa da qui:
+	 * `Status.Exposed` e' un moltiplicatore applicato sul piano (`URTHexCombatLibrary::ApplyExposedToFirstHit`, E53
+	 * CP 53.3b), e la funzione resta nel contratto e nei test. La Guardia non passa da qui: e' una riduzione per colpo
+	 * ([D-408]). `DeltaByTarget[i]` e' il delta dell'unita' `i`
 	 * (0 = nessuno); un indice fuori dall'array vale 0.
 	 *
 	 * Il delta va al PRIMO colpo che quel bersaglio riceve nell'ordine dato. Poiche' `ResolveAttacks` somma i
@@ -317,8 +310,8 @@ public:
 	static TArray<FRTAttack> ApplyFirstHitDelta(const TArray<FRTAttack>& Attacks, const TArray<int32>& DeltaByTarget);
 
 	/**
-	 * Applica i modificatori che valgono su OGNI colpo ricevuto da un bersaglio: oggi `Action.Brace` (-10 a
-	 * tutti i danni diretti fino al Cleanup, CP 5.2). Stessa forma di `ApplyFirstHitDelta`, senza il gate
+	 * Applica i modificatori che valgono su OGNI colpo ricevuto da un bersaglio: oggi `Action.Brace` (-60 a
+	 * tutti i danni diretti fino al Cleanup, CP 5.2, [D-602]). Stessa forma di `ApplyFirstHitDelta`, senza il gate
 	 * "una volta sola" — ed e' proprio quel gate a rendere le due funzioni non intercambiabili: `Brace`
 	 * applicato con `ApplyFirstHitDelta` proteggerebbe da un colpo e lascerebbe passare gli altri interi.
 	 *
@@ -332,7 +325,7 @@ public:
 	 * Come `ApplyDamageDelta`, ma il delta vale solo sui colpi che una **maschera per-colpo** dichiara
 	 * eleggibili ([D-408]).
 	 *
-	 * 🔑 **Esiste perche' la Guardia ha entrambe le proprieta' e nessuna funzione le aveva insieme**: il
+	 * 🔑 **Esiste perche' la Guardia ha entrambe le proprieta' e nessun'altra funzione le ha insieme**: il
 	 * delta vale su OGNI colpo — come `Action.Brace` — ma solo su quelli dell'arco FRONTALE, che e' una
 	 * condizione del colpo e non del bersaglio ([D-206]). `ApplyDamageDelta` non ha la maschera;
 	 * `ApplyAbsorptionPool` ce l'ha ma consuma un budget, e un budget e' proprio cio' che `D-408` ritira.
@@ -358,27 +351,23 @@ public:
 	 *
 	 * E' la differenza che conta rispetto a `ApplyFirstHitDelta`, e non e' di sfumatura: quella sceglie **un**
 	 * colpo e clampa a zero, quindi con un delta negativo piu' grande del colpo che lo riceve la riduzione che
-	 * avanza sparisce — e quanta ne sparisca dipende da QUALE colpo era primo. Misurato: un bersaglio in
-	 * Guardia colpito da 10 e da 30 incassava **30** o **25** a seconda dell'ordine dell'array
-	 * (`Combat.GuardReductionIsPermutationInvariant`, che dal 2026-09-20 la ri-asserisce sul modello di
-	 * [D-408]). ⏱️ *Questa riga citava `Combat.NegativeFirstHitDeltaIsPermutationInvariant`, un nome che non
-	 * e' mai esistito: `Spec.Combat.GuardSpansMultipleHits` lo aveva gia' dichiarato stantio e copiato
-	 * da qui.* Il pool consuma sempre lo stesso totale, quindi
+	 * avanza sparisce — e quanta ne sparisca dipende da QUALE colpo era primo: con un delta di primo colpo di 15,
+	 * un bersaglio colpito da 10 e da 30 incassa **30** o **25** a seconda dell'ordine dell'array
+	 * (`Combat.GuardReductionIsPermutationInvariant` asserisce l'invarianza sul modello di [D-408]).
+	 * Il pool consuma sempre lo stesso totale, quindi
 	 * la somma torna **commutativa per costruzione**: non serve nessuna regola su chi viene prima.
 	 *
 	 * `bEligible` e' PARALLELO a `Attacks` e dice quali colpi possono attingere al pool. E' il canale della
-	 * direzionalita' di [D-206] — la Guardia copre il davanti, l'emisfero posteriore resta scoperto — nato quando la Guardia
-	 * era un pool: ⏱️ *oggi la direzionalita' della Guardia passa da `ApplyEligibleHitDelta`, e per questa funzione la maschera
-	 * di produzione e' tutta vera (il `Deflect` non ha clausola d'arco).* Sta qui invece che dentro questa funzione perche' la
+	 * direzionalita' di [D-206] — la Guardia copre il davanti, l'emisfero posteriore resta scoperto. Per la Guardia la
+	 * direzionalita' passa da `ApplyEligibleHitDelta`, e per questa funzione la maschera di produzione e' tutta vera (il
+	 * `Deflect` non ha clausola d'arco). Sta qui invece che dentro questa funzione perche' la
 	 * geometria ha un owner solo
 	 * (`URTHexCombatLibrary::IsInFrontalArc`) e il resolver resta puro: nessun Actor, nessuna mappa.
 	 *
 	 * Un colpo non eleggibile passa INTERO e non consuma nulla: il budget resta per chi arriva dal davanti.
 	 *
-	 * 🔑 **La provenienza la dichiara il CHIAMANTE**: questa funzione non puo' dedurre quale pool la sta usando. Oggi il solo
-	 * pool di produzione e' quello della reazione (`URTCombatLibrary::ReactionReductionPoolSource`); ⏱️ *erano due, `Deflect` e
-	 * `Guard` ([D-312]), fino a [D-408].* Finche' l'etichetta era un letterale nel corpo, un assorbimento della reazione finiva
-	 * nel breakdown attribuito alla Guardia (`#2213`).
+	 * 🔑 **La provenienza la dichiara il CHIAMANTE**: questa funzione non puo' dedurre quale pool la sta usando (`#2213`). Il
+	 * solo pool di produzione e' quello della reazione (`URTCombatLibrary::ReactionReductionPoolSource`, [D-408]).
 	 *
 	 * @param PoolByTarget  budget per bersaglio, indicizzato come `TargetIndex`. Valori <= 0 non assorbono.
 	 * @param bEligible     parallelo ad `Attacks`. Se piu' corto, i colpi oltre la fine NON sono eleggibili.

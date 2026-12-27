@@ -21,7 +21,7 @@ TArray<FRTUnitCombatState> URTCombatResolver::ResolveAttacksWithBreakdown(
 	// raccolto nell'ordine di una mappa cambierebbe fra due esecuzioni, e un elenco che cambia ordine non
 	// e' verificabile (`#1951`).
 	//
-	// 🔑 **Dal #4189 la somma ha due parti** ([D-634] (5)): lo scudo base ferma solo il `Direct`, e un colpo elementale lo
+	// 🔑 **La somma ha due parti** ([D-634] (5), #4189): lo scudo base ferma solo il `Direct`, e un colpo elementale lo
 	// attraversa. `DamageByTarget` resta il totale (lo stadio `TargetSum`), `ElementalByTarget` ne e' la parte con
 	// elemento; le mappe si leggono per chiave, l'ordine resta `Order`.
 	TArray<int32> Order;
@@ -52,10 +52,8 @@ TArray<FRTUnitCombatState> URTCombatResolver::ResolveAttacksWithBreakdown(
 		const FRTUnitCombatState& Initial = Units[TargetIndex];
 		// Le due parti in una chiamata sola, sulla somma per bersaglio: il temporaneo consuma prima l'elementale, la base
 		// assorbe solo cio' che resta del `Direct` (`ApplyDamageParts`). Senza colpi elementali la parte elementale e' 0, e
-		// l'esito e' quello di `ApplyDamage(Total, Direct)` di prima del #4189. Il danno ambientale non passa di qui — chiama
+		// l'esito e' quello di `ApplyDamage(Total, Direct)` (#4189). Il danno ambientale non passa di qui — chiama
 		// `ApplyDamage` direttamente dal TurnManager.
-		// ⏱️ *Fino al #4189 qui c'era `ApplyDamage(Total, ERTDamageSource::Direct, ...)`, con `Direct` come costante: un campo
-		// su `FRTAttack` che avrebbe avuto sempre lo stesso valore sarebbe stato speculazione. Con l'elemento non lo e' piu'.*
 		const FRTDamageResult Damaged = URTCombatLibrary::ApplyDamageParts(Total - Elemental, Elemental,
 			Initial.Shield, Initial.TemporaryShield, Initial.Health);
 		Result[TargetIndex] = FRTUnitCombatState(Damaged.Health, Damaged.Shield, Damaged.TemporaryShield);
@@ -169,13 +167,11 @@ TArray<FRTAttack> URTCombatResolver::ApplyEligibleHitDelta(const TArray<FRTAttac
 		// ⚠️ **Il caso e' RAGGIUNGIBILE in produzione, non teorico**: [D-312] fa passare il `Deflect`
 		// PRIMA della Guardia, quindi un colpo frontale gia' azzerato dal pool della reazione arriva qui
 		// con `Power == 0` — e senza questa riga il registro porterebbe una voce che dichiara una
-		// riduzione di 15 su un colpo da cui non ha tolto niente. Un colpo puo' valere 0 anche senza
+		// riduzione su un colpo da cui non ha tolto niente. Un colpo puo' valere 0 anche senza
 		// `Deflect`: `Hit.Power` e' la potenza d'intento meno la copertura.
 		//
-		// ⏱️ **E' una regressione che [D-408] avrebbe introdotto in silenzio**: finche' la Guardia passava
-		// da `ApplyAbsorptionPool` la guardia c'era, e migrandola su un delta l'avrebbe persa. Trovata da
-		// una code review. ⛔ `ApplyDamageDelta` (il `Brace`) NON ha ancora questa riga: e' un difetto
-		// gemello e preesistente, nominato e non corretto qui.
+		// ⛔ `ApplyDamageDelta` (il `Brace`) non ha questa riga: e' un difetto gemello, nominato e non
+		// corretto.
 		if (Attack.Power == Before) { continue; }
 
 		// ⚠️ Lo stadio e' `EveryHitDelta` e non uno nuovo, e la provenienza la distingue il `SourceId`: e'
@@ -223,8 +219,7 @@ TArray<FRTAttack> URTCombatResolver::ApplyAbsorptionPool(const TArray<FRTAttack>
 			// ⚠️ Solo se ha morso: uno stadio che non si applica NON compare, perche' un elenco che
 			// contiene tutto non spiega niente (`#1951`).
 			//
-			// 🔑 La provenienza arriva dal CHIAMANTE e non e' piu' un letterale qui: questa funzione non sa quale pool la stia
-			// usando (`#2213`; erano due, `Deflect` e `Guard`, fino a [D-408]).
+			// 🔑 La provenienza arriva dal CHIAMANTE: questa funzione non sa quale pool la stia usando (`#2213`, [D-408]).
 			Attack.Breakdown.Emplace(ERTDamageStage::AbsorptionPool,
 				SourceId, ERTDamageOp::Pool,
 				Absorbed, Attack.Power, Attack.Power - Absorbed);

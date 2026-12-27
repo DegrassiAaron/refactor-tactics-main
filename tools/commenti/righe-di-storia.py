@@ -2,7 +2,12 @@
 """Le righe di storia nei commenti aggiunti al codice di produzione (#4215, `D-641` (3)).
 
     Uso:  python tools/commenti/righe-di-storia.py [--base <git-ref>]
+          python tools/commenti/righe-di-storia.py --inventario [<percorso> ...]
           python tools/commenti/righe-di-storia.py --autotest
+
+`--inventario` legge invece TUTTE le righe dei file di produzione sotto i percorsi dati (predefinito: `Source/` e
+`Plugins/`), non solo quelle aggiunte: e' la misura della pulizia di #4216, che porta a zero le forme di una cartella.
+Esce 1 se ne trova, 0 se non ne trova.
 
 Legge le righe AGGIUNTE fra la base e l'albero di lavoro nei file C++ di produzione (`.h`, `.cpp`, `.inl` sotto
 `Source/` e sotto la `Source/` di un plugin in `Plugins/`, fuori da ogni cartella `Tests`), e segnala quelle il cui commento
@@ -171,13 +176,14 @@ def _apre_stringa_grezza(testo, i):
     return re.match(r'([^()\\\s"]{0,16})\(', testo[i + 1:i + 19])
 
 
-def commenti_per_riga(testo):
-    """Per ogni riga del testo, la parte che e' commento. Le stringhe non sono commento, anche se contengono `//`.
+def classifica(testo):
+    """Per ogni riga del testo, la parte che e' commento e la parte che e' codice. Le stringhe sono codice, anche se
+    contengono `//`; i marcatori `//`, `/*` e `*/` non sono ne' l'uno ne' l'altro.
 
     Le righe si contano sul solo `\\n`, come le conta git: `str.splitlines` spezza anche su caratteri che git non
     considera fine riga, e i numeri del diff smetterebbero di combaciare.
     """
-    righe = [[]]
+    commenti, codici = [[]], [[]]
     stato = "codice"
     delimitatore = ""
     i, n = 0, len(testo)
@@ -188,7 +194,8 @@ def commenti_per_riga(testo):
             continua = i > 0 and testo[i - 1 - (testo[i - 1] == "\r" and i > 1)] == "\\"
             if stato in ("riga", "stringa", "carattere") and not continua:
                 stato = "codice"
-            righe.append([])
+            commenti.append([])
+            codici.append([])
             i += 1
             continue
         if stato == "codice":
@@ -202,27 +209,39 @@ def commenti_per_riga(testo):
                 grezza = _apre_stringa_grezza(testo, i)
                 if grezza:
                     stato, delimitatore = "grezza", grezza.group(1)
+                    codici[-1].append(testo[i:i + 1 + len(grezza.group(0))])
                     i += 1 + len(grezza.group(0))
                     continue
                 stato = "stringa"
             elif c == "'" and not _separatore_di_cifre(testo, i):
                 stato = "carattere"
+            codici[-1].append(c)
         elif stato in ("riga", "blocco"):
             if stato == "blocco" and testo.startswith("*/", i):
                 stato, i = "codice", i + 2
                 continue
-            righe[-1].append(c)
+            commenti[-1].append(c)
         elif stato in ("stringa", "carattere"):
             if c == "\\" and i + 1 < n and testo[i + 1] not in "\r\n":
+                codici[-1].append(testo[i:i + 2])
                 i += 2
                 continue
             if c == ('"' if stato == "stringa" else "'"):
                 stato = "codice"
-        elif stato == "grezza" and testo.startswith(")" + delimitatore + '"', i):
-            stato, i = "codice", i + len(delimitatore) + 2
-            continue
+            codici[-1].append(c)
+        elif stato == "grezza":
+            if testo.startswith(")" + delimitatore + '"', i):
+                codici[-1].append(testo[i:i + len(delimitatore) + 2])
+                stato, i = "codice", i + len(delimitatore) + 2
+                continue
+            codici[-1].append(c)
         i += 1
-    return ["".join(r) for r in righe]
+    return ["".join(r) for r in commenti], ["".join(r) for r in codici]
+
+
+def commenti_per_riga(testo):
+    """Per ogni riga del testo, la parte che e' commento (vedi `classifica`)."""
+    return classifica(testo)[0]
 
 
 def _commenti_gia_nella_base(repo, base, chiavi):
@@ -280,6 +299,42 @@ def controlla(repo, base):
     for percorso, numero, forme, riga, chiave in candidate:
         referto["gia_nella_base" if chiave in gia else "storia"].append((percorso, numero, forme, riga))
     return referto
+
+
+def inventario(repo, percorsi):
+    """`(file letti, [(percorso, riga, forme, testo)])`: ogni riga dei file di produzione sotto i percorsi."""
+    elenco = _git(repo, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *percorsi)
+    letti, voci = 0, []
+    for percorso in sorted({p for p in elenco.stdout.decode("utf-8", "replace").split("\0") if p}):
+        file = Path(repo) / percorso
+        if not di_produzione(percorso) or not file.is_file():
+            continue
+        grezzo = file.read_bytes()
+        if b"\0" in grezzo:
+            raise Errore("%s contiene un NUL (UTF-16?): il controllo non sa leggerlo" % percorso)
+        testo = grezzo.decode("utf-8-sig", "replace")
+        letti += 1
+        sorgente = testo.split("\n")
+        for numero, commento in enumerate(commenti_per_riga(testo), 1):
+            forme = [nome for nome, schema in FORME if schema.search(commento)]
+            if forme:
+                voci.append((percorso, numero, forme, sorgente[numero - 1].strip()))
+    return letti, voci
+
+
+def stampa_inventario(letti, voci, percorsi):
+    dove = ", ".join(percorsi)
+    if letti == 0:
+        print("⚪ nessun file di produzione sotto %s: niente da leggere." % dove)
+        return 0
+    if voci:
+        for percorso, numero, forme, riga in voci:
+            print("   %s:%d  [%s]\n      %s" % (percorso, numero, ", ".join(forme), riga[:160]))
+        print("❌ %d righe con una forma di storia in %d file di produzione letti sotto %s."
+              % (len(voci), len({v[0] for v in voci}), dove))
+        return 1
+    print("✅ nessuna forma di storia in %d file di produzione sotto %s." % (letti, dove))
+    return 0
 
 
 def stampa(referto, base, origine):
@@ -522,6 +577,14 @@ def autotest():
                         codice == 0 and "lette 1 righe di commento" in testo))
         codice, testo = comando("--base", "nessuno")
         comandi.append(("una base che non si risolve esce 2", codice == 2))
+        _ripristina(radice)
+        codice, testo = comando("--inventario", "Mod")
+        comandi.append(("l'inventario trova le forme della base, fuori dai test, e nomina la riga",
+                        codice == 1 and "Source/Mod/Vecchio.h:2  [" in testo and "Source/Mod/Vecchio.h:3  [" in testo
+                        and "Source/Mod/Vecchio.h:1  [" not in testo and "Tests" not in testo))
+        codice, testo = comando("--inventario", "Mod/Regola.h")
+        comandi.append(("l'inventario di un file senza forme esce 0 e dice quanti ne ha letti",
+                        codice == 0 and "in 1 file" in testo))
         for nome, riuscito in comandi:
             print("%s %s" % ("✅" if riuscito else "❌", nome))
             if not riuscito:
@@ -540,6 +603,8 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description="Righe di storia nei commenti aggiunti (#4215, D-641 (3))")
     ap.add_argument("--base", help="il commit contro cui confrontare (predefinito: merge-base con origin/main)")
+    ap.add_argument("--inventario", nargs="*", metavar="PERCORSO",
+                    help="tutte le righe dei file di produzione sotto i percorsi, non solo le aggiunte")
     ap.add_argument("--autotest", action="store_true", help="la prova che il controllo sa fallire (D-188)")
     argomenti = ap.parse_args()
     if argomenti.autotest:
@@ -547,6 +612,10 @@ def main():
     try:
         # La radice del repository, non la cartella corrente: i percorsi del diff partono da li'.
         repo = Path(_git(Path.cwd(), "rev-parse", "--show-toplevel").stdout.decode().strip())
+        if argomenti.inventario is not None:
+            percorsi = [Path(os.path.relpath(Path(p).resolve(), repo.resolve())).as_posix()
+                        for p in argomenti.inventario] or list(RADICI)
+            return stampa_inventario(*inventario(repo, percorsi), percorsi)
         base, origine = risolvi_base(repo, argomenti.base)
         return stampa(controlla(repo, base), base, origine)
     except Errore as errore:

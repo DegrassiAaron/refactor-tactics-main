@@ -82,17 +82,6 @@ namespace
 	}
 
 	/**
-	 * C'e' una porta sul bordo fra due celle ADIACENTI?
-	 *
-	 * Una porta APERTA e' comunque una porta — e' proprio quella che si vuole poter chiudere — quindi il
-	 * controllo e' sull'esistenza della voce, non sul fatto che blocchi. E si legge da ENTRAMBI i lati: la
-	 * voce puo' vivere sull'una o sull'altra cella, e guardarne una sola renderebbe la stessa porta presente
-	 * o assente a seconda di da dove la si guarda.
-	 *
-	 * Esiste come funzione perche' la regola era scritta due volte: dentro `FirstDoorEdge` e nel ramo del
-	 * bordo dichiarato di CP 10.1. Due copie della stessa lettura divergono alla prima modifica di una sola.
-	 */
-	/**
 	 * La porta DICHIARATA sul bordo, con il suo stato: faccia vicina per prima, poi quella oltre.
 	 *
 	 * 🔴 **Non e' `URTHexDoorLibrary::DoorBetween`, e la differenza costa un rifiuto silenzioso.** Quella
@@ -140,6 +129,17 @@ namespace
 		return false;
 	}
 
+	/**
+	 * C'e' una porta sul bordo fra due celle ADIACENTI?
+	 *
+	 * Una porta APERTA e' comunque una porta — e' proprio quella che si vuole poter chiudere — quindi il
+	 * controllo e' sull'esistenza della voce, non sul fatto che blocchi. E si legge da ENTRAMBI i lati: la
+	 * voce puo' vivere sull'una o sull'altra cella, e guardarne una sola renderebbe la stessa porta presente
+	 * o assente a seconda di da dove la si guarda.
+	 *
+	 * Esiste come funzione perche' la regola serve in due punti: dentro `FirstDoorEdge` e nel ramo del
+	 * bordo dichiarato di CP 10.1. Due copie della stessa lettura divergono alla prima modifica di una sola.
+	 */
 	bool HasDoorOnEdge(const URTHexMapAsset* Map, const FRTCellId& A, const FRTCellId& B)
 	{
 		ERTHexDoorState Ignored = ERTHexDoorState::Open;
@@ -327,9 +327,8 @@ int32 URTHexCombatLibrary::MitigatedHitPower(const FRTHexCombatUnit& Attacker, c
 	// cella — non c'e' un lato da cui il colpo arrivi — quindi li' nessun bonus.
 	// 🔴 Un colpo SENZA Base non e' un colpo: `Action.Push`, i controlli e ogni intento a `Power` 0 passano di qui
 	// perche' dichiarano `bCountsAsAttack`, e il bonus alle spalle «si somma alla Base» ([D-587] (3)) — non la
-	// inventa. Fino al CP 53.3c questa riga non c'era e non serviva: con il bonus a zero nel catalogo una spinta
-	// alle spalle faceva `floor((0 + 0) × …) = 0`; con Ivrin a 90 faceva 78 danni a una spinta. Lo pinna
-	// `Combat.RearBonusNeedsADamagingBase`.
+	// inventa. Senza questa riga una spinta alle spalle di chi ha un bonus farebbe danno: con Ivrin a 90, 78 danni
+	// a una spinta. Lo pinna `Combat.RearBonusNeedsADamagingBase`.
 	if (BasePower <= 0)
 	{
 		OutRearBonusApplied = 0;
@@ -379,13 +378,11 @@ FRTHexAttackHit URTHexCombatLibrary::RedirectHitTo(int32 NewTargetId, const FRTH
 	// l'intercettore (`Intent.bPiercing`, [D-634] (47)).
 	//
 	// ⚠️ **`CoverReduction` resta DELIBERATAMENTE quello del bersaglio originale**, ed e' un difetto latente
-	// che questo passo nomina e NON corregge. Il campo e' stantio dal giorno in cui e' nato (`#1951`): la
-	// funzione ricalcola `Power` e `CoverBypassedByFacing` per l'intercettore ma non lui, e
-	// `CoverReadTargetFacing` — che li somma per decidere se il facing e' stato letto — risponde quindi con la
-	// copertura della vittima precedente. Riallinearlo qui e' stato misurato (2026-11-09): cambia la traccia
-	// `UsedByBlast` del turno 6 di `RT_Showcase_Relay_v01` (l'`Interposition` della showcase), cioe' un golden,
-	// mentre il gate di CP 53.2c e' «golden byte-identici». La correzione e' lavoro a se', con la rigenerazione
-	// dichiarata nella sua PR: vedi il FOLLOW-UP nella PR di CP 53.2c su #4013.
+	// nominato e NON corretto (`#4037`). La funzione ricalcola `Power` e `CoverBypassedByFacing` per
+	// l'intercettore ma non lui, e `CoverReadTargetFacing` — che li somma per decidere se il facing e' stato
+	// letto — risponde quindi con la copertura della vittima precedente. Riallinearlo cambia un golden (la
+	// traccia `UsedByBlast` del turno 6 di `RT_Showcase_Relay_v01`), e la correzione va fatta con la
+	// rigenerazione dichiarata nella sua PR.
 	int32 RearApplied = 0;
 	const int32 Mitigated = MitigatedHitPower(Attacker, NewTarget, Intent.Shape, Intent.TargetCell, Intent.Power,
 		Out.ElementId, Intent.bPiercing, RearApplied);
@@ -500,18 +497,17 @@ FRTHexBlastPlan URTHexCombatLibrary::CollectHexAttacks(const TArray<FRTHexCombat
 		// Il bersaglio puo' essere un'unita' oppure una CELLA (`Fallback.AttackCell`: il bersaglio e' sparito,
 		// l'area parte comunque dove era stata puntata). Da qui in poi conta solo dove si mira.
 		//
-		// 🔴 **La mira e' SEMPRE `Intent.TargetCell`, anche con un bersaglio-unita'** ([D-415]). Fino al
-		// 2026-09-20 questa riga leggeva `Units[Intent.TargetId].Cell`, cioe' lo stato del **Blast**: il
-		// colpo inseguiva il bersaglio dove il movimento di questo stesso turno l'aveva portato.
+		// 🔴 **La mira e' SEMPRE `Intent.TargetCell`, anche con un bersaglio-unita'** ([D-415]):
+		// `Units[Intent.TargetId].Cell` e' lo stato del **Blast**, e il colpo inseguirebbe il bersaglio dove il
+		// movimento di questo stesso turno l'ha portato.
 		//
 		// 🔑 **`TargetId` resta, e non e' un residuo**: serve alle regole di INGAGGIO — bersaglio vivo, fuoco
 		// amico — che sono domande sull'identita', non sulla geometria. Chi viene colpito lo decide l'area,
-		// piu' sotto, e lo decideva gia' prima.
+		// piu' sotto.
 		//
-		// ⚠️ **Chi costruisce un intento con `TargetId` DEVE valorizzare `TargetCell`.** Prima era
-		// «ignorata», quindi un chiamante poteva lasciarla al default — e `(0,0,0)` e' una cella legittima,
-		// non un valore sentinella. Un intento incompleto mira ora al centro della mappa, che e' un fallimento
-		// RUMOROSO (fuori portata, nessun colpo) e non silenzioso: e' la ragione per cui non c'e' un ripiego
+		// ⚠️ **Chi costruisce un intento con `TargetId` DEVE valorizzare `TargetCell`.** `(0,0,0)` e' una cella
+		// legittima, non un valore sentinella: un intento incompleto mira al centro della mappa, un fallimento
+		// RUMOROSO (fuori portata, nessun colpo) e non silenzioso, ed e' la ragione per cui non c'e' un ripiego
 		// qui dentro.
 		const bool bTargetsUnit = Units.IsValidIndex(Intent.TargetId);
 		const FRTCellId AimCell = Intent.TargetCell;
@@ -539,13 +535,13 @@ FRTHexBlastPlan URTHexCombatLibrary::CollectHexAttacks(const TArray<FRTHexCombat
 		if (URTHexLibrary::HexDistance(Attacker.Cell, AimCell) > EffectiveRange)
 		{
 			// Fuori portata. Per il cap del TERRENO su un tiro a cella, entro la portata dichiarata, il silenzio non e'
-			// piu' accettabile (`#2794`, [D-465] punto (3)): il click del giocatore legge la mappa ottimistica, quindi
+			// accettabile (`#2794`, [D-465] punto (3)): il click del giocatore legge la mappa ottimistica, quindi
 			// un Fumo mai osservato non l'ha fermato in planning e qui il tiro sparisce. Ha una voce, non un colpo.
 			// ⚠️ **Qui si raccoglie OGNI tiro cappato, osservato o no**: la geometria e' pura e non conosce le squadre, e la voce
 			// di TurnLog `OutOfRange` esce per tutti. Chi decide quali PAGANO (`R7`, [D-563] (2): «cappato dal Fumo non
 			// osservato») e' `ARTTurnManager::ClassifyRangeLostPayment`, che ha la conoscenza di squadra: un tiro cappato da
-			// un Fumo che il click vedeva (e rifiutava) e' gratis, uno cappato da un Fumo che non vedeva paga (decisione d'autore
-			// del 2026-11-03). ⌫ *Fino ad allora ogni intento di questo insieme pagava, anche col Fumo osservato.*
+			// un Fumo che il click vedeva (e rifiutava) e' gratis, uno cappato da un Fumo che non vedeva paga ([D-572],
+			// [D-574]).
 			if (!bTargetsUnit && Intent.bCountsAsAttack)
 			{
 				if (URTHexLibrary::HexDistance(Attacker.Cell, AimCell) <= Intent.RangeCells)
@@ -614,11 +610,10 @@ FRTHexBlastPlan URTHexCombatLibrary::CollectHexAttacks(const TArray<FRTHexCombat
 				// contratto che il puntatore stabilisce: `HandleTargetEdge(Cell, Edge)` scrive
 				// `PlannedAttackCell = Cell` e `PlannedCoverEdge = Edge`, e il ramo delle COPERTURE lo legge
 				// cosi' — `Pending.Add({ TargetCell, Edge, ... })` poi `AddCover(Map, Op.Cell, Op.Edge, ...)`.
-				// La prima stesura ancorava all'attaccante: con il giocatore in `(0,0)` e la porta verso
-				// `(1,0)`, il puntatore produce `(Cell=(1,0), Edge=W)` e la ricerca finiva su `(-1,0)` —
-				// l'azione veniva RIFIUTATA e la porta cliccata restava chiusa. Trovato in code review; i due
-				// test non lo vedevano perche' la fixture costruiva il piano con la stessa assunzione
-				// sbagliata invece che come lo costruisce il puntatore.
+				// Ancorarlo all'attaccante sarebbe un difetto: con il giocatore in `(0,0)` e la porta verso
+				// `(1,0)`, il puntatore produce `(Cell=(1,0), Edge=W)` e la ricerca finirebbe su `(-1,0)` —
+				// l'azione verrebbe RIFIUTATA e la porta cliccata resterebbe chiusa. Un test di questo ramo
+				// costruisce il piano come lo costruisce il puntatore, non con l'assunzione del codice che verifica.
 				const FRTCellId Beyond = URTHexLibrary::Neighbor(AimCell, Intent.DeclaredDoorEdge);
 				if (HasDoorOnEdge(Map, AimCell, Beyond))
 				{
@@ -701,7 +696,7 @@ FRTHexBlastPlan URTHexCombatLibrary::CollectHexAttacks(const TArray<FRTHexCombat
 				// l'ordine cambia destinatario e lo risolve l'autorita'.
 				//
 				// ⚠️ **Il client non sceglie i bersagli, e non e' un divieto: e' che non li nomina mai.**
-				// L'intento resta quello di prima — un bordo — e da qui in poi viaggia un `SourceId`. E' la
+				// L'intento resta un bordo, e da qui in poi viaggia un `SourceId`. E' la
 				// lettura di `#833` *«il client non sceglie bersagli interni»* applicata alla lettera piu'
 				// stretta delle due possibili: qui il client non conosce nemmeno il nome della sorgente.
 				const FName SourceId = URTStructureIdentityLibrary::FindDoorIdOnEdge(Map, DoorFrom, DoorTo);
@@ -731,7 +726,7 @@ FRTHexBlastPlan URTHexCombatLibrary::CollectHexAttacks(const TArray<FRTHexCombat
 			}
 			else
 			{
-				// ⛔ **Il caso che prima era silenzioso.** L'azione e' stata dichiarata e valutata, e non ha
+				// ⛔ **Il caso che non deve essere silenzioso.** L'azione e' stata dichiarata e valutata, e non ha
 				// trovato niente su cui agire: lo dice, invece di lasciare che il turno passi come se il
 				// giocatore non avesse fatto nulla.
 				Plan.DoorlessIntents.Add(IntentIdx);
@@ -747,18 +742,18 @@ FRTHexBlastPlan URTHexCombatLibrary::CollectHexAttacks(const TArray<FRTHexCombat
 		// chi lo tira. Un intento d'attacco che mira a un altro piano non produce colpi ne' impronta, e
 		// finisce in un canale suo: il chiamante ne fa una voce col motivo giusto.
 		//
-		// 🔴 **Fino al 2026-10-13 questa funzione il `Layer` non lo guardava.** `HexArea(Target, R)` scrive il
-		// piano del CENTRO e `Single` investe la cella mirata, quindi un intento fra piani colpiva chi stava
-		// la'; `HexLine(From, Target)` scrive il piano del TIRATORE, quindi `Line` mancava senza un motivo.
-		// Tre forme, due esiti, nessuno dei due deciso.
+		// 🔴 **Il `Layer` si guarda qui perche' le forme non lo trattano allo stesso modo.** `HexArea(Target, R)`
+		// scrive il piano del CENTRO e `Single` investe la cella mirata, quindi un intento fra piani colpirebbe
+		// chi sta la'; `HexLine(From, Target)` scrive il piano del TIRATORE, quindi `Line` mancherebbe senza un
+		// motivo.
 		//
 		// 🔑 **DOPO strutture e porte, come la linea di tiro qui sotto, e per la stessa ragione**: cio' che
 		// si ferma e' il colpo. Il danno a una struttura e l'ordine a una porta sono gia' nel piano, e il
 		// danno agli ARCHI lo raccoglie il chiamante leggendo gli intenti — e' cosi' che si scalfisce un
-		// ponte fra due piani, mirando all'altro capo (CP 9.4). ⚠️ La prima stesura di [D-509] scartava
-		// l'intento piu' in alto e annullava l'azione a monte: spegneva i ponti, e l'hanno trovato sei test
-		// della suite intera. Se anche quegli effetti debbano rispettare il piano e' una domanda aperta
-		// (`VERT-4`), non una conseguenza di questa riga.
+		// ponte fra due piani, mirando all'altro capo (CP 9.4). ⚠️ Scartare l'intento
+		// PIU' IN ALTO, prima di strutture e porte, annullerebbe l'azione a monte e spegnerebbe i ponti. Se anche
+		// quegli effetti debbano rispettare il piano e' una domanda aperta (`VERT-4`), non una conseguenza di questa
+		// riga.
 		//
 		// ⚠️ **Solo gli intenti che si dichiarano ATTACCO.** Un'azione non aggressiva non ha un colpo da
 		// fermare: segue il percorso di sempre, qui sotto, senza guadagnare una voce che direbbe «annullata»
@@ -780,7 +775,7 @@ FRTHexBlastPlan URTHexCombatLibrary::CollectHexAttacks(const TArray<FRTHexCombat
 		// interrogata dove il colpo nasce, che e' cio' che impedisce a un piano legale di morire in silenzio
 		// dentro `BlockedIntents`.
 		//
-		// ⚠️ Resta **dopo** la portata e prima dell'aggressione, come prima: la licenza toglie la linea, non
+		// ⚠️ Resta **dopo** la portata e prima dell'aggressione: la licenza toglie la linea, non
 		// l'ordine dei motivi.
 		//
 		// D-490 (#3608): qui conta la TRAIETTORIA, non la licenza di mira. `BlindAimDirect` — l'attacco base — ha
@@ -796,12 +791,8 @@ FRTHexBlastPlan URTHexCombatLibrary::CollectHexAttacks(const TArray<FRTHexCombat
 		// Un colpo nasce solo da cio' che si DICHIARA aggressione ([`INT-8`], `#1491`). Il cancello sta QUI e
 		// non nel trigger delle reazioni: il colpo e' un concetto SOLO, quindi i suoi tre consumatori -- danno,
 		// `HitByDirectAttack` e `Marked` -- lo ereditano da un punto unico invece di ricontrollarlo ciascuno a
-		// modo proprio. Prima il danno a 0 li lasciava passare tutti: `Action.Interact` puntata su un'unita'
-		// incassava un contrattacco per aver aperto una porta.
-		//
-		// I consumatori erano QUATTRO: il quarto era `EnergyOnHit`, l'accredito di energia a chi colpisce, e
-		// `D-324` l'ha tolto dal gameplay. Il cancello unico non cambia: e' cio' che ha impedito al quarto
-		// consumatore di divergere finche' e' esistito.
+		// modo proprio. Un danno a 0 non basta a fermarli: senza il cancello `Action.Interact` puntata su
+		// un'unita' incasserebbe un contrattacco per aver aperto una porta.
 		//
 		// ⚠️ DOPO la raccolta dell'op sulla porta, e non prima: `Action.Interact` non colpisce nessuno, ma il suo
 		// lavoro vero e' gia' in `Plan.DoorOps` qui sopra. Spegnerla piu' in alto la renderebbe inerte.
@@ -819,9 +810,9 @@ FRTHexBlastPlan URTHexCombatLibrary::CollectHexAttacks(const TArray<FRTHexCombat
 		//
 		// 🔴 **Prima, e non dopo, perche' il "dopo" perde il caso che conta.** Sotto, `HitCells` serve a
 		// scegliere chi colpire: un'area che investe solo celle vuote esce da quel ciclo con zero `Hits`, e
-		// fino a oggi non lasciava traccia di essere avvenuta. La presentazione non poteva mostrarla e il
-		// TurnLog non la nominava: l'unico modo di disegnarla sarebbe stato ricalcolare `HexHitCells` fuori
-		// dal resolver, cioe' una seconda implementazione della primitiva dentro la presentazione ([D-278]).
+		// senza questa raccolta non lascerebbe traccia di essere avvenuta. La presentazione non potrebbe
+		// mostrarla e il TurnLog non la nominerebbe: l'unico modo di disegnarla sarebbe ricalcolare `HexHitCells`
+		// fuori dal resolver, cioe' una seconda implementazione della primitiva dentro la presentazione ([D-278]).
 		//
 		// ⚠️ Si COPIA cio' che e' gia' stato calcolato: nessuna seconda chiamata, nessun secondo criterio.
 		{
@@ -866,11 +857,11 @@ FRTHexBlastPlan URTHexCombatLibrary::CollectHexAttacks(const TArray<FRTHexCombat
 					? 0 : HexCoverDamageReduction(Map, Attacker.Cell, Other.Cell, Intent.Shape);
 
 				// [D-589] (E53 CP 53.2c): spalle e DEF PRIMA della copertura, che resta piatta e si sottrae dopo. Con
-				// DEF e bonus a zero `Mitigated == Intent.Power` (`Combat.ZeroDefenseAndRearLeaveHitsUntouched`); dal
-				// CP 53.3c il catalogo porta i valori di D-595 (3) e D-599, e i golden li incorporano
-				// (`Simulation.GoldenCorpusMatches`, rigenerati e dichiarati nella PR di quel passo). Dal #4189 la difesa e'
-				// quella dell'elemento dell'intento ([D-634] (4)): la DEF senza elemento, la RES dell'elemento altrimenti, e `0`
-				// per un perforante ([D-634] (47)).
+				// DEF e bonus a zero `Mitigated == Intent.Power` (`Combat.ZeroDefenseAndRearLeaveHitsUntouched`); il
+				// catalogo porta i valori di D-595 (3) e D-599, e i golden li incorporano
+				// (`Simulation.GoldenCorpusMatches`).
+				// La difesa e' quella dell'elemento dell'intento ([D-634] (4), #4189): la DEF senza elemento, la RES
+				// dell'elemento altrimenti, e `0` per un perforante ([D-634] (47)).
 				int32 RearApplied = 0;
 				const int32 Mitigated = MitigatedHitPower(Attacker, Other, Intent.Shape, AimCell, Intent.Power,
 					Intent.ElementId, Intent.bPiercing, RearApplied);
@@ -1038,7 +1029,7 @@ TArray<FRTAttack> URTHexCombatLibrary::ToAttacks(const FRTHexBlastPlan& Plan)
 
 		// [D-589] (CP 53.2c): spalle e DEF stanno fra il catalogo e la copertura, nell'ordine in cui
 		// `CollectHexAttacks` li ha applicati. Compaiono SOLO se hanno mosso il numero (`#1951`): con il roster a
-		// zero il registro e' quello di prima, voce per voce. `Running` e' il valore che lo stadio successivo
+		// zero il registro non ha queste voci. `Running` e' il valore che lo stadio successivo
 		// trova: parte dal nominale e, se un colpo e' stato costruito senza passare da `MitigatedHitPower`
 		// (i costruttori di `FRTHexAttackHit` lasciano `MitigatedPower` a 0), non lo legge mai.
 		int32 Running = Hit.NominalPower;
@@ -1198,7 +1189,7 @@ FRTBlastPreview URTHexCombatLibrary::MakeBlastPreview(const FRTBlastPreviewPlan&
 	}
 
 	// [D-509]/[D-540] (#3848): un colpo che mira a un altro piano NON parte — la raccolta lo ferma
-	// (`OtherLayerIntents`) e lascia l'arco. Dal 2026-10-25 la pianificazione puo' DICHIARARE quella mira, quindi
+	// (`OtherLayerIntents`) e lascia l'arco. La pianificazione puo' DICHIARARE quella mira, quindi
 	// l'anteprima deve dire cio' che la risoluzione fara': nessuna area e nessun segno di colpo sull'altro capo. E' lo
 	// stesso criterio della raccolta (`bCountsAsAttack`) e lo stesso predicato (`OnSamePlane`), dall'origine della
 	// fase come ogni altra cosa che l'anteprima deriva ([D-464]).
