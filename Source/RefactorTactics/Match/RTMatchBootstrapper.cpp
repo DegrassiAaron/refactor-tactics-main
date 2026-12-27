@@ -46,8 +46,8 @@ namespace RTMatchBootstrapDetail
 	 * presidiata **non c'e' nessuno che possa premere il lock-in**. La partita resta al turno 1 mentre la
 	 * banda dichiara che si sta giocando da sola.
 	 *
-	 * ⚠️ Zero e' legittimo altrove, ed e' da li' che veniva la convinzione sbagliata: `RTScenarioSession`
-	 * chiama `SetPlanningSeconds(0.f)` per le run headless — ma li' il turno lo pompa l'harness. La
+	 * ⚠️ Zero e' legittimo altrove, e non va preso a modello: `RTScenarioSession` chiama
+	 * `SetPlanningSeconds(0.f)` per le run headless — ma li' il turno lo pompa l'harness. La
 	 * differenza non e' il valore, e' chi fa avanzare il turno.
 	 *
 	 * ∴ l'intento «il piu' veloce possibile» resta onorato e non viene riportato al ripiego: viene alzato al
@@ -68,7 +68,7 @@ namespace RTMatchBootstrapDetail
 		// La FIXTURE vince su tutto il resto, ed e' il piu' specifico dei tre livelli: proprieta' del
 		// GameMode, `rt.Map.Source`, e questa. Serve perche' le due arene generabili non portano superfici —
 		// `MakeDemoArena` le lascia tutte `Default`, `MakeTestArena` tutte `Rough` — quindi nessuna delle due
-		// permette di guardare a schermo se le nove tinte della tavolozza si distinguono (`#1290`).
+		// permette di guardare a schermo se le tinte della tavolozza si distinguono (`#1290`).
 		if (!Config.MapFixtureId.IsEmpty())
 		{
 			if (URTHexMapAsset* Fixture = URTMatchSetupLibrary::MakeFixtureArena(HexMap, Config.MapFixtureId))
@@ -83,10 +83,9 @@ namespace RTMatchBootstrapDetail
 
 			// Fail-closed sul VALORE, non sulla partita: stessa cura di `rt.Map.Source`. Un nome sbagliato che
 			// ripiegasse in silenzio farebbe attribuire un playtest a una board che non era in vigore.
-			// ⚠️ I nomi si CHIEDONO, non si riscrivono (`#1459`). Questa riga era il QUARTO elenco a mano
-			// delle stesse fixture, e come gli altri tre nominava `DemoArena` — che non ha un ramo nel
-			// dispatcher. `rt.Map.Fixture=DemoArena` produceva quindi un warning che elencava fra i nomi validi
-			// esattamente quello appena rifiutato.
+			// ⚠️ I nomi si CHIEDONO, non si riscrivono (`#1459`): un elenco scritto a mano potrebbe contenere un
+			// nome che il dispatcher non accetta, e il warning elencherebbe fra i nomi validi esattamente quello
+			// appena rifiutato.
 			UE_LOG(LogRT, Warning,
 				TEXT("[RT] rt.Map.Fixture='%s' non e' una fixture nota: ignorata, si prosegue con la sorgente "
 					 "configurata. Nomi validi: %s."),
@@ -102,8 +101,8 @@ namespace RTMatchBootstrapDetail
 			UE_LOG(LogRT, Warning, TEXT("[RT] MapSource=GeneratedTestArena: uso la mappa di PROVA generata "
 				"(%d celle, con ostacoli, muri, terreno costoso e piattaforma). La mappa del livello e' ignorata."),
 				HexMap->MapAsset ? HexMap->MapAsset->NumCells() : 0);
-			// CP 46.2: la stessa condizione, in una forma che un widget puo' leggere. E' la **prima riserva
-			// di `G13`**, e finora esisteva solo in questa riga di log.
+			// CP 46.2: la stessa condizione, in una forma che un widget puo' leggere: senza, il caso resterebbe
+			// solo in questa riga di log.
 			Report.Add(ERTStartupOutcome::UsingTestArena,
 				FString::Printf(TEXT("%d celle"), HexMap->MapAsset ? HexMap->MapAsset->NumCells() : 0));
 			return;
@@ -124,9 +123,9 @@ namespace RTMatchBootstrapDetail
 		}
 
 		// Mappa del livello. Quello che conta non e' avere un asset, ma avere delle CELLE: un asset assegnato ma
-		// VUOTO non allestisce nulla e premere Play mostra una schermata nera senza spiegazione (osservato in PIE su
-		// L_DevSandbox, il cui asset si e' ritrovato a 0 celle). Senza una mappa d'autore utilizzabile si ripiega
-		// sull'arena demo: meglio un fondo di scena giocabile che il vuoto.
+		// VUOTO non allestisce nulla e, senza ripiego, premere Play mostrerebbe una schermata nera senza
+		// spiegazione. Senza una mappa d'autore utilizzabile, e con `DemoArenaRadius > 0`, si ripiega sull'arena
+		// demo: meglio un fondo di scena giocabile che il vuoto.
 		// Attenzione: qui si tratta solo il caso "nessuna cella". Una mappa d'autore con POCHE celle non viene
 		// rimpiazzata: e' un errore dell'autore e glielo si dice, invece di nascondergli la mappa sotto i piedi.
 		// COPIA di lavoro della mappa d'autore (CP 8.4): dal terreno dinamico in poi la partita **modifica** le
@@ -141,11 +140,10 @@ namespace RTMatchBootstrapDetail
 		{
 			HexMap->MapAsset = DuplicateObject<URTHexMapAsset>(HexMap->MapAsset, HexMap);
 
-			// 🔴 **La vista SEGUE l'asset, e questo era l'unico ramo che non lo faceva** (#1665). Gli altri
-			// quattro chiamano `RebuildInstances()` subito dopo aver assegnato `MapAsset`; qui la funzione
-			// finiva senza, e l'attore continuava a puntare la propria vista al VECCHIO asset mentre
-			// `MapAsset` era ormai un altro oggetto. Nel pacchetto la sonda misurava silenzio totale: zero
-			// istanze di cella, cioe' board assente.
+			// 🔴 **La vista SEGUE l'asset** (#1665): come ogni ramo che assegna `MapAsset`, anche questo
+			// chiama `RebuildInstances()` subito dopo. Senza, l'attore continuerebbe a puntare la propria vista al
+			// VECCHIO asset mentre `MapAsset` e' ormai un altro oggetto, e nel pacchetto la board sarebbe assente:
+			// zero istanze di cella.
 			//
 			// ⚠️ **Le due reti che coprirebbero il buco valgono solo in Editor**, ed entrambe lo dichiarano nel
 			// proprio codice: `ARTHexMapActor::BindToMapAsset()` — che iscrive `RebuildInstances` a
@@ -157,8 +155,8 @@ namespace RTMatchBootstrapDetail
 
 		// 🔑 **Le due condizioni si leggono PRIMA di ripiegare, perche' il ripiego le cancella entrambe**
 		// (#1921): la riga sotto assegna un `MapAsset` popolato, e dopo quella nessuno puo' piu' sapere
-		// quale dei due casi fosse. Fino a #1921 non lo sapeva nessuno nemmeno prima: un solo esito
-		// copriva «nessun asset» e «asset a zero celle», che mandano a correggere cose opposte.
+		// quale dei due casi fosse. Sono due esiti e non uno perche' «nessun asset» e «asset a zero celle»
+		// mandano a correggere cose opposte.
 		const bool bNoMapAsset = (HexMap->MapAsset == nullptr);
 		const bool bEmptyMapAsset = (HexMap->MapAsset && HexMap->MapAsset->NumCells() == 0);
 
@@ -254,10 +252,6 @@ namespace RTMatchBootstrapDetail
 			// CP 46.2. ⚠️ **Ramo raro, e vale la pena dire perche'**: ci si arriva solo se non esiste nemmeno un
 			// formato **spedito** — e `Format.Skirmish2v2` e' spedito da C++ dal commit `9f44570d`. In una build
 			// normale questa riga non scatta, ed e' giusto cosi'.
-			// 🔴 Una stesura precedente la chiamava «seconda riserva di `G13`»: **falso**. Le due riserve sono
-			// l'arena di test e il fatto che *«la via a punti non e' mai stata esercitata, perche' la soglia
-			// obiettivo e' 0»* — che e' un valore del formato, non il formato di ripiego. Connessione plausibile
-			// e sbagliata, trovata da un test rosso.
 			Report.Add(ERTStartupOutcome::UsingFallbackFormat, Rules.FormatId.ToString());
 		}
 
@@ -311,8 +305,7 @@ namespace RTMatchBootstrapDetail
 		}
 
 		// Classe visiva per eroe: se assegnata (BP_Unit con skeletal) usala, altrimenti fallback al cilindro C++.
-		// E' il comportamento di ripiego di sempre, ora per HeroId invece che per archetipo — e da `#3586` la
-		// regola e' una funzione sola, condivisa con lo Scenario Harness.
+		// La regola e' una funzione sola, condivisa con lo Scenario Harness (`#3586`).
 		UClass* UnitClass = RTUnitClassForHero(Config.HeroUnitClasses, Hero->HeroId);
 
 		// Deferred: team e statistiche PRIMA di BeginPlay, cosi' colore e dati sono corretti al primo frame.
@@ -320,24 +313,25 @@ namespace RTMatchBootstrapDetail
 		if (Unit)
 		{
 			Unit->TeamId = TeamId;
-			// Team 1 al bot: e' il default di sempre, pinnato da `RTHeroSpawnTests`. La modalita' non presidiata
-			// (#954) lo ESTENDE — mette al bot anche la squadra 0 — e non lo sostituisce: con l'autobattle spento
-			// questa riga vale esattamente quanto valeva prima.
+			// Team 1 al bot: e' il default, pinnato da `RTHeroSpawnTests`. La modalita' non presidiata (#954)
+			// lo ESTENDE — mette al bot anche la squadra 0 — e non lo sostituisce: con l'autobattle spento la riga
+			// si riduce alla squadra 1 piu' gli slot alleati della squadra 0 (`bBotAlly`, il terzo addendo).
 			//
-			// Legge la decisione LATCHATA e non il resolver: le quattro unita' di una partita devono ricevere la
+			// Legge la decisione LATCHATA e non il resolver: le unita' di una partita devono ricevere la
 			// stessa risposta, e una console variable digitata fra uno spawn e l'altro produrrebbe una squadra
 			// mista. Vale anche per il costo — questa riga gira una volta per unita'.
 			//
-			// ⚠️ **Il terzo addendo e' per SLOT, non per squadra**, ed e' la prima volta che questo campo
-			// distingue due unita' della stessa squadra: `bBotAlly` arriva gia' deciso dal ciclo di
-			// allestimento, che e' l'unico posto dove la posizione in formazione e' nota. Chi lo calcola
-			// cappa anche il conteggio — vedi `FRTMatchBootstrapConfig::BotAllyCount`.
+			// ⚠️ **Il terzo addendo e' per SLOT, non per squadra**: e' quello che distingue due unita' della
+			// stessa squadra. `bBotAlly` arriva gia' deciso dal ciclo di allestimento, che e' l'unico posto dove
+			// la posizione in formazione e' nota. Chi lo calcola cappa anche il conteggio — vedi
+			// `FRTMatchBootstrapConfig::BotAllyCount`.
 			Unit->bIsBotControlled = (TeamId == 1) || Config.bAutobattle || bBotAlly;
 			Unit->ConfigureFromHeroData(Hero);
 
-			// EQUIPAGGIAMENTO (`#1054`, CP 7.4). Fino al 2026-08-16 nessuno equipaggiava: `DefaultLoadoutFor`
-			// aveva chiamanti solo nei test, e la spinta di 2 di `Weapon.Impact` esisteva nei dati e in nessuna
-			// partita — la ragione misurata per cui `Guard` e `Brace` non si distinguevano a video (`#403`).
+			// EQUIPAGGIAMENTO (`#1054`, CP 7.4). Questa riga equipaggia le unita' che l'allestimento spawna (lo
+			// Scenario Harness ha la propria, in `FRTScenarioSession`): senza, in una partita allestita qui la
+			// spinta di 2 di `Weapon.Impact` non arriverebbe in campo, e `Guard` e `Brace` non si
+			// distinguerebbero a video (`#403`).
 			//
 			// ⚠️ **Qui e non in `ConfigureFromHeroData`**, che e' la copia dei DATI dell'eroe: metterla la'
 			// equipaggerebbe anche le decine di unita' che i test unitari costruiscono per avere «un'unita'
@@ -348,8 +342,8 @@ namespace RTMatchBootstrapDetail
 			// allestite dallo stesso codice. Chi altro scrive quel campo: `ARTUnit::bIsBotControlled`.
 			// Un `if (!bIsBotControlled)` sarebbe la forma in cui «il bot gioca un altro gioco» rientra.
 			//
-			// `DefaultLoadoutFor` risponde VUOTO per un eroe i cui pezzi non sono spediti — oggi Gadget e
-			// Ivrin, che §4 assegna a due gadget che v0.1 non costruisce — e un array vuoto qui non fa nulla.
+			// `DefaultLoadoutFor` risponde VUOTO per un eroe i cui pezzi non sono spediti — se un pezzo e'
+			// spedito lo chiede al catalogo (`FindEquipment`), non lo elenca — e un array vuoto qui non fa nulla.
 			Unit->EquipLoadout(URTCatalogLibrary::DefaultLoadoutFor(Hero->HeroId));
 
 			UGameplayStatics::FinishSpawningActor(Unit, FTransform::Identity);
@@ -452,15 +446,15 @@ FRTMatchBootstrapOutcome FRTMatchBootstrapper::Bootstrap(ARTHexMapActor* HexMap,
 		// ...ma la MODALITA' si applica lo stesso, e questo ramo e' l'unico posto in cui puo' farlo.
 		//
 		// 🔴 Su un livello con unita' proprie l'allestimento ritorna prima di arrivare a `SpawnHero`, quindi
-		// quelle unita' tengono il valore che si portano da sole — il default della loro dichiarazione: il
-		// log dichiarava «entrambe le squadre al bot» mentre la squadra 0 non pianificava nessuno, e la
-		// partita macinava turni vuoti fino al `RoundLimit` con la banda che asseriva il contrario. Trovato
-		// in code review: il blocco del Planning era gia' stato spostato sopra questo ritorno *per questo
-		// scenario*, l'assegnazione no.
+		// quelle unita' tengono il valore che si portano da sole — il default della loro dichiarazione. Senza
+		// il ciclo qui sotto il log dichiarerebbe «entrambe le squadre al bot» mentre la squadra 0 non
+		// pianifica nessuno, e la partita macinerebbe turni vuoti fino al `RoundLimit` con la banda che
+		// asserisce il contrario. E' la stessa ragione per cui il ritmo del turno e `SetUnattendedSession`
+		// stanno sopra questo ramo: cio' che vale anche su un livello con unita' proprie va scritto prima del
+		// `return`.
 		//
-		// ⚠️ La riga che stava qui dichiarava `SpawnHero` **unico** sito di scrittura di `bIsBotControlled`,
-		// e non lo era. Chi lo scrive e' elencato alla dichiarazione del campo, `ARTUnit::bIsBotControlled`:
-		// qui non si duplica.
+		// ⚠️ `SpawnHero` **non** e' l'unico sito di scrittura di `bIsBotControlled`. Chi lo scrive e' elencato
+		// alla dichiarazione del campo, `ARTUnit::bIsBotControlled`: qui non si duplica.
 		if (Config.bAutobattle)
 		{
 			TArray<AActor*> Existing;
@@ -481,7 +475,7 @@ FRTMatchBootstrapOutcome FRTMatchBootstrapper::Bootstrap(ARTHexMapActor* HexMap,
 				Switched, Existing.Num());
 		}
 
-		// `#2748`, dalla review: una sorgente fuori dalla proprieta' ha chiesto un roster, e qui la formazione
+		// `#2748`: una sorgente fuori dalla proprieta' ha chiesto un roster, e qui la formazione
 		// non viene letta. Senza questa riga la richiesta cadrebbe in silenzio — e quando il valore differisce
 		// dalla proprieta' il resolver ha persino annunciato «SCAVALCA». Si nominano solo le squadre CHIESTE.
 		TArray<FString> Chiesti;
@@ -503,8 +497,8 @@ FRTMatchBootstrapOutcome FRTMatchBootstrapper::Bootstrap(ARTHexMapActor* HexMap,
 		return Outcome;
 	}
 
-	// La composizione la dichiara il FORMATO (CP 19.2), non l'orchestratore: finche' il `2` viveva qui, «2v2»
-	// era una proprieta' del codice di allestimento, e lo stress 4v4 di E17 doveva essere un caso speciale del
+	// La composizione la dichiara il FORMATO (CP 19.2), non l'orchestratore: con un `2` scritto qui, «2v2»
+	// sarebbe una proprieta' del codice di allestimento, e lo stress 4v4 di E17 un caso speciale del
 	// `GameMode` invece di un formato che dichiara 4.
 	const URTHexMapAsset* Map = HexMap->MapAsset;
 	const int32 CellsNeeded = Rules.UnitsPerTeam * 2;
@@ -565,7 +559,7 @@ FRTMatchBootstrapOutcome FRTMatchBootstrapper::Bootstrap(ARTHexMapActor* HexMap,
 					 "formato alla formazione."),
 				*Rules.FormatId.ToString(), Rules.UnitsPerTeam, TeamId, Formations[TeamId]->Num(),
 				*SourceOf(TeamId));
-			// `#2748`, dalla review: il rifiuto era MUTO per chi non legge il log — nessuna nota, quindi nessun
+			// `#2748`: senza la nota il rifiuto sarebbe MUTO per chi non legge il log: niente nota, niente
 			// modale. Su un pacchetto la riga di comando lo rende raggiungibile.
 			Report.Add(ERTStartupOutcome::RosterCountMismatch,
 				FString::Printf(TEXT("squadra %d: %d voci, il formato ne schiera %d (da %s)"), TeamId,
@@ -574,17 +568,17 @@ FRTMatchBootstrapOutcome FRTMatchBootstrapper::Bootstrap(ARTHexMapActor* HexMap,
 		}
 	}
 
-	// Le formazioni si risolvono TUTTE prima che entri in campo qualcuno (#1069). Prima la guardia stava
-	// dentro il ciclo di spawn e faceva `continue`: un nome sbagliato produceva una partita allestita a
-	// META', con le unita' risolte in campo e le altre no — e a schermo sembrava una partita normale.
+	// Le formazioni si risolvono TUTTE prima che entri in campo qualcuno (#1069). Una guardia dentro il
+	// ciclo di spawn, con un `continue`, farebbe di un nome sbagliato una partita allestita a META', con le
+	// unita' risolte in campo e le altre no — e a schermo sembrerebbe una partita normale.
 	// E' lo stesso dato che il controllo del conteggio qui sopra protegge dall'altro lato, e riceve lo
 	// stesso trattamento: `Error` e nessuna unita' spawnata.
 	TArray<TArray<const URTHeroData*>> Lineups;
 
-	// `#2748`, decisione d'autore del 2026-10-12: un eroe RIPETUTO ferma l'allestimento, come uno
-	// sconosciuto. Prima la copia veniva saltata nel ciclo di spawn con un `Warning` e la partita partiva
-	// con un'unita' in meno. Si guarda sull'`HeroId` del CATALOGO, non su quello scritto: e' il dato risolto
-	// quello che non puo' stare in due posti. L'insieme attraversa le DUE squadre.
+	// `#2748`, decisione d'autore ([D-507]): un eroe RIPETUTO ferma l'allestimento, come uno
+	// sconosciuto. Saltare la copia con un `Warning` farebbe partire la partita con un'unita' in meno. Si
+	// guarda sull'`HeroId` del CATALOGO, non su quello scritto: e' il dato risolto quello che non puo'
+	// stare in due posti. L'insieme attraversa le DUE squadre.
 	TSet<FName> Dichiarati;
 	for (int32 TeamId = 0; TeamId < Formations.Num(); ++TeamId)
 	{

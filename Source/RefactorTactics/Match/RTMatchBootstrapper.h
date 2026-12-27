@@ -66,11 +66,11 @@ struct FRTMatchBootstrapConfig
 	 * console (`#2748`). Serve a un solo ramo: su un livello che porta gia' le proprie unita' l'allestimento
 	 * automatico non interviene, e il roster chiesto non verrebbe usato senza che nessuno lo dica.
 	 *
-	 * ⚠️ **«Chiesta», non «diversa dalla proprieta'»**, e la differenza l'ha trovata la seconda review. Una
-	 * sorgente che ripete il valore della proprieta' ha parlato lo stesso — il resolver in quel caso non
-	 * annuncia uno scavalcamento, ma su un livello gia' popolato non viene onorata nemmeno lei: in campo
-	 * restano le unita' del livello, che con la proprieta' non hanno un legame. Una per squadra, perche'
-	 * l'avviso nomina solo chi ha chiesto: nominare l'altra direbbe che qualcuno l'ha chiesta.
+	 * ⚠️ **«Chiesta», non «diversa dalla proprieta'»**: una sorgente che ripete il valore della proprieta'
+	 * ha parlato lo stesso — il resolver in quel caso non annuncia uno scavalcamento, ma su un livello gia'
+	 * popolato non viene onorata nemmeno lei: in campo restano le unita' del livello, che con la proprieta'
+	 * non hanno un legame. Una per squadra, perche' l'avviso nomina solo chi ha chiesto: nominare l'altra
+	 * direbbe che qualcuno l'ha chiesta.
 	 */
 	bool bTeam0RosterRequested = false;
 	bool bTeam1RosterRequested = false;
@@ -154,12 +154,11 @@ struct FRTMatchBootstrapOutcome
 /**
  * COME NASCE UNA PARTITA: mappa, formato, ritmo del turno, celle di partenza, roster, unita', equipaggiamento.
  *
- * ## Perche' e' uscito dal GameMode
+ * ## Perche' non sta nel GameMode
  *
- * Erano dieci responsabilita' in una funzione di duecentotrenta righe, e ognuna aveva una ragione diversa di
- * cambiare: la geometria della mappa, il vocabolario dei formati, la modalita' non presidiata, il catalogo
- * eroi, l'equipaggiamento. Il GameMode le teneva insieme perche' e' il primo Actor che esiste, non perche'
- * fossero la stessa cosa.
+ * Ognuna di queste responsabilita' ha una ragione diversa di cambiare: la geometria della mappa, il
+ * vocabolario dei formati, la modalita' non presidiata, il catalogo eroi, l'equipaggiamento. Il GameMode le
+ * terrebbe insieme perche' e' il primo Actor che esiste, non perche' siano la stessa cosa.
  *
  * ## Cosa NON fa, e va detto perche' sarebbe facile
  *
