@@ -617,6 +617,9 @@ python tools/architettura/mappa-cartelle.py --verifica    # se la PR aggiunge o 
 python tools/commenti/righe-di-storia.py                  # se la PR aggiunge commenti al C++ di produzione
                                                           # (Source/ o un plugin): exit 1 = una riga di
                                                           # storia nuova (§15, D-641 (3)); exit 2 = errore
+python tools/commenti/codice-identico.py                  # se la PR pulisce commenti (#4216): exit 1 = il
+                                                          # codice senza commenti non e' identico, o un file
+                                                          # di produzione aggiunto o tolto; exit 2 = errore
 python tools/bot-competence/check.py --check              # lo schema, i suoi `consumers`, il roster,
                                                           # Scenarios/, o QUALUNQUE rinomina di un nome
                                                           # Automation citato: e' una lettura offline,
@@ -654,6 +657,8 @@ python tools/architettura/mappa-cartelle.py --autotest       # alberi sintetici:
                                                              # devono uscire 1 (D-606)
 python tools/commenti/righe-di-storia.py --autotest          # un repository sintetico: le forme, i test
                                                              # esclusi, le righe gia' nella base, il comando
+python tools/commenti/codice-identico.py --autotest          # commenti riscritti e tolti passano; un valore,
+                                                             # una stringa, una riga o un file in piu' no
 python tools/bot-competence/check.py --autotest              # le funzioni pure. Quanti casi lo dice lui
 python -m unittest discover -s tools/hud-assets -p "*_test.py"   # la lettura di RTHUD.cpp: la forma attuale
                                                              # si legge, quella vecchia e una inventata no.
@@ -1154,9 +1159,12 @@ La parte omessa, «il vecchio si pulisce solo quando si tocca quella funzione»,
   righe di commento che la PR aggiunge al codice di produzione, ed esce 1 su una riga di storia. Una riga il cui
   commento è identico a quello di una riga di produzione della base, anche in un altro file, non conta: i limiti di
   questo confronto sono nel docstring del controllo.
-- La pulizia è [#4216](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4216); il suo meccanismo si
-  conferma in quella issue. Fino ad allora, se una PR pulisca la storia nelle funzioni che tocca è aperto
-  ([`D-641`](docs/decisions/RT_PDR_00_Decision_Log.md) (7b)).
+- La pulizia è [#4216](https://github.com/DegrassiAaron/refactor-tactics-main/issues/4216): una PR per cartella, col meccanismo che l'autore ha
+  confermato in quella issue il 2026-12-27, e con la storia senza glifo compresa. Ogni PR prova che il codice è
+  identico tolti i commenti, `python tools/commenti/codice-identico.py`, e porta a zero le forme della cartella,
+  `python tools/commenti/righe-di-storia.py --inventario <cartella>`. La storia senza glifo nessun comando la misura:
+  la PR dice che cosa ha letto. Finché la pulizia non è finita, se una PR pulisca la storia nelle funzioni che tocca è
+  aperto ([`D-641`](docs/decisions/RT_PDR_00_Decision_Log.md) (7b)).
 - Le forme che il controllo ferma le ha scelte l'autore il 2026-12-27 in #4215, fra due opzioni: *«⏱️, ⌫, e «fino
   a/al/ad/alla» seguito da una issue (#N), una decisione (D-N), una data o un CP. Più righe ferme, nessun falso
   positivo nel mese misurato.»* Lettura dell'assistente: la formattazione fra «fino a» e il riferimento (un backtick,
