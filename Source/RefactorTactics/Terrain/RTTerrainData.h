@@ -58,11 +58,8 @@ struct FRTTerrainDef
 	 * Sta nel catalogo e non in un `switch` perche' e' l'ultima regola di terreno che era ancora incisa
 	 * nell'enum (DoD CP 8.1: "i costi vivono nei dati, non in `switch` C++").
 	 *
-	 * ✅ **Il limite dichiarato al CP 8.1 e' CADUTO** (`#2253`). Questo commento diceva: *«`ApplyIceSliding`
-	 * legge questo campo come un booleano (`> 0` = scivola di UNA cella) e non srotola ancora N celle. Il
-	 * valore intero e' la forma giusta del dato, non una funzionalita' consumata oggi»*. Da [D-319] il
-	 * campo e' un CONTATORE vero: la funzione srotola `SlideCells` passi, piu' quelli che
-	 * `FRTHexSimUnit::ExtraSlideCells` aggiunge per chi e' gia' `Status.Unbalanced`.
+	 * 🔑 **Il campo e' un CONTATORE** ([D-319], `#2253`): `ApplyIceSliding` srotola `SlideCells` passi, piu'
+	 * quelli che `FRTHexSimUnit::ExtraSlideCells` aggiunge per chi e' gia' `Status.Unbalanced`.
 	 *
 	 * ⚠️ **L'estensione puo' essere PARZIALE, e non e' un difetto**: ogni passo e' verificato con la stessa
 	 * domanda del primo (`StepIsWalkable`), quindi chi scivola verso un muro alla seconda cella percorre la

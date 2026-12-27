@@ -25,9 +25,9 @@ bool URTHexPathLibrary::CanTransitCell(const URTHexMapAsset* Map, const FRTCellI
 	// 🔑 **LA VIA RAPIDA NON E' UN'OTTIMIZZAZIONE, E' CIO' CHE TIENE FERMO L'ORDINAMENTO.** Una cella
 	// senza geometria interna non ha regioni da separare: qualunque coppia di lati sta nella stessa
 	// regione, e il lato d'ingresso non porta informazione. Rispondere `true` senza guardarlo permette
-	// ai percorritori di NON distinguere lo stato per quelle celle — cioe' a tutte le mappe versionate
-	// oggi (`InteriorWall` compare in **zero** `.uasset`) di conservare esattamente l'ordine di visita
-	// che avevano. Nessun percorso di pari costo cambia, e il corpus golden non si rigenera.
+	// ai percorritori di NON distinguere lo stato per quelle celle: su una mappa senza muri interni l'ordine
+	// di visita resta quello della sola cella, nessun percorso di pari costo cambia, e il corpus golden non
+	// dipende da questa funzione.
 	if (!CellHasInteriorGeometry(Map, Cell))
 	{
 		return true;
@@ -132,8 +132,8 @@ FRTHexPathResult URTHexPathLibrary::FindPath(const URTHexMapAsset* Map, const FR
  *
  * ⚠️ **Ed e' cio' che tiene fermo l'ordine di visita.** Su una mappa senza muri interni ogni nodo nasce
  * con il sentinella, la chiave e' in corrispondenza 1:1 con la cella, e `StableLess` sul nodo si riduce a
- * `StableLess` sulla cella: la ricerca visita esattamente cio' che visitava prima. `InteriorWall` compare oggi in
- * **zero** `.uasset` versionati, quindi nessuna traccia registrata cambia e il corpus golden non si rigenera.
+ * `StableLess` sulla cella: la ricerca visita le stesse celle nello stesso ordine di una ricerca per cella, e
+ * una traccia registrata su una mappa senza `InteriorWall` non cambia.
  */
 
 FRTHexPathResult URTHexPathLibrary::FindPathAvoiding(const URTHexMapAsset* Map, const FRTCellId& Start,

@@ -55,11 +55,10 @@ public:
 	/**
 	 * SI PUO' ATTRAVERSARE questa cella entrando da un lato e uscendo da un altro?
 	 *
-	 * 🔴 **La domanda che il grafo non poneva** (#2100). Un muro interno divide lo spazio di posa di
-	 * UN solo `FRTCellId` in regioni sconnesse — `spec-cover-placement-intra-hex.md` §6 — e finora
-	 * nessuno lo chiedeva: `ERTIntraCellTraversal` esisteva, era testata, e aveva **zero** chiamanti di
-	 * produzione. Il difetto non si vedeva perche' il bake produceva coperture di bordo al posto dei muri
-	 * interni, e *quelle* fermavano il passo — per la ragione sbagliata (#2085).
+	 * 🔴 **Il grafo da solo non pone questa domanda** (#2100). Un muro interno divide lo spazio di posa di
+	 * UN solo `FRTCellId` in regioni sconnesse — `spec-cover-placement-intra-hex.md` §6 — e senza questa
+	 * funzione un percorso lo attraverserebbe. Una copertura di bordo al posto del muro fermerebbe il passo
+	 * per la ragione sbagliata (#2085).
 	 *
 	 * ⚠️ **Le direzioni sono quelle della CELLA verso i vicini**, non del moto: `EntryDir` punta alla
 	 * cella da cui si arriva, `ExitDir` a quella verso cui si esce.

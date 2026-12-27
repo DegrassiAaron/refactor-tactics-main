@@ -38,7 +38,7 @@ TArray<FRTTerrainDef> URTTerrainLibrary::GetTerrainCatalog()
 	Catalog.Add(MakeTerrain(ERTHexSurface::Floor,        1, false, false, false, 0, {}, /*Slide*/ 0, /*Flammable*/ true,
 		/*NoiseDelta*/ 0));  // TERRAIN_CLEAR (1): e' il riferimento della scala
 	Catalog.Add(MakeTerrain(ERTHexSurface::Rough,        2, true,  false, false, 0, {}, /*Slide*/ 0, /*Flammable*/ true,
-		/*NoiseDelta*/ 1));  // ⚠️ NESSUNA riga nel workbook: deciso +1 (2026-08-11), come il ghiaccio —
+		/*NoiseDelta*/ 1));  // ⚠️ NESSUNA riga nel workbook: +1 (`#520`), come il ghiaccio —
 		                     // terreno accidentato, si sente. `TERRAIN_MUD` (3) e' vicino per semantica ma
 		                     // non e' la stessa superficie, e assumerlo sarebbe inventare un numero.
 	Catalog.Add(MakeTerrain(ERTHexSurface::ShallowWater, 2, false, false, true,  0,
@@ -51,7 +51,7 @@ TArray<FRTTerrainDef> URTTerrainLibrary::GetTerrainCatalog()
 		  FRTActionEffectSpec(ERTActionEffect::Status, TAG_Status_Burning, 2) }, /*Slide*/ 0, /*Flammable*/ false,
 		/*NoiseDelta*/ 4));  // TERRAIN_FIRE (5): il fuoco copre quasi tutto
 	Catalog.Add(MakeTerrain(ERTHexSurface::Conductive,   1, false, false, true,  0, {}, /*Slide*/ 0, /*Flammable*/ false,
-		/*NoiseDelta*/ 0));  // ⚠️ NESSUNA riga nel workbook: deciso 0 (2026-08-11). Ha gia' un owner, ed e'
+		/*NoiseDelta*/ 0));  // ⚠️ NESSUNA riga nel workbook: 0 (`#520`). Ha gia' un owner, ed e'
 		                     // elettrico (D-039): il rumore non e' il suo mestiere.
 	Catalog.Add(MakeTerrain(ERTHexSurface::Smoke,        1, false, false, false, 2,
 		{ FRTActionEffectSpec(ERTActionEffect::Status, TAG_Status_Obscured, 0) }, /*Slide*/ 0, /*Flammable*/ false,

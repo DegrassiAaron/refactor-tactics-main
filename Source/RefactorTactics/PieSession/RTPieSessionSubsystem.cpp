@@ -24,8 +24,8 @@ void URTPieSessionSubsystem::Begin(TArray<FRTPieSessionStep> InSteps, FRTPieSess
 void URTPieSessionSubsystem::Deinitialize()
 {
 	// 🔴 **Lo Stop di PIE distrugge la GameInstance, ed e' il modo piu' naturale di chiudere una seduta
-	// a meta'.** Senza questo, i verdetti gia' dati morivano con lei e nessun file veniva scritto —
-	// l'opposto di cio' che `Abort` promette. Trovato in code review il 2026-09-20.
+	// a meta'.** Senza questo, i verdetti gia' dati morirebbero con lei e nessun file verrebbe scritto —
+	// l'opposto di cio' che `Abort` promette.
 	//
 	// ⛔ Non si toccano le porte: il mondo se ne sta andando, e chiamare `TearDown` su un GameMode in
 	// distruzione e' esattamente il difetto che il teardown esiste per evitare.
@@ -141,9 +141,8 @@ void URTPieSessionSubsystem::OnScenarioFinished(const FRTTestResult& Result, con
 	Step.MachineOutcome = FString::Printf(TEXT("%s %d/%d"), *Result.OutcomeString(),
 		Result.PassedCount(), Result.Assertions.Num());
 
-	// `runId` e `reportDir` erano campi morti — il file li scriveva vuoti mentre la spec li mostrava
-	// pieni. Sono il ponte verso il referto della run, cioe' esattamente cio' che serve al passo
-	// successivo (la propagazione al registro). Trovato in code review il 2026-09-20.
+	// `runId` e `reportDir` vanno scritti pieni, come la spec li mostra: sono il ponte verso il referto
+	// della run, cioe' esattamente cio' che serve al passo successivo (la propagazione al registro).
 	Step.ReportDir = ReportDir;
 	Step.RunId = ReportDir.IsEmpty() ? FString() : FPaths::GetCleanFilename(ReportDir);
 

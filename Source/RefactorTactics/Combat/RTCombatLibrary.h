@@ -273,7 +273,7 @@ public:
 	static constexpr int32 GuardReductionDefault = 100;
 
 	/**
-	 * `Status.Burning`: 8 danni nel Cleanup, per la durata dello stato (catalogo terreni §2, CP 8.2).
+	 * `Status.Burning`: il danno nel Cleanup, per la durata dello stato (catalogo terreni §2, CP 8.2).
 	 *
 	 * Non e' un danno diretto: `Guard`, `Brace` e `Deflect` non lo riducono (i loro delta si applicano ai
 	 * colpi del Blast), e il catalogo lo conferma escludendo `Counter` dal danno ambientale.
