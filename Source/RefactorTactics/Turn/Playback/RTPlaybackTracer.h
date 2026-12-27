@@ -23,7 +23,7 @@ enum class ERTTracerStyle : uint8
 	 * ➕ #3578 (spec «il profilo FX» §2.1). Un getto SPEZZATO: ancorato all'origine come `Jet`, con i vertici funzione
 	 * di (From, To) soltanto — nessun `Rand`, nessun orologio — quindi a `α` minore e' un PREFISSO di quello a `α`
 	 * maggiore (`URTPlaybackLibrary::TracerPolyline`). I consumatori sono le righe `Zigzag` di `DeclaredFxOverrideRows`
-	 * (`git grep -n "T::Zigzag" -- Source/RefactorTactics/Turn/Playback/RTPresentationBinding.cpp`; alla scrittura: `Hero.Gadget.LinearDischarge`, D5).
+	 * (spec D5; `git grep -n "T::Zigzag" -- Source/RefactorTactics/Turn/Playback/RTPresentationBinding.cpp` le elenca).
 	 */
 	Zigzag,
 };
@@ -126,7 +126,7 @@ enum class ERTPlaybackCueKind : uint8
 
 /**
  * Una cue nel fotogramma corrente: celle, non posizioni di attori (la stessa ragione di `FRTPlaybackTracer`).
- * La consegna `ARTTurnManager::PushPlaybackCues` e la SOSTITUISCE in blocco: e' funzione dell'orologio.
+ * La consegna `FRTPlaybackDirector::PushPlaybackCues` e la SOSTITUISCE in blocco: e' funzione dell'orologio.
  */
 USTRUCT()
 struct FRTPlaybackCue

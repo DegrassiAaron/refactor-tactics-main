@@ -59,7 +59,7 @@ ERTObjectiveOutcome URTTurnRules::ResolveObjectiveControl(int32 Team0Present, in
 
 FRTMatchResult URTTurnRules::EvaluateMatchEnd(const FRTMatchState& State, const FRTMatchRules& Rules)
 {
-	// 1. Eliminazione: e' la via che il vertical slice ha da sempre, e resta la prima.
+	// 1. Eliminazione: la prima via nella precedenza di `EvaluateMatchEnd`.
 	const ERTMatchOutcome ByElimination = EvaluateOutcome(State.Team0Alive, State.Team1Alive);
 	if (ByElimination != ERTMatchOutcome::InProgress)
 	{

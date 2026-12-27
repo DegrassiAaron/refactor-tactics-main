@@ -32,11 +32,10 @@ enum class ERTPresentationKind : uint8
 	/**
 	 * L'evento **si mostrera'**, e la cue non e' ancora stata scritta (`#2483`).
 	 *
-	 * 🔑 **Perche' non basta un `NoPresentation` con la nota nel motivo.** Fino a `#2483` la differenza fra
-	 * *«non si mostra per scelta»* e *«nessuno ha ancora scritto la cue»* viveva **in prosa**, dentro la
-	 * stringa di `Rationale` — tre voci su quattro chiudevano con «va RIVISTA, non ereditata», e nessuna
-	 * macchina leggeva quella frase. Il referto di [`#1801`] §5.3 aveva gia' scritto il principio per un
-	 * collasso gemello: *«sono due stati diversi, e senza questa riga collassano nel medesimo»*.
+	 * 🔑 **Perche' non basta un `NoPresentation` con la nota nel motivo** (`#2483`). Scritta **in prosa**, dentro la
+	 * stringa di `Rationale`, la differenza fra *«non si mostra per scelta»* e *«nessuno ha ancora scritto la cue»*
+	 * non la leggerebbe nessuna macchina. Il referto di [`#1801`] §5.3 scrive il principio per un collasso
+	 * gemello: *«sono due stati diversi, e senza questa riga collassano nel medesimo»*.
 	 *
 	 * ⚠️ **In CODA, e non accanto a `NoPresentation`.** E' un `uint8` esposto a Blueprint: inserirlo in mezzo
 	 * rinumererebbe `NoPresentation` e cambierebbe in silenzio ogni default gia' serializzato. E' la stessa
@@ -93,7 +92,8 @@ struct FRTPresentationBinding
 	 *
 	 * Significativo **solo** con `Kind == PendingPresentation`, dove e' **obbligatorio**: senza, «in attesa»
 	 * non e' interrogabile — non si puo' chiedere *«questo owner e' ancora aperto?»*, che e' l'unica domanda
-	 * per cui la distinzione esiste.
+	 * per cui la distinzione esiste. ⚠️ Per questo non un'epic: a quella domanda un'epic risponde SI per mesi,
+	 * cioe' risponde senza informare.
 	 *
 	 * ⛔ Vuoto per `Cues` e per `NoPresentation`: li' non c'e' niente da attendere.
 	 */
@@ -167,15 +167,13 @@ struct FRTChainFxBinding
  * 🔴 **Il difetto che questa libreria esiste per rendere IMPOSSIBILE.** `ERTResolvedEventType` puo' crescere
  * senza che nulla se ne accorga: un valore nuovo senza presentazione compila, risolve correttamente la logica,
  * e **sparisce a schermo**. E' il fallimento piu' silenzioso possibile, perche' il gioco resta giusto e solo
- * la presentazione mente per omissione. Non e' un'ipotesi: `HazardDamage` e' entrato nell'enum ed e' rimasto
- * muto, e nessun test e' diventato rosso.
+ * la presentazione mente per omissione.
  *
- * ⚠️ **E quel caso mostra anche il LIMITE di questo gate, che va saputo prima di fidarsene.** `HazardDamage`
- * e' rimasto senza produttore fino a `#2460` **mentre questa tabella era gia' verde**: `FindMissingBindings`
- * verifica che ogni tipo sia *dichiarato*, non che sia *emesso*, e un `NoPresentation` formalmente valido
- * copre benissimo un evento che non accade mai. Le due domande sono diverse e questa libreria risponde solo
- * alla prima; la seconda vive nelle clausole delle singole voci, che per questo vanno lette e riviste invece
- * che ereditate.
+ * ⚠️ **Il LIMITE di questo gate, che va saputo prima di fidarsene** (`#2460`): `FindMissingBindings` verifica
+ * che ogni tipo sia *dichiarato*, non che sia *emesso*, e un `NoPresentation` formalmente valido copre
+ * benissimo un evento che non accade mai. Le due domande sono diverse e questa libreria risponde solo alla
+ * prima; la seconda vive nelle clausole delle singole voci, che per questo vanno lette e riviste invece che
+ * ereditate.
  *
  * 🔑 **Il gate itera l'enum VERO** (`StaticEnum<ERTResolvedEventType>()`), non una lista scritta a mano: una
  * lista sarebbe essa stessa una copertura da mantenere, e sposterebbe il difetto invece di chiuderlo. Cosi'
@@ -221,8 +219,9 @@ public:
 	 * Quanti valori dichiara `ERTResolvedEventType`.
 	 *
 	 * ⚠️ E' `NumEnums() - 1`: l'ultima voce e' il `_MAX` sintetico che UHT aggiunge, e non e' un valore
-	 * scrivibile — stessa convenzione di `RTScenarioLoader.cpp:66`. Restituisce `0` se la reflection non e'
-	 * disponibile, e chi la usa per un ciclo non deve poterlo confondere con «nessun tipo da coprire».
+	 * scrivibile — stessa convenzione di `EnumNameList` in `RTScenarioLoader.cpp`. Restituisce `0` se la
+	 * reflection non e' disponibile, e chi la usa per un ciclo non deve poterlo confondere con «nessun tipo da
+	 * coprire».
 	 */
 	static int32 DeclaredEventTypeCount();
 
@@ -251,11 +250,11 @@ public:
 	 * nello **stesso** `FRTResolvedEvent` (campo `Phase`) e che `FRTMoveAnim::Phase` consegna gia' al punto
 	 * di playback.
 	 *
-	 * ## Perche' NON si chiama piu' `StyleForPhase` (`#2881`)
+	 * ## Perche' il nome non dice «per fase» (`#2881`)
 	 *
-	 * 🔑 Con la fase **e** gli stati non e' piu' «per fase», e un nome che lo dicesse mentirebbe come i due
-	 * commenti su `Slow` corretti in `ceb1b29`. Il vecchio nome non resta come wrapper: sarebbe una seconda
-	 * risposta alla stessa domanda.
+	 * 🔑 Con la fase **e** gli stati non e' «per fase», e un nome che lo dicesse mentirebbe come i commenti su
+	 * `Slow` corretti in `ceb1b29`. Nessun wrapper con un nome «per fase»: sarebbe una seconda risposta alla
+	 * stessa domanda.
 	 *
 	 * ## `Reduced` batte la fase, e non e' arbitrario
 	 *

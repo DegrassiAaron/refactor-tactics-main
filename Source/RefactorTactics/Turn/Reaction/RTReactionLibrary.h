@@ -30,7 +30,7 @@ enum class ERTReactionOutcome : uint8
 /**
  * QUANDO, dentro il turno, un trigger di reazione puo' essere valutato (D-092, CP 7.5 `#505`).
  *
- * Nasce perche' i trigger hanno smesso di essere omogenei: `HitByDirectAttack` si legge sui colpi raccolti,
+ * Esiste perche' i trigger non sono omogenei: `HitByDirectAttack` si legge sui colpi raccolti,
  * ma «sto per essere spinto» si sa solo dove la spinta e' decisa, e «la mia cella e' diventata pericolosa»
  * solo nel Cleanup. Un pass unico li valuterebbe tutti nel momento sbagliato per almeno uno.
  *
@@ -78,8 +78,8 @@ enum class ERTReactionPassPoint : uint8
  *
  * Due campi e non un `int32` con `INDEX_NONE` come «non scattato», che e' la convenzione di
  * `FindTriggeringAttacker`: quella regge finche' ogni trigger nasce da un colpo, e un colpo ha sempre un
- * attaccante. Una spinta no — ne conosciamo la cella di provenienza, non necessariamente un'unita' — e con la
- * convenzione vecchia una reazione legittima come `Anchor` risulterebbe «mai scattata».
+ * attaccante. Una spinta no — ne conosciamo la cella di provenienza, non necessariamente un'unita' — e con
+ * quella convenzione una reazione legittima come `Anchor` risulterebbe «mai scattata».
  */
 struct FRTReactionTriggerHit
 {
@@ -144,7 +144,7 @@ public:
 	 * - colpisce un ALLEATO (stessa squadra) diverso da `SelfId` — non ci si interpone davanti a se stessi;
 	 * - quell'alleato e' entro `InterceptRange` celle da `SelfId` (2, dichiarato dal catalogo);
 	 * - e' un attacco DIRETTO (intento a forma `Single`): un'area non ha una traiettoria da intercettare, e il
-	 *   catalogo lo esclude esplicitamente. Il danno ambientale non passa nemmeno da qui (arriva con E8);
+	 *   catalogo lo esclude esplicitamente. Il danno ambientale non passa nemmeno da qui;
 	 * - `SelfId` sta sullo stesso `Layer` di chi attacca ([D-509]): il colpo deviato e' un colpo, e un colpo
 	 *   resta sul piano di chi lo tira. Da una piattaforma non ci si interpone per chi sta a terra;
 	 * - la traiettoria dall'attaccante a `SelfId` e' LIBERA: ci si mette in mezzo a un colpo, non lo si
@@ -165,9 +165,9 @@ public:
 	/**
 	 * TUTTI gli effetti dichiarati da una reazione appena attivata, tradotti in eventi (CP 5.5).
 	 *
-	 * Prima di CP 5.5 il resolver leggeva dalla reazione **il primo `Damage` e nient'altro**, piu' un
-	 * `if (ActionId == "Action.Deflect")` per la riduzione: una reazione con due effetti — `Shield 15` a se'
-	 * **e** 10 danni all'attaccante, che e' `Gadget.ReactiveCapacitor` — ne avrebbe applicato meta'. Qui la
+	 * Un resolver che leggesse dalla reazione **il primo `Damage` e nient'altro**, piu' un
+	 * `if (ActionId == "Action.Deflect")` per la riduzione, di una reazione con due effetti — lo scudo a se'
+	 * **e** i danni all'attaccante, che e' `Hero.Gadget.ReactiveCapacitor` — applicherebbe meta'. Qui la
 	 * lista si traduce per intero, nell'ordine dichiarato.
 	 *
 	 * CHI subisce ciascun effetto e' una regola per TIPO, non per azione — cosi' una reazione d'eroe non deve
@@ -199,22 +199,19 @@ public:
 	 *
 	 * Ordine, non insieme: con due controlli nello stesso Blast `Reaction.Cleanse` ne annulla uno solo, e
 	 * quale non puo' dipendere da chi ha colpito per primo. Il criterio e' **quanta capacita' toglie**:
-	 * `Stunned` toglie l'azione principale, la reazione, cio' che era gia' armato ([D-416]) e, da [D-569], il
-	 * movimento volontario; `Root` azzera il budget di movimento e lascia intatto l'agire; `Slow` non toglie niente,
-	 * rende piu' caro il passo. ⌫ *Fino al 2026-11-03 il movimento non era fra le capacita' di `Stunned`: era la riga che
-	 * lo separava da `Root`.* Il rango resta lo stesso: `Stunned` toglie almeno cio' che `Root` toglie alla
-	 * risoluzione (il movimento volontario). ⚠️ *Non si afferma di piu'*: le due negazioni hanno sedi e prezzi diversi — `Root`
-	 * azzera il budget e il click rifiuta in pianificazione, `Stunned` nega alla risoluzione e il click accetta il piano; uno
-	 * Sprint negato a una stordita paga `Exposed`, a una radicata no.
+	 * `Stunned` toglie l'azione principale, la reazione, cio' che era gia' armato ([D-416]) e il movimento
+	 * volontario ([D-569]); `Root` azzera il budget di movimento e lascia intatto l'agire; `Slow` non toglie niente,
+	 * rende piu' caro il passo. `Stunned` precede `Root` perche' toglie almeno cio' che `Root` toglie alla
+	 * risoluzione (il movimento volontario). ⚠️ *Non si afferma di piu'*: le due negazioni hanno sedi e prezzi
+	 * diversi — `Root` azzera il budget e il click rifiuta in pianificazione, `Stunned` nega alla risoluzione e il
+	 * click accetta il piano; uno Sprint negato a una stordita paga `Exposed`, a una radicata no.
 	 *
 	 * ⚠️ **Limite dichiarato**: e' una lista nel codice, non un dato del catalogo. Uno stato di controllo
 	 * aggiunto domani non entra qui da solo e il modulo smetterebbe di vederlo — lo stesso difetto che
 	 * `PassPointFor` esiste per impedire, qui non evitabile senza un campo nel catalogo degli stati (che la
-	 * v0.1 non ha). Pinnato da `Reaction.ControlStatusesAreThree`, che cade quando ne nasce un quarto.
-	 *
-	 * ⏱️ Il pin si chiamava `Reaction.ControlStatusesAreTwo` ed e' caduto come previsto quando [D-416] ha
-	 * fatto nascere il terzo: e' stato **riscritto**, non cancellato — cio' che difende e' che la lista non
-	 * cresca in silenzio, non il numero `2`.
+	 * v0.1 non ha). Pinnato da `Reaction.ControlStatusesAreThree`, che cade quando ne nasce un quarto: allora
+	 * il pin si **riscrive**, non si cancella, perche' cio' che difende e' che la lista non cresca in silenzio,
+	 * non il numero.
 	 */
 	static const TArray<FGameplayTag>& ControlStatusesBySeverity();
 
@@ -228,12 +225,11 @@ public:
 	 * La cella in cui `SIDESTEP` porta chi reagisce: **fuori dalla linea di spinta**, di una cella
 	 * ([D-047] §2.5-bis, `Profile.Sidestep`).
 	 *
-	 * 🔴 **Perche' non «lungo la linea», che e' come era scritta fino al 2026-08-19.** `SelfReposition`
-	 * allontana dalla sorgente, cioe' nella stessa direzione in cui la spinta voleva mandare l'unita' — e il
-	 * ramo `Status.Braced` blocca gia' la spinta a **qualunque** distanza. Il risultato era una risposta
-	 * **strettamente dominata**: `Hold Ground` teneva la cella, `SIDESTEP` la cedeva di una, con lo stesso
-	 * danno. Un decision boundary in cui una delle due opzioni e' sempre peggiore non e' una scelta, ed e'
-	 * peggio di nessun boundary — costa un prompt e non compra niente. Trovato da una code review.
+	 * 🔴 **Perche' non «lungo la linea».** Uno scarto che allontanasse dalla sorgente andrebbe nella stessa
+	 * direzione in cui la spinta vuole mandare l'unita' — e il ramo `Status.Braced` blocca gia' la spinta a
+	 * **qualunque** distanza. Sarebbe una risposta **strettamente dominata**: `Hold Ground` tiene la cella,
+	 * `SIDESTEP` la cederebbe di una, con lo stesso danno. Un decision boundary in cui una delle due opzioni e'
+	 * sempre peggiore non e' una scelta, ed e' peggio di nessun boundary — costa un prompt e non compra niente.
 	 *
 	 * ∴ si esce dalla **linea**: candidate sono i vicini di `From` **meno** i due che stanno sulla linea —
 	 * quello verso cui la spinta spinge, e quello da cui arriva. Restano quattro celle, e la scelta fra loro

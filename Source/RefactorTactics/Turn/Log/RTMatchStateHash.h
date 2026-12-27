@@ -23,11 +23,11 @@ struct FRTUnitStateDigest
 	 * Identità dell'unità: **`ARTUnit::StableUnitId`**, lo stesso intero che il TurnLog porta in
 	 * `FRTTurnLogEntry::UnitId` ([D-063](../../../docs/decisions/RT_PDR_00_Decision_Log.md)).
 	 *
-	 * ⚠️ **Era una `FString` presa dal file di scenario**, e cambiarla è stata una decisione
+	 * ⚠️ **Non è un nome preso dal file di scenario, ed è una decisione**
 	 * ([D-084](../../../docs/decisions/RT_PDR_00_Decision_Log.md), issue `#490`): quell'identità **entra
 	 * nell'hash**, e una partita vera non ha un file di scenario da cui prenderla. Con due sorgenti diverse
-	 * lo stesso identico stato di fine partita dava **due hash diversi**, e il corpus golden non sarebbe mai
-	 * stato confrontabile con una partita reale — che è precisamente ciò per cui il checksum finisce
+	 * lo stesso identico stato di fine partita darebbe **due hash diversi**, e il corpus golden non sarebbe
+	 * confrontabile con una partita reale — che è precisamente ciò per cui il checksum finisce
 	 * nell'archivio replay.
 	 *
 	 * Regge perché `StableUnitId` **non è l'ordine di spawn**: `ARTTurnManager::EnsureMatchRoster` lo deriva
@@ -62,9 +62,9 @@ struct FRTUnitStateDigest
 	/**
 	 * L'ORIENTAMENTO, che e' stato LOGICO e non presentazione — `D-261`, `#1800`.
 	 *
-	 * 🔴 **Senza, due stati che differiscono solo per dove guarda un'unita' davano lo stesso digest**,
+	 * 🔴 **Senza, due stati che differiscono solo per dove guarda un'unita' darebbero lo stesso digest**,
 	 * pur potendo produrre esiti futuri diversi: `Combat/`, `Perception/` e le reazioni il facing lo
-	 * consumano. E' la stessa classe di difetto che `D-245` ha corretto per `ReactionResponse` — un hash
+	 * consumano. E' la stessa classe di difetto che `D-245` chiude per `ReactionResponse` — un hash
 	 * che non discrimina cio' che il gioco legge.
 	 *
 	 * ⚠️ **E' il facing REALE, non `PlannedFacing`.** Quello e' un intento, vive nella pianificazione
@@ -95,18 +95,18 @@ struct FRTUnitStateDigest
 	/**
 	 * I COOLDOWN delle abilita', per slot — `D-333`, `#2366`.
 	 *
-	 * 🔴 **Senza, due stati che differiscono solo per cosa un'unita' PUO' FARE davano lo stesso digest.**
-	 * Misurato sullo showcase: il turno del *whiff* — Ivrin arma `Hero.Ivrin.InterceptShot` su una cella
-	 * che nessuno attraversa — non muove nessuno, non fa danno e non cambia stato, quindi dei sette campi
-	 * precedenti non ne toccava **nessuno**; ma paga `Cooldown 2`, e il catalogo eroi scrive che e' *«la meta'
-	 * del costo che rende il whiff una scelta»*. T1 e T2 dello showcase avevano lo stesso `StateHash`.
+	 * 🔴 **Senza, due stati che differiscono solo per cosa un'unita' PUO' FARE darebbero lo stesso digest.**
+	 * Il turno del *whiff* — un'intercettazione armata su una cella che nessuno attraversa — non muove
+	 * nessuno, non fa danno e non cambia stato, quindi non tocca nessuno degli altri campi; ma la ricarica
+	 * si paga, ed e' *«la meta' del costo che rende il whiff una scelta»* (catalogo eroi). La misura sullo
+	 * showcase sta in `D-333`.
 	 *
-	 * E' la stessa classe di difetto che `D-261` ha corretto per il `Facing` e `D-245` per `ReactionResponse`:
+	 * E' la stessa classe di difetto che `D-261` chiude per il `Facing` e `D-245` per `ReactionResponse`:
 	 * uno stato che le regole leggono e il checksum non vede.
 	 *
-	 * ⚠️ **Era mascherato da `Energy`**, che cresceva di `EnergyPerTurn` a ogni Cleanup di ogni unita' viva:
-	 * un contatore monotono rende ogni turno distinto **qualunque cosa accada nella partita**, cioe' faceva da
-	 * marca temporale e non da stato. `D-324` l'ha tolta e la lacuna e' diventata visibile (`#610`).
+	 * ⚠️ **Un contatore monotono nasconderebbe la lacuna**: un campo che crescesse a ogni Cleanup di ogni
+	 * unita' viva renderebbe ogni turno distinto **qualunque cosa accada nella partita**, cioe' farebbe da
+	 * marca temporale e non da stato (`D-324`, `#610`).
 	 *
 	 * ⚠️ **E' l'array intero, non un aggregato.** Un digest scalare distinguerebbe gli stessi casi, ma il diff
 	 * di `RTScenarioSession` smetterebbe di poter dire QUALE slot e' cambiato — e l'ordine e' gia'
@@ -135,19 +135,19 @@ struct FRTUnitStateDigest
 /**
  * Checksum dello stato di fine partita (CP 12.1, issue #81).
  *
- * Copre unità, **stati**, **terreni modificati**, **strutture** e **progresso degli obiettivi**: prima
- * copriva le sole unità, e due finali che differivano solo per il campo — una cella in fiamme, una copertura
- * eretta, un obiettivo conquistato — davano lo stesso hash.
+ * Copre unità, **stati**, **terreni modificati**, **strutture** e **progresso degli obiettivi**: con le sole
+ * unità, due finali che differissero solo per il campo — una cella in fiamme, una copertura eretta, un
+ * obiettivo conquistato — darebbero lo stesso hash.
  *
- * ⚠️ **Cosa NON copre, e va saputo prima di fidarsene** (trovato in code review): copre il *valore corrente*
+ * ⚠️ **Cosa NON copre, e va saputo prima di fidarsene**: copre il *valore corrente*
  * di terreni e strutture, non la loro **scadenza**. `ARTTurnManager` tiene separati `DynamicSurfaces`,
  * `DynamicArcs` e `DynamicCovers` — e' li' che vivono `TurnsRemaining` e, per le coperture, `FreeRotations`,
  * che decide se la prossima `Reconfigure` e' gratis. Due finali con la stessa copertura ma diversa durata
- * residua, o diverse rotazioni gratuite, danno oggi lo **stesso** hash: sono stati di gioco diversi che questo
+ * residua, o diverse rotazioni gratuite, danno lo **stesso** hash: sono stati di gioco diversi che questo
  * digest non distingue. Non e' ricostruibile dalla mappa, perche' quei dati per scelta non ci stanno.
  *
  * Perché conta oltre al DoD: il corpus golden di CP 12.6 (#178) confronta TurnLog **e** checksum. Un checksum
- * cieco all'ambiente avrebbe delegato tutta la copertura ambientale al solo TurnLog, senza dirlo.
+ * cieco all'ambiente delegherebbe tutta la copertura ambientale al solo TurnLog, senza dirlo.
  */
 UCLASS()
 class REFACTORTACTICS_API URTMatchStateHashLibrary : public UBlueprintFunctionLibrary

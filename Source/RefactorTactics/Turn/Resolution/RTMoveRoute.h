@@ -12,10 +12,10 @@
  * Stessa forma di `FRTCombatLogLine` e per la stessa ragione: un dato destinato alla presentazione porta
  * l'identita' di CHI lo ha prodotto, perche' a valle non c'e' modo di ricostruirla.
  *
- * 🔴 **L'indice dell'array non e' mai stato un'identita', e non puo' diventarlo** (`#1497`): la raccolta e'
+ * 🔴 **L'indice dell'array non e' un'identita', e non puo' diventarlo** (`#1497`): la raccolta e'
  * COMPATTATA — aggiunge una voce solo per chi si e' davvero mosso — quindi con le unita' 1 e 3 in movimento
- * e la 2 ferma le due rotte stanno agli indici `0` e `1`. Una stesura precedente di `rt.Debug.DrawPaths`
- * stampava «unita %d» su quell'indice e nominava un'unita' che non si era mossa.
+ * e la 2 ferma le due rotte stanno agli indici `0` e `1`. Un `rt.Debug.DrawPaths` che stampasse «unita %d»
+ * su quell'indice nominerebbe un'unita' che non si e' mossa.
  *
  * Senza questo campo la traccia non e' filtrabile contro la conoscenza di squadra, e il percorso di un
  * nemico che non si vede resta disegnato a schermo.
@@ -35,7 +35,7 @@ struct FRTMoveRoute
 
 	/**
 	 * Chi puo' vedere disegnata CIASCUNA cella di `Cells`, deciso quando la rotta e' stata raccolta
-	 * ([D-223], emendamento del 2026-08-28). Parallelo a `Cells`, stesso indice.
+	 * ([D-223]). Parallelo a `Cells`, stesso indice.
 	 *
 	 * 🔴 **Un verdetto per cella e non uno per rotta, perche' una rotta non e' un fatto puntuale.** Una riga
 	 * di log ha un istante; una rotta e' una traiettoria che ne attraversa due — partenza e arrivo — e un
@@ -60,10 +60,9 @@ struct FRTMoveRoute
  *
  * ## Perche' vive qui e non nel `TurnManager` (`#1818`)
  *
- * Ci ha vissuto fino al 2026-09-03, e con esso `FRTMoveRoute`: `RTKnowledgeViewTests` includeva
- * `Turn/RTTurnManager.h` — **1 935 righe** — per una struct di tre campi e una funzione statica, senza
- * toccare l'Actor nemmeno una volta. E' il gemello di `URTCombatLogLibrary`, uscito per la stessa ragione
- * e nella stessa fetta.
+ * Una struct di dati e una funzione statica non toccano l'Actor: chi le usa non deve includere
+ * `Turn/RTTurnManager.h` per averle. E' il gemello di `URTCombatLogLibrary` (`Turn/Log/RTCombatLog.h`), che
+ * sta fuori dal `TurnManager` per la stessa ragione.
  */
 UCLASS()
 class REFACTORTACTICS_API URTMoveRouteLibrary : public UBlueprintFunctionLibrary

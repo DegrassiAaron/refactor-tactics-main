@@ -8,9 +8,9 @@
 class ARTUnit;
 
 /**
- * La classe di una voce del piano: i campi a casella unica che il piano aveva prima della lista (E38 CP 38.12, #4113).
- * Le classi CHIUSE (scatto, movimento) portano al piu' una voce, finche' il loro checkpoint non le apre (CP 38.16); `Prep`,
- * principale (CP 38.14) e reazione (CP 38.15) sono aperte e ne portano quante il budget consente (`FRTUnitPlan::AddEntry`).
+ * La classe di una voce del piano (E38 CP 38.12, #4113). La classe CHIUSA, il movimento, porta al piu' una voce; `Prep`,
+ * principale (CP 38.14), reazione (CP 38.15) e scatto (CP 38.16) sono aperte e ne portano quante il budget consente
+ * (`FRTUnitPlan::AddEntry`).
  */
 UENUM()
 enum class ERTPlanEntryClass : uint8
@@ -22,10 +22,10 @@ enum class ERTPlanEntryClass : uint8
 	/**
 	 * Un'azione di Prep IN PIU' della principale (E38 CP 38.13, #4114; [D-584] (1): «due azioni di Prep sono legali se gli
 	 * AP bastano»). La principale resta la voce `Main` e puo' essere a sua volta di Prep: tiene la prima azione armata,
-	 * come prima della lista, cosi' ogni lettore della principale vede cio' che vedeva. Le voci `Prep` sono le altre.
+	 * cosi' ogni lettore della principale vede la prima azione dichiarata. Le voci `Prep` sono le altre.
 	 *
 	 * 🔑 **Solo azioni di Prep senza bersaglio**: niente strutture di bordo, niente colpi predittivi, che chiedono una cella o
-	 * un bordo e oggi li dichiara solo la principale (`ARTUnit::DeclarePlannedAction`). In coda, come ogni valore: il
+	 * un bordo e li dichiara solo la principale (`ARTUnit::DeclarePlannedAction`). In coda, come ogni valore: il
 	 * piano e' serializzato con l'unita'.
 	 */
 	Prep,
@@ -35,9 +35,8 @@ enum class ERTPlanEntryClass : uint8
  * UNA VOCE DEL PIANO: l'abilita' e i parametri della sua classe (E38 CP 38.12, #4113; [D-608] (4) per l'elenco
  * dell'intento). La posizione nella lista di `FRTUnitPlan` e' il suo ordine di dichiarazione.
  *
- * I campi sono quelli che stavano in `FRTUnitPlan` a casella unica, con la stessa forma e gli stessi default: la loro
- * documentazione sta sugli accessori di `FRTUnitPlan`, che restano i punti in cui il gioco li legge. Ogni voce porta
- * solo i campi della sua classe; gli altri restano al default.
+ * I campi hanno la forma e i default degli accessori di `FRTUnitPlan`, dove sta la loro documentazione e da cui il
+ * gioco li legge. Ogni voce porta solo i campi della sua classe; gli altri restano al default.
  *
  * ⛔ La mira congelata al lock-in non e' un parametro dell'intento: sta nella copia al lock-in, `FRTLockedPlan`
  * ([D-608] (4), tappa 4).

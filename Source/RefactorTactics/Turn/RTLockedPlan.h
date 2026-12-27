@@ -43,11 +43,11 @@ struct REFACTORTACTICS_API FRTLockedPlan
 	/**
 	 * **La cella su cui l'azione principale mira, congelata al LOCK-IN** ([D-415]).
 	 *
-	 * 🔑 **Esiste perche' la mira non deve INSEGUIRE.** Fino al 2026-09-20 il Blast leggeva
-	 * `PlannedAttackTarget->Cell` al momento di risolvere, cioe' **dopo** il Dash, le spinte e le reazioni
-	 * (il movimento normale risolve dopo il Blast): un bersaglio che scattava veniva seguito, e chi sparava
-	 * colpiva una posizione che al momento di decidere non esisteva.
-	 * In una fase simultanea questo rende illeggibile la scelta — si mira a qualcosa che si muoverà.
+	 * 🔑 **Esiste perche' la mira non deve INSEGUIRE.** Senza, il Blast leggerebbe `PlannedAttackTarget->Cell`
+	 * al momento di risolvere, cioe' **dopo** il Dash, le spinte e le reazioni (il movimento normale risolve dopo
+	 * il Blast): un bersaglio che scatta verrebbe seguito, e chi spara colpirebbe una posizione che al momento di
+	 * decidere non esisteva. In una fase simultanea questo rende illeggibile la scelta — si mira a qualcosa che si
+	 * muoverà.
 	 *
 	 * ⚠️ **NON e' `PlannedAttackCell`, ed e' deliberato.** Quella e' l'altra META' della scelta esclusiva di
 	 * `#2884`: `bAttackTargetsCell` decide QUALE delle due il resolver legge, e scriverci la mira di un
@@ -66,7 +66,7 @@ struct REFACTORTACTICS_API FRTLockedPlan
 	 * 🔒 **NON e' visibile ai Blueprint, ed e' deliberato** (CLAUDE.md §7): e' intento della squadra che lo
 	 * dichiara, letto solo dal resolver. Esposto senza filtro, un grafo di presentazione leggerebbe dove mira
 	 * il nemico — e `Unit.BlueprintSurfaceIsCensused` lo avrebbe dovuto censire come debito «da ritirare»,
-	 * come ogni altro campo del piano. ⌫ *Fino alla suite completa del 2026-10-10 era `BlueprintReadOnly`.*
+	 * come ogni altro campo del piano.
 	 */
 	UPROPERTY()
 	FRTCellId AimCell;

@@ -23,12 +23,11 @@ enum class ERTIntentCertainty : uint8
 	/**
 	 * **Mai calcolato.** Non e' un livello: e' l'assenza di livello, e vale zero per una ragione precisa.
 	 *
-	 * 🔴 Fino al 2026-08-16 il valore zero era `Confirmed`, cioe' la garanzia PIU' FORTE del dominio, e un
-	 * initializer C++ (`= Uncertain`) non bastava a difenderlo: protegge la costruzione normale — che non era
-	 * mai a rischio — e non tocca nessuno dei percorsi che azzerano la memoria. Una variabile Blueprint di
-	 * questo tipo, un `FMemory::Memzero`, un `SetNumZeroed`, una struct che UHT marca `WithZeroConstructor`:
-	 * tutti leggevano «collegamento certo» per un campo che nessuno aveva calcolato. Lo aveva scritto perfino
-	 * il commento del fix precedente, come caso coperto — e non lo era.
+	 * 🔴 Un initializer C++ non basta a difendere lo zero: protegge la costruzione normale, che non e' mai a
+	 * rischio, e non tocca nessuno dei percorsi che azzerano la memoria. Una variabile Blueprint di questo tipo,
+	 * un `FMemory::Memzero`, un `SetNumZeroed`, una struct che UHT marca `WithZeroConstructor`: se lo zero fosse
+	 * un livello, tutti leggerebbero quel livello per un campo che nessuno ha calcolato: con `Confirmed`, la
+	 * garanzia PIU' FORTE del dominio, «collegamento certo».
 	 *
 	 * ⚠️ **Non ha una resa**, ed e' il motivo per cui il catalogo icone ne pretende **tre** e non quattro
 	 * (`UI.Icon.Certainty.{Confirmed,Predicted,Uncertain}`): le chiavi sono i livelli *disegnabili*, non i
@@ -56,11 +55,11 @@ enum class ERTIntentCertainty : uint8
  * la rete arrivera' a M10). Non va mai spedito a un client cosi' com'e' — e' `FRTIntentView` cio' che si
  * spedisce, dopo il filtro per squadra.
  *
- * 🔑 **`RTServerOnly` rende quella frase MISURABILE** (`#589`, PDR-04 §9 passo 6). Fino al 2026-09-04 la
- * regola viveva solo in questo commento: `git grep -riE "server.?only" Source/` dava **zero**, quindi
- * nessuno strumento poteva accorgersi se questo tipo finiva dentro una `UPROPERTY(Replicated)` o dentro un
- * parametro di RPC. Ora `RefactorTactics.Privacy.ServerOnlyTypesAreNotReplicated` lo verifica sulla
- * reflection, e la classe di dato e' quella che PDR-04 §2 chiama **Server-only**.
+ * 🔑 **`RTServerOnly` rende quella frase MISURABILE** (`#589`, PDR-04 §9 passo 6): senza il marcatore la
+ * regola vivrebbe solo in questo commento, e nessuno strumento potrebbe accorgersi se questo tipo finisce
+ * dentro una `UPROPERTY(Replicated)` o dentro un parametro di RPC. Col marcatore lo verifica sulla
+ * reflection `RefactorTactics.Privacy.ServerOnlyTypesAreNotReplicated`, e la classe di dato e' quella che
+ * PDR-04 §2 chiama **Server-only**.
  *
  * ⚠️ **Il marcatore NON e' il filtro.** `FilterForTeam` decide *cosa* un osservatore ha diritto di sapere;
  * il marcatore difende dal caso in cui il dato parta **aggirando** il filtro. Toglierlo non rompe nessun
@@ -119,7 +118,7 @@ struct FRTPlannedIntent
 	/**
 	 * **L'azione che vede un avversario RIVELATO** (E38 CP 38.13): la prima, in ordine canonico (macro-fase, priorita',
 	 * `ActionId`, poi cella del bersaglio), fra la principale e le azioni di Prep in piu'. Una voce sola, che non dipende
-	 * ne' dalle copie ne' dall'ordine di dichiarazione. Con una sola azione e' la principale, come prima.
+	 * ne' dalle copie ne' dall'ordine di dichiarazione. Con una sola azione e' la principale.
 	 */
 	UPROPERTY(BlueprintReadWrite, Category = "RefactorTactics|Privacy")
 	FText RevealedActionName;
@@ -287,7 +286,7 @@ struct FRTIntentView
 	/**
 	 * Quanto e' certo il PIANO (movimento e azione). Calcolato dal simulatore, mai dal widget.
 	 *
-	 * ⚠️ **Il default e' `Unknown`, che coincide con lo zero del tipo, e le due cose insieme sono il fix.**
+	 * ⚠️ **Il default e' `Unknown`, che coincide con lo zero del tipo, e le due cose insieme sono la difesa.**
 	 * Un campo mai popolato non deve affermare un livello — nessuno, nemmeno il piu' debole: deve dire che
 	 * non e' stato calcolato. `FilterForTeam` assegna sempre via `ClassifyPlan`, quindi in partita non e'
 	 * osservabile; lo diventa quando questa struttura viaggera' in rete (M10), o al primo widget Blueprint
@@ -296,20 +295,18 @@ struct FRTIntentView
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|Privacy")
 	ERTIntentCertainty Certainty = ERTIntentCertainty::Unknown;
 
-	// 🔴 **`ReactionCertainty` NON esiste piu', ed e' stato tolto il 2026-08-16 da questa struttura.**
+	// 🔴 **Non c'e' un `ReactionCertainty`: la reazione NON ha un livello di certezza in questa struttura**
+	// (`bba6a2b39`).
 	//
-	// Nasceva con #859 per dire che il livello della reazione DIVERGE da quello del piano — vero: un'unita'
-	// ferma che tiene pronto un contrattacco ha un piano `Confirmed` e una reazione incerta. Ma divergeva
-	// **sempre allo stesso modo**, perche' una reazione armata attende per definizione un trigger che decide
-	// l'avversario: il campo non ha mai potuto assumere un secondo valore. E il suo unico produttore lo
-	// assegnava dentro un `if (!ReactionName.IsEmpty())`, lasciando l'altro ramo al default — cosi' che uno
-	// stesso valore significasse «non c'e' nessuna reazione» e «la reazione e' certa».
-	//
-	// ⚠️ Tolto invece che corretto perche' la correzione lo lasciava **senza nessuno che lo scrivesse**: una
-	// costante replicata, un byte per vista che il destinatario conosce senza riceverlo. Cio' che serve alla
-	// resa e' *se* una reazione e' armata, e quello lo dice `ReactionName`.
-	// ➕ **Torna il giorno in cui una reazione potra' essere `Predicted`** — trigger gia' soddisfatto nello
-	// snapshot — e quel giorno sara' un dato calcolato, con un produttore vero.
+	// Il livello della reazione diverge da quello del piano — un'unita' ferma che tiene pronto un contrattacco
+	// ha un piano `Confirmed` e una reazione incerta — ma diverge **sempre allo stesso modo**: una reazione
+	// armata attende per definizione un trigger che decide l'avversario, quindi il suo livello e' una costante.
+	// Un campo per dirlo sarebbe una costante replicata, un byte per vista che il destinatario conosce senza
+	// riceverlo, e lasciato al default dove non c'e' reazione farebbe significare allo stesso valore «non c'e'
+	// nessuna reazione» e «la reazione e' certa». Cio' che serve alla resa e' *se* una reazione e' armata, e
+	// quello lo dice `ReactionName`.
+	// ➕ **Un livello della reazione ha senso il giorno in cui una reazione potra' essere `Predicted`** —
+	// trigger gia' soddisfatto nello snapshot — e quel giorno sara' un dato calcolato, con un produttore vero.
 
 	FRTIntentView() = default;
 };
@@ -342,17 +339,17 @@ public:
 	 *   l'unita' sta per FARE, non cosa e' pronta a PARARE: la DoD di CP 5.4 dice che la reazione non e' mai
 	 *   visibile ai nemici, e "mai" include il caso rivelato.
 	 *
-	 * 🔴 **IL TERZO RAMO NON E' RAGGIUNGIBILE IN PARTITA, e non e' un difetto di questa funzione**
-	 * — `#1635`. `Status.Reveal` e' **dichiarato** (`RTGameplayTags.cpp`) e **letto**
-	 * (`RTHudViewModel.cpp:216`), e non lo **concede nessuno**: zero occorrenze in `Ability/`, `Unit/`,
-	 * `Combat/` e nel catalogo. Nessuna azione dichiara il tag fra i propri effetti, quindi in gioco nessuna
-	 * unita' puo' diventare rivelata e questo ramo lo attraversano solo i test, che costruiscono `bRevealed`
-	 * a mano.
+	 * 🔴 **IL RAMO DELL'AVVERSARIO RIVELATO NON E' RAGGIUNGIBILE IN PARTITA, e non e' un difetto di questa
+	 * funzione** — `#1635`. `Status.Reveal` e' **dichiarato** (`RTGameplayTags.cpp`) e **letto**
+	 * (`URTHudViewModel::BuildAuthoritativeIntents`, che ne ricava `bRevealed`), e non lo **concede
+	 * nessuno**: zero occorrenze in `Ability/`, `Unit/`, `Combat/` e nel catalogo. Nessuna azione dichiara
+	 * il tag fra i propri effetti, quindi in gioco nessuna unita' puo' diventare rivelata e questo ramo lo
+	 * attraversano solo i test, che costruiscono `bRevealed` a mano.
 	 *
 	 * ⚠️ **In v0.1 resta cosi', ed e' una scelta e non una dimenticanza.** `Status.Reveal` e' l'unica
 	 * deroga all'invariante #6: chi lo concede decide quando l'intento di un'unita' diventa **pubblico**, e
 	 * una deroga alla privacy si progetta — non si aggiunge per rendere allestibile una verifica. Nessun
-	 * design esiste: misurato il 2026-09-01, nessuna issue aperta lo progetta.
+	 * design esiste, e nessuna issue aperta lo progetta (`gh issue list --state open --search "Status.Reveal"`).
 	 *
 	 * ✅ **Il ramo NON si rimuove.** Il consumatore e' scritto e testato, e la deroga e' gia' decisa nella
 	 * sua forma; manca il produttore. Toglierlo significherebbe ridecidere la privacy per sottrazione.

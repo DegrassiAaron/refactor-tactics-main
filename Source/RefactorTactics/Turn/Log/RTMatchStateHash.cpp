@@ -190,15 +190,15 @@ uint32 URTMatchStateHashLibrary::HashMatchState(const URTHexMapAsset* Map,
 
 		// GEOMETRIA INTRA-CELLA (`#1830`, `D-269`): un muro dentro una cella ferma vista e proiettili, quindi
 		// due partite che differiscono solo per lui hanno esiti futuri diversi. E' lo stesso criterio scritto
-		// due righe sopra per `bConductsElectricity`, e sarebbe lo stesso difetto ometterlo: `ComputeHash` lo
+		// sopra per `bConductsElectricity`, e sarebbe lo stesso difetto ometterlo: `ComputeHash` lo
 		// mescola, e un campo mescolato da un hash e saltato dall'altro e' una divergenza che nessuno ha
 		// deciso.
 		//
 		// ⚠️ L'ordine e' quello canonico, chiesto a `URTHexMapAsset` invece di riscritto qui: un secondo
 		// ordinamento equivalente e' precisamente il modo in cui i due hash tornerebbero a divergere.
 		//
-		// 🟢 Una mappa senza muri interni non aggiunge nulla, quindi il suo hash resta quello di prima: i
-		// replay gia' registrati non cambiano valore. Nessun asset versionato ne ha — misurato.
+		// 🟢 Una mappa senza muri interni non aggiunge nulla, quindi il suo hash non dipende da questo blocco: i
+		// replay registrati su mappe senza muri non cambiano valore.
 		TArray<FRTHexInteriorWall> Walls = Map->InteriorWalls;
 		URTHexMapAsset::SortInteriorWallsCanonically(Walls);
 		for (const FRTHexInteriorWall& Wall : Walls)

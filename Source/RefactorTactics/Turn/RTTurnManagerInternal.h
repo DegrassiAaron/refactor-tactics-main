@@ -13,17 +13,14 @@
 /**
  * Gli helper che PIU' FASI della risoluzione condividono (`#2679`).
  *
- * 🔴 **Perche' esistono qui e non piu' in un namespace anonimo.** Vivevano in due blocchi senza nome dentro
- * `RTTurnManager.cpp`, e quella collocazione ha smesso di reggere quando la risoluzione del movimento e' stata
- * spostata in `RTTurnManager_Movement.cpp`: `FinishMovementResolution` e `ResolveReactionBoundary` non
- * potevano seguirla, perche' un namespace anonimo e' visibile a **una** unita' di traduzione e loro ne
- * usavano quattro. Il risultato era che il file da alleggerire non poteva essere alleggerito proprio nei
- * punti che pesavano.
+ * 🔴 **Perche' stanno in un header e non in un namespace anonimo.** Un namespace anonimo e' visibile a **una**
+ * unita' di traduzione, e questi helper li usano piu' `RTTurnManager*.cpp`: chiusi in `RTTurnManager.cpp`,
+ * `FinishMovementResolution` e `ResolveReactionBoundary` non potrebbero stare in `RTTurnManager_Movement.cpp`, e
+ * il file da alleggerire non si alleggerirebbe proprio nei punti che pesano.
  *
- * ⚠️ **Sono condivisi DA PRIMA, e non da adesso**: `BuildRouteObserverTeams` e `FreezeRouteVerdicts` servono
- * gia' a `ResolveDash` e alla risoluzione del movimento; `BoundaryFacing` a tre punti diversi. Questo header
- * non li rende condivisi — **dichiara** una condivisione che c'era gia' e che il namespace anonimo teneva
- * implicita.
+ * ⚠️ **Questo header dichiara una condivisione, non la crea**: `BuildRouteObserverTeams` e
+ * `FreezeRouteVerdicts` servono a `ResolveDash` e alla risoluzione del movimento, e non solo; `BoundaryFacing`
+ * a piu' punti.
  *
  * ⛔ **Non e' un'API pubblica del turno.** Nessuno fuori dai `RTTurnManager*.cpp` deve includerlo: cio' che
  * il resto del progetto puo' usare sta nelle librerie (`URTHexSimLibrary`, `URTPerceptionLibrary`), che sono
@@ -149,38 +146,35 @@ inline void FreezeRouteVerdicts(const URTHexMapAsset* Map, const TArray<FRTRoute
 
 /** La riduzione che la copertura applica a un colpo deciso a un decision boundary.
  *
- *  🔴 **Un colpo di boundary e' un TIRO NORMALE** ([#888], 2026-08-25): usa lo stesso
+ *  🔴 **Un colpo di boundary e' un TIRO NORMALE** ([#888]): usa lo stesso
  *  `EffectiveCoverReduction` del Blast, quindi eredita copertura **e** facing — chi viene preso fuori
  *  dall'arco frontale perde il beneficio del muro. Il brief dice che chi arma *«spara con la propria
  *  arma»*: se l'arma e' la stessa lo sono anche le regole del tiro, e il counterplay del difensore
  *  resta la **rotta**.
  *
  *  ⚠️ La cella del bersaglio e' quella del **micro-step corrente**, ed e' deterministica: il resolver
- *  non muove in continuo, quindi non esiste l'ambiguita' «cella lasciata o raggiunta» che rendeva la
- *  domanda difficile finche' la si guardava a parole.
+ *  non muove in continuo, quindi non esiste l'ambiguita' «cella lasciata o raggiunta».
  *
  *  🔴 **ENTRAMBE le celle arrivano dal chiamante, e non e' stile** (`#2142`). `EffectiveCoverReduction`
  *  legge tre ingressi — `Attacker.Cell`, `Target.Cell`, `Target.Facing` — quindi la posizione di **chi
- *  spara** conta quanto quella di chi incassa. La firma precedente prendeva la cella del bersaglio come
- *  parametro e quella dell'attaccante dall'Actor, e quell'asimmetria non era neutra: **invitava** il
- *  difetto che l'ha resa necessaria. L'Overwatch passava `Target->Cell` — la cella di **partenza del
- *  turno**, perche' `PlaceOnCell` gira dopo il ciclo dei micro-step — mentre trenta righe sopra il
- *  proprio watcher veniva costruito da `State.Pos[OwnerIdx]`: due letture della stessa posizione nello
- *  stesso micro-step, con esiti diversi. Con entrambe le celle esplicite quel sito non e' piu'
- *  scrivibile per distrazione.
+ *  spara** conta quanto quella di chi incassa. Una firma che prendesse la cella del bersaglio come
+ *  parametro e quella dell'attaccante dall'Actor non sarebbe neutra: **inviterebbe** il difetto.
+ *  L'Overwatch leggerebbe `Target->Cell` — la cella di **partenza del turno**, perche' `PlaceOnCell` gira
+ *  dopo il ciclo dei micro-step — mentre il proprio watcher nasce da `State.Pos[OwnerIdx]`: due letture
+ *  della stessa posizione nello stesso micro-step, con esiti diversi. Con entrambe le celle esplicite quel
+ *  sito non si scrive per distrazione.
  *
  *  Gli Actor restano nella firma per cio' che la posizione non porta: squadra, orientamento, vitalita'.
  *
  *  `Shape::Single`: un colpo di boundary ha un bersaglio solo. */
 /**
- * **ADR-0008 §2 — il facing entra come PARAMETRO, come gia' la cella.** Fino a `#2131` questa funzione
- * leggeva `Target->Facing`, cioe' l'orientamento d'INGRESSO nella fase: dentro il ciclo dei micro-step
- * l'attore non e' ancora stato ne' spostato ne' riorientato. E' la stessa forma del difetto che `#2142`
- * ha corretto sulle CELLE — *«le due letture erano divergenti nello stesso micro-step»* — un anello piu'
- * in la': la cella veniva dal boundary e il facing dall'inizio del turno.
+ * **ADR-0008 §2 — il facing entra come PARAMETRO, come la cella** (`#2131`). Letto da `Target->Facing`
+ * sarebbe l'orientamento d'INGRESSO nella fase: dentro il ciclo dei micro-step l'attore non e' ancora stato
+ * ne' spostato ne' riorientato, e la cella verrebbe dal boundary mentre il facing dall'inizio del turno. E'
+ * la forma del difetto di `#2142` sulle CELLE, un anello piu' in la'.
  *
  * Chi chiama dal boundary passa `FacingAtMicroStep`; la predittiva, che risolve **fuori** dal ciclo,
- * passa il facing dell'attore ed e' invariata.
+ * passa il facing dell'attore.
  */
 /**
  * **ADR-0008 §2** — il facing che un'unita' IN MOVIMENTO ha al decision boundary corrente: la direzione
@@ -229,9 +223,8 @@ inline int32 BoundaryCoverReduction(const URTHexMapAsset* Map, const ARTUnit* At
 	// La cella su cui il colpo e' deciso, passata dal chiamante: la predittiva usa la cella
 	// BLOCCATA (`Armed.LockedCell`, quella su cui si e' scommesso) perche' al momento del danno
 	// il troncamento del movimento non e' ancora avvenuto. L'Overwatch usa la cella del **micro-step**
-	// (`State.Pos[TargetIdx]`), come ADR-0004 §*«Quale cella»* prescrive da sempre: e' la riga
-	// *«Overwatch FIRE | la cella corrente | al suo micro-step e' gia' quella giusta»*, che questo
-	// commento citava mentre il codice faceva l'opposto.
+	// (`State.Pos[TargetIdx]`), come ADR-0004 §*«Quale cella»* prescrive: e' la riga
+	// *«Overwatch FIRE | la cella corrente | al suo micro-step e' gia' quella giusta»*.
 	T.Cell = TargetCell;
 	T.bAlive = Target->IsAlive();
 	T.Facing = TargetFacing;

@@ -224,8 +224,8 @@ struct FRTPacingSample
 	/**
 	 * Quanto e' costato OGNI decision boundary, in millisecondi di CPU, uno per boundary (`#2516`).
 	 *
-	 * 🔴 **E' la DURATA del boundary e non della sua apertura** — decisione d'autore, 2026-10-02,
-	 * su una domanda che la DoD non conteneva. Il boundary non si consuma in un colpo: `PumpReactionTriggers`
+	 * 🔴 **E' la DURATA del boundary e non della sua apertura** — decisione d'autore in `#2516`, su una
+	 * domanda che la DoD non conteneva. Il boundary non si consuma in un colpo: `PumpReactionTriggers`
 	 * puo' **sospendersi** su una finestra interattiva e riprendere piu' tardi da `NextTrigger`, e fra i due
 	 * momenti passa un frame o una persona.
 	 *
@@ -290,7 +290,7 @@ struct FRTPacingSummary
 	 *
 	 * ⚠️ **Senza questo campo il numero non arriva a chi lo deve leggere.** `rt.Debug.Pacing` e' la lettura
 	 * che un playtester ha davvero, e una sessione con zero finestre — perche' nessuno ha armato, o perche'
-	 * l'UI non c'e' ancora — sarebbe indistinguibile da una sana. Segnalato in code review.
+	 * l'UI non c'e' — sarebbe indistinguibile da una sana.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|Pacing")
 	int32 TotalReactionWindows = 0;

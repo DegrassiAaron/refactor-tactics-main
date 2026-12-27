@@ -47,7 +47,8 @@ TArray<FRTActionEvent> URTActionEffectLibrary::ProduceEvents(const FRTActionInst
 		Event.TargetUnitId = Instance.TargetUnitId;
 		Event.Cell = Instance.TargetCell;
 
-		// Un caso per ogni effetto: niente `default`, cosi' aggiungerne uno senza tradurlo non compila.
+		// Un caso per ogni effetto, e niente `default`. ⚠️ Lo `switch` NON impedisce di aggiungere un effetto
+		// senza tradurlo: la build passa, e l'effetto produrrebbe in silenzio un evento con `Amount` 0 (`#2380`).
 		switch (Spec.Effect)
 		{
 		case ERTActionEffect::None:
@@ -58,22 +59,17 @@ TArray<FRTActionEvent> URTActionEffectLibrary::ProduceEvents(const FRTActionInst
 			// Come `DamageStructure`: non e' un evento verso un'unita'. Lo raccoglie il Blast sul bordo, e un
 			// evento con `TargetUnitId` valido lo farebbe applicare a chi sta dietro la porta.
 			//
-			// Questo `case` NON e' garantito dallo switch: il commento qui sopra promette che aggiungere un
-			// effetto senza tradurlo non compili, ma non e' vero — passerebbe in silenzio producendo un evento
-			// con `Amount` 0.
-			//
-			// ⏱️ *E la promessa e' stata smentita di nuovo il 2026-09-05 (`#2380`): `ToggleDoorState` e'
-			// entrato nell'enum, la build e' passata **verde**, e senza questa riga `Action.Interact` avrebbe
-			// ricominciato a produrre un evento verso chi sta oltre la porta. La guardia vera e'
-			// `Actions.Interact.DeclaresDoorToggle`, che chiama `TestActionProducesNoUnitEvents`.*
+			// Questo `case` NON e' garantito dallo switch: senza, la build resterebbe verde e `Action.Interact`
+			// produrrebbe un evento verso chi sta oltre la porta. La guardia vera e'
+			// `Actions.Interact.DeclaresDoorToggle`, che chiama `TestActionProducesNoUnitEvents`.
 			continue;
 
 		case ERTActionEffect::DamageStructure:
 			// Non colpisce un'UNITA': la barriera non e' un bersaglio del registry degli effetti, e un evento
 			// con `TargetUnitId` valido le farebbe applicare danno a chi sta dietro. Lo raccoglie il Blast sul
 			// primo bordo coperto attraversato (`URTHexCombatLibrary::CollectHexAttacks`) e lo applica a fase
-			// conclusa. Trovato da `Actions.HeavyAttack.NoEffectIfInterrupted`, che contava due eventi dove
-			// l'azione ne ha uno solo verso il bersaglio.
+			// conclusa. Lo pinna `Actions.HeavyAttack.NoEffectIfInterrupted`, che pretende un evento solo, quello
+			// verso il bersaglio.
 			continue;
 
 		case ERTActionEffect::Damage:

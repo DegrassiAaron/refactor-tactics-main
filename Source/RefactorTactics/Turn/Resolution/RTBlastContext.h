@@ -32,10 +32,10 @@ struct FRTPendingArcOp
 	 * QUALE azione ha modificato l'arco.
 	 *
 	 * 🔴 Non si ricostruisce a valle scrivendo `Action.ModifyArc` a mano: `MakeEquipmentAction` riscrive
-	 * `ActionId` con l'id del PEZZO ([D-195]), e da `#1443` il resolver riconosce anche le azioni derivate.
-	 * Senza questo campo un gadget si leggeva col proprio nome quando FALLIVA — `ArcRejected` copia la def —
-	 * e con quello generico quando riusciva: lo stesso pezzo con due nomi a seconda dell'esito, e `ActionId`
-	 * entra nell'hash ([D-067]).
+	 * `ActionId` con l'id del PEZZO ([D-195]), e il resolver riconosce anche le azioni derivate (`#1443`).
+	 * Senza questo campo un gadget si leggerebbe col proprio nome quando FALLISCE — `ArcRejected` copia la
+	 * def — e con quello generico quando riesce: lo stesso pezzo con due nomi a seconda dell'esito, e
+	 * `ActionId` entra nell'hash ([D-067]).
 	 */
 	FRTActionDef Def;
 };
@@ -44,10 +44,9 @@ struct FRTPendingArcOp
  * Lo stato del PASSO SPINTE di `ApplyDisplacements`, estratto perche' quel passo deve poter uscire e
  * rientrare (`#2692`, [D-355]).
  *
- * 🔑 **Erano sei variabili locali di un blocco `if`**, riempite dal ciclo sui bersagli e lette dopo di
- * lui — dai conflitti di destinazione e dal blocco delle trazioni. Finche' il ciclo girava in un colpo
- * solo potevano vivere sullo stack; da quando la finestra del `Brace` puo' fermarlo in mezzo, lo stack
- * fra un bersaglio e il successivo puo' essere stato srotolato.
+ * 🔑 **Sono valori riempiti dal ciclo sui bersagli e letti dopo di lui** — dai conflitti di destinazione
+ * e dal blocco delle trazioni. Non possono vivere sullo stack: la finestra del `Brace` puo' fermare il
+ * ciclo in mezzo, e fra un bersaglio e il successivo lo stack puo' essere stato srotolato.
  *
  * ⛔ **`NextTarget` indicizza `FRTBlastContext::Units`, e punta al bersaglio IN CORSO, non al prossimo.**
  * Il ciclo lo incrementa passando all'elemento dopo, quindi durante il corpo vale sempre l'indice di chi
@@ -110,7 +109,7 @@ struct FRTDisplacementPassState
 	/**
 	 * L'esito del pass reazioni sullo spostamento, letto dai cicli di spinta E di trazione.
 	 *
-	 * Era una locale di `ApplyDisplacements`: sopravvive perche' `CancelledDisplacements` viene
+	 * Sta qui e non in una locale di `ApplyDisplacements` perche' `CancelledDisplacements` viene
 	 * interrogato dopo il punto di sospensione, in entrambi i cicli.
 	 */
 	FRTReactionPassResult Reactions;
@@ -143,10 +142,10 @@ struct FRTDisplacementPassState
  * Stato vivo di UNA risoluzione della fase Blast, dalla raccolta delle unita' fino agli effetti finali.
  *
  * Perche' esiste: `ARTTurnManager::ResolveCombat` risolve il Blast in una sequenza di pass che condividono
- * una cinquantina di valori — chi c'e' in campo, con quale indice, quali intenti, quale piano. Finche' erano
- * variabili locali di una funzione sola, quella condivisione era invisibile: leggendo un pass non si poteva
- * sapere che cosa il pass prima gli avesse lasciato, e l'unico modo per spostarne uno era leggere le altre
- * millesettecento righe. Il contesto rende quella dipendenza DICHIARATA, e quindi verificabile.
+ * molti valori — chi c'e' in campo, con quale indice, quali intenti, quale piano. Da variabili locali di una
+ * funzione sola, quella condivisione sarebbe invisibile: leggendo un pass non si saprebbe che cosa il pass
+ * prima gli abbia lasciato, e per spostarne uno bisognerebbe leggere tutta la funzione. Il contesto rende
+ * quella dipendenza DICHIARATA, e quindi verificabile.
  *
  * Che cosa NON e': non e' stato del turno e non sopravvive alla fase. Nasce all'inizio di `ResolveCombat` e
  * muore alla fine — cio' che deve durare oltre il Blast sta nei membri del manager (`TurnLog`,
@@ -157,8 +156,8 @@ struct FRTDisplacementPassState
  * sola, all'inizio, con `URTActionQueueLibrary::SortUnitsForResolution` — cella, poi `StableUnitId`,
  * poi nome dell'Actor (#2922).
  *
- * ⚠️ Fino a quella issue qui c'era scritto *«ordinato per cella (`StableLess`)»*, e chi ricostruisse
- * un indice atteso da quella sola chiave lo sbaglierebbe alla prima cella condivisa.
+ * ⚠️ **La cella da sola non basta**: chi ricostruisse un indice atteso dalla sola cella lo sbaglierebbe
+ * alla prima cella condivisa.
  *
  * Da quell'ordine dipendono gli indici del piano, il TurnLog e la sequenza del playback: chi riordina
  * `Units` a fase iniziata rompe il replay, non solo questa struttura. Le identita' che devono
@@ -210,9 +209,9 @@ struct FRTBlastContext
 
 	// --- Cure: raccolte prima degli intenti, applicate dopo i danni --------------------------------
 	//
-	// Quattro array paralleli invece di una struct: e' la forma che il TurnLog consuma, e cambiarla qui
-	// vorrebbe dire cambiare anche chi la legge. Restano paralleli, e `AddHeal` e' l'unico punto che li
-	// riempie — cosi' non possono divergere di lunghezza.
+	// Array paralleli invece di una struct: e' la forma che il TurnLog consuma, e cambiarla qui vorrebbe
+	// dire cambiare anche chi la legge. Restano paralleli: `AddHeal` e' l'unico punto che li riempie e
+	// `RemoveHealsWhere` l'unico che li svuota — cosi' non possono divergere di lunghezza.
 
 	TArray<ARTUnit*> HealTargets;
 	TArray<int32> HealAmounts;
@@ -226,10 +225,10 @@ struct FRTBlastContext
 	 *
 	 * 🔴 Non si ricostruisce a valle, e la voce non puo' scrivere `Action.Heal` a mano: `MakeEquipmentAction`
 	 * riscrive `ActionId` con l'id del PEZZO ([D-195]), quindi una cura da `Gadget.Medkit` deve leggersi
-	 * come tale. Fino a `#1443` la voce di successo diceva `Action.Heal` mentre quelle di FALLIMENTO —
-	 * scritte nello stesso file, dallo stesso piano — dicevano `Gadget.Medkit`: lo stesso gadget con due
-	 * nomi a seconda che avesse funzionato. E `ActionId` entra nell'hash ([D-067]), quindi la traccia
-	 * archiviata era autoritativa e sbagliata.
+	 * come tale (`#1443`). Con `Action.Heal` scritto a mano, la voce di successo direbbe `Action.Heal` e
+	 * quelle di FALLIMENTO — scritte dallo stesso piano — `Gadget.Medkit`: lo stesso gadget con due nomi a
+	 * seconda che abbia funzionato. E `ActionId` entra nell'hash ([D-067]), quindi la traccia archiviata
+	 * sarebbe autoritativa e sbagliata.
 	 */
 	TArray<FRTActionDef> HealDefs;
 
@@ -247,8 +246,8 @@ struct FRTBlastContext
 	// --- Intenti d'attacco raccolti dai piani, prima che diventino colpi --------------------------
 	//
 	// Qui si valida l'ABILITA' (esiste, non e' uno scatto, e' utilizzabile); la GEOMETRIA (portata, linea di
-	// tiro, celle colpite) la valida `URTHexCombatLibrary`. I quattro array sono paralleli e indicizzati
-	// dall'`IntentIndex` che il piano riporta su ogni colpo.
+	// tiro, celle colpite) la valida `URTHexCombatLibrary`. Gli array di questa sezione sono paralleli a
+	// `Intents` e indicizzati dall'`IntentIndex` che il piano riporta su ogni colpo.
 
 	TArray<FRTHexAttackIntent> Intents;
 	TArray<int32> IntentAbilityIndex;
@@ -345,7 +344,7 @@ struct FRTBlastContext
 	 * Intenti che un Interrupt efficace ha CANCELLATO (`ApplyInterrupts`), l'insieme complementare a
 	 * `DegradedIntents` (#3549).
 	 *
-	 * 🔑 **Vive qui e non nel pass perche' ha un secondo lettore**: `EmitAttackIntentActivation` (`EmitAttackIntentActivations` fino a `#3582`), che gira
+	 * 🔑 **Vive qui e non nel pass perche' ha un secondo lettore**: `EmitAttackIntentActivation`, che gira
 	 * molto piu' tardi. `ApplyInterrupts` toglie gli interrotti da `Plan.Hits`, `Plan.Footprints` e dalle
 	 * porte, NON da `Intents`: senza questo trasporto un intento cancellato si attiverebbe.
 	 * ⚠️ Solo `Contains`: l'ordine di un `TSet` non decide niente.
@@ -378,8 +377,8 @@ struct FRTBlastContext
 	//
 	// Spinta e trazione tengono mappe SEPARATE, e non e' ridondanza: con entrambe sullo stesso bersaglio una
 	// mappa condivisa vedrebbe la seconda `Add` sovrascrivere la prima, e la voce dichiarerebbe l'attaccante
-	// sbagliato. E' il difetto vero che ha prodotto `FRTDisplacementCause`, ed e' la ragione per cui i campi
-	// stanno insieme dentro quella struct invece che in tre mappe parallele.
+	// sbagliato. Per la stessa ragione i campi della causa stanno insieme dentro `FRTDisplacementCause`
+	// invece che in tre mappe parallele.
 
 	TMap<ARTUnit*, FRTCellId> KnockFrom;
 	TMap<ARTUnit*, int32> KnockDist;
@@ -417,14 +416,14 @@ struct FRTBlastContext
 	// --- Le azioni pianificate che sono PARTITE, e che percio' si pagano ---------------------------
 	//
 	// 🔴 **Un solo posto scrive il cooldown di un'azione pianificata del Blast** (`#1451` punto 3).
-	// Prima ne scrivevano cinque — `ResolveCleanseActions`, `CollectHealActions`, `ModifyArc` dentro
-	// `CollectAttackIntents`, `ApplyInterrupts`, `MarkAttackerAbilitiesSpent` — e ognuno decideva da se' che
-	// cosa significasse «spesa». Ogni azione nuova che potesse validarsi senza colpire ne voleva un sesto.
+	// Chi raccoglie — `ResolveCleanseActions`, `CollectHealActions`, `CollectAttackIntents`, `ApplyInterrupts`,
+	// `MarkAttackerAbilitiesSpent` — annota e basta: se ognuno scrivesse, deciderebbe da se' che cosa
+	// significhi «spesa», e ogni azione nuova che potesse validarsi senza colpire ne vorrebbe un'altra copia.
 	//
 	// ⚠️ **Qui non si decide, si annota.** Il criterio «l'azione e' PARTITA» resta a chi raccoglie, e deve:
 	// e' l'unico che sa cosa puo' sapere in quel momento. [D-200] lo scrive per la portata — l'unico modo di
-	// fallire noto in pianificazione — e ogni punto lo applica con cio' che ha in mano. Cio' che era
-	// duplicato e non doveva esserlo e' il GESTO di pagare.
+	// fallire noto in pianificazione — e ogni punto lo applica con cio' che ha in mano. Cio' che non va
+	// duplicato e' il GESTO di pagare.
 	//
 	// ⚠️ **E le guardie di vita restano al momento dell'annotazione, non qui**: chi cura e' vivo all'inizio
 	// del Blast, chi attacca deve esserlo alla FINE (`Attackers` raccoglie i sopravvissuti). Centralizzare
@@ -440,7 +439,7 @@ struct FRTBlastContext
 		SpentAbilityIndex.Add(AbilityIndex);
 	}
 
-	// --- «Se si usa una abilita' si paga» (decisione d'autore del 2026-10-31, [D-414], `#3134`) --------------
+	// --- «Se si usa una abilita' si paga» ([D-414], `#3134`) -----------------------------------------------
 	//
 	// Un'azione d'attacco USATA paga la ricarica anche se la risoluzione non produce nessun colpo, per le cause
 	// che si conoscono SOLO a risoluzione. Cio' che il click rifiuta (fuori portata dichiarata, distanza minima)
@@ -453,8 +452,8 @@ struct FRTBlastContext
 	// regola paga il tiro a CELLA che il Fumo ha cappato o che uno scatto fermato o una carica riuscita hanno portato fuori portata (`R7`, `R9` per
 	// riflesso: `RangeLostPayingIntents`, qui sotto); il bersaglio-unita' morto di `ModifyArc` e delle azioni ambientali paga nei loro siti, non da qui.
 	//
-	// ⚠️ **La SEDE della scrittura non cambia**: anche questi pagamenti passano da `MarkAbilitySpent` e li scrive
-	// `SpendStartedAbilities`. Spostarla al piano definitivo e' il punto 3 di [D-414], non deciso.
+	// ⚠️ **La SEDE della scrittura non si sposta** ([D-563] (5)): anche questi pagamenti passano da `MarkAbilitySpent`
+	// e li scrive `SpendStartedAbilities`. Spostarla al piano definitivo e' il punto (2) di [D-414], aperto (`RIC-2`).
 
 	/**
 	 * Gli intenti d'attacco che, se la geometria li lascia PARTIRE e non producono un colpo, pagano comunque.
@@ -467,8 +466,8 @@ struct FRTBlastContext
 	/**
 	 * I tiri a CELLA che la geometria ha scartato per la portata (`FRTHexBlastPlan::TerrainCappedIntents`, cappati dal Fumo, e
 	 * `OutOfDeclaredRangeIntents`, oltre la portata dichiarata da dove chi tira si trova nel Blast) e che il click avrebbe
-	 * ACCETTATO, e che quindi pagano (`R7`, [D-563] (2): «cappato dal Fumo non osservato», decisione d'autore del 2026-11-03;
-	 * `R9` per riflesso dello scatto fermato, [D-575] (a)). Sottoinsieme dell'unione dei due canali: la voce di TurnLog
+	 * ACCETTATO, e che quindi pagano (`R7`, [D-563] (2): «cappato dal Fumo non osservato»; `R9` per riflesso dello
+	 * scatto fermato, [D-575] (a)). Sottoinsieme dell'unione dei due canali: la voce di TurnLog
 	 * `Fallback`/`Cancelled`/`OutOfRange` esce per TUTTI i tiri cappati (e per nessuno degli altri), il pagamento solo per questi.
 	 *
 	 * 🔑 **Lo riempie `ClassifyRangeLostPayment`, subito dopo `CollectHexAttacks`, e lo legge `IntentoPartitoSenzaColpo`.**
@@ -497,11 +496,11 @@ struct FRTBlastContext
 	/**
 	 * Un'attivazione di supporto ACCETTATA nel suo pass e rimandata all'ordine canonico del Blast — `#3683`.
 	 *
-	 * 🔴 **Il pass decide SE si attiva, l'ordine canonico decide QUANDO si vede.** Fino a `#3683` Heal e
-	 * `ModifyArc` emettevano la loro `AbilityActivated` nel pass che le accetta, prima di ogni intento
-	 * d'attacco: il playback ordina gli atti sull'indice dell'attivazione, quindi una cura (70) si vedeva
-	 * prima di un colpo (50) che la risoluzione applica prima. Qui restano le condizioni di accettazione
-	 * del pass; l'emissione la fa `ResolveCombatPasses`, insieme agli intenti, con la stessa chiave.
+	 * 🔴 **Il pass decide SE si attiva, l'ordine canonico decide QUANDO si vede.** Se Heal e `ModifyArc`
+	 * emettessero la loro `AbilityActivated` nel pass che le accetta, prima di ogni intento d'attacco, una
+	 * cura (70) si vedrebbe prima di un colpo (50) che la risoluzione applica prima: il playback ordina gli
+	 * atti sull'indice dell'attivazione. Qui restano le condizioni di accettazione del pass; l'emissione la
+	 * fa `ResolveCombatPasses`, insieme agli intenti, con la stessa chiave.
 	 *
 	 * ⛔ **Cleanse non passa di qui**: priorita' 25, fase `Control`, toglie lo stato nel suo pass prima di ogni
 	 * intento. Il suo posto nel racconto e' gia' quello canonico.
@@ -518,7 +517,7 @@ struct FRTBlastContext
 		FRTCellId AimCell;
 		ERTAbilityShape Shape = ERTAbilityShape::Single;
 		/**
-		 * Chi poteva vedere la sorgente, congelato QUANDO il pass accetta l'azione, come prima di `#3683`.
+		 * Chi poteva vedere la sorgente, congelato QUANDO il pass accetta l'azione.
 		 *
 		 * ⚠️ Fra l'accodamento e l'emissione passano `RevealHitTargetsToAttackers` e le reazioni. Oggi non
 		 * cambiano questo verdetto — `RevealByHit` scrive solo contatti, e un contatto ricordato non concede
@@ -537,8 +536,8 @@ struct FRTBlastContext
 		FRTInterrupters InterruptedBy;
 	};
 
-	/** Le attivazioni di supporto accettate, nell'ordine dei pass: le ordina e le emette `ResolveCombatPasses`. Da `#4034`
-	 *  anche le azioni del Blast che non avvengono (`BlockedReason`), che non hanno un intento da cui uscire. */
+	/** Le attivazioni di supporto accettate, nell'ordine dei pass: le ordina e le emette `ResolveCombatPasses`. Ci sono
+	 *  anche le azioni del Blast che non avvengono (`BlockedReason`, `#4034`), senza un intento da cui uscire. */
 	TArray<FRTDeferredActivation> DeferredActivations;
 
 	// --- Stati applicati dai colpi, a bersagli sopravvissuti --------------------------------------

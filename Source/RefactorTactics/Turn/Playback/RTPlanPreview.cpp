@@ -32,8 +32,8 @@ namespace
 	 * 🔑 **Il PRIMO passo verso il bersaglio, come il resolver** (`TargetingReoriented`, il Blast gira chi attacca con
 	 * `DirectionTowards(Unit->Cell, AimCell)`). ⛔ **Non `FacingFromPath`**, che dal [D-524] risponde con l'ULTIMO passo
 	 * per due celle non adiacenti: e' la direzione con cui si ARRIVA, e questa e' quella verso cui si GUARDA. Sulle celle
-	 * di pareggio le due differiscono (`(0,0) -> (1,1)`: `E` e `SE`). ⏱️ *Fino a [D-524] le due coincidevano perche' il
-	 * fallback di `FacingFromPath` era `DirectionTowards`; la coincidenza non era una regola* (review di #3810).
+	 * di pareggio le due differiscono (`(0,0) -> (1,1)`: `E` e `SE`), e una coincidenza fra le due non sarebbe una
+	 * regola (#3810).
 	 */
 	ERTHexDirection FacingVerso(const FRTCellId& From, const FRTCellId& To, ERTHexDirection Corrente)
 	{
@@ -68,8 +68,8 @@ FRTPlanPreview URTPlanPreviewLibrary::MakePlanPreview(const FRTHexSnapshot& Snap
 	//
 	// La fase la dichiara il catalogo (`FRTMainPreviewInput::Blast.Phase`), e la macro-fase in cui risolve decide dove sta la
 	// voce: una `Preparation` prima dello scatto, una `Control` o un `Attack` fra lo scatto e il Move, una
-	// `Environment` dopo il Move. ⏱️ *Fino a [D-470] la voce si chiamava sempre `Attack` e stava sempre fra lo
-	// scatto e il Move*, contro le due promesse dell'header: la fase canonica, e l'ordine di risoluzione.
+	// `Environment` dopo il Move. Una voce sempre `Attack`, sempre fra lo scatto e il Move, tradirebbe le due promesse
+	// dell'header: la fase canonica, e l'ordine di risoluzione.
 	//
 	// ⛔ L'origine e l'area NON si ricalcolano qui: le produce `MakeBlastPreview`, che a sua volta chiama
 	// `HexHitCells` — la forma canonica del combat. Una seconda derivazione sarebbe la seconda autorita' che
@@ -77,7 +77,7 @@ FRTPlanPreview URTPlanPreviewLibrary::MakePlanPreview(const FRTHexSnapshot& Snap
 	//
 	// ➕ **Le principali sono una lista** (E38 CP 38.14; HUD-AP.5b, #4159), e ognuna va nella colonna della sua fase.
 	// ⚠️ Il Blast prende anche le fasi che un'azione principale non ha — `Snapshot` e i due movimenti: lo scatto ha
-	// il suo slot e il percorso e' il Move. E' il posto in cui la voce stava per tutte prima di [D-470].
+	// il suo slot e il percorso e' il Move.
 	TArray<const FRTMainPreviewInput*> PrincipaliNelPrep;
 	TArray<const FRTMainPreviewInput*> PrincipaliNelBlast;
 	TArray<const FRTMainPreviewInput*> PrincipaliNelCleanup;
@@ -147,11 +147,11 @@ FRTPlanPreview URTPlanPreviewLibrary::MakePlanPreview(const FRTHexSnapshot& Snap
 
 		// Cio' che il piano DICHIARA di bersagliare, distinto da cio' che l'azione toccherebbe.
 		//
-		// ⛔ **Un bersaglio CADUTO non ha una cella dichiarata, e la prima stesura gliela dava.**
+		// ⛔ **Un bersaglio CADUTO non ha una cella dichiarata.**
 		// `MakeBlastPreview` esige `Units[TargetId].bAlive` e lo motiva: *«un bersaglio caduto non degrada
 		// alla propria ultima cella — quello sarebbe il FALLBACK del resolver»*. Leggendo il solo
-		// `IsValidIndex` la timeline segnava un bersaglio sulla cella di un cadavere, che l'area lasciava
-		// giustamente vuota: due campi della stessa voce che si contraddicevano.
+		// `IsValidIndex` la timeline segnerebbe un bersaglio sulla cella di un cadavere, che l'area lascia
+		// giustamente vuota: due campi della stessa voce che si contraddirebbero.
 		FRTCellId CellaMira;
 		bool bMiraSuUnitaViva = false;
 		bool bMiraNota = false;
@@ -171,14 +171,13 @@ FRTPlanPreview URTPlanPreviewLibrary::MakePlanPreview(const FRTHexSnapshot& Snap
 			Colpo.TargetCells.Add(CellaMira);
 		}
 
-		// 🔴 **La rotazione verso il bersaglio vale SOLO per un'unita' viva, e la prima stesura la
-		// prevedeva anche per una cella.** Il resolver la guarda con
-		// `if (Unit->IsAlive() && Target && Target->IsAlive() && Target != Unit)`
-		// (`RTTurnManager_Blast.cpp:715`): un'azione bersagliata su una CELLA — un'area lasciata cadere su un
-		// varco vuoto — non orienta chi la esegue. Prevederla comunque faceva leggere al giocatore una postura
-		// di copertura direzionale che al momento del colpo non sarebbe esistita.
-		// ⚠️ **E vale solo nel Blast** ([D-470]): prima la si prevedeva per ogni fase, anche dove il resolver non
-		// gira nessuno.
+		// ⚠️ **Qui la rotazione verso il bersaglio vale SOLO per un'unita' viva, e il resolver NON fa cosi'**:
+		// `CollectAttackIntents` gira chi agisce anche verso una CELLA dichiarata (`bHaUnaMira`, [D-020], pinnato
+		// da `Combat.Aim.CellAttackFacesTheDeclaredCell`). Per un'azione bersagliata su una cella questa voce mostra
+		// quindi il facing che la fase riceve, non quello che il resolver le dara': e' una divergenza dal resolver,
+		// non una regola.
+		// ⚠️ **E vale solo nel Blast** ([D-470]): `ResolvePrep` e `ResolveEnvironment` non girano nessuno, e
+		// prevedere la rotazione in quelle fasi mostrerebbe una postura che al momento del colpo non esiste.
 		if (bRuotaVersoIlBersaglio && bMiraSuUnitaViva)
 		{
 			// La stessa derivazione che il resolver registra come `TargetingReoriented`. Qui si PREVEDE
@@ -303,8 +302,8 @@ FRTPlanPreview URTPlanPreviewLibrary::MakePlanPreview(const FRTHexSnapshot& Snap
 	}
 
 	// ⚠️ **Lo scatto si applica solo se e' stato pianificato E risolve.** I due flag sono indipendenti
-	// nell'ingresso, e leggerne uno solo — come faceva la prima stesura nel blocco della reazione — lascia
-	// passare `bDashResolves` senza `bDashPlanned`, cioe' una cella d'arrivo che nessuna fase ha prodotto.
+	// nell'ingresso, e leggerne uno solo lascerebbe passare `bDashResolves` senza `bDashPlanned`, cioe' una
+	// cella d'arrivo che nessuna fase ha prodotto.
 	const bool bScattoEffettivo = Plan.bDashPlanned && Plan.bDashResolves;
 
 	// ── DASH ────────────────────────────────────────────────────────────────────────────────────────────
@@ -315,17 +314,14 @@ FRTPlanPreview URTPlanPreviewLibrary::MakePlanPreview(const FRTHexSnapshot& Snap
 	// 🔑 **La differenza la porta il ghost, che sta dove sara' l'unita'** ([D-474]). Uno scatto che non si applica
 	// non la porta da nessuna parte, e la voce si comporta come una rotta rifiutata: ghost sulla cella corrente,
 	// facing di adesso, nessun percorso. La cella dello scatto resta nell'intento dell'HUD (`Intent.DashCell`).
-	// ⏱️ *Fino a [D-474] il ghost stava sulla cella dello scatto in ogni caso, e questo commento diceva che la
-	// differenza la portava la certezza*: ma la certezza era `Uncertain` in entrambi i casi. Da [D-475] la porta
-	// anche lei: una voce Dash che non sposta e' `Confirmed`, vedi sotto.
+	// La porta anche la certezza ([D-475]): una voce Dash che non sposta e' `Confirmed`, vedi sotto.
 	if (Plan.bDashPlanned)
 	{
-		// 🔴 **La rotta dello scatto la CALCOLA il resolver, e la prima stesura la inventava.**
-		// Diceva `PreviewPath = { partenza, arrivo }` — due celle, una linea retta — mentre `ResolveDash`
-		// fa `FindPathForUnit(Snapshot, i, PlannedDashCell).Path` (`RTTurnManager.cpp:5017`) e da quel
-		// percorso ricava anche il facing. Su uno scatto che deve aggirare un ostacolo il ghost disegnava una
-		// retta ATTRAVERSO l'ostacolo e dichiarava un orientamento che l'unita' non avrebbe mai avuto: lo
-		// stesso difetto che la fase Move era stata scritta per evitare, sulla fase accanto.
+		// 🔴 **La rotta dello scatto la CALCOLA il resolver, non questa funzione.** `ResolveDash` fa
+		// `FindPathForUnit(Snapshot, i, PlannedDashCell).Path` per uno scatto non lineare, e da quel percorso
+		// ricava anche il facing. Una rotta inventata qui — `{ partenza, arrivo }`, una linea retta — su uno
+		// scatto che deve aggirare un ostacolo disegnerebbe una retta ATTRAVERSO l'ostacolo e dichiarerebbe un
+		// orientamento che l'unita' non avra' mai: lo stesso difetto che la fase Move evita, sulla fase accanto.
 		// [D-474]: la rotta si chiede al resolver solo per uno scatto che si applica. Per gli altri resta vuota,
 		// cioe' la rotta rifiutata qui sotto: l'unita' non si sposta e non si gira.
 		FRTHexPathResult RottaScatto;
@@ -333,10 +329,10 @@ FRTPlanPreview URTPlanPreviewLibrary::MakePlanPreview(const FRTHexSnapshot& Snap
 		{
 			// 🔑 **[D-524] Una mobilita' LINEARE percorre la retta, non l'A\*** — e la percorre con la STESSA funzione
 			// del resolver. Lo scatto non paga il budget del movimento (`Unbalanced`, `Sneak` non lo riguardano) ne'
-			// aggira gli occupanti: li' si ferma, e una carica urta il nemico. Dentro la portata l'A\* sceglieva fra
-			// piu' percorsi minimi sulle celle fuori asse, con un ultimo passo che poteva non essere quello della
-			// risoluzione, e davanti a un muro lo aggirava; oltre la portata era la retta, ma troncata a parte
-			// (review della PR #3767). Ora e' una chiamata sola, e il troncamento della carica e' il suo `OutOfRange`.
+			// aggira gli occupanti: li' si ferma, e una carica urta il nemico. L'A\* sceglierebbe fra piu' percorsi
+			// minimi sulle celle fuori asse, con un ultimo passo che puo' non essere quello della risoluzione, e
+			// davanti a un muro lo aggirerebbe (PR #3767). E' una chiamata sola, e il troncamento della carica e' il
+			// suo `OutOfRange`.
 			//
 			// Gli ostili sono le unita' vive di un'altra squadra nello snapshot di CHI PIANIFICA, quindi quelle che
 			// conosce ([D-371]): la fotografia e' la stessa su cui il controller ha accettato il piano.
@@ -386,7 +382,6 @@ FRTPlanPreview URTPlanPreviewLibrary::MakePlanPreview(const FRTHexSnapshot& Snap
 		// della banda. ⛔ La voce Move resta `Uncertain`: una spinta nel Blast puo' spostare l'unita' prima del Move.
 		// 🔑 La premessa la fissa `Actions.Charge.StandingUnitStaysPutUntilTheBlast` (#3576): se un giorno il Dash
 		// spostasse un'unita' ferma, quel test diventerebbe rosso prima di questa riga.
-		// ⏱️ *Fino a [D-475] la voce Dash era `Uncertain` in ogni caso.*
 		Dash.Certainty = RottaScatto.Path.Num() >= 2 ? ERTIntentCertainty::Uncertain : ERTIntentCertainty::Confirmed;
 		Out.Phases.Add(Dash);
 
@@ -399,22 +394,22 @@ FRTPlanPreview URTPlanPreviewLibrary::MakePlanPreview(const FRTHexSnapshot& Snap
 		}
 	}
 
-	// 🔑 **La cella e il facing DOPO lo scatto, in una sede sola.** La prima stesura ne aveva tre — la
-	// catena di fase, i campi `Plan.Blast.*` che `MakeBlastPreview` consuma, e una terza derivazione dentro il
-	// blocco della reazione — e con un ingresso incoerente rispondevano cose diverse alla stessa domanda.
+	// 🔑 **La cella e il facing DOPO lo scatto, in una sede sola.** Con piu' sedi — la catena di fase, i campi
+	// dell'ingresso che `MakeBlastPreview` consuma, una derivazione dentro il blocco della reazione — un ingresso
+	// incoerente farebbe rispondere cose diverse alla stessa domanda.
 	const FRTCellId CellaDopoScatto = CellaCorrenteDiFase;
 	const ERTHexDirection FacingDopoScatto = FacingCorrenteDiFase;
 
 	// ── BLAST ───────────────────────────────────────────────────────────────────────────────────────────
 	//
 	// La principale di `Control` o di `Attack` risolve qui, fra lo scatto e il Move, ed e' la sola che il
-	// resolver gira verso un bersaglio vivo (`CollectAttackIntents`, [D-020]). Non sposta chi la esegue: il
+	// resolver gira verso il bersaglio (`CollectAttackIntents`, [D-020]). Non sposta chi la esegue: il
 	// ghost sta sulla sua origine, che dopo uno scatto e' la cella d'arrivo ([D-464]).
 	//
 	// 🔑 **E il facing che il Move riceve e' quello DOPO il Blast** (#3566). Il resolver gira chi agisce verso il
-	// bersaglio vivo, e un Move che non lo sposta non deriva un altro orientamento: *«chi non si e' mosso non deriva
-	// nessun orientamento»* (`ResolveMovement`). ⏱️ *Fino a #3566 la voce Move senza percorso prendeva il facing
-	// dopo lo scatto*, cioe' di prima del Blast, e mostrava l'unita' girata dove non sarebbe stata.
+	// bersaglio, e un Move che non lo sposta non deriva un altro orientamento: *«chi non si e' mosso non deriva
+	// nessun orientamento»* (`ResolveMovement`). Col facing di dopo lo scatto, cioe' di prima del Blast, la voce Move
+	// senza percorso mostrerebbe l'unita' girata dove non sara'.
 	ERTHexDirection FacingPrimaDelMove = FacingDopoScatto;
 	ERTPreviewFacingSource FontePrimaDelColpo = bScattoEffettivo
 		? ERTPreviewFacingSource::InheritedFromPreviousPhase
@@ -436,11 +431,11 @@ FRTPlanPreview URTPlanPreviewLibrary::MakePlanPreview(const FRTHexSnapshot& Snap
 	//
 	// 🔴 **Il percorso lo costruisce `BuildCompositeHexPath`, ed e' la parita' che `CP 11.5` chiede.** Non e'
 	// una funzione «equivalente»: e' letteralmente quella che riempie `ARTUnit::PlannedPath`
-	// (`RTPlayerController.cpp:1830`), e `ResolveMovement` consuma quel percorso quando parte ancora dalla
+	// (`ARTPlayerController::RebuildPlannedPath`), e `ResolveMovement` consuma quel percorso quando parte ancora dalla
 	// cella dell'unita'. Preview e resolver leggono la stessa uscita della stessa funzione.
 	//
 	// ⚠️ **E il Move parte da DOPO lo scatto, non dalla cella di adesso.** `ResolveMovement` prende uno
-	// snapshot FRESCO (`MakeCurrentSnapshot`, `RTTurnManager_Movement.cpp:109`), cioe' vede l'unita' gia'
+	// snapshot FRESCO (`MakeCurrentSnapshot`), cioe' vede l'unita' gia'
 	// scattata; e riusa `PlannedPath` solo se quel percorso parte ancora dalla cella corrente — dopo uno
 	// scatto non ci parte piu', e il resolver **ricalcola** verso `PlannedCell`. Ecco perche' la certezza di
 	// questa fase scende quando lo scatto si applica: cio' che si disegna e' il percorso dichiarato, e il
@@ -455,13 +450,12 @@ FRTPlanPreview URTPlanPreviewLibrary::MakePlanPreview(const FRTHexSnapshot& Snap
 
 	if (Plan.PlannedWaypoints.Num() > 0)
 	{
-		// 🔴 **Spostare l'unita' vuol dire spostare anche l'OCCUPAZIONE, e la prima stesura riscriveva
-		// solo `Units[i].Cell`.** `BuildCompositeHexPath` non guarda `Units` per sapere cosa e' bloccato:
-		// `BlockedCellsFor` itera `Snapshot.Occupancy` (`RTHexSimLibrary.cpp:34`). Con la sola cella riscritta
-		// lo snapshot restava internamente incoerente — la cella lasciata continuava a risultare occupata dal
-		// mover, e quella d'arrivo non risultava sua. Se un'altra unita' ne occupasse la destinazione, il
-		// percorso partirebbe da un nodo bloccato e il Move collasserebbe a vuoto, **in silenzio**: un
-		// percorso rifiutato si legge come «il piano non porta da nessuna parte».
+		// 🔴 **Spostare l'unita' vuol dire spostare anche l'OCCUPAZIONE, non la sola `Units[i].Cell`.**
+		// `BuildCompositeHexPath` non guarda `Units` per sapere cosa e' bloccato: `BlockedCellsFor` itera
+		// `Snapshot.Occupancy`. Con la sola cella riscritta lo snapshot sarebbe internamente incoerente — la cella
+		// lasciata risulterebbe ancora occupata dal mover, e quella d'arrivo non risulterebbe sua. Se un'altra
+		// unita' ne occupasse la destinazione, il percorso partirebbe da un nodo bloccato e il Move collasserebbe
+		// a vuoto, **in silenzio**: un percorso rifiutato si legge come «il piano non porta da nessuna parte».
 		//
 		// ⚠️ **E la copia si paga solo quando serve.** Senza scatto lo snapshot si usa com'e': copiarlo
 		// duplicherebbe `Units`, `Occupancy`, `Overlaps` e la conoscenza di squadra a ogni waypoint aggiunto o
@@ -537,9 +531,9 @@ FRTPlanPreview URTPlanPreviewLibrary::MakePlanPreview(const FRTHexSnapshot& Snap
 		Out.Reaction.ReactionProfileId = Plan.ReactionProfileId;
 		// La cella di FINE Dash: la reazione e' armata in Prep e il Move risolve dopo il Blast, quindi
 		// sorveglia da dove l'unita' si trovera' quando un innesco potra' scattare.
-		// ⚠️ **Cella E facing dello STESSO istante**, che e' la fine del Dash. La prima stesura prendeva la
-		// cella dopo lo scatto e il facing dopo il BLAST: una reazione il cui innesco scatta durante il Dash —
-		// o prima dell'attacco — veniva disegnata mentre guarda il bersaglio di un colpo non ancora partito.
+		// ⚠️ **Cella E facing dello STESSO istante**, che e' la fine del Dash. Con la cella dopo lo scatto e il
+		// facing dopo il BLAST, una reazione il cui innesco scatta durante il Dash — o prima dell'attacco —
+		// sarebbe disegnata mentre guarda il bersaglio di un colpo non ancora partito.
 		// L'argomento con cui `WatchOrigin` sceglie la cella del Dash sceglie anche il facing di quel momento.
 		Out.Reaction.WatchOrigin = CellaDopoScatto;
 		Out.Reaction.Facing = FacingDopoScatto;

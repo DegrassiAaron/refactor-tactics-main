@@ -9,8 +9,8 @@ TWeakObjectPtr<ARTTurnManager> FindTurnManagerInWorld(const UWorld* World)
 	{
 		return nullptr;
 	}
-	// Stessa ricerca che i consumatori facevano ciascuno per conto proprio: un solo actor per mondo, e
-	// `GetActorOfClass` rende il primo. Non e' un cambio di semantica, e' un cambio di indirizzo.
+	// La ricerca che ogni consumatore farebbe per conto proprio: un solo actor per mondo, e `GetActorOfClass`
+	// rende il primo. Non e' un cambio di semantica, e' un cambio di indirizzo.
 	return Cast<ARTTurnManager>(
 		UGameplayStatics::GetActorOfClass(const_cast<UWorld*>(World), ARTTurnManager::StaticClass()));
 }

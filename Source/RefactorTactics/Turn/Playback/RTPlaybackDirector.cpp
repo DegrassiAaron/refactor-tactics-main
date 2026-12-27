@@ -15,8 +15,7 @@
 #include "Misc/ScopeExit.h" // ON_SCOPE_EXIT: oggi arriva dalla PCH condivisa, ma il file non deve dipenderne
 
 /*
- * I corpi qui sotto sono quelli che vivevano in `RTTurnManager.cpp`, spostati con le loro note (#4057). Cambia solo il
- * modo di raggiungere cio' che resta all'orchestratore:
+ * I corpi qui sotto raggiungono cio' che appartiene all'orchestratore (#4057) solo cosi':
  *
  *   - le manopole si leggono da `Tuning()`, la timeline da `Timeline()`;
  *   - i delegate si trasmettono da `Signals`;
@@ -71,7 +70,7 @@ void FRTPlaybackDirector::RefreshPresentationGeometry(float PreviousLayerHeight)
 	//
 	// La quota sopra il piano terra e' LINEARE nella quota dei piani (`AxialToWorld`: `Layer * LayerHeight`), e lo
 	// resta lungo un'interpolazione fra due celle: scalarla e' esatto per un modello fermo, a meta' salita, in pausa
-	// o in step. Arrotondarla a un piano sbagliava proprio quest'ultimo caso (seconda review di #3632).
+	// o in step. Arrotondarla a un piano sbaglierebbe proprio quest'ultimo caso (#3632).
 	// `SetActorLocation` e non `PlaceOnCell`: nessuna cella cambia, e nessuna porta che la scriva va attraversata.
 	const float Scala = LayerH / PreviousLayerHeight;
 	TArray<AActor*> Actors;
@@ -166,10 +165,10 @@ void FRTPlaybackDirector::BeginPlayback(bool bPreserveClock)
 
 	// 🔑 **`#3666`: estendendo si riprende la fase che si stava MOSTRANDO, cercata per nome.** Al trattenimento
 	// (`FinishPlayback`) l'indice e' gia' oltre l'ultima fase parziale e l'orologio di fase vale ancora la sua
-	// fine: «la fase dell'orologio» e' allora l'ultima mostrata. ⛔ Il clamp sull'indice, che c'era prima, la
-	// sbagliava quando la timeline completa ha una fase IN PIU' — il Move dopo il Blast di un `Brace`: l'indice
-	// vecchio puntava a quella fase nuova, che partiva con l'orologio del Blast e senza `EnterPlaybackPhase`.
-	// Da `#3666` si risponde sempre a playback trattenuto, quindi non e' piu' un caso raro.
+	// fine: «la fase dell'orologio» e' allora l'ultima mostrata. ⛔ Un clamp sull'indice la sbaglierebbe quando la
+	// timeline completa ha una fase IN PIU' — il Move dopo il Blast di un `Brace`: l'indice punterebbe a quella fase
+	// nuova, che partirebbe con l'orologio del Blast e senza `EnterPlaybackPhase`. Si risponde sempre a playback
+	// trattenuto, quindi non e' un caso raro.
 	const bool bFaseDelClockNota = bPreserveClock && PlaybackPhases.Num() > 0;
 	const ERTMatchPhase FaseDelClock = PlaybackPhases.IsValidIndex(ClockPhaseIdx)
 		? PlaybackPhases[ClockPhaseIdx]
@@ -177,7 +176,7 @@ void FRTPlaybackDirector::BeginPlayback(bool bPreserveClock)
 	// Chi aveva gia' un'anim nella fase dell'orologio la CONTINUA (la rotta del mover dell'Overwatch si allunga);
 	// chi non l'aveva ne riceve una NUOVA, che comincia adesso (lo scarto del `Brace`).
 	TSet<const ARTUnit*> AnimatiNellaFaseDelClock;
-	// ⚠️ E chi la continua conserva il proprio inizio, se un'estensione PRECEDENTE gliel'aveva dato (review di #3675):
+	// ⚠️ E chi la continua conserva il proprio inizio, se un'estensione PRECEDENTE gliel'aveva dato (#3675):
 	// la ricostruzione qui sotto parte da zero, e senza portarlo avanti l'anim tornerebbe sull'orologio della fase e
 	// salterebbe. Succede a un'anim nata in un'estensione e ancora in corsa alla successiva.
 	// 🛡️ **Difensiva, e nessun test la fissa.** Nel Blast gli scarti si applicano dopo il ciclo sui bersagli
@@ -236,8 +235,8 @@ void FRTPlaybackDirector::BeginPlayback(bool bPreserveClock)
 	for (const FRTResolvedEvent& Ev : Timeline())
 	{
 		// L'UNICO punto in cui l'id torna a essere un Actor, ed e' qui perche' qui si comincia ad animare
-		// (#1800). `nullptr` significa «non c'e' piu' nessuno da muovere» e cade nei rami che gia'
-		// esistevano per `TWeakObjectPtr` scaduto.
+		// (#1800). `nullptr` significa «non c'e' piu' nessuno da muovere» e cade negli stessi rami di un
+		// `TWeakObjectPtr` scaduto.
 		ARTUnit* const Src = Host->UnitByStableId(Ev.SourceStableUnitId);
 
 		if (Ev.Type == ERTResolvedEventType::Move && Src && Ev.Path.Num() >= 2)
@@ -287,7 +286,7 @@ void FRTPlaybackDirector::BeginPlayback(bool bPreserveClock)
 			// `#3666`: estendendo, chi non e' animato nella fase dell'orologio si posa sulla partenza della sua prima
 			// anim ancora da mostrare — quella NUOVA nella fase dell'orologio, che comincia adesso, o una di una fase
 			// dopo. La resolution ha gia' portato l'Actor sulla cella logica: senza, lo si vedrebbe arrivato fino a
-			// quando la sua anim comincia, e poi tornare indietro di colpo (misurato: il Move dopo il `Brace`).
+			// quando la sua anim comincia, e poi tornare indietro di colpo (e' il caso del Move dopo il `Brace`).
 			// ⛔ Chi e' animato nella fase dell'orologio no: e' gia' dove il playback lo ha portato.
 			if (const float* Inizio = (bFaseDelClockNota && Anim.Phase == FaseDelClock)
 				? InizioNellaFaseDelClock.Find(Src) : nullptr)
@@ -348,9 +347,8 @@ void FRTPlaybackDirector::BeginPlayback(bool bPreserveClock)
 				PlaybackReactionsCleanup.Add(Ev);
 			}
 		}
-		// ⏱️ *Fino a #3549 qui c'erano anche i rami `Attack`, `AttackFootprint` e `StructureHit`, uno per canale
-		// parallelo del Blast.* Ora quei fatti li smista `BuildBlastSequence` qui sotto, e cio' che i loro commenti
-		// avevano di ancora vero sta in testa a `AdvanceBlastSequence`.
+		// `Attack`, `AttackFootprint` e `StructureHit` li smista `BuildBlastSequence` qui sotto (#3549): le loro note
+		// stanno in testa a `AdvanceBlastSequence`.
 	}
 
 	// La sequenza per intento del Blast (D5). 🔑 **Estendendo (D-355) il prefisso gia' mostrato e' stabile**:
@@ -380,7 +378,7 @@ void FRTPlaybackDirector::BeginPlayback(bool bPreserveClock)
 	// Si ricalcola anche estendendo: e' funzione pura degli eventi, e il prefisso congelato porta gli stessi eventi,
 	// quindi gli stessi voli.
 	// #3578: l'idoneita' e' la forma di DEFAULT di un'azione con un id (R12, R13, `IsTracerEligible`): un override che
-	// toglie il disegno (`Ram`, `PassingBlade`) non toglie il volo, e un colpo non base con forma `Single`/`Line` ora vola.
+	// toglie il disegno (`Ram`, `PassingBlade`) non toglie il volo, e un colpo non base con forma `Single`/`Line` vola.
 	int32 NumColpi = 0, NumImpronte = 0, NumMuri = 0, NumAttivazioniBlast = 0, NumCure = 0;
 	PlaybackBlastFlights.Reset(PlaybackBlastSequence.Num());
 	for (const FRTBlastSequenceElement& E : PlaybackBlastSequence)
@@ -437,10 +435,10 @@ void FRTPlaybackDirector::BeginPlayback(bool bPreserveClock)
 	if (Host->IsPrepActiveThisTurn() || PlaybackActivationsPrep.Num() > 0) { PlaybackPhases.Add(ERTMatchPhase::Prep); }
 	if (bHasDash || PlaybackActivationsDash.Num() > 0) { PlaybackPhases.Add(ERTMatchPhase::Dash); }
 	// 🔴 **Le impronte contano quanto i colpi**, ed e' la riga che apre il caso «area su sole celle
-	// vuote»: zero vittime -> zero `Attack` -> senza questo termine la fase non nasceva, e non esisteva
-	// un istante in cui disegnare (`#2454`). Lo stesso vale per i muri (`#2828`) e, da #3549, per le
-	// attivazioni. La decisione sta in una funzione pura perche' cambia la DURATA di un turno, ed e' cio'
-	// che i test di pacing sorvegliano. I conteggi sono quelli della SEQUENZA, cioe' di cio' che chi guarda vedra'.
+	// vuote»: zero vittime -> zero `Attack` -> senza questo termine la fase non nascerebbe, e non esisterebbe
+	// un istante in cui disegnare (`#2454`). Lo stesso vale per i muri (`#2828`) e per le attivazioni (#3549).
+	// La decisione sta in una funzione pura perche' cambia la DURATA di un turno, ed e' cio' che i test di
+	// pacing sorvegliano. I conteggi sono quelli della SEQUENZA, cioe' di cio' che chi guarda vedra'.
 	if (URTPlaybackLibrary::BlastPhaseIsActive(NumColpi, bHasBlastMove, NumImpronte, NumMuri, NumAttivazioniBlast, NumCure))
 	{
 		PlaybackPhases.Add(ERTMatchPhase::Blast);
@@ -496,12 +494,10 @@ void FRTPlaybackDirector::BeginPlayback(bool bPreserveClock)
 	// se la velocita' cambia a risoluzione in corso, la barra resta tarata su quella di partenza. La
 	// riproduzione invece segue subito (TickPlayback rilegge a ogni tick) — l'unica cosa che diverge e'
 	// il numero mostrato, non il ritmo, e non c'e' nulla di logico che vi dipenda.
-	// 🔴 **Nelle unita' dell'orologio del playback, non in secondi di parete** — corretto il 2026-09-02.
-	// `PlaybackElapsedTotal` accumula `Dt`, che e' gia' moltiplicato per la velocita' scelta; dividere il
-	// totale per la stessa velocita' rendeva `GetPlaybackProgress01()` il rapporto fra una grandezza
-	// scalata e una no, e la barra saturava a `1` dopo `1/ViewerPlaybackSpeed` della risoluzione — a x4,
-	// col 75% ancora da mostrare. Il difetto precede #1878; questa riga era gia' da riscrivere e lasciarlo
-	// dentro sarebbe stato peggio che allargare di poco lo scope.
+	// 🔴 **Nelle unita' dell'orologio del playback, non in secondi di parete.** `PlaybackElapsedTotal` accumula
+	// `Dt`, che e' gia' moltiplicato per la velocita' scelta; dividere il totale per la stessa velocita'
+	// renderebbe `GetPlaybackProgress01()` il rapporto fra una grandezza scalata e una no, e la barra
+	// saturerebbe a `1` dopo `1/ViewerPlaybackSpeed` della risoluzione — a x4, col 75% ancora da mostrare.
 	PlaybackTotalSeconds = BudgetedTotal;
 	PlaybackElapsedTotal = bPreserveClock ? ClockElapsedTotal : 0.f;
 	// #4025: l'orologio del fumetto riparte solo con il playback di un turno NUOVO. Estendendo dopo una finestra non si
@@ -525,11 +521,9 @@ void FRTPlaybackDirector::BeginPlayback(bool bPreserveClock)
 	// I secondi di parete si compongono qui, dove servono a chi legge, invece di essere conservati in un
 	// campo che ha un'altra unita' di misura.
 	const float StartSpeed = URTPlaybackLibrary::EffectivePlaybackSpeed(Tuning().ViewerPlaybackSpeed);
-	// ⚠️ **`slack x%.2f` non e' decorazione: e' il segnale che rende il budget osservabile dai log.** La
-	// diagnosi di #1878 e' stata possibile perche' questa riga portava il moltiplicatore del tetto, e su
-	// 125.780 risoluzioni si e' potuto dire che non era mai intervenuto. Quel moltiplicatore non esiste
-	// piu'; senza il suo sostituto, il giorno in cui il budget comincera' a mordere — e comincera', appena
-	// la velocita' base scendera' — nessuno potrebbe accorgersene misurando.
+	// ⚠️ **`slack x%.2f` non e' decorazione: e' il segnale che rende il budget osservabile dai log** (#1878).
+	// Senza, il giorno in cui il budget comincera' a mordere — e comincera', appena la velocita' base
+	// scendera' — nessuno potrebbe accorgersene misurando.
 	Host->AddLogEvent(FString::Printf(TEXT("Risoluzione: %d fasi, ~%.1fs (x%.2f, slack x%.2f)"),
 		PlaybackPhases.Num(), (StartSpeed > 0.f) ? (BudgetedTotal / StartSpeed) : BudgetedTotal,
 		StartSpeed, PlaybackSlackScale), FRTLogSubject::World());
@@ -590,34 +584,28 @@ void FRTPlaybackDirector::ShowActivation(const FRTResolvedEvent& Ev)
 		// filtro di privacy sta a monte, in `BeginPlayback` e in `BuildBlastSequence`, che non fanno arrivare qui una
 		// sorgente non osservata (R9), e il velo lo spegne in overlay (`ARTHUD::UpdateObserverVeil`).
 		//
-		// 🔎 **R11, misurato per lettura al commit `99d6a2580`; ancorato ai SIMBOLI, non alle righe**, che i merge di
-		// `main` spostano. Il fumetto eredita la risposta dell'EVENTO `AbilityActivated` e non ne scrive una sua: nessuna
-		// riga di codice qui dipende da R11.
+		// 🔎 **R11, ancorato ai SIMBOLI e non alle righe**, che i merge di `main` spostano. Il fumetto eredita la
+		// risposta degli EVENTI e non ne scrive una sua: nessuna riga di codice qui dipende da R11. Gli interrotti e
+		// gli storditi qui sotto non emettono `AbilityActivated` ma `ActionBlocked` (`#4034`, [D-600], esteso da
+		// [D-622]), e il loro fumetto e' quello barrato di `ShowBlocked`.
 		//
-		// - **ATTACCHI**: un intento INTERROTTO non emette `AbilityActivated`, quindi non grida. `ResolveCombatPasses`
-		//   chiama `ApplyInterrupts` (in `RTTurnManager_Blast.cpp`), che mette l'intento cancellato in
-		//   `Ctx.InterruptedIntents`; il ciclo di emissione della stessa `ResolveCombatPasses` viene DOPO, e
-		//   `EmitAttackIntentActivation` esce su `Ctx.InterruptedIntents.Contains(k)`.
+		// - **ATTACCHI**: `ResolveCombatPasses` chiama `ApplyInterrupts` (in `RTTurnManager_Blast.cpp`), che mette
+		//   l'intento cancellato in `Ctx.InterruptedIntents`; il ciclo di emissione della stessa `ResolveCombatPasses`
+		//   viene DOPO, e per quell'intento `EmitAttackIntentActivation` emette `ActionBlocked` col motivo
+		//   `Interrupted`.
 		//   ⚠️ Il DEGRADATO (`SuppressSecondary`) va in `Ctx.DegradedIntents`, non li': la sua azione e' avvenuta, monca,
 		//   quindi si attiva e grida.
 		// - **CURE** (`Ctx.DeferredActivations`, accodate da `CollectHealActions` e dal ramo `ModifyArc` di
-		//   `CollectAttackIntents`; emesse dal ciclo di `ResolveCombatPasses` con `EmitAbilityActivated`): NON passano da
-		//   `InterruptedIntents`, e l'emissione non lo legge. Un curatore STORDITO non si attiva: in `CollectHealActions` il
-		//   rifiuto (`RefuseMainActionIfStunned` e `continue`) sta PRIMA dell'accodamento, nel ramo `ModifyArc` uguale, e un
-		//   curatore morto esce prima ancora. Un curatore INTERROTTO non si attiva nemmeno lui, da `#4042` ([D-600] (3)):
-		//   `CollectHealActions` mette la cura in `Ctx.QueuedHeals`, e `ApplyInterrupts` toglie da `DeferredActivations` la
-		//   cura di un curatore colpito da un Interrupt efficace, prima del ciclo di emissione. `ModifyArc` non e' una cura e
-		//   si attiva ancora: per lei la domanda e' aperta.
-		//   ⌫ *Fino a #4042 il curatore interrotto si attivava e curava: `ApplyInterrupts` cercava le vittime solo fra gli
-		//   intenti d'attacco, e una cura non e' mai fra questi.*
+		//   `CollectAttackIntents`; emesse dal ciclo di `ResolveCombatPasses`): NON passano da `InterruptedIntents`.
+		//   Una voce della coda con un motivo di blocco esce barrata, le altre con `AbilityActivated`. Un curatore
+		//   STORDITO ha il motivo `Stunned`, che `CollectHealActions` scrive prima di leggere bersaglio e portata; un
+		//   curatore morto esce prima ancora. Un curatore INTERROTTO ha il motivo `Interrupted` (`#4042`, [D-600] (3)):
+		//   `CollectHealActions` mette la cura in `Ctx.QueuedHeals`, e `ApplyInterrupts` marca in
+		//   `DeferredActivations` la cura di un curatore colpito da un Interrupt efficace, prima del ciclo di
+		//   emissione. `ModifyArc` non e' una cura e un Interrupt non la blocca: per lei la domanda e' aperta.
 		//
 		// ⛔ `Ev.ActionId` non e' mai vuoto in questo punto: `EmitAbilityActivated` non emette senza, quindi
 		// `BuildSkillCallout` non vedra' mai un `Label` ricavato da `None`.
-		//
-		// ⌫ *Fino a #4059 gridava la sola skill di firma del kit (A7 e R1b della spec del fumetto): base vuota, e ne'
-		// generica del catalogo core ne' equipaggiamento. L'equipaggiamento chiedeva una seconda domanda, perche'
-		// `MakeEquipmentAction` copia dal core una base vuota: senza, il loadout di default faceva gridare «SPRINKLER» a
-		// Muiren. Con [D-604] gridano tutte tranne il movimento e l'interazione, e le due domande sono sparite.*
 		if (URTHudViewModel::ActionShouts(Ev.ActionId))
 		{
 			Src->ShowSkillCallout(Ev.ActionId, SkillCalloutClock);
@@ -669,12 +657,13 @@ void FRTPlaybackDirector::AddActivationLine(const FRTResolvedEvent& Ev, const AR
 		return;
 	}
 
-	// 🔑 **Una riga per attivazione, e la chiave `(fase, sorgente, azione)` basta senza ordinale.** Misurato per lettura su
-	// questo commit: l'unico produttore di `AbilityActivated` e' `EmitAbilityActivated`, e ogni suo sito emette per il piano
-	// di UN'unita' in UNA fase — `PlannedAbilityIndex`, azzerato dal primo sito che lo consuma (Prep, Cleanse, cure,
-	// `CollectAttackIntents`), o `DashAbilityIdx` — mentre l'impatto di una carica non si riattiva nel Blast
-	// (`IntentAbilityIndex == INDEX_NONE`). Quindi un'unita' non attiva due volte la stessa azione nella stessa fase di un
-	// turno. Se un giorno potra' farlo, la chiave vorra' l'ordinale fra le attivazioni con la stessa terna.
+	// 🔑 **Una riga per attivazione, con la chiave `(fase, sorgente, azione)` e senza ordinale.** L'unico produttore
+	// di `AbilityActivated` e' `EmitAbilityActivated`, e l'impatto di una carica non si riattiva nel Blast
+	// (`IntentAbilityIndex == INDEX_NONE`).
+	// ⚠️ **La chiave fonde due eventi della stessa azione nella stessa fase, attivati o bloccati**, e per lettura del
+	// codice il caso esiste: due attacchi base nello stesso piano sono legali (CP 38.14), `MainTurnsOf` ne fa due
+	// visite del Blast, e il secondo evento non ha una riga sua — nemmeno quella barrata, se il primo colpisce e il
+	// secondo e' fermato. Distinguerli vorrebbe l'ordinale fra gli eventi con la stessa terna.
 	// ⛔ Serve perche' la stessa attivazione ha due ingressi: `ShowActivation` e il recupero di fine playback (R8, che passa
 	// anche per le gia' mostrate), piu' un'eventuale `ShowActivation` ripetuta dopo una finestra di reazione.
 	const bool bGiaScritta = ActivationLines.ContainsByPredicate([&Ev](const FRTActivationLine& Riga)
@@ -740,8 +729,7 @@ void FRTPlaybackDirector::SyncSkillCalloutClocks()
 bool FRTPlaybackDirector::NotePlaybackActShown(const FRTResolvedEvent& Ev)
 {
 	// `#2855`, `#3292`, `#3549`: il confine d'AZIONE, valutato su OGNI fatto che il playback rivela — attivazioni di
-	// Prep e Dash, elementi della sequenza di Blast. ⏱️ *Fino a #3549 lo valutavano tre siti, uno per canale
-	// parallelo del Blast; Prep e Dash non ne avevano nessuno, e `Next Action` le attraversava.*
+	// Prep e Dash, elementi della sequenza di Blast.
 	//
 	// 🔑 **Si ferma DOPO aver mostrato il fatto, non prima.** `Next Action` vuol dire *«portami al prossimo
 	// atto»*: fermarsi un istante prima lo lascerebbe fuori dallo schermo, cioe' porterebbe dove l'atto sta per
@@ -753,7 +741,7 @@ bool FRTPlaybackDirector::NotePlaybackActShown(const FRTResolvedEvent& Ev)
 	// ⚠️ L'atto in corso si aggiorna **solo** su un'azione vera: un `NAME_None` non lo azzera, come nella
 	// scansione all'indietro di `NextActionBoundary`. Su uno `StructureHit` il vuoto E' un confine ([D-437]) e
 	// non aggiorna l'atto: l'aggregato ha piu' autori, quindi non ce n'e' uno a cui l'atto possa passare.
-	// 🔴 **E la sorgente si aggiorna solo da un evento che ne porta una** (review della PR #3561): `0` e' «sorgente
+	// 🔴 **E la sorgente si aggiorna solo da un evento che ne porta una** (PR #3561): `0` e' «sorgente
 	// sconosciuta» ([D-063]) e non cancella quella nota dell'atto, che `IsActBoundary` confronta. Quando l'AZIONE
 	// cambia, invece, la sorgente dell'atto precedente non vale piu': si riparte da quella del nuovo, `0` compreso.
 	// E' la regola della scansione all'indietro di `URTPlaybackLibrary::NextActionBoundary`, scritta in avanti.
@@ -800,9 +788,9 @@ bool FRTPlaybackDirector::RevealPlaybackActivations(const TArray<FRTResolvedEven
 
 bool FRTPlaybackDirector::RevealPlaybackMoveReactions(float UpTo)
 {
-	// ⚠️ Per indice e con una COPIA dell'evento (review di #4066): `ShowReaction` scrive nel feed, e un ascoltatore puo'
+	// ⚠️ Per indice e con una COPIA dell'evento (#4066): `ShowReaction` scrive nel feed, e un ascoltatore puo'
 	// chiudere il playback — `SkipPlayback` → `FinishPlayback` svuota questa coda — come nella guardia di rientranza di
-	// `AdvanceBlastSequence` (`#2454`). Un range-for avrebbe continuato su un array svuotato.
+	// `AdvanceBlastSequence` (`#2454`). Un range-for continuerebbe su un array svuotato.
 	for (int32 I = 0; I < PlaybackReactionsMove.Num(); ++I)
 	{
 		const FRTResolvedEvent Ev = PlaybackReactionsMove[I].Ev;
@@ -826,22 +814,20 @@ bool FRTPlaybackDirector::RevealPlaybackMoveReactions(float UpTo)
 	return false;
 }
 
-// La sequenza di Blast (#3549, D5). I commenti dei tre rami di `BeginPlayback` che questa funzione sostituisce,
-// in cio' che hanno di ancora vero:
+// La sequenza di Blast (#3549, D5), un elemento dopo l'altro.
 //
 // ⛔ **Nessun filtro qui, e non e' una dimenticanza**: i filtri sono a monte, in `BuildBlastSequence` (vedi
-// sotto). ⏱️ *Fino a #3681 questa riga giustificava l'assenza di filtro sul muro con «il soggetto e' un BORDO,
-// e un muro che cade non rivela chi ci stava dietro». Era vero per chi stava DIETRO il muro, e falso per chi
-// aveva sparato: il bordo dice la fila da cui e' arrivato il colpo ([D-502]).* ⚠️ Se un giorno l'impronta
-// portasse un dato dipendente da CHI e' stato colpito, diventerebbe un canale e andrebbe filtrata come il `Move`.
+// sotto). ⚠️ Se un giorno l'impronta portasse un dato dipendente da CHI e' stato colpito, diventerebbe un canale e
+// andrebbe filtrata come il `Move`.
 // ⚠️ **Nessun `Src` richiesto per impronte e muri**: il fatto riguarda la mappa e resta vero anche se chi ha
 // sparato e' morto nello stesso Blast. Pretendere l'Actor perderebbe proprio i colpi dei caduti.
-// 🔴 **Il filtro di FASE ora c'e'.** ⏱️ *Fino a #3549 il ramo `StructureHit` di `BeginPlayback` non filtrava
-// `Ev.Phase`, e un secondo produttore in Cleanup avrebbe inventato una fase `Blast`.* `BuildBlastSequence`
-// prende solo `Phase == Blast`: un muro colpito in Cleanup non entra in questa sequenza e non apre la fase.
-// 🔑 **I filtri di privacy di questa sequenza sono a monte, in `BuildBlastSequence`**: le ATTIVAZIONI (D6); da
-// `#3551`, le tracce di un `Line`/`Cone` il cui attaccante chi guarda non vedeva ([D-500]); da `#3681`, i muri
-// colpiti che chi guarda non osservava ([D-502]). Qui si mostra tutto cio' che e' in sequenza.
+// 🔴 **Il filtro di FASE c'e'**: `BuildBlastSequence` prende solo `Phase == Blast`, quindi un muro colpito in Cleanup
+// non entra in questa sequenza e non apre la fase. Senza, un secondo produttore in Cleanup inventerebbe una fase
+// `Blast`.
+// 🔑 **I filtri di privacy di questa sequenza sono a monte, in `BuildBlastSequence`**: le ATTIVAZIONI (D6); le tracce
+// di un `Line`/`Cone` il cui attaccante chi guarda non vedeva (`#3551`, [D-500]); i muri colpiti che chi guarda non
+// osservava (`#3681`, [D-502]: il bordo dice la fila da cui e' arrivato il colpo). Qui si mostra tutto cio' che e'
+// in sequenza.
 bool FRTPlaybackDirector::AdvanceBlastSequence(int32 BeatsTarget)
 {
 	const int32 Target = FMath::Min(BeatsTarget, 2 * PlaybackBlastSequence.Num());
@@ -892,8 +878,8 @@ bool FRTPlaybackDirector::AdvanceBlastSequence(int32 BeatsTarget)
 			continue;
 		}
 
-		// 🔑 **Un `switch`, e i rami sono le cue di prima** (#3549, D5): la cue per elemento non cambia, cambia
-		// chi decide QUANDO — la sequenza, non tre contatori. Per un colpo la rivelazione e' il LANCIO (`#2454`).
+		// 🔑 **Un `switch`, un ramo per tipo** (#3549, D5): la cue dipende dall'elemento, e QUANDO mostrarla lo decide la
+		// sequenza. Per un colpo la rivelazione e' il LANCIO (`#2454`).
 		switch (Ev.Type)
 		{
 		case ERTResolvedEventType::AbilityActivated:
@@ -1170,7 +1156,7 @@ void FRTPlaybackDirector::EnterPlaybackPhase()
 	ActivationsShown = 0;
 	AttackBeatTrace.Reset();
 	ChainHopTrace.Reset();
-	// ⚠️ Il cursore dei battiti si azzera a ogni FASE come i contatori che sostituisce, e il ramo `bPreserveClock`
+	// ⚠️ Il cursore dei battiti si azzera a ogni FASE come `ActivationsShown`, e il ramo `bPreserveClock`
 	// salta questa funzione: e' cio' che rende `BlastElementsShown()` il prefisso congelato di D-355, e cio' che
 	// impedisce all'estensione di rigiocare lanci e arrivi (`#2454`, `Reactions.Brace.ExtendedBlastDoesNotReplayHits`).
 	// ⚠️ **Ma `ARTHexMapActor` svuota impronte e muri solo in `FinishPlayback`.** Oggi non si vede perche'
@@ -1187,8 +1173,8 @@ void FRTPlaybackDirector::EnterPlaybackPhase()
 	Host->AddLogEvent(FString::Printf(TEXT("Playback fase: %s"), *GetPlaybackPhaseName()), FRTLogSubject::World());
 	Signals.OnPhasePlaybackStarted->Broadcast(Ph);
 	// In corsa deve risultare SOLO chi si muove in QUESTA fase. Senza l'azzeramento, un'unita' che ha scattato
-	// nel Dash resta con il flag alzato per tutto il Blast (e il Move) e l'AnimBP la tiene in corsa sul posto:
-	// il flag lo spegneva solo FinishPlayback, a risoluzione conclusa.
+	// nel Dash resterebbe con il flag alzato per tutto il Blast (e il Move) e l'AnimBP la terrebbe in corsa sul
+	// posto: il flag lo spegnerebbe solo `FinishPlayback`, a risoluzione conclusa.
 	for (const FRTMoveAnim& A : MoveAnims)
 	{
 		// 🔴 La posa torna a riposo INSIEME al flag, e non dopo: un `Lean` concluso TIENE il proprio valore
@@ -1312,11 +1298,11 @@ void FRTPlaybackDirector::StepMicroStep()
 		return;
 	}
 
-	// #3549: nel Dash i micro-step cominciano DOPO le attivazioni — i confini si contano sul solo tratto delle
-	// rotte, o `Step` si fermerebbe a meta' di un segmento. Fuori dal Dash l'anticipo e' zero e la formula e'
-	// quella di prima.
+	// #3549: dove la fase mostra attivazioni prima delle rotte — il Dash, e il Cleanup con le sue reazioni (#4059) — i
+	// micro-step cominciano DOPO di esse: i confini si contano sul solo tratto delle rotte, o `Step` si fermerebbe a
+	// meta' di un segmento. Nel Move e nel Blast l'anticipo e' zero.
 	const float Anticipo = FMath::Clamp(PhaseTimeForPlaybackPhase(PlaybackPhases[PlaybackPhaseIdx]).Lead, 0.f, Durata);
-	// #4059 (review di #4066): dove le rotte corrono per percorso — ogni fase tranne il Blast, che ha l'alpha di fase — il loro
+	// #4059, #4066: dove le rotte corrono per percorso — ogni fase tranne il Blast, che ha l'alpha di fase — il loro
 	// tratto dura `Passi / PlaybackCellsPerSecond` anche quando la fase dura di piu', per il tempo di lettura di un colpo
 	// dell'Overwatch (R6). Contare i confini sulla durata intera fermerebbe lo `Step` a meta' di un segmento.
 	const float DurataPercorsi =
@@ -1363,14 +1349,12 @@ void FRTPlaybackDirector::RequestPlaybackStopAt(ERTPlaybackStopAt Boundary)
 	// ancora passato nessuno resta `NAME_None`, cioe' «nessun atto in corso» — e il primo che passa e' gia'
 	// un confine, la stessa semantica che `NextActionBoundary` da' a un indice negativo.
 	//
-	// 🔴 **Si legge da TUTTI i canali, e prima da uno solo** (`#3292`). Questa riga diceva
-	// `PlaybackAttacks[AttacksShown - 1]`, cioe' l'ultimo **colpo**: ∴ dopo essersi fermati su
-	// un'impronta o su un muro, il paragone tornava a un'azione **precedente**, e il fatto successivo
-	// dello stesso intento sembrava aprire un atto nuovo. Due fermate dentro un intento solo.
+	// 🔴 **Si legge dall'ultimo fatto MOSTRATO, di qualunque tipo** (`#3292`). Letto dall'ultimo **colpo**, dopo
+	// una fermata su un'impronta o su un muro il paragone tornerebbe a un'azione **precedente**, e il fatto
+	// successivo dello stesso intento sembrerebbe aprire un atto nuovo: due fermate dentro un intento solo.
 	// ⚠️ `PlaybackLastShownAction` lo tiene aggiornato `NotePlaybackActShown`, per ogni fatto che il playback
-	// rivela in qualunque fase (#3549). ⏱️ *Fino a #3549 lo aggiornavano i tre canali paralleli del Blast, che
-	// avevano contatori indipendenti e nessun indice comune da cui leggerlo all'indietro.* Anche con la sequenza
-	// unica la risposta resta questa: Prep e Dash hanno code proprie, e la sequenza non e' la timeline.
+	// rivela in qualunque fase (#3549). Non si rilegge all'indietro dalla sequenza: Prep e Dash hanno code proprie,
+	// e la sequenza non e' la timeline.
 	//
 	// 🔑 La COPPIA (#3549): azione e sorgente si congelano insieme. ⚠️ `0` e' la sentinella dello stato — nessuna
 	// sorgente, nessun atto in corso — ed e' diversa dal default `-1` di `IsActBoundary`, che vuol dire «sorgente
@@ -1393,12 +1377,11 @@ void FRTPlaybackDirector::TickPlayback(float DeltaSeconds)
 	// RILETTA a ogni tick, non congelata in BeginPlayback: e' cio' che rende la velocita' scelta
 	// applicabile DURANTE la risoluzione, e non solo dal turno successivo (CP 47.2, #955).
 	//
-	// 🔑 **Il budget NON entra qui, e non ci entra piu' dal 2026-09-02** (#1878). Questo e' l'unico
-	// orologio del playback: quello che divide `PlaybackPhaseElapsed` per la durata di fase e produce
-	// l'`Alpha` con cui i cilindri si interpolano. Moltiplicarlo per un fattore derivato dal tetto era
-	// **il** modo in cui la durata target finiva per decidere la velocita' visuale della locomozione. Il
-	// budget agisce ora sulla DURATA della fase (`DurationForPlaybackPhase`, attese comprimibili), non
-	// sulla velocita' con cui la si attraversa.
+	// 🔑 **Il budget NON entra qui** (#1878). Questo e' l'orologio delle fasi: quello che divide
+	// `PlaybackPhaseElapsed` per la durata di fase e produce l'`Alpha` con cui i cilindri si interpolano.
+	// Moltiplicarlo per un fattore derivato dal tetto sarebbe **il** modo in cui la durata target finirebbe per
+	// decidere la velocita' visuale della locomozione. Il budget agisce sulla DURATA della fase
+	// (`DurationForPlaybackPhase`, attese comprimibili), non sulla velocita' con cui la si attraversa.
 	//
 	// ➕ #4166 [D-632]: nel banco il Niagara che una notify attacca a un'unita' a meta' playback va in modo solo FORZATO, o resta a
 	// x1 (batched: tica col delta del mondo). Si forza qui, a ogni tick, sulle unita' del mondo del playback: `SetForceSolo` esce se
@@ -1499,23 +1482,19 @@ void FRTPlaybackDirector::TickPlayback(float DeltaSeconds)
 	{
 		// Movimento in PARALLELO: i cilindri di QUESTA fase partono insieme.
 		//
-		// 🔑 **In parallelo significa partire insieme, non finire insieme** (`#2370`). Fino al 2026-09-05
-		// qui c'era UN solo `Alpha` — `PlaybackPhaseElapsed / PhaseDur` — condiviso da tutte le anim. Poiche'
-		// `PhaseDur` vale il percorso PIU' LUNGO e `InterpolateAlongPath` distribuisce `Alpha` sull'INTERO
-		// percorso, 2 celle e 10 celle arrivavano nello stesso istante: chi ne aveva `S` in una fase da `M`
-		// si muoveva a `CellsPerSecond * S/M`, cioe' cinque volte piu' lento del rate base dichiarato.
-		// Era la durata target a decidere la velocita' visuale — l'invariante che `#1878` nega — su un
-		// canale che quella issue non aveva guardato.
+		// 🔑 **In parallelo significa partire insieme, non finire insieme** (`#2370`). Un solo `Alpha` —
+		// `PlaybackPhaseElapsed / PhaseDur` — condiviso da tutte le anim le farebbe arrivare nello stesso istante:
+		// `PhaseDur` vale il percorso PIU' LUNGO e `InterpolateAlongPath` distribuisce `Alpha` sull'INTERO percorso,
+		// quindi chi ha `S` celle in una fase da `M` si muoverebbe a `CellsPerSecond * S/M`. Sarebbe la durata
+		// target a decidere la velocita' visuale — l'invariante che `#1878` nega.
 		//
 		// ⚠️ **Il `Blast` resta sull'`Alpha` di fase, e resta di proposito.** Li' la durata vale
 		// `Max(Max(1, N) x AttackShowSeconds, spinta)` con `N` la lunghezza della SEQUENZA per intento (#3549, D5),
 		// e NON `MaxSeg / rate`: la spinta del knockback si distende sulla finestra della sequenza, ed e'
-		// documentato come deliberato in `URTPlaybackLibrary.h`.
-		// ⏱️ *Fino a #3549 questa riga parlava di tre canali paralleli (colpi, muri, impronte) e del `Max` fra
-		// loro.* ⚠️ Ne segue cio' che la spec dichiara (§6): la sequenza e' piu' lunga del piu' lungo dei canali,
-		// quindi la spinta rallenta ancora, e la puo' allungare un intento che con l'unita' spinta non ha rapporto.
-		// Cambiarlo e' una decisione separata con la sua evidenza, non un effetto collaterale di questa.
-		// 🔑 Nel Dash, invece, le rotte partono DOPO l'anticipo delle attivazioni (`FRTPhaseTime::Lead`).
+		// documentato come deliberato in `URTPlaybackLibrary.h`. ⚠️ Ne segue cio' che la spec dichiara (§6): la
+		// spinta dura quanto la sequenza intera, e la puo' allungare un intento che con l'unita' spinta non ha
+		// rapporto. Cambiarlo e' una decisione separata con la sua evidenza.
+		// 🔑 Nel Dash e nel Cleanup, invece, le rotte partono DOPO l'anticipo (`FRTPhaseTime::Lead`).
 		const bool bAlphaPerPercorso = (Ph != ERTMatchPhase::Blast);
 		const float AlphaFase = (PhaseDur > 0.f) ? FMath::Clamp(PlaybackPhaseElapsed / PhaseDur, 0.f, 1.f) : 1.f;
 
@@ -1568,9 +1547,9 @@ void FRTPlaybackDirector::TickPlayback(float DeltaSeconds)
 				A.Unit->SetVisualLocation(URTPlaybackLibrary::InterpolateAlongPath(A.World, Alpha));
 
 				// 🔑 **Arrivata, smette di correre** (`#3519`). `EnterPlaybackPhase` accende la corsa a tutte le
-				// unita' della fase e la spegne alla fase dopo: finche' tutte arrivavano insieme, a fine fase, era
-				// giusto. Da `#2370` ogni rotta procede alla propria velocita', e chi ha la piu' corta arriva prima
-				// — e correva sul posto finche' non arrivava la piu' lunga, col corpo fermo sull'ultimo `Lean`.
+				// unita' della fase e la spegne alla fase dopo, ma ogni rotta procede alla propria velocita'
+				// (`#2370`) e chi ha la piu' corta arriva prima: senza questo ramo correrebbe sul posto finche' non
+				// arriva la piu' lunga, col corpo fermo sull'ultimo `Lean`.
 				// ⛔ **Per livello, a ogni fotogramma, e non con un evento all'arrivo**: copre anche l'estensione a
 				// meta' turno (`bPreserveClock`, [D-355]), che salta `EnterPlaybackPhase`. Il `Blast` resta com'e':
 				// li' l'alpha e' di fase, e la spinta si distende sull'intera finestra.
@@ -1595,8 +1574,7 @@ void FRTPlaybackDirector::TickPlayback(float DeltaSeconds)
 
 				// 🔑 **La posa segue il passo** ([D-462] punto 2, `#2167`): a ogni confine guarda l'ultimo passo
 				// compiuto, come `FacingAtMicroStep`, e si gira verso il nuovo all'inizio di ciascuno. ⛔ Solo per chi
-				// cammina o scatta: una spinta del Blast non orienta chi la subisce. ⏱️ *Fino a `#2167` la mesh restava
-				// girata com'era per tutto il percorso, e a fine playback scattava sul facing logico.*
+				// cammina o scatta: una spinta del Blast non orienta chi la subisce.
 				if (bAlphaPerPercorso && A.World.Num() >= 2 && PlaybackAnimEntryYaw.IsValidIndex(AnimIdx))
 				{
 					if (PlaybackAnimEntryYaw[AnimIdx] == TNumericLimits<float>::Max())
@@ -1632,15 +1610,13 @@ void FRTPlaybackDirector::TickPlayback(float DeltaSeconds)
 				// ⚠️ `A.Cells` e non la rotta reale: e' gia' troncato al prefisso osservabile, e leggerlo
 				// qui tiene il velo dalla parte giusta del confine di privacy — come `A.World` sopra.
 				//
-				// 🔴 **Si chiede a `MicroStepAtAlpha`, e fino a `#3458` era un floor nudo.** `Step` ferma
-				// l'orologio sul confine, dove `Alpha * Segmenti` dovrebbe valere un intero esatto; in virgola
-				// mobile puo' valerne uno appena SOTTO, e il floor assegnava la cella PRECEDENTE. L'unita' era
-				// disegnata al posto giusto — `InterpolateAlongPath` e' continua, e a un confine `k - ε` e `k`
-				// danno lo stesso punto — mentre velo e rivelazione delle unita' leggevano la cella di un passo
-				// indietro. Misurato da `Veil.RevealsAtTheMicroStepAtAnyPlaybackRate`: su 5 segmenti cadevano
-				// 1.15, 1.95, 2.30 e 2.95 celle/s, e al primo passo B1 non compariva. Al default `1.44` ci cade
-				// il confine 7 dei percorsi da 7 a 11 segmenti (`Playback.MicroStepAtAlphaLandsOnTheBoundary…`
-				// li stampa); su 5 segmenti no.
+				// 🔴 **Si chiede a `MicroStepAtAlpha`, non a un floor nudo** (`#3458`). `Step` ferma l'orologio sul
+				// confine, dove `Alpha * Segmenti` dovrebbe valere un intero esatto; in virgola mobile puo' valerne
+				// uno appena SOTTO, e un floor assegnerebbe la cella PRECEDENTE. L'unita' sarebbe disegnata al posto
+				// giusto — `InterpolateAlongPath` e' continua, e a un confine `k - ε` e `k` danno lo stesso punto —
+				// mentre velo e rivelazione delle unita' leggerebbero la cella di un passo indietro. Lo pinnano
+				// `Veil.RevealsAtTheMicroStepAtAnyPlaybackRate` e
+				// `Playback.MicroStepAtAlphaLandsOnTheBoundaryAStepStopsAt`.
 				if (A.Cells.Num() > 0)
 				{
 					const int32 Segmenti = FMath::Max(A.Cells.Num() - 1, 1);
@@ -1661,9 +1637,8 @@ void FRTPlaybackDirector::TickPlayback(float DeltaSeconds)
 				// ricalcolarlo qui produrrebbe due orologi sulla stessa animazione, sfasati al primo cambio
 				// di velocita' di playback.
 				//
-				// ⚠️ **L'andatura la decide `URTPresentationBindingLibrary`, non questo ciclo** (#2881). Fino
-				// al 2026-09-10 la scelta era scritta qui inline, dichiarata temporanea: era il TurnManager a
-				// rispondere a «cosa significa questa fase», che e' una domanda di [D-278].
+				// ⚠️ **L'andatura la decide `URTPresentationBindingLibrary`, non questo ciclo** (#2881): «cosa
+				// significa questa fase» e' una domanda di [D-278], e il riproduttore non ci risponde.
 				//
 				// 🔑 Si passa `A.Phase` e non `Ph`: il ramo li rende uguali (`A.Phase == Ph` e' la condizione
 				// del filtro), ma il primo e' il dato che appartiene all'ANIM — cioe' all'azione — mentre il
@@ -1720,8 +1695,8 @@ void FRTPlaybackDirector::TickPlayback(float DeltaSeconds)
 		}
 	}
 	// ⚠️ `if`, NON `else if`: il Blast fa DUE cose insieme — scivolare (knockback, sopra) e rivelare. Con l'else
-	// il secondo ramo era irraggiungibile, perche' il primo cattura gia' Blast, e AttackShowSeconds non aveva
-	// alcun effetto: i colpi uscivano tutti nello stesso frame dal blocco di finalizzazione (#911).
+	// il secondo ramo sarebbe irraggiungibile, perche' il primo cattura gia' Blast, e AttackShowSeconds non avrebbe
+	// alcun effetto: i colpi uscirebbero tutti nello stesso frame dal blocco di finalizzazione (#911).
 	if (Ph == ERTMatchPhase::Blast)
 	{
 		// `#2454`: il tracer si consegna a OGNI uscita di questo ramo — il `return` delle fermate compreso — o a
@@ -1741,8 +1716,6 @@ void FRTPlaybackDirector::TickPlayback(float DeltaSeconds)
 		// l'elemento dopo prima che l'arrivo del colpo fermi `Next Action`: `Playback.AttackBeatsStayOrderedInOneTick`.
 		// ⚠️ **Stessa funzione di ritmo, non un tempo suo**: con voli nulli `AttackBeatsDue` rivela l'elemento `k` a
 		// `k·A` come `AttacksToShow`, il contro-termine di `PhaseTime` che dimensiona il Blast sulla stessa sequenza.
-		// ⏱️ *Fino a #3549 tre canali paralleli con contatori propri, e il `Max` fra loro; fino al merge di `#2454`
-		// due cursori, la sequenza su `AttacksToShow` e i colpi su `AttackBeatsDue`.*
 		// 🔴 **`return` e non `break`, e la differenza e' un difetto vero** (`#2855`): uscendo solo dal ciclo, un
 		// fatto che cade nell'ultimo tick della fase metterebbe in pausa e la finalizzazione qui sotto avanzerebbe
 		// lo stesso. Uscire dal tick lascia la fase dov'e'; la finalizzazione la fara' il primo tick dopo la ripresa.
@@ -1786,16 +1759,13 @@ void FRTPlaybackDirector::TickPlayback(float DeltaSeconds)
 		// `Playback.EveryAttackArrivesByPhaseEnd` (gli arrivi, `#2454`), che cadono **prima**; per Prep e Dash vale la
 		// stessa aritmetica (`Shown >= N x AttackShowSeconds`), e nessun gate la pinna.
 		//
-		// ⚠️ **Dichiarato (spec §6): il recupero del Blast ora fa due cose che prima non faceva.** Scrive anche le
-		// righe `Colpo:` — ⏱️ *il vecchio ciclo di recupero suonava ruoli, token e broadcast SENZA la riga del feed* —
-		// e passa dal predicato di confine (`NotePlaybackActShown`), quindi un `Next Action` armato puo' fermarsi
-		// anche qui.
-		// 🔴 **Prep e Dash escono dal tick se la rete mette in pausa, come il Blast** (review della PR #3561):
+		// ⚠️ **Dichiarato (spec §6): il recupero del Blast scrive anche le righe `Colpo:` e passa dal predicato di
+		// confine** (`NotePlaybackActShown`), quindi un `Next Action` armato puo' fermarsi anche qui.
+		// 🔴 **Prep e Dash escono dal tick se la rete mette in pausa, come il Blast** (PR #3561):
 		// `RevealPlaybackActivations` dice `true` quando si ferma su un confine, e proseguendo il passaggio alla fase
-		// dopo — `EnterPlaybackPhase` azzera `ActivationsShown` — avrebbe perso le attivazioni ancora in coda. Uscire
-		// lascia la fase dov'e': al primo tick dopo la ripresa la rete riprende dal contatore. ⏱️ *La stesura di #3549
-		// ignorava il ritorno e dichiarava saltati gli elementi in coda.* Su un turno normale non accade, perche' la
-		// rete e' senza casi; lo forza `bRevealActivationsOnlyAtPhaseEndForTest`.
+		// dopo — `EnterPlaybackPhase` azzera `ActivationsShown` — perderebbe le attivazioni ancora in coda. Uscire
+		// lascia la fase dov'e': al primo tick dopo la ripresa la rete riprende dal contatore. Su un turno normale non
+		// accade, perche' la rete e' senza casi; lo forza `bRevealActivationsOnlyAtPhaseEndForTest`.
 		if (Ph == ERTMatchPhase::Prep || Ph == ERTMatchPhase::Dash || Ph == ERTMatchPhase::Cleanup)
 		{
 			const TArray<FRTResolvedEvent>& Attivazioni = (Ph == ERTMatchPhase::Prep) ? PlaybackActivationsPrep
@@ -1824,18 +1794,17 @@ void FRTPlaybackDirector::TickPlayback(float DeltaSeconds)
 		if (Ph == ERTMatchPhase::Blast)
 		{
 			// 🔑 **Un punto di uscita, in quest'ordine: mostra il resto → consegna gli arrivi → spegni il canale**
-			// (merge di `#2454` in #3549). Rivelazioni e arrivi sono battiti dello STESSO cursore, quindi la rete li
+			// (#3549, `#2454`). Rivelazioni e arrivi sono battiti dello STESSO cursore, quindi la rete li
 			// percorre insieme nell'ordine `L, A` del ciclo: un elemento mai rivelato riceve rivelazione (per un colpo
 			// il lancio) e arrivo; un colpo lanciato e non arrivato riceve SOLO l'arrivo — ⛔ mai un secondo ruolo
 			// `Attack` sull'attaccante.
 			// ⚠️ Coi battiti resta una rete senza casi: l'ultimo arrivo cade entro `(N - ½)·A`, prima della fine della
 			// fase — lo pinna `Playback.EveryAttackArrivesByPhaseEnd`, sulla durata REALE di `PhaseTime` e sulla
 			// sequenza; `EveryChannelIsFullyRevealedByPhaseEnd` pinna solo le rivelazioni (`(N - 1)·A`).
-			// 🔴 **Si esce se la rete si ferma**, ed e' un cambio rispetto alle due stesure fuse: un ascoltatore di
-			// `OnAttackResolved` puo' aver chiuso il playback (la guardia di `#2454`), oppure un `Next Action` armato
-			// si e' fermato su un confine — e allora la fase resta dov'e', e la rete riprende dal cursore al primo
-			// tick dopo la ripresa. ⏱️ *La stesura di #3549 proseguiva alla fase dopo e dichiarava saltati gli
-			// elementi in coda; con gli arrivi in coda avrebbe saltato un `Hit` e il suo numero.*
+			// 🔴 **Si esce se la rete si ferma**: un ascoltatore di `OnAttackResolved` puo' aver chiuso il playback
+			// (la guardia di `#2454`), oppure un `Next Action` armato si e' fermato su un confine — e allora la fase
+			// resta dov'e', e la rete riprende dal cursore al primo tick dopo la ripresa. Proseguire alla fase dopo
+			// salterebbe gli elementi in coda, e con un arrivo in coda un `Hit` e il suo numero.
 			if (AdvanceBlastSequence(2 * PlaybackBlastSequence.Num()))
 			{
 				return;
@@ -1855,20 +1824,17 @@ void FRTPlaybackDirector::TickPlayback(float DeltaSeconds)
 		// Morte visiva differita: l'eliminazione si ANNUNCIA qui, a fine della fase in cui e' avvenuta, dopo
 		// che il colpo (Blast) o l'attraversamento (Move) e' stato mostrato.
 		//
-		// 🔴 **La sparizione non avviene piu' qui, e la ragione e' misurata** (#2452). `HideForDefeat()`
-		// chiama `SetActorHiddenInGame(true)`, che propaga a TUTTI i componenti — skeletal compresa.
-		// Chiamarlo la riga prima di `PlayDefeatMontage()` faceva partire il montaggio su un attore gia'
-		// nascosto: `Death` non veniva **mai** disegnato, e la terza clausola di `PIE-AS4b` non era
-		// raggiungibile a nessuna qualita' degli asset. Ora nasconde un solo punto — `FinishPlayback` — e il
-		// montaggio ha per finestra le fasi che restano.
+		// 🔴 **La sparizione non avviene qui** (#2452). `HideForDefeat()` chiama `SetActorHiddenInGame(true)`,
+		// che propaga a TUTTI i componenti — skeletal compresa. Chiamarlo prima di `PlayDefeatMontage()` farebbe
+		// partire il montaggio su un attore gia' nascosto: `Death` non verrebbe **mai** disegnato, e la terza
+		// clausola di `PIE-AS4b` non sarebbe raggiungibile a nessuna qualita' degli asset. Nasconde un solo punto
+		// — `FinishPlayback` — e il montaggio ha per finestra le fasi che restano.
 		//
-		// ⚠️ **Il limite residuo e' dichiarato, non nascosto**: chi cade nell'ULTIMA fase riprodotta ha una
-		// finestra di durata zero, perche' `FinishPlayback` segue immediatamente. `PlaybackPhases` contiene
-		// `Prep -> Dash -> Blast -> Move`, e il `Cleanup` solo per una sua reazione visibile (#4059), quindi il caso
-		// comune (morte nel Blast con un Move dopo) e' coperto e quello di coda no. Chiuderlo richiede un'attesa a fine playback: e' la parte di
-		// #2452 che resta aperta.
+		// ⚠️ **Chi cade nell'ULTIMA fase riprodotta non ha fasi dopo**: `PlaybackPhases` contiene
+		// `Prep -> Dash -> Blast -> Move`, e il `Cleanup` solo per una sua reazione visibile (#4059). La sua finestra
+		// e' la coda della morte, lunga `DefeatBeatSeconds`, che il passaggio di fase qui sotto apre.
 		//
-		// ⚠️ **La guardia non puo' piu' essere `IsHidden()`** — era l'hide stesso a renderla idempotente.
+		// ⚠️ **La guardia non puo' essere `IsHidden()`**: l'hide sta in `FinishPlayback`, dopo l'annuncio.
 		// Il marcatore e' `PlaybackDefeatShown`, altrimenti il catch-all di `FinishPlayback` rifarebbe
 		// partire il montaggio e ribroadcasterebbe `OnUnitDefeated` sulla stessa unita'.
 		//
@@ -1897,8 +1863,8 @@ void FRTPlaybackDirector::TickPlayback(float DeltaSeconds)
 			// `DefeatBeatSeconds`.
 			//
 			// ⛔ Aspetta una DURATA, non il montaggio: nessuna callback di animazione, nessun
-			// `IsPlaying()`. Un `Death` assente non allunga e non accorcia niente, e `DefeatBeatSeconds = 0`
-			// riporta al comportamento precedente.
+			// `IsPlaying()`. Un `Death` assente non allunga e non accorcia niente, e con `DefeatBeatSeconds = 0`
+			// il playback finisce subito.
 			if (bMorteAnnunciataInQuestaFase && Tuning().DefeatBeatSeconds > 0.f)
 			{
 				PlaybackDefeatBeatRemaining = Tuning().DefeatBeatSeconds;
@@ -1926,9 +1892,9 @@ void FRTPlaybackDirector::TickPlayback(float DeltaSeconds)
 		// simmetria*.
 		if (PlaybackStopAt != ERTPlaybackStopAt::None)
 		{
-			// ⚠️ Le stesse quattro righe di ogni confine d'atto (`#3292`, `NotePlaybackActShown`), e passano
-			// dallo stesso helper: il nome
-			// regge perche' il commento qui sopra lo argomenta — un cambio di fase **e'** un cambio d'atto.
+			// ⚠️ Le stesse righe di ogni confine d'atto (`#3292`, `NotePlaybackActShown`), e passano dallo stesso
+			// helper: il nome regge perche' il commento qui sopra lo argomenta — un cambio di fase **e'** un cambio
+			// d'atto.
 			PausePlaybackAtActBoundary();
 		}
 	}
@@ -1946,7 +1912,7 @@ void FRTPlaybackDirector::FinishPlayback()
 	// esattamente l'istante in cui il nemico e' entrato nella zona.
 	if (Host->IsPlaybackResolutionSuspended())
 	{
-		// `#3666` (review di #3675): uno Skip prima del trattenimento salta l'AVVICINAMENTO, e la finestra si presenta
+		// `#3666` (#3675): uno Skip prima del trattenimento salta l'AVVICINAMENTO, e la finestra si presenta
 		// adesso. Chi la riceve deve trovare lo schermo sull'ingresso, non a meta' strada: ogni anim va sul suo ultimo
 		// punto, che e' il confine del tratto parziale. ⛔ `World` e' gia' troncato al prefisso osservato, quindi
 		// l'ultimo punto non rivela niente che il playback non avrebbe mostrato.
@@ -1961,8 +1927,8 @@ void FRTPlaybackDirector::FinishPlayback()
 				}
 			}
 			// 🔴 **E l'orologio dove il trattenimento naturale lo lascia**: oltre l'ultima fase parziale, alla fine di
-			// quella fase. Senza, alla risposta `BeginPlayback(true)` ripartiva dall'orologio di meta' avvicinamento, e
-			// il mover tornava indietro a rifare il tratto saltato (seconda review di #3675).
+			// quella fase. Senza, alla risposta `BeginPlayback(true)` ripartirebbe dall'orologio di meta' avvicinamento,
+			// e il mover tornerebbe indietro a rifare il tratto saltato (#3675).
 			if (PlaybackPhases.Num() > 0)
 			{
 				PlaybackPhaseElapsed = DurationForPlaybackPhase(PlaybackPhases.Last());
@@ -1975,7 +1941,7 @@ void FRTPlaybackDirector::FinishPlayback()
 			// ⚠️ **Limite dichiarato**: le rivelazioni del tratto saltato — attivazioni, colpi, impronte del Blast — non
 			// escono, come in ogni Skip. Chi salta ha scelto di non guardare, e la finestra resta l'unico punto in cui il
 			// gioco si ferma per lui. Con un `Brace`, quindi, la finestra si presenta senza aver mostrato il colpo che
-			// spinge (seconda review di #3675).
+			// spinge (#3675).
 		}
 		bPlaybackHeldByWindow = true;
 		// `#3666`: e' QUESTO il fotogramma in cui la finestra si presenta, e il suo countdown comincia.
@@ -2051,30 +2017,23 @@ void FRTPlaybackDirector::FinishPlayback()
 	{
 		AddActivationLine(R.Ev, Host->UnitByStableId(R.Ev.SourceStableUnitId));
 	}
-	// 🔴 **E la LISTA intera torna nell'ordine delle fasi del playback** (review finale di #4033, R8). Il recupero qui sopra e'
-	// in ordine, ma accoda: un salto durante Prep/Dash di un playback PARZIALE (finestra di reazione nel Blast) passa dal ramo
-	// sospeso, che non mostra niente; alla ripresa il playback mostra il Blast, e le righe di Prep e Dash nascevano qui DOPO le
-	// sue. L'ordinamento e' STABILE: dentro una fase resta l'ordine di nascita, cioe' quello in cui il playback le ha mostrate o
-	// il recupero le ha date. ⚠️ Si ordina per il valore di `ERTMatchPhase` perche' coincide con l'ordine del playback, misurato
-	// per lettura: l'enum dichiara `Planning, Prep, Dash, Blast, Move, Cleanup`, `URTTurnRules::NextPhase` (il passo di
-	// `RunPhaseLoop`) percorre le fasi in quell'ordine, e `BeginPlayback` costruisce `PlaybackPhases` Prep -> Dash -> Blast ->
-	// Move -> Cleanup. Una riga ha la fase della sua attivazione o della sua reazione: Prep, Dash, Blast, Move o Cleanup (le
-	// code qui sopra).
+	// 🔴 **E la LISTA intera torna nell'ordine delle fasi del playback** (#4033, R8). Il recupero qui sopra e' in
+	// ordine, ma accoda: un salto durante Prep/Dash di un playback PARZIALE (finestra di reazione nel Blast) passa dal
+	// ramo sospeso, che non mostra niente; alla ripresa il playback mostra il Blast, e senza l'ordinamento le righe di
+	// Prep e Dash nascerebbero qui DOPO le sue. L'ordinamento e' STABILE: dentro una fase resta l'ordine di nascita,
+	// cioe' quello in cui il playback le ha mostrate o il recupero le ha date. ⚠️ Si ordina per il valore di
+	// `ERTMatchPhase` perche' coincide con l'ordine del playback, misurato per lettura: l'enum dichiara
+	// `Planning, Prep, Dash, Blast, Move, Cleanup`, `URTTurnRules::NextPhase` (il passo di `RunPhaseLoop`) percorre le
+	// fasi in quell'ordine, e `BeginPlayback` costruisce `PlaybackPhases` Prep -> Dash -> Blast -> Move -> Cleanup. Una
+	// riga ha la fase della sua attivazione o della sua reazione: Prep, Dash, Blast, Move o Cleanup (le code qui sopra).
 	ActivationLines.StableSort([](const FRTActivationLine& A, const FRTActivationLine& B) { return A.Phase < B.Phase; });
 
-	// 🔴 **E la PAUSA non sopravvive al turno, per la stessa ragione e per una via che `#2858` apre**
-	// (rischio dichiarato in quella issue). `TickPlayback` esce prima di toccare qualunque cosa quando e'
-	// in pausa, quindi un playback in pausa non puo' finire da solo: l'unica strada per arrivare qui con
-	// il flag acceso e' `SkipPlayback()`, che salta il resto e chiama direttamente questa funzione.
-	//
-	// 🔎 Misurato su `00b751ce`: ne' questa funzione ne' `BeginPlayback` azzeravano `bPlaybackPaused`
-	// (`grep -n "bPlaybackPaused" RTTurnManager.cpp` → nessuna scrittura in nessuna delle due). Il turno
-	// SEGUENTE nasceva quindi in pausa, e il suo `TickPlayback` usciva al primo tick: l'osservazione si
-	// fermava senza che nessuno l'avesse chiesto, e senza dirlo.
-	//
-	// ⚠️ **Era latente finche' `#1879` non aveva chiamanti di produzione** — nessuno poteva mettere in
-	// pausa, quindi nessuno poteva saltare da fermo. `#2858` accende i comandi: la via si apre, e va
-	// chiusa nello stesso commit che la apre.
+	// 🔴 **E la PAUSA non sopravvive al turno, per la stessa ragione** (`#2858`). `TickPlayback` esce prima di
+	// toccare qualunque cosa quando e' in pausa, quindi un playback in pausa non finisce da solo: arriva qui col
+	// flag acceso da `SkipPlayback()`, che salta il resto e chiama direttamente questa funzione, o da uno `Step`
+	// che si ferma sulla fine dell'ultima fase — il tick mette in pausa al confine e prosegue nella finalizzazione.
+	// Senza questo azzeramento il turno SEGUENTE nascerebbe in pausa, e il suo `TickPlayback` uscirebbe al primo
+	// tick: l'osservazione si fermerebbe senza che nessuno l'abbia chiesto, e senza dirlo.
 	//
 	// ⛔ **Qui e non in `BeginPlayback`**: quella ricomincia anche a META' turno (`bPreserveClock`,
 	// [D-355]), e azzerare li' farebbe ripartire l'immagine sotto chi l'aveva messa in pausa prima di una
@@ -2121,15 +2080,15 @@ void FRTPlaybackDirector::FinishPlayback()
 		}
 	}
 
-	// Fine della presentazione di morte. Da #2452 questo e' l'UNICO punto che nasconde, e le due cose che fa
+	// Fine della presentazione di morte. Questo e' l'UNICO punto che nasconde (#2452), e le due cose che fa
 	// sono distinte:
 	//
 	//   1. il **catch-all dell'annuncio** — chi e' caduto in una fase che non e' stata riprodotta (il `Cleanup`
-	//      lo e' solo con una sua reazione visibile, da #4059) o quando la risoluzione e' stata saltata. Qui il montaggio ha
-	//      finestra ZERO: e' il limite residuo dichiarato in #2452;
+	//      lo e' solo con una sua reazione visibile, #4059) o quando la risoluzione e' stata saltata. Qui il
+	//      montaggio ha finestra ZERO (#2452): la coda della morte copre solo l'ultima fase riprodotta;
 	//   2. la **sparizione**, che vale per tutti — annunciati qui o in una fase precedente.
 	//
-	// ⚠️ L'ordine conta: annunciare prima di nascondere e' precisamente cio' che il difetto sbagliava.
+	// ⚠️ L'ordine conta: si annuncia PRIMA di nascondere, o il montaggio partirebbe su un attore gia' nascosto.
 	for (const FRTResolvedEvent& D : PlaybackDefeated)
 	{
 		ARTUnit* const DefU = Host->UnitByStableId(D.SourceStableUnitId);
@@ -2177,8 +2136,7 @@ void FRTPlaybackDirector::FinishPlayback()
 		FootprintMap->ClearPlaybackTracers(); // `#2454`: e passa di qui anche `SkipPlayback`
 		FootprintMap->ClearPlaybackCues(); // #3578: e passa di qui anche `SkipPlayback` — nessuna cue rigiocata (§2.6)
 		// ⛔ **Anche i muri caduti si spengono qui, e passa di qui pure `SkipPlayback`** (`#2828`): il
-		// segno e' il CAMBIAMENTO, e un cambiamento che sopravvive al turno torna a essere «lo stato dopo»
-		// — cioe' quel che si vedeva prima che questo evento esistesse.
+		// segno e' il CAMBIAMENTO, e un cambiamento che sopravvive al turno si confonde con «lo stato dopo».
 		FootprintMap->ClearPlaybackStructureHits();
 	}
 	bPlaybackTracerChannelFull = false; // `#2454`: il flag di `PushPlaybackTracers` segue il canale che si spegne qui
@@ -2269,7 +2227,7 @@ float FRTPlaybackDirector::FinalFacingYaw(const ARTUnit* Unit) const
 FRTPhaseTime FRTPlaybackDirector::PhaseTimeForPlaybackPhase(ERTMatchPhase InPhase) const
 {
 	// Le unita' si muovono in parallelo: alla durata serve il percorso PIU' LUNGO fra quelli riprodotti in
-	// questa fase, non la loro somma. E' l'unico dato che il TurnManager possiede e la library no.
+	// questa fase, non la loro somma. E' un dato che il director possiede e la library no.
 	int32 MaxSeg = 0;
 	for (const FRTMoveAnim& A : MoveAnims)
 	{
@@ -2282,8 +2240,8 @@ FRTPhaseTime FRTPlaybackDirector::PhaseTimeForPlaybackPhase(ERTMatchPhase InPhas
 	else if (InPhase == ERTMatchPhase::Cleanup) { NumAttivazioni = PlaybackReactionsCleanup.Num(); } // #4059 (R7)
 
 	// La formula sta in `URTPlaybackLibrary::PhaseTime`, dove si esercita senza mondo e senza Actor
-	// (#1817). Qui resta la sola raccolta degli ingressi. ⏱️ *Fino a #3549 riceveva i conteggi dei canali
-	// paralleli del Blast; ora le attivazioni di Prep/Dash e la lunghezza della sequenza di Blast.*
+	// (#1817). Qui se ne raccolgono gli ingressi — il percorso piu' lungo, le attivazioni di Prep e Dash, le reazioni
+	// del Cleanup, la lunghezza della sequenza di Blast — e sotto si allunga `Shown` per cio' che la formula non vede.
 	FRTPhaseTime T = URTPlaybackLibrary::PhaseTime(InPhase, MaxSeg, NumAttivazioni, PlaybackBlastSequence.Num(),
 		Tuning().PlaybackCellsPerSecond, Tuning().AttackShowSeconds, Tuning().PhaseBeatSeconds);
 
@@ -2303,9 +2261,8 @@ FRTPhaseTime FRTPlaybackDirector::PhaseTimeForPlaybackPhase(ERTMatchPhase InPhas
 	}
 	// #4059 (R6): il Move dura almeno fino all'istante della sua reazione piu' tarda, PIU' il tempo di un elemento
 	// (`AttackShowSeconds`): come nelle altre fasi, un fatto rivelato ha il suo tempo di lettura prima che la fase si chiuda.
-	// ⏱️ *Fino alla review di #4066 la fase finiva all'istante della reazione: un colpo sull'ultima cella della rotta piu'
-	// lunga — il caso tipico — nasceva nel tick che chiude la fase, e a fine playback il fumetto si spegneva nello stesso
-	// tick.* In `Shown`: mostra qualcosa.
+	// Senza, un colpo sull'ultima cella della rotta piu' lunga — il caso tipico — nascerebbe nel tick che chiude la
+	// fase, e a fine playback il fumetto si spegnerebbe nello stesso tick (#4066). In `Shown`: mostra qualcosa.
 	if (InPhase == ERTMatchPhase::Move)
 	{
 		for (const FRTPlaybackMoveReaction& R : PlaybackReactionsMove)
@@ -2325,10 +2282,10 @@ float FRTPlaybackDirector::DurationForPlaybackPhase(ERTMatchPhase InPhase) const
 	// tempo che il movimento ha per attraversare le sue celle non scende mai sotto
 	// `MaxSeg / PlaybackCellsPerSecond`.
 	//
-	// ⚠️ **Le fasi che mostrano qualcosa hanno `Slack == 0`**, quindi per `Dash`, `Move` e `Blast` questa
-	// riga restituisce la durata piena qualunque cosa faccia il budget. Non e' un caso fortunato: e' la
-	// classificazione di `PhaseTime`, e ci si e' arrivati dopo che la prima stesura — che comprimeva il
-	// tempo dei colpi — faceva uscire tutti i colpi in un frame e accelerava la spinta del knockback.
+	// ⚠️ **`Dash`, `Move`, `Blast` e `Cleanup` hanno `Slack == 0`**, quindi per loro questa riga restituisce la
+	// durata piena qualunque cosa faccia il budget; la `Prep` mostra le attivazioni e comprime solo il suo beat.
+	// Non e' un caso fortunato: e' la classificazione di `PhaseTime`. Comprimere il tempo dei colpi farebbe
+	// uscire tutti i colpi in un frame e accelererebbe la spinta del knockback.
 	return T.Shown + T.Slack * PlaybackSlackScale;
 }
 

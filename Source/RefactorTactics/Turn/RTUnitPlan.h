@@ -17,16 +17,15 @@ class ARTUnit;
  * piano — `FRTIntentView` per la privacy, `FRTPlannedAction` per il validatore, le anteprime, la decisione del bot —
  * restano tipi distinti e sono proiezioni.
  *
- * 🔑 **La forma e' quella di oggi** ([D-608] (5)): nomi, tipi e default sono i campi che stavano in `ARTUnit`, spostati
- * senza cambiarli, con la loro documentazione. Rinominarli o cambiarne la forma e' lavoro delle tappe che seguono (la
- * lista di E38, CP 38.12), non di questo spostamento.
+ * 🔑 **La forma e' quella dei campi di `ARTUnit`** ([D-608] (3) e (5)): nomi, tipi e default, con la loro
+ * documentazione. La lista di voci (E38 CP 38.12) li tiene come accessori con lo stesso nome.
  *
  * ⛔ **Cosa NON c'e', ed e' deciso**: la mira congelata sta nella copia immutabile al lock-in, `FRTLockedPlan`, con
  * `StableUnitId` (tappa 4, #4127); la cache della carica resta derivata; la memoria del Back va nella sessione di
  * pianificazione (S6). Il bersaglio resta un puntatore: l'id compare solo nella copia al lock-in ([D-608] (2)).
  *
- * 🔒 **Nessun campo e' visibile ai Blueprint**: l'intento e' privato della squadra che lo dichiara (CLAUDE.md §7), e
- * nessun asset del progetto li nominava (misura in #4123).
+ * 🔒 **Nessun campo e' visibile ai Blueprint**: l'intento e' privato della squadra che lo dichiara (CLAUDE.md §7;
+ * #4123).
  */
 USTRUCT(meta = (RTServerOnly))
 struct REFACTORTACTICS_API FRTUnitPlan
@@ -39,16 +38,15 @@ struct REFACTORTACTICS_API FRTUnitPlan
 	// [D-615] (5)). L'ordine si mostra e non decide: nessun resolver lo legge per ordinare o per scegliere un esito, e
 	// `MakePlanFor` deriva la banda del movimento da tutte le altre voci, qualunque sia la loro posizione.
 	//
-	// 🔑 **Una voce per classe CHIUSA** (scatto, movimento: la principale e' aperta da CP 38.14, la reazione da CP 38.15),
-	// finche' il resolver ne legge una: sono i
-	// campi a casella unica di prima, e la lista ha solo le forme che quei campi sapevano dire. E' una regola sulla FORMA
-	// del piano, non sull'esito. `AddEntry` rifiuta una seconda voce di una classe chiusa; le porte qui sotto, che sono i
-	// gesti di prima, SOSTITUISCONO il valore nella voce della loro classe. ➕ **La classe `Prep` e' aperta** (E38 CP 38.13):
-	// ne porta quante voci si aggiungono, e nessuna porta qui sotto la scrive.
+	// 🔑 **Una voce per classe CHIUSA, e chiuso e' il solo movimento**, finche' il resolver ne legge una: principale
+	// (CP 38.14), reazione (CP 38.15) e scatto (CP 38.16) sono aperte. E' una regola sulla FORMA del piano, non
+	// sull'esito. `AddEntry` rifiuta una seconda voce di una classe chiusa; le porte qui sotto SOSTITUISCONO il valore
+	// nella voce della loro classe. ➕ **La classe `Prep` e' aperta** (E38 CP 38.13): ne porta quante voci si
+	// aggiungono, e nessuna porta qui sotto la scrive.
 	//
-	// 🔑 **Gli accessori dicono cio' che dicevano i campi**: il valore della voce della classe, o il default se la voce
-	// non c'e'. Una voce nasce alla prima scrittura che le da' un valore e si toglie quando torna tutta al default, cosi'
-	// la lista non porta voci vuote e i valori letti sono quelli di prima per costruzione.
+	// 🔑 **Un accessore dice il valore della voce della sua classe**, o il default del campo se la voce non c'e'. Una
+	// voce nasce alla prima scrittura che le da' un valore e si toglie quando torna tutta al default, cosi' la lista
+	// non porta voci vuote e un piano senza la voce di una classe legge i default per costruzione.
 
 	/** Le voci, nell'ordine di dichiarazione. */
 	const TArray<FRTPlanEntry>& GetEntries() const { return Entries; }
@@ -89,7 +87,7 @@ struct REFACTORTACTICS_API FRTUnitPlan
 	/**
 	 * **Il fuoco sulla principale** (E38 CP 38.14, #4115). Il Blast e il Cleanup accettano piu' voci principali della stessa
 	 * unita', e i loro pass le visitano una alla volta: col fuoco gli accessori e le porte della principale leggono e
-	 * scrivono la voce con quell'identita' invece della prima. `INDEX_NONE` = nessun fuoco, la prima, come prima della lista.
+	 * scrivono la voce con quell'identita' invece della prima. `INDEX_NONE` = nessun fuoco, la prima.
 	 * Si apre con `ARTUnit::FMainFocus`, mai a mano.
 	 */
 	void SetMainFocus(int32 Id) { FocusedMainId = Id; }
@@ -107,12 +105,12 @@ struct REFACTORTACTICS_API FRTUnitPlan
 	 */
 	bool AddEntry(const FRTPlanEntry& Entry)
 	{
-		// E38 CP 38.14: anche la principale e' aperta. Se una seconda sia legale lo dice chi la scrive
-		// (`ARTUnit::DeclarePlannedAction`), che conosce la fase dell'azione; qui si tiene solo la forma.
-		// E38 CP 38.15: e anche la reazione ([D-592]). Che due reazioni stiano insieme lo dice il validatore (una copia con
-		// ricarica e' `RepeatedWithCooldown`, [D-614]); quante ne scattano, [D-619].
-		// E38 CP 38.16: anche lo scatto ([D-584] (1)). Due scatti sono vietati dal validatore ([D-625] (4), `SecondDash`), non dalla forma
-		// del piano: un piano che li porta si svuota al lock-in, come uno oltre il budget. Resta chiuso il solo movimento, che e' uno.
+		// Aperte: `Prep` (CP 38.13), la principale (CP 38.14), la reazione (CP 38.15, [D-592]) e lo scatto (CP 38.16,
+		// [D-584] (1)). Chiuso il solo movimento, che e' uno. Qui si tiene solo la forma: se una seconda principale sia
+		// legale lo dice chi la scrive (`ARTUnit::DeclarePlannedAction`), che conosce la fase dell'azione; che due reazioni
+		// stiano insieme lo dice il validatore (una copia con ricarica e' `RepeatedWithCooldown`, [D-614]), e quante ne
+		// scattano [D-619]. Due scatti li vieta il validatore ([D-625] (4), `SecondDash`), non la forma del piano: un piano
+		// che li porta si svuota al lock-in, come uno oltre il budget.
 		const bool bAperta = Entry.Class == ERTPlanEntryClass::Prep || Entry.Class == ERTPlanEntryClass::Main
 			|| Entry.Class == ERTPlanEntryClass::Reaction || Entry.Class == ERTPlanEntryClass::Dash;
 		if (Entry.IsEmpty() || (!bAperta && DeclarationIndexOf(Entry.Class) != INDEX_NONE))
@@ -195,8 +193,7 @@ struct REFACTORTACTICS_API FRTUnitPlan
 	 * su una CELLA, che puo' essere vuota (`Gadget.Overload` su un varco, una cella conduttiva senza nessuno
 	 * sopra). Valida solo con `bAttackTargetsCell`.
 	 *
-	 * Chiude a meta' il limite dichiarato in `RTTurnManager` (CP 8.3): la pianificazione non aveva un
-	 * bersaglio-cella. Resta scoperto il lato HUD — puntare una cella col mouse e' E11.
+	 * E' il bersaglio-cella della pianificazione (CP 8.3); dal mouse lo dichiara `HandleTargetCell` del controller.
 	 */
 	const FRTCellId& PlannedAttackCell() const { return Of(ERTPlanEntryClass::Main).AttackCell; }
 
@@ -206,8 +203,8 @@ struct REFACTORTACTICS_API FRTUnitPlan
 	 *
 	 * Serve un dato in piu' perche' una copertura sta su un BORDO, e una cella ne ha sei: con portata 3 la
 	 * coppia (chi la erige, cella bersaglio) non basta a determinarlo — a portata 1 sarebbe bastata, ma il
-	 * catalogo azioni dichiara 3. E' l'equivalente per i bordi di `PlannedAttackCell`, e come quello resta
-	 * scoperto sul lato HUD: puntare un bordo col mouse e' E11.
+	 * catalogo azioni dichiara 3. E' l'equivalente per i bordi di `PlannedAttackCell`; dal mouse lo dichiara
+	 * `HandleTargetEdge` del controller, via `ARTUnit::DeclarePlannedCoverEdge`.
 	 */
 	ERTHexDirection PlannedCoverEdge() const { return Of(ERTPlanEntryClass::Main).CoverEdge; }
 
@@ -227,8 +224,8 @@ struct REFACTORTACTICS_API FRTUnitPlan
 	 *
 	 * ⛔ **NON scriverlo a mano dal codice di gioco: usa `DeclareAttackOnCell` / `DeclareAttackOnUnit` /
 	 * `ClearPlannedAttack`** (`#2884`). Questo campo e `PlannedAttackTarget` sono **mutuamente esclusivi**, e
-	 * finche' l'esclusivita' e' stata una convenzione invece che una funzione nessuno l'ha rispettata:
-	 * `HandleTargetCell` accendeva il flag e `HandleClickOnUnit` scriveva il bersaglio **senza spegnerlo**.
+	 * un'esclusivita' lasciata a una convenzione invece che a una funzione si romperebbe: un gesto accende il flag,
+	 * un altro scrive il bersaglio **senza spegnerlo**.
 	 */
 	bool bAttackTargetsCell() const { return Of(ERTPlanEntryClass::Main).bAttackTargetsCell; }
 
@@ -248,17 +245,16 @@ struct REFACTORTACTICS_API FRTUnitPlan
 	int32 PlannedPathCost() const { return Of(ERTPlanEntryClass::Movement).PathCost; }
 
 	/**
-	 * Il profilo di movimento **DICHIARATO** per questo turno — oggi `MovementProfile.Sneak`, o vuoto
+	 * Il profilo di movimento **DICHIARATO** per questo turno — `MovementProfile.Sneak`, o vuoto
 	 * (`#1410`, [D-425]). Vive accanto ai waypoint perche' come loro si edita fino al lock-in.
 	 *
-	 * ⏱️ *Fino al 2026-09-15 questo campo portava l'ANDATURA, scelta ciclando fra quattro etichette.*
-	 * [D-425] ha rovesciato la derivazione: `Move` e `Sprint` si **leggono** da quanto si e' pianificato e
-	 * non si dichiarano affatto, `Still` e' l'assenza di piano, e il `Withdraw` lo **impone** l'`Overwatch`
-	 * e si legge dal piano (`ReservedProfileForPlan`), non da qui.
+	 * Per [D-425] l'andatura non si dichiara: `Move` e `Sprint` si **leggono** da quanto si e' pianificato,
+	 * `Still` e' l'assenza di piano, e il `Withdraw` lo **impone** l'`Overwatch` e si legge dal piano
+	 * (`ReservedProfileForPlan`), non da qui.
 	 *
-	 * 🔑 **Cio' che resta qui e' un TETTO, non un'etichetta** ([D-425] punto (2)): dichiarare `Sneak`
+	 * 🔑 **Cio' che sta qui e' un TETTO, non un'etichetta** ([D-425] punto (2)): dichiarare `Sneak`
 	 * dimezza la distanza pianificabile. E' l'unica cosa che il giocatore dichiara sullo slot movimento, ed
-	 * e' il motivo per cui il campo sopravvive al selettore che lo riempiva.
+	 * e' il motivo per cui il campo esiste.
 	 *
 	 * 🔑 **`NAME_None` significa «nessuna dichiarazione», e lo traduce chi legge.** Il campo nasce vuoto —
 	 * e' il default di un `FName`, e un'unita' deserializzata da un salvataggio precedente lo troverebbe
@@ -340,7 +336,7 @@ private:
 	/** Il fuoco sulla principale (vedi `SetMainFocus`). Non e' un dato del piano: lo apre un pass, per una visita. */
 	int32 FocusedMainId = INDEX_NONE;
 
-	/** La voce di una classe, o la voce vuota (i default di prima) se non c'e'. */
+	/** La voce di una classe, o la voce vuota (i default dei campi) se non c'e'. */
 	const FRTPlanEntry& Of(ERTPlanEntryClass Class) const
 	{
 		static const FRTPlanEntry Vuota;

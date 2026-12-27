@@ -12,11 +12,11 @@
  * «rispondi solo se il bersaglio e' a N% di salute o meno» ([D-109]). Senza argomenti, toglie la condizione.
  *
  * **Perche' esiste un comando e non solo l'interfaccia.** La condizione dichiarata e' il mitigatore di pacing
- * del regime `Conditional`: senza, ogni trigger di Overwatch aprira' 3 secondi di attesa appena CP 14.5 cabla
- * la finestra. L'interfaccia di pianificazione che la esporra' e' lavoro di E11, e finche' non esiste il campo
- * resterebbe scritto **solo dai test** — la stessa asimmetria che ha tenuto `ReactionPlanning` fuori dalle
- * capability dell'harness fino a `#601`, e che rende un verde bugiardo: il gioco direbbe che il giocatore puo'
- * dichiarare qualcosa che non ha modo di chiedere.
+ * del regime `Conditional`: senza, ogni trigger di Overwatch di un'unita' umana apre, fino a
+ * `MaxPromptsPerReaction`, una finestra di attesa lunga `FastReactionDuration`. L'interfaccia di pianificazione
+ * non la espone (e' lavoro di E11), e senza il comando il campo sarebbe scritto **solo dai test** —
+ * l'asimmetria di `ReactionPlanning` (`#601`), che rende un verde bugiardo: il gioco direbbe che il giocatore
+ * puo' dichiarare qualcosa che non ha modo di chiedere.
  *
  * Non e' un `rt.Debug.*`: quel namespace e' per gli strumenti di sola lettura (CP 11.4). Questo **cambia il
  * piano**, quindi sta nel proprio, e la validazione e' la stessa che usera' l'interfaccia — `SetPlannedReactionCondition`,

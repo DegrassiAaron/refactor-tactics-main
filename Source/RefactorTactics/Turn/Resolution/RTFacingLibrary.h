@@ -2,9 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
-// ERTMovementStyle + FRTPivotBudget: dal 2026-09-03 le direzioni legali sono una proprieta' del PERSONAGGIO
-// (ADR-0008 §1, #1605), e lo stile decide solo QUALE dei due budget si legge. Diceva «una proprieta' dello
-// STILE», che era ADR-0005 §1 — la tabella che ADR-0008 dichiara superata.
+// ERTMovementStyle + FRTPivotBudget: le direzioni legali sono una proprieta' del PERSONAGGIO (ADR-0008 §1,
+// #1605), e lo stile decide solo QUALE dei due budget si legge.
 #include "Ability/RTActionDef.h"
 #include "Map/RTCellId.h"        // ERTHexDirection
 #include "Turn/Resolution/RTHexSim.h"       // FRTHexSimUnit: il facing autorevole vive nello snapshot
@@ -102,8 +101,7 @@ public:
 	 * l'ULTIMO passo della retta di `HexLine` fra le due ([D-524] (4)). Non e' un caso speciale per stile: e' la
 	 * stessa domanda («l'ultimo passo») con una geometria piu' larga, e sulle celle di pareggio il primo passo e
 	 * l'ultimo differiscono — e' il passo che l'unita' fa per ARRIVARE, non quello da cui parte, che la guarda.
-	 * ⏱️ *Fino a [D-524] valeva il PRIMO passo (`DirectionTowards`), che per un salto fuori asse girava chi
-	 * atterrava dalla parte sbagliata.*
+	 * Il PRIMO passo (`DirectionTowards`) girerebbe dalla parte sbagliata chi atterra da un salto fuori asse.
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|Facing")
 	static ERTHexDirection FacingFromPath(const TArray<FRTCellId>& Path, ERTHexDirection Current);
@@ -173,9 +171,8 @@ public:
 	 * `ERTMovementStyle::None` -> **sempre SEI**, per ogni eroe: chi non si e' mosso ruota liberamente.
 	 *
 	 * ⚠️ **`Budget` e' un parametro obbligatorio e non ha un overload di comodo, deliberatamente.** Con un
-	 * default un chiamante potrebbe dimenticarlo e restare verde applicando la regola *superata*, che e' il
-	 * difetto che questa funzione ha portato per diciotto giorni senza che nessun gate lo vedesse. Cosi'
-	 * invece il compilatore elenca ogni sito.
+	 * default un chiamante potrebbe dimenticarlo e restare verde applicando la regola *superata* della tabella
+	 * per stile, senza che nessun gate lo veda. Senza default il compilatore elenca ogni sito.
 	 */
 	UFUNCTION(BlueprintPure, Category = "RefactorTactics|Facing")
 	static TArray<ERTHexDirection> LegalFacings(ERTMovementStyle Style, const TArray<FRTCellId>& Path,
@@ -241,13 +238,13 @@ public:
 	 * ⚠️ **`OutEntry` viene AZZERATA prima di essere riempita, e su questo non si fa affidamento al
 	 * contrario**: la funzione scrive sei campi e il formato ne ha altri sette serializzati che entrano
 	 * nell'hash ordinato. L'«intatta» qui sopra vale **solo** sul ramo `false`, e non e' un invito a riusare
-	 * un buffer fra due chiamate: dichiara la voce dentro il proprio ciclo, come fanno i quattro produttori.
+	 * un buffer fra due chiamate: dichiara la voce dentro il proprio ciclo, come fanno i produttori.
 	 *
-	 * 🔑 **Esiste perche' i produttori sono TRE e la convenzione dev'essere una** (`#2128`). Fino al
-	 * 2026-09-03 il solo produttore era il ciclo su `Plan.Hits` di `ARTTurnManager::ResolveCombatPasses`, e la
-	 * convenzione stava scritta dove veniva usata. Con i contrattacchi e il fuoco di Overwatch sarebbero
-	 * diventate **tre copie di un invariante di privacy**, e tre copie divergono: una code review ne corregge
-	 * una e le altre due restano. Qui il chiamante non ha modo di scrivere nella voce la cella di chi colpisce.
+	 * 🔑 **Esiste perche' i produttori sono piu' d'uno e la convenzione dev'essere una** (`#2128`): i colpi
+	 * di `ARTTurnManager::ResolveCombatPasses`, il fuoco di Overwatch in `ResolvePredictiveBoundary` e in
+	 * `ApplyReactionDecision`. Una convenzione scritta in ciascuno sarebbe una **copia di un invariante di
+	 * privacy** per produttore, e le copie divergono: una code review ne corregge una e le altre restano. Qui
+	 * il chiamante non ha modo di scrivere nella voce la cella di chi colpisce.
 	 *
 	 * 🔴 **`SrcCell` e `TgtCell` portano ENTRAMBI il difensore, e `OriginCell` non entra nella voce.** E' la
 	 * convenzione di ogni altra voce `Facing` che descrive l'orientamento di un'unita', e qui e' anche un
@@ -284,7 +281,7 @@ public:
 	 * possono dedurre — porta l'indice della simulazione, non `StableUnitId`.
 	 *
 	 * Passare `ARTTurnManager::TurnLog` direttamente a questo `Log` e' il difetto di `#1429`: le voci
-	 * entravano nella traccia con turno 0, revisione del grafo 0 e nessuna unita'. Dal manager si chiama
+	 * entrerebbero nella traccia con turno 0, revisione del grafo 0 e nessuna unita'. Dal manager si chiama
 	 * `ARTTurnManager::RecordFacingChange`, che travasa con `AppendLogEntry`.
 	 */
 	static void RecordFacingChange(FRTHexSimUnit& Unit, ERTHexDirection NewFacing, ERTFacingOutcome Reason,
@@ -306,13 +303,11 @@ public:
 	 *
 	 * 🔑 **Esiste perche' il consumatore reale non ha una `FRTHexSimUnit` da porgere.** Il Blast legge il
 	 * facing in `ResolveCombatPasses`, dove le unita' sono `FRTHexCombatUnit` — un tipo diverso, con gli
-	 * stessi due campi che questa funzione usa. La nota di `RTTurnLog.h` lo dichiarava come **il costo** di
-	 * chiudere il residuo: *«`ReadFacingForConsumer` accetta una `FRTHexSimUnit` mentre il Blast maneggia
-	 * `FRTHexCombatUnit`»*.
+	 * stessi due campi che questa funzione usa.
 	 *
-	 * ⛔ **Un overload, non una firma cambiata**: l'esistente ha due chiamanti nei test e delega qui, cosi'
-	 * la voce prodotta e' la stessa per costruzione. Convertire i chiamanti a mano avrebbe creato due
-	 * scritture da tenere d'accordo — che e' il difetto, non la soluzione.
+	 * ⛔ **Un overload, non una firma cambiata**: quello per `FRTHexSimUnit` delega qui, cosi' la voce prodotta
+	 * e' la stessa per costruzione. Convertire i chiamanti a mano creerebbe due scritture da tenere d'accordo —
+	 * che e' il difetto, non la soluzione.
 	 *
 	 * ⚠️ Non prende l'unita' per non chiedere piu' di quanto legge: una funzione che accetta una struct
 	 * intera per usarne due campi invita il chiamante a credere che ne guardi altri.

@@ -45,8 +45,8 @@ namespace
 			return ERTTargetRefusal::Nothing;
 		}
 
-		// ⚠️ **Uno `switch` senza `default:` non rompe la build** (`#3080`): su MSVC produce un **warning**
-		// (C4061/C4062), non un errore, e la build non lo alza.
+		// ⚠️ **Uno `switch` senza `default:` non rompe la build** (`#3080`): su MSVC C4061/C4062 sono spenti per
+		// default e UBT non li accende (`#2836`), quindi non c'e' nemmeno un warning.
 		//
 		// 🔴 **Questa tabella gira a OGNI click e hover a cella**, esito `Ok` compreso (`#3064`): un valore nuovo
 		// dell'enum arriva qui nel percorso ordinario del giocatore.

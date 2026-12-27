@@ -45,12 +45,11 @@ namespace
 	{
 		if (!IsWalkable(Map, Cell)) { return ERTLinearStop::BlockedByTerrain; }
 
-		// ⚠️ **Il flag si MISURA, non si deduce per eliminazione.** Una prima stesura restituiva
-		// `TerrainDeniesDash` senza guardare `bBlocksDashCharge`, contando sul fatto che l'unico altro modo
-		// di non essere attraversabili fosse il muro. Il giorno in cui `IsTraversableByStep` guadagna una
-		// terza condizione — una porta chiusa, un dislivello, un hazard — quella si presenterebbe al
-		// giocatore come «il terreno non si attraversa di corsa», che e' precisamente il difetto di causa
-		// sbagliata che questo lavoro rimuove, spostato di un livello e senza segnale di compilazione.
+		// ⚠️ **Il flag si MISURA, non si deduce per eliminazione.** Restituire `TerrainDeniesDash` senza
+		// guardare `bBlocksDashCharge` conterebbe sul fatto che l'unico altro modo di non essere
+		// attraversabili sia il muro. Il giorno in cui `IsTraversableByStep` guadagnasse una terza
+		// condizione — una porta chiusa, un dislivello, un hazard — quella si presenterebbe al giocatore come
+		// «il terreno non si attraversa di corsa»: un difetto di causa sbagliata, senza segnale di compilazione.
 		const FRTHexCellData* Data = Map->FindCell(Cell);
 		if (Data && URTTerrainLibrary::FindTerrainDef(Data->Surface).bBlocksDashCharge)
 		{
@@ -97,7 +96,7 @@ bool URTMovementActionLibrary::MovementLine(const FRTCellId& From, const FRTCell
 
 	// [D-524] (2): la retta e' quella di `HexLine`, la stessa di vista, forme e cono, col suo spareggio intero. Qui
 	// non c'e' un'altra geometria e non c'e' uno spareggio proprio: `HexLine` e' planare, e il vincolo di piano sopra
-	// e' l'unica cosa che questa funzione aggiunge — la stessa che `IsStraightLine` ha sempre avuto.
+	// e' l'unica cosa che questa funzione aggiunge — la stessa di `IsStraightLine`.
 	OutLine = URTHexLibrary::HexLine(From, To);
 	return OutLine.Num() >= 2;
 }
@@ -119,10 +118,10 @@ FRTLinearMoveResult URTMovementActionLibrary::ResolveLinearMove(const URTHexMapA
 	const int32 Distance = Line.Num() - 1; // [D-524] (3): la portata e' la distanza esagonale, i passi di `HexLine`
 
 	// 🔑 **[D-516] Una CARICA su un bersaglio oltre la portata non si annulla: corre per tutta la portata.** Ogni
-	// altro stile resta com'era — oltre la portata non parte. La retta si costruisce FINO AL BERSAGLIO e poi si
-	// tronca alla portata ([D-524] (3)): il prefisso di `HexLine(From, Target)` non e' `HexLine(From, <cella a
-	// distanza MaxCells>)`, e il bersaglio e' cio' che la carica ha scelto. Gli ostacoli entro la portata la fermano
-	// come sempre: un nemico incontrato e' un impatto.
+	// altro stile, oltre la portata, non parte. La retta si costruisce FINO AL BERSAGLIO e poi si tronca alla
+	// portata ([D-524] (3)): il prefisso di `HexLine(From, Target)` non e' `HexLine(From, <cella a distanza
+	// MaxCells>)`, e il bersaglio e' cio' che la carica ha scelto. Gli ostacoli entro la portata la fermano: un
+	// nemico incontrato e' un impatto.
 	const bool bChargeBeyondRange = Distance > MaxCells && Style == ERTMovementStyle::LinearCharge;
 	if (Distance > MaxCells && !bChargeBeyondRange)
 	{
@@ -159,9 +158,9 @@ FRTLinearMoveResult URTMovementActionLibrary::ResolveLinearMove(const URTHexMapA
 
 		// 🔑 **[D-524] (5) Il BORDO prima della cella**: da `Current` a `Next` si attraversa il lato che le divide, e
 		// solo dopo si entra nella cella. Copertura alta e porta chiusa o bloccata lo negano, e
-		// `URTHexCoverLibrary::BlocksTraversal` e' l'unica funzione che vista, grafo e combat interrogano per
-		// dirlo. Gli scatti erano l'eccezione (`IMPLEMENTATION DRIFT`, `RT_TestMatrix_v0.1.md` riga 3). Le due
-		// celle sono consecutive su `HexLine`, quindi adiacenti e sullo stesso piano. Il salto non passa di qui.
+		// `URTHexCoverLibrary::BlocksTraversal` e' la funzione che vista, grafo e combat interrogano per dirlo:
+		// gli scatti la interrogano come loro. Le due celle sono consecutive su `HexLine`, quindi adiacenti e
+		// sullo stesso piano. Il salto non passa di qui.
 		if (URTHexCoverLibrary::BlocksTraversal(Map, Current, Next))
 		{
 			Result.Stop = ERTLinearStop::BlockedByEdge;
@@ -170,9 +169,8 @@ FRTLinearMoveResult URTMovementActionLibrary::ResolveLinearMove(const URTHexMapA
 
 		if (!IsTraversableByStep(Map, Next))
 		{
-			// Muro/bordo e terreno-che-nega-lo-scatto erano lo STESSO esito, e il commento che stava qui
-			// («muro, bordo mappa, o terreno che nega lo scatto») lo dichiarava senza che nulla a valle
-			// potesse distinguerli. Ora la causa viaggia, perche' e' cio' che il TurnLog deve poter dire.
+			// Muro/bordo e terreno-che-nega-lo-scatto sono esiti DIVERSI, e la causa viaggia perche' e' cio' che
+			// il TurnLog deve poter dire: con un solo esito nulla a valle potrebbe distinguerli.
 			Result.Stop = StepBlockReason(Map, Next);
 			break;
 		}
@@ -225,7 +223,7 @@ bool URTMovementActionLibrary::IsLineOpenToTarget(const URTHexMapAsset* Map, con
 		return false; // anche `From == Target`, e un altro piano: non c'e' una retta da percorrere
 	}
 	// `IsLinearReachable` con uno stile a passi, la portata pari alla distanza e nessuno sulla strada: contano solo
-	// il terreno e i lati ([D-524] (5)). Un predicato solo sulla stessa chiamata, non un secondo (review della PR #3767).
+	// il terreno e i lati ([D-524] (5)). Un predicato solo sulla stessa chiamata, non un secondo (PR #3767).
 	const TMap<FRTCellId, int32> Nessuno;
 	const TSet<int32> NessunNemico;
 	return IsLinearReachable(Map, From, Target, Line.Num() - 1, ERTMovementStyle::LinearDash, Nessuno, NessunNemico);
@@ -274,10 +272,10 @@ FRTLinearDashVerdict URTMovementActionLibrary::JudgeLinearDashClick(const URTHex
 	//
 	// L'unica eccezione e' la CARICA: fermarsi addosso al nemico E' il suo modo di arrivare, e senza questa riga un bersaglio
 	// adiacente renderebbe la carica impianificabile.
-	// ⚠️ **Oltre la portata un impatto NON basta** (review di #3736). Da [D-516] la libreria fa correre la carica verso un
-	// bersaglio lontano, quindi un nemico noto sulla retta ENTRO la portata da' `Impact` anche per una cella vuota, un muro o
-	// un nemico lontano: accettarlo da solo pianificava cio' che la decisione non copre. Per questo `bImpact` esclude il
-	// bersaglio oltre la portata, che si pianifica a due condizioni, qui sotto.
+	// ⚠️ **Oltre la portata un impatto NON basta** (#3736). La libreria fa correre la carica verso un bersaglio
+	// lontano ([D-516]), quindi un nemico noto sulla retta ENTRO la portata da' `Impact` anche per una cella vuota, un
+	// muro o un nemico lontano: accettarlo da solo pianificherebbe cio' che la decisione non copre. Per questo
+	// `bImpact` esclude il bersaglio oltre la portata, che si pianifica a due condizioni, qui sotto.
 	Verdetto.bImpact = Linear.Stop == ERTLinearStop::Impact && !Linear.bTargetBeyondRange;
 
 	// 🔑 **[D-516] La CARICA su un nemico che vedi, in linea ma OLTRE la portata, si pianifica.** Alla risoluzione corre fino alla

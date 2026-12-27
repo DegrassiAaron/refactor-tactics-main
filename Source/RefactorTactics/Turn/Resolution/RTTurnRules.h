@@ -116,8 +116,8 @@ enum class ERTObjectiveOutcome : uint8
 	 * Presenza PARITARIA: nessun progresso per nessuno.
 	 *
 	 * ⚠️ E' una voce che si scrive anche quando non succede niente, ed e' voluto: senza, un turno conteso e
-	 * un turno vuoto sarebbero indistinguibili nel log — e la contesa e' precisamente cio' che questo
-	 * checkpoint aggiunge alla partita.
+	 * un turno vuoto sarebbero indistinguibili nel log — e la contesa e' cio' che rende l'obiettivo
+	 * contendibile invece che occupabile.
 	 */
 	Contested,
 	/** La squadra 0 controllava l'obiettivo da sola: `Amount` porta i punti assegnati. */
@@ -151,8 +151,8 @@ public:
 	 * vincolo da li' ammetterebbe `"team": 7` — cioe' proprio il caso rotto.
 	 *
 	 * ⚠️ **Non e' `FRTMatchRules::UnitsPerTeam`**: quello dice quante unita' schiera una squadra, non quante
-	 * squadre ci sono. Il formato competitivo aperto (3v3 vs 4v4, `OPEN_DECISIONS`) muove le UNITA', non il
-	 * numero di squadre — che resta due in ogni formato oggi dichiarato.
+	 * squadre ci sono. I formati di [D-256] — 2v2 Skirmish, 3v3 Standard, 4v4 e oltre Operations — muovono le
+	 * UNITA', non il numero di squadre, che resta due in ognuno.
 	 *
 	 * 🔔 Il giorno in cui una partita a tre squadre diventi reale, questa costante e' il punto da cui
 	 * partire, e i suoi consumatori si trovano cercando questo simbolo: `GetTeamScore`, `EvaluateOutcome`,

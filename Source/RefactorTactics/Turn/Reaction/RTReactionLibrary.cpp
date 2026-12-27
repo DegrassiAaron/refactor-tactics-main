@@ -33,8 +33,8 @@ namespace
 		case ERTActionEffect::SelfReposition:
 		case ERTActionEffect::CancelDisplacement:
 		case ERTActionEffect::CancelStatus:
-		// Le due che non colpiscono un'unita': una reazione non le dichiara oggi, ma senza i loro `case` lo
-		// switch non era esaustivo e il commento qui sopra prometteva una garanzia che non dava.
+		// Quelle che non colpiscono un'unita': una reazione non le dichiara oggi, ma senza i loro `case` lo
+		// switch non sarebbe esaustivo e il commento qui sopra prometterebbe una garanzia che non da'.
 		case ERTActionEffect::DamageStructure:
 		case ERTActionEffect::SetDoorState:
 		case ERTActionEffect::ToggleDoorState:
@@ -119,10 +119,9 @@ int32 URTReactionLibrary::FindInterceptableHit(int32 SelfId, int32 InterceptRang
 		// a chi intercetta, quindi i due devono stare sullo stesso `Layer`. Chi sta su una piattaforma non si
 		// interpone per un alleato a terra.
 		//
-		// 🔴 **Il controllo di vicinanza qui sopra non lo diceva**: `HexDistance` ignora il `Layer`, quindi
-		// un intercettore esattamente SOPRA l'alleato distava zero ed era «abbastanza vicino da coprirlo».
-		// Misurato in un turno risolto il 2026-10-13: l'intercettore su `L1` incassava il colpo destinato a
-		// un alleato su `L0`.
+		// 🔴 **Il controllo di vicinanza qui sopra non lo dice**: `HexDistance` ignora il `Layer`, quindi
+		// un intercettore esattamente SOPRA l'alleato dista zero ed e' «abbastanza vicino da coprirlo». Senza
+		// questo controllo l'intercettore su `L1` incasserebbe il colpo destinato a un alleato su `L0`.
 		//
 		// ⚠️ **Si confronta con chi ATTACCA, non con la vittima**, ed e' la stessa cosa detta dalla parte
 		// giusta: il colpo che c'e' gia' sta sul piano del suo attaccante, e quello deviato deve restarci.
@@ -141,7 +140,7 @@ ERTReactionPassPoint URTReactionLibrary::PassPointFor(ERTReactionTrigger Trigger
 {
 	// Senza `default`: e' l'unica forma che rende impossibile aggiungere un trigger e dimenticarsi di dire
 	// dove viene valutato. Con un `default` il trigger nuovo compilerebbe, non scatterebbe mai, e il suo test
-	// sul catalogo resterebbe verde — il modo esatto in cui i tre moduli di `#505` sono rimasti fermi.
+	// sul catalogo resterebbe verde (`#505`).
 	switch (Trigger)
 	{
 	case ERTReactionTrigger::None:
@@ -169,15 +168,16 @@ const TArray<FGameplayTag>& URTReactionLibrary::ControlStatusesBySeverity()
 	// «quanto fa male», che non e' misurabile: e' **quanto toglie**, perche' questa lista serve a
 	// `Reaction.Cleanse`, che di due controlli arrivati nello stesso Blast ne annulla **uno**.
 	//
-	//   `Stunned` toglie l'azione principale, la reazione, e — l'unico dei tre a farlo — **cio' che era gia'
-	//             stato armato**: la charge dell'Overwatch e le predittive, cioe' una spesa fatta in un
-	//             turno PRECEDENTE. E' il solo controllo che distrugge un investimento gia' pagato.
+	//   `Stunned` toglie l'azione principale, la reazione, il movimento volontario ([D-569]) e — l'unico dei
+	//             tre a farlo — **cio' che era gia' stato armato**: la charge dell'Overwatch e le predittive,
+	//             cioe' una spesa fatta in un turno PRECEDENTE. E' il solo controllo che distrugge un
+	//             investimento gia' pagato.
 	//   `Root`    azzera il budget di movimento. Chi lo subisce perde la posizione e conserva l'agire:
 	//             colpisce, reagisce, tiene armato cio' che aveva armato.
 	//   `Slow`    aumenta il costo per cella. Non toglie: rende piu' caro.
 	//
-	// ∴ l'ordine e' per quantita' di capacita' sottratta, e `Stunned` ne sottrae un insieme che contiene
-	// propriamente quello di `Root` in tutto tranne il movimento — piu' la distruzione retroattiva.
+	// ∴ l'ordine e' per quantita' di capacita' sottratta: alla risoluzione `Stunned` toglie almeno cio' che
+	// toglie `Root` — il movimento volontario — piu' l'agire e la distruzione retroattiva.
 	static const TArray<FGameplayTag> Controls = { TAG_Status_Stunned, TAG_Status_Root, TAG_Status_Slow };
 	return Controls;
 }
@@ -204,14 +204,10 @@ TArray<FRTActionEvent> URTReactionLibrary::BuildReactionEvents(const FRTActionDe
 	// **che sopravvive al filtro** — il `continue` qui sotto salta gli spec senza bersaglio, quindi
 	// `EventSequence` NON e' l'indice in `Def.Effects` e non va usato per risalire allo spec.
 	//
-	// ⚠️ La prima stesura di questo commento diceva «una per `FRTActionEffectSpec`» e basta: e' la stessa
-	// deriva fra descrizione e codice che #2970 esiste per chiudere, rifatta nella issue che la chiude.
-	// Trovato in code review.
-	//
-	// 🔴 **Prima si scriveva `Events.Num()`**, cioe' il conteggio degli EVENTI gia' prodotti — un'altra cosa.
+	// 🔴 **Non `Events.Num()`**, che e' il conteggio degli EVENTI gia' prodotti — un'altra cosa.
 	// `ProduceEvents` scarta gli spec che non producono nulla (entita' non positiva, stato senza tag,
-	// bersaglio assente), e a ogni scarto il contatore non avanza: due istanze consecutive ricevevano lo
-	// stesso numero. E qui e' il caso peggiore, perche' quelle due istanze differiscono **solo** per
+	// bersaglio assente), e a ogni scarto quel conteggio non avanza: due istanze consecutive riceverebbero lo
+	// stesso numero. E qui sarebbe il caso peggiore, perche' quelle due istanze differiscono **solo** per
 	// `Def.Effects` — che `InstanceLess` non guarda e non deve guardare, essendo del catalogo.
 	int32 Spareggio = 0;
 

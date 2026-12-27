@@ -36,12 +36,11 @@ enum class ERTResolvedEventType : uint8
 	/**
 	 * Una reazione dichiarata è **scattata e si è risolta** (#2191): il momento in cui la difesa ha agito.
 	 *
-	 * 🔴 **Il momento non esisteva, e senza di esso due voci PIE non erano osservabili.** `PIE-VIS-DEFLECT`
-	 * lo dice per intero: senza questo evento *«la parata non ha un momento proprio: resta la sola barra che
-	 * scende poco»* — cioè esattamente l'*«attacco debole invece di una difesa riuscita»* che quella voce
-	 * esiste per escludere. E `PIE-VIS-INTERPOSE` chiede che *«entrambe le metà si vedano»* — il colpo che
-	 * parte verso uno e finisce sull'altro — dove la seconda metà era *«precisamente il momento che non
-	 * esiste»*.
+	 * 🔴 **E' il momento che due voci PIE osservano.** Senza questo evento la parata non avrebbe un momento
+	 * proprio, e di `PIE-VIS-DEFLECT` resterebbe la sola barra che scende poco — cioè esattamente
+	 * l'*«attacco debole invece di una difesa riuscita»* che quella voce esiste per escludere. E
+	 * `PIE-VIS-INTERPOSE` chiede che si vedano *«entrambe le metà»* — il colpo che parte verso uno e
+	 * finisce sull'altro —: la seconda metà e' questo momento.
 	 *
 	 * ⚠️ **Non è un `Attack`, e la differenza è il soggetto.** `Attack` dice *«questo colpo ha tolto N a
 	 * quello»*; qui il fatto è *«questa unità ha reagito»*, e il colpo che ne consegue — contrattacco,
@@ -67,17 +66,17 @@ enum class ERTResolvedEventType : uint8
 	 * quale causa, `Amount` per quanti turni.
 	 *
 	 * 🔴 **UN valore e non due (`StatusApplied`/`StatusEnded`), perché la causa lo dice già.**
-	 * `ERTStatusOutcome` distingue nascita e morte da prima di questo evento, e con due valori d'enum
-	 * esisterebbero coppie **rappresentabili e impossibili** — un `StatusApplied` che porta `Revoked`. Il
-	 * verso si chiede a `URTTurnLogLibrary::IsStatusBirth`, che è l'unico posto che lo sa.
+	 * `ERTStatusOutcome` distingue già nascita e morte, e con due valori d'enum esisterebbero coppie
+	 * **rappresentabili e impossibili** — un `StatusApplied` che porta `Revoked`. Il verso si chiede a
+	 * `URTTurnLogLibrary::IsStatusBirth`, che è l'unico posto che lo sa.
 	 *
-	 * ⚠️ **Dieci cause, non due.** Nascite: `AppliedByAction`, `AppliedByTerrain`, `AppliedWhileOnCell`,
+	 * ⚠️ **Le cause non sono due.** Nascite: `AppliedByAction`, `AppliedByTerrain`, `AppliedWhileOnCell`,
 	 * `AppliedInstantly`. Morti: `Revoked` (ha lasciato la cella), `Expired` (è finito il tempo),
 	 * `Extinguished` (l'acqua), `Cleansed` (un'azione), `Spent` (`Marked` incassato, `#1314`), `ShakenOff`
 	 * (la vittima ha pagato per rialzarsi, `#2253`). Il TurnLog le distingue già tutte, e questo evento le
 	 * **trasporta** invece di ridurle.
 	 *
-	 * 🔑 **Non è emesso dai nove siti che le producono, ma dall'unico punto in cui la voce di log viene
+	 * 🔑 **Non è emesso dai siti che le producono, ma dall'unico punto in cui la voce di log viene
 	 * scritta** — `AppendLogEntry`, dove sta *«l'UNICO `TurnLog.Add` del file»*. Ne segue che uno stato
 	 * aggiunto domani è coperto **per costruzione**, e che i due canali non possono divergere: il secondo
 	 * deriva dal primo.
@@ -90,13 +89,13 @@ enum class ERTResolvedEventType : uint8
 	 * Una **struttura** è stata colpita: danneggiata o abbattuta (`#2828`). `StructureCell`/`StructureToward`
 	 * dicono quale bordo, `EnvironmentOutcome` dice l'esito, `Amount` dice **quanta integrità le resta**.
 	 *
-	 * 🔴 **Il colpo alla struttura non aveva un istante in cui essere mostrato, e nemmeno l'assenza era
-	 * censita.** Ai due capi il dato esisteva già — `FRTStructureHit` nel resolver, `CoverDamaged`/
-	 * `CoverDestroyed` nel TurnLog — e fra i due non c'era niente: nessun valore qui, quindi nessuna riga in
+	 * 🔴 **Senza questo valore il colpo alla struttura non avrebbe un istante in cui essere mostrato, e
+	 * nemmeno l'assenza sarebbe censita.** Ai due capi il dato esiste — `FRTStructureHit` nel resolver,
+	 * `CoverDamaged`/`CoverDestroyed` nel TurnLog —, e senza un valore qui non ci sarebbe una riga in
 	 * `DeclaredBindings()` a cui appendere una dichiarazione d'assenza, quindi
-	 * `Presentation.AbsenceCensusIsPinned` non aveva nulla da sorvegliare. Un'assenza che nessun censimento
-	 * vede è peggio di una dichiarata: è invisibile. Senza questo valore il giocatore vedeva *lo stato dopo*
-	 * — la geometria cambiata — e mai il **cambiamento**, che è il difetto che `#2453` isola per la v0.1.
+	 * `Presentation.AbsenceCensusIsPinned` non avrebbe nulla da sorvegliare. Un'assenza che nessun censimento
+	 * vede è peggio di una dichiarata: è invisibile. Il giocatore vedrebbe *lo stato dopo* — la geometria
+	 * cambiata — e mai il **cambiamento**, che è il difetto che `#2453` isola per la v0.1.
 	 *
 	 * ⚠️ **Non confondere con `FRTStructureHit`, che ha quasi lo stesso nome e non è la stessa cosa.**
 	 * Quella struct è il danno **raccolto** durante la fase, sommato per bordo e non ancora applicato
@@ -140,8 +139,8 @@ enum class ERTResolvedEventType : uint8
 	 *    attesa, con il suo `PendingOwner`. Condividere la nasconderebbe.
 	 *
 	 * 🔑 **`ArcHit` e non `BridgeHit`, ed e' deliberato.** `URTHexArcLibrary::DamageArc` non filtra per
-	 * `ERTHexTransitionKind`: gia' oggi il TurnLog scrive `BridgeDamaged` per una scala che incassa. Il
-	 * disallineamento e' preesistente — ⛔ ma il valore nuovo non deve ereditarlo.
+	 * `ERTHexTransitionKind`: il TurnLog scrive `BridgeDamaged` anche per una scala che incassa. ⛔ Il
+	 * valore d'evento non eredita quel disallineamento.
 	 *
 	 * ⚠️ **UN evento per VOCE di TurnLog, e non uno per arco.** Un ponte bidirezionale ne produce due,
 	 * perche' `State` e `Integrity` sono per arco **diretto** e `IsArcTraversable` e' direzionale: due versi
@@ -161,9 +160,9 @@ enum class ERTResolvedEventType : uint8
 	 * Un intento di abilita' e' stato ACCETTATO dal resolver: «questa unita' sta agendo adesso con questa
 	 * azione» (spec «il momento», #3549). Una voce per INTENTO, in Prep, Dash e Blast.
 	 *
-	 * 🔴 **Un'abilita' senza colpo non aveva un istante.** Cure, purificazioni, archi, interruzioni e ogni
-	 * istanza di Prep non producevano alcun evento: il produttore c'era, mancava il momento — la forma di
-	 * #2505 e #2828.
+	 * 🔴 **E' l'istante di un'abilita' senza colpo.** Cure, purificazioni, archi, interruzioni e ogni
+	 * istanza di Prep non producono un `Attack`: senza questo valore il produttore ci sarebbe e mancherebbe
+	 * il momento — la forma di #2505 e #2828.
 	 *
 	 * ⛔ **Niente celle colpite, niente esiti**: quelli restano di `AttackFootprint` e `Attack`. Questo evento
 	 * racconta il GESTO, e si emette anche quando il gesto non tocca nulla (linea di tiro bloccata, fuori
@@ -180,12 +179,12 @@ enum class ERTResolvedEventType : uint8
 	 * Una cura APPLICATA ([D-505], `#3600`): chi ha curato (`SourceStableUnitId`), chi e' stato curato
 	 * (`TargetStableUnitId`) e quanto (`Amount`, i punti vita RESTITUITI davvero — a salute piena vale zero).
 	 *
-	 * 🔴 **Il momento non esisteva.** La cura aveva il suo esito (la barra, il feed «Curata — N») e il gesto di
-	 * chi la lancia (`AbilityActivated`), ma nulla sull'unita' curata: la seduta `U70` ha visto Muiren fare il
-	 * gesto e Gadget restare ferma, con la barra gia' salita prima del playback.
+	 * 🔴 **E' il momento sull'unita' CURATA.** La cura ha il suo esito (la barra, il feed «Curata — N») e il
+	 * gesto di chi la lancia (`AbilityActivated`): senza questo valore il curatore farebbe il gesto e il curato
+	 * resterebbe fermo, con la barra gia' salita prima del playback (seduta `U70`).
 	 *
 	 * 🔑 **Una voce per `Healed` del TurnLog**, emessa da `ApplyPlannedHeals` — l'unico punto in cui una cura
-	 * si applica, con due chiamanti. Porta l'`ActionId` della cura, quindi nel playback entra nell'ATTO della cura
+	 * si applica. Porta l'`ActionId` della cura, quindi nel playback entra nell'ATTO della cura
 	 * (`BuildBlastSequence` raggruppa per sorgente e azione), subito dopo il gesto. Una cura su un caduto o
 	 * senza effetto non la produce: non ha curato nessuno.
 	 *
@@ -230,7 +229,7 @@ struct FRTHitGeometry
 
 	/** L'origine dichiarata del colpo, da `ResolveImpactOrigin` ([D-302] punto 3).
 	 *  ⚠️ **Per un colpo `Area` e' il CENTRO d'impatto, non la cella dell'attaccante** (`Footprint->AimCell`):
-	 *  da #3578 e' il centro dell'`AreaPulse` (spec «il profilo FX» §2.4). */
+	 *  e' il centro dell'`AreaPulse` (#3578, spec «il profilo FX» §2.4). */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|Playback")
 	FRTCellId From;
 
@@ -240,7 +239,7 @@ struct FRTHitGeometry
 
 	/** Chi conosceva l'ATTACCANTE in `From` quando il colpo e' partito ([D-223], fatto puntuale).
 	 *  ⚠️ **Salvo per un colpo `Area`**, dove `From` e' il centro d'impatto e questo verdetto riguarda quella
-	 *  cella, non l'attaccante. Da #3578 e' il verdetto dell'`AreaPulse`. */
+	 *  cella, non l'attaccante: e' il verdetto dell'`AreaPulse` (#3578). */
 	UPROPERTY()
 	FRTKnowledgeVerdict FromVerdict;
 
@@ -253,11 +252,11 @@ struct FRTHitGeometry
  * Evento gia' risolto dalla logica, emesso a lock-in per essere RIPRODOTTO nel tempo.
  * L'animazione legge questi eventi: non decide nulla (invariante #1).
  *
- * 🔑 **E' un VALUE TYPE, e i soggetti sono id e non puntatori.** Fino a #1800 i due campi erano
- * `TWeakObjectPtr<ARTUnit>`: il significato del fatto dipendeva dalla vita di un Actor, proprio nel punto
- * in cui la presentazione deve leggere qualcosa di **gia' accaduto**. Un evento che porta due id si
- * confronta, si serializza e si asserisce **senza mondo** — ed e' la stessa scelta gia' fatta da
- * `FRTMoveRoute` nel TurnLog, che porta `StableUnitId` e nessun puntatore.
+ * 🔑 **E' un VALUE TYPE, e i soggetti sono id e non puntatori** (#1800). Con due `TWeakObjectPtr<ARTUnit>`
+ * il significato del fatto dipenderebbe dalla vita di un Actor, proprio nel punto in cui la presentazione
+ * deve leggere qualcosa di **gia' accaduto**. Un evento che porta due id si confronta, si serializza e si
+ * asserisce **senza mondo** — ed e' la stessa scelta di `FRTMoveRoute` nel TurnLog, che porta
+ * `StableUnitId` e nessun puntatore.
  *
  * ⚠️ **`0` non e' un'unita'** ([D-063]): `EnsureMatchRoster` assegna gli id **a partire da 1** e lascia lo
  * `0` libero apposta per dire «nessuna unita' dichiarata». Un `Defeated` ha quindi `TargetUnitId == 0`, e
@@ -266,9 +265,9 @@ struct FRTHitGeometry
  *
  * 🔴 **Chi anima risolve, chi risolve non anima.** `ARTTurnManager::UnitByStableId` e' la porta che
  * ritrasforma l'id in `ARTUnit*`, e va usata **solo** quando c'e' davvero da muovere un cilindro o da
- * far partire un montage. Se l'unita' e' stata distrutta nel frattempo la porta risponde `nullptr`, che
- * e' esattamente cio' che rispondeva `TWeakObjectPtr::Get()` — il comportamento del playback non cambia,
- * cambia dove sta il puntatore.
+ * far partire un montage. Se l'unita' e' stata distrutta nel frattempo la porta risponde `nullptr`, come
+ * risponderebbe `TWeakObjectPtr::Get()`: il comportamento del playback e' lo stesso, cambia dove sta il
+ * puntatore.
  *
  * ⛔ **`RTServerOnly`** (`#2454`, spec §0.3, P5): con la geometria e i verdetti di ogni squadra l'evento porta
  * l'informazione COMPLETA. Un client ricevera' una proiezione, mai questo tipo:
@@ -300,11 +299,12 @@ struct FRTResolvedEvent
 	/**
 	 * Chi ha subito, come `ARTUnit::StableUnitId`. `0` = nessuno.
 	 *
-	 * Lo valorizzano `Attack` e — da `#2460` — `HazardDamage`. ⚠️ **Sul secondo e' l'UNICO campo che porta un
-	 * soggetto**: in un danno da terreno non c'e' un attaccante, quindi `SourceStableUnitId` resta `0`, ed e'
-	 * la convenzione gia' scelta da `#625`/`#1150` sul canale della traccia. Chi consuma deve leggere quello
-	 * `0` come «nessuno» ([D-063]) e non come «l'unita' numero zero» — un evento di danno ambientale letto
-	 * dal verso sbagliato accrediterebbe il colpo a chi l'ha subito.
+	 * Lo valorizzano `Attack`, `HazardDamage` (`#2460`), `Healed` (il curato), `ReactionResolved` (col verso
+	 * del suo valore d'enum) e le attivazioni con un bersaglio-unita'. ⚠️ **Su `HazardDamage` e' l'UNICO
+	 * campo che porta un soggetto**: in un danno da terreno non c'e' un attaccante, quindi
+	 * `SourceStableUnitId` resta `0`, ed e' la convenzione di `#625`/`#1150` sul canale della traccia. Chi
+	 * consuma deve leggere quello `0` come «nessuno» ([D-063]) e non come «l'unita' numero zero» — un evento
+	 * di danno ambientale letto dal verso sbagliato accrediterebbe il colpo a chi l'ha subito.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|Playback")
 	int32 TargetStableUnitId = 0;
@@ -352,16 +352,16 @@ struct FRTResolvedEvent
 	 * Chi puo' vedere il modello percorrere CIASCUNA cella di `Path` ([D-223], `#1525`). Parallelo a
 	 * `Path`, stesso indice.
 	 *
-	 * 🔴 **Esiste perche' il playback e' la seconda meta' di un difetto di cui la prima e' gia' chiusa.**
+	 * 🔴 **Esiste perche' il playback e' la seconda meta' dello stesso difetto.**
 	 * `FRTMoveRoute::CellVerdicts` nomina i due errori speculari che [D-223] esiste per chiudere: il
 	 * **leak** (la polilinea entra nella nebbia) e la **contraddizione** (la traccia nascosta mentre il
-	 * modello e' disegnato). `#1497` ha chiuso il primo troncando la traccia; il secondo restava vivo
-	 * perche' questo evento portava la rotta **senza** il verdetto, e il modello la percorreva intera.
+	 * modello e' disegnato). Il primo lo chiude la traccia troncata (`#1497`); il secondo resterebbe se
+	 * questo evento portasse la rotta **senza** il verdetto, perche' il modello la percorrerebbe intera.
 	 *
 	 * ⚠️ **Non e' un secondo calcolo.** Il verdetto e' lo STESSO che `FreezeRouteVerdicts` congela per la
-	 * traccia, due righe sopra il punto in cui questo evento viene costruito, sulla stessa `Route`: la
-	 * riparazione e' stata copiarlo, non ricalcolarlo. Se un giorno divergessero, traccia e modello
-	 * tornerebbero a raccontare frasi diverse sullo stesso movimento.
+	 * traccia, due righe sopra il punto in cui questo evento viene costruito, sulla stessa `Route`: si
+	 * copia, non si ricalcola. Se un giorno divergessero, traccia e modello racconterebbero frasi diverse
+	 * sullo stesso movimento.
 	 *
 	 * ⚠️ **Vuoto significa «nessun verdetto», e si legge fail-closed.** Chi consuma passa da
 	 * `URTTeamKnowledgeLibrary::ObservedPrefixLength`, che su lunghezze disallineate risponde `0` invece
@@ -375,8 +375,9 @@ struct FRTResolvedEvent
 	TArray<FRTKnowledgeVerdict> CellVerdicts;
 
 	/**
-	 * Chi puo' vedere la SORGENTE agire, nell'istante in cui agisce — per `AbilityActivated` (#3549) e, da `#3551`,
-	 * per `AttackFootprint`: chi vedeva l'attaccante nella cella d'origine del colpo ([D-500]).
+	 * Chi puo' vedere la SORGENTE agire, nell'istante in cui agisce — per `AbilityActivated` (#3549) e per
+	 * `AttackFootprint` (`#3551`): chi vedeva l'attaccante nella cella d'origine del colpo ([D-500]). Su
+	 * `StructureHit` e `Healed` e' invece il verdetto del FATTO, come dicono i loro valori d'enum.
 	 *
 	 * 🔴 **Non e' `CellVerdicts`**: un'attivazione non ha rotta ne' celle, e un vettore vuoto letto con
 	 * `ObservedPrefixLength` nasconderebbe ogni attivazione, comprese quelle di chi guarda. Il predicato e'
@@ -392,14 +393,15 @@ struct FRTResolvedEvent
 	 * Quante celle iniziali di `Path` appartengono al PIANO di chi si muove — `#3263`.
 	 *
 	 * 🔴 **Tutto cio' che sta oltre e' estensione AMBIENTALE**: uno scivolamento su ghiaccio, cioe' un
-	 * tratto che il terreno ha imposto e che il giocatore non ha chiesto. La simulazione lo sa da sempre —
+	 * tratto che il terreno ha imposto e che il giocatore non ha chiesto. La simulazione lo sa —
 	 * `FRTPlannedMovement::PlannedLength` lo dichiara con queste parole — e le **durate per arco** lo
-	 * rispettano gia' ([D-384]: *«oltre il prefisso pianificato ogni arco vale un microstep»*). Il playback
-	 * no: il dato moriva nel resolver, e i tre archi si animavano identici.
+	 * rispettano: oltre il prefisso pianificato ogni arco vale un microstep, perche' lo scivolamento non
+	 * paga il costo del terreno ([D-384]). Senza questo campo il dato morirebbe nel resolver, e il playback
+	 * animerebbe identici gli archi chiesti e quelli imposti.
 	 *
 	 * ⚠️ **`0` significa «tutto pianificato»**, non «niente»: e' la stessa convenzione di
 	 * `URTHexSimLibrary::StepDurationsForPath`, che la usa per ogni chiamante che non tocca i terreni.
-	 * Scegliere qui un default diverso avrebbe creato due letture dello stesso numero.
+	 * Scegliere qui un default diverso creerebbe due letture dello stesso numero.
 	 *
 	 * ⚠️ **E' CLAMPATO a `Path.Num()`**: il piano puo' essere piu' lungo di cio' che l'unita' ha davvero
 	 * attraversato — si e' fermata prima, l'ha bloccata qualcuno — e un prefisso piu' lungo dell'array
@@ -429,19 +431,16 @@ struct FRTResolvedEvent
 	 * QUALE azione ha prodotto questo evento (`Riktor.ImpactShot`, `Action.Move`, `Ivrin.Deflection`, …),
 	 * con la chiave stabile del catalogo — la stessa che `FRTTurnLogEntry::ActionId` porta.
 	 *
-	 * 🔑 **Esiste perche' `Next Action` non aveva su cosa fermarsi.** Fra `Next Phase` — una fase `Blast`
+	 * 🔑 **Esiste perche' `Next Action` abbia su cosa fermarsi.** Fra `Next Phase` — una fase `Blast`
 	 * contiene tutti i colpi del turno — e `Step` — un micro-step per volta — manca la granularita' che chi
 	 * guarda una risoluzione chiede quasi sempre: *«portami al prossimo ATTO»*. Turn, Phase e Micro-step
-	 * erano gia' indirizzabili; l'azione no, e non perche' il dato non esistesse ma perche' non attraversava
-	 * questo confine.
+	 * sono indirizzabili; l'azione lo e' perche' questo campo porta il dato oltre questo confine.
 	 *
-	 * 🔴 **Non e' una seconda fonte, ed e' il punto su cui `#2191` aveva deciso il contrario.** Il commento
-	 * che vietava questo campo — `RTTurnManager.cpp`, sito della reazione risolta — diceva *«QUALE reazione
-	 * sia scattata lo dice gia' il TurnLog»*, e per la **presentazione** era vero: dare un momento alla
-	 * parata non richiede di sapere quale parata fosse. Cio' che e' cambiato e' il consumatore:
+	 * 🔴 **Non e' una seconda fonte.** *«QUALE reazione sia scattata lo dice gia' il TurnLog»* (`#2191`) vale
+	 * per la **presentazione**: dare un momento alla parata non richiede di sapere quale parata fosse. Ma
 	 * l'**inspection** deve fermarsi su un confine di azione, e il TurnLog non e' cio' che il playback
-	 * scorre. Il campo si **copia** al sito di scrittura — come `StatusTag` gia' fa — e non si ricostruisce
-	 * dal `Type` ne' si deriva dalla forma: l'identita' dell'azione ha un solo produttore, il catalogo.
+	 * scorre. Il campo si **copia** al sito di scrittura — come `StatusTag` — e non si ricostruisce dal
+	 * `Type` ne' si deriva dalla forma: l'identita' dell'azione ha un solo produttore, il catalogo.
 	 *
 	 * ⚠️ **NON si copia ciecamente da `FRTTurnLogEntry::ActionId`, perche' li' il campo e' POLIMORFO.**
 	 * Nella voce di TurnLog quel nome porta l'azione per le voci di combattimento e di movimento, ma porta
@@ -468,7 +467,7 @@ struct FRTResolvedEvent
 	 * letture della stessa identita' cominciano a divergere.
 	 *
 	 * ⛔ **Non partecipa al confine di azione.** `URTPlaybackLibrary::NextActionBoundary` guarda la coppia
-	 * (`SourceStableUnitId`, `ActionId`) — da #3549; prima il solo `ActionId` — e mai questo campo: due
+	 * (`SourceStableUnitId`, `ActionId`) (#3549) e mai questo campo: due
 	 * profili distinti della stessa generica — `Riktor.Interposition` e
 	 * `Action.Intercept` — sono due atti, ed e' esattamente la distinzione che `RTTurnLog.h` dichiara di
 	 * voler conservare.
@@ -534,7 +533,7 @@ struct FRTResolvedEvent
 	 * ⚠️ **`FName` e non `FGameplayTag`, ed è deliberato**: questo campo è **copiato** da
 	 * `FRTTurnLogEntry::ActionId`, che è già un `FName`, nello stesso punto in cui la voce viene scritta.
 	 * Un `FGameplayTag` costringerebbe a un `RequestGameplayTag` per ogni evento — una risoluzione che può
-	 * **fallire** — per riottenere ciò che il produttore aveva già in mano e ha convertito una riga sopra.
+	 * **fallire** — per riottenere ciò che il produttore ha già in mano, convertito una riga sopra.
 	 * Chi consuma e vuole il tag lo risolve una volta sola, non a ogni evento.
 	 *
 	 * `NAME_None` = nessuno stato dichiarato: è ciò che portano tutti gli eventi che non sono
@@ -546,14 +545,14 @@ struct FRTResolvedEvent
 	/**
 	 * PERCHÉ lo stato è nato o morto, con la tassonomia che il TurnLog usa già.
 	 *
-	 * 🔴 **Nessun enum nuovo, e nessuna riduzione a «applicato/finito».** Le cause sono **nove** e il
-	 * simulatore le distingue tutte: ridurle qui butterebbe informazione già registrata, e sarebbe la
-	 * seconda definizione di una tassonomia che ha già un owner — lo stesso difetto che
-	 * `SourceStableUnitId` documenta poco sopra per gli identificatori.
+	 * 🔴 **Nessun enum nuovo, e nessuna riduzione a «applicato/finito».** Le cause sono quelle elencate su
+	 * `StatusChanged`, e il simulatore le distingue tutte: ridurle qui butterebbe informazione già
+	 * registrata, e sarebbe la seconda definizione di una tassonomia che ha già un owner — lo stesso difetto
+	 * che `SourceStableUnitId` documenta poco sopra per gli identificatori.
 	 *
 	 * ⚠️ **Il verso — nascita o morte — NON si deduce leggendo questo valore a occhio**: si chiede a
 	 * `URTTurnLogLibrary::IsStatusBirth`, che è l'unico posto che conosce la tassonomia e l'unico che un
-	 * decimo valore renderebbe rosso.
+	 * valore nuovo renderebbe rosso.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|Playback")
 	ERTStatusOutcome StatusOutcome = ERTStatusOutcome::AppliedByAction;
@@ -582,7 +581,7 @@ struct FRTResolvedEvent
 	 *
 	 * ⛔ **`FName` e non `FGameplayTag`**, per la stessa ragione gia' scritta su `StatusTag`: un tag
 	 * costringerebbe a un `RequestGameplayTag` per evento — una risoluzione che puo' fallire — per
-	 * riottenere cio' che il produttore aveva gia' in mano.
+	 * riottenere cio' che il produttore ha gia' in mano.
 	 *
 	 * Vuoto = nessuno stato attivo, oppure un `Type` che non ha un'unita' sorgente.
 	 */
@@ -617,10 +616,10 @@ struct FRTResolvedEvent
 	 *
 	 * 🔴 **Un enum e non un `bool bDestroyed`, perché [D-175] distingue TRE cose e un bool ne appiattisce
 	 * due.** La distruzione non è la scadenza (`CoverExpired`) e non è lo spostamento (`CoverMoved`): sono
-	 * tre modi diversi in cui una copertura smette di essere dov'era, e il TurnLog li separa da prima di
-	 * questo evento. Ridurli qui a *«caduta / non caduta»* butterebbe informazione **già registrata** e
-	 * creerebbe la seconda definizione di una tassonomia che ha già un owner — lo stesso argomento con cui
-	 * `StatusOutcome` rifiuta di ridursi ad *«applicato/finito»*.
+	 * tre modi diversi in cui una copertura smette di essere dov'era, e il TurnLog li separa già. Ridurli qui
+	 * a *«caduta / non caduta»* butterebbe informazione **già registrata** e creerebbe la seconda definizione
+	 * di una tassonomia che ha già un owner — lo stesso argomento con cui `StatusOutcome` rifiuta di ridursi
+	 * ad *«applicato/finito»*.
 	 *
 	 * ⚠️ **Il default è `CoverDamaged` e NON significa «danneggiata»**: significa *«nessuno l'ha
 	 * valorizzato»*, come su ogni altro `Type`. Un enum senza valore neutro non ne ha uno migliore, ed è la

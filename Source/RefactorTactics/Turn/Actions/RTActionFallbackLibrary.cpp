@@ -41,15 +41,15 @@ ERTActionInvalidReason URTActionFallbackLibrary::ValidateInstance(const FRTActio
 	// ogni rifiuto alla copertura renderebbe il log una bugia (stessa disciplina di ClassifyHexTargeting).
 	// La portata e' quella EFFETTIVA: il terreno (Fumo) la cappa. Il controllo NON passa da ClassifyHexTargeting
 	// (qui serve distinguere anche NoMap da OutOfRange con quest'ordine), quindi la regola si chiama diretta —
-	// stessa funzione condivisa, nessuna seconda copia della logica. Con `Map == nullptr` il cap e' un no-op e
-	// l'ordine dei motivi resta quello di prima.
+	// stessa funzione condivisa, nessuna seconda copia della logica. Con `Map == nullptr` il cap e' un no-op:
+	// la portata e' quella dichiarata, e `OutOfRange` resta prima di `NoMap`.
 	//
 	// [D-415]/[D-419] — PORTATA E LINEA DI TIRO SI MISURANO SULLA MIRA CONGELATA, `Instance.TargetCell`, non
-	// sulla cella VIVA del bersaglio. 🔴 Fino al 2026-10-09 questa funzione leggeva `Target.Cell` mentre il
-	// Blast sparava su `Intent.TargetCell`: due celle decidevano due meta' dello stesso colpo, e il golden
-	// `Visual.Combat.FallbackTargetMoved` aveva archiviato `OutOfRange` su una cella in portata — trovato
-	// dalla code review di #3230. Quando l'azione dichiara l'aggancio (`ERTActionFallback::AttackTarget`)
-	// `TargetCell` e' gia' la cella viva, scritta da `CollectAttackIntents`: qui non si sceglie, si legge.
+	// sulla cella VIVA del bersaglio. 🔴 Il Blast spara su `Intent.TargetCell`: leggendo qui `Target.Cell`, due
+	// celle deciderebbero due meta' dello stesso colpo, e un fallback archivierebbe `OutOfRange` su una cella
+	// in portata (`Visual.Combat.FallbackTargetMoved`, #3230). Quando l'azione dichiara l'aggancio
+	// (`ERTActionFallback::AttackTarget`) `TargetCell` e' gia' la cella viva, scritta da `CollectAttackIntents`:
+	// qui non si sceglie, si legge.
 	const FRTCellId& Aim = Instance.TargetCell;
 	const int32 EffectiveRange = URTTerrainLibrary::EffectiveTargetingRange(Map, Source.Cell, Aim,
 		Instance.Def.RangeCells);
@@ -74,16 +74,15 @@ ERTActionInvalidReason URTActionFallbackLibrary::ValidateInstance(const FRTActio
 	// `BlindAimDirect` ha mirato al buio, ma il primo ostacolo lo ferma come `Required`.
 	//
 	// 🔴 **OGNI VERDETTO HA UN RAMO, E CIO' CHE NON NE HA UNO NON E' UN VIA LIBERA** ([D-509], `#2951`).
-	// Fino al 2026-10-13 questa riga era `Classify(...) == NoLineOfSight`, seguita da `return None`: ogni
-	// altro verdetto del classificatore cadeva nel ramo «valido». Quando `#2951` gli ha aggiunto
-	// `OtherLayer`, la casella *«i chiamanti leggono l'esito e non ricalcolano il predicato»* era vera alla
-	// lettera — e in risoluzione la regola del piano non esisteva: una mira fra piani era un'azione valida.
+	// Un confronto con un verdetto solo (`Classify(...) == NoLineOfSight`, poi `return None`) farebbe cadere
+	// ogni altro verdetto del classificatore nel ramo «valido»: anche `OtherLayer`, e in risoluzione una mira
+	// fra piani sarebbe un'azione valida.
 	//
-	// ⛔ **Lo `switch` senza `default` NON ferma la build**, e la prima stesura di questo commento lo
-	// prometteva: su questo stesso enum il repository l'ha gia' misurato falso (`#3080`, in
-	// `URTCombatLibrary::RefusalForReason`) — MSVC emette C4061/C4062, un warning che la build non alza.
-	// Cio' che regge e' un banco: `Actions.Fallback.ValidationCoversEveryTargetingVerdict` legge i verdetti
-	// dalla reflection, e uno senza un esito dichiarato lo rende rosso nominandolo.
+	// ⛔ **Lo `switch` senza `default` NON ferma la build**: su questo stesso enum il repository l'ha misurato
+	// (`#3080`, in `URTCombatLibrary::RefusalForReason`), e C4061/C4062 sono spenti per default e UBT non li
+	// accende (`#2836`, in `RTLauncherScenarioBrowser.cpp`): non c'e' nemmeno un warning. Cio' che regge e' un banco:
+	// `Actions.Fallback.ValidationCoversEveryTargetingVerdict` legge i
+	// verdetti dalla reflection, e uno senza un esito dichiarato lo rende rosso nominandolo.
 	switch (URTCombatLibrary::ClassifyHexTargeting(Map, Source.Cell, Aim, Instance.Def.RangeCells,
 		URTCombatLibrary::TrajectoryPolicy(Instance.Def.LineOfSightPolicy)))
 	{
@@ -96,8 +95,8 @@ ERTActionInvalidReason URTActionFallbackLibrary::ValidateInstance(const FRTActio
 	case ERTHexTargetReason::OtherLayer:    return ERTActionInvalidReason::OtherLayer;
 	case ERTHexTargetReason::NoLineOfSight: return ERTActionInvalidReason::NoLineOfSight;
 	// La distanza MINIMA non si valuta QUI: il parametro non viene passato, quindi il classificatore non puo'
-	// rispondere cosi'. `#3093` l'ha fatta nascere, ma per un'azione a CELLA (`Action.Mortar`), che questa funzione
-	// non giudica — esce con `None` in cima. Il minimo in risoluzione lo applica `CollectHexAttacks` sull'intento.
+	// rispondere cosi'. Vale per un'azione a CELLA (`Action.Mortar`, `#3093`), che questa funzione non giudica —
+	// esce con `None` in cima. Il minimo in risoluzione lo applica `CollectHexAttacks` sull'intento.
 	case ERTHexTargetReason::TooClose:      return ERTActionInvalidReason::None;
 	}
 
@@ -108,10 +107,9 @@ ERTActionInvalidReason URTActionFallbackLibrary::ValidateInstance(const FRTActio
 	// Blast li lascia alla raccolta, che su un verdetto ignoto non saprebbe cosa fermare. Il testo nel log
 	// sarebbe sbagliato; un colpo partito per distrazione sarebbe peggio.
 	//
-	// ⛔ **Non e' chiuso per `Stop`**, che lascia l'istanza intatta: e' la regola del
-	// MOVIMENTO, e nessuna azione del Blast la dichiara — il validatore di catalogo la impone ai movimenti e
-	// non la vieta agli altri. Trovato dalla quarta review; il giorno in cui un attacco dichiarasse `Stop`,
-	// questo ramo non lo fermerebbe.
+	// ⛔ **Non e' chiuso per `Stop`**, che lascia l'istanza intatta: e' la regola del MOVIMENTO, e nessuna
+	// azione del Blast la dichiara — il validatore di catalogo la impone ai movimenti e non la vieta agli
+	// altri. Il giorno in cui un attacco dichiarasse `Stop`, questo ramo non lo fermerebbe.
 	checkNoEntry();
 	return ERTActionInvalidReason::OutOfRange;
 }
@@ -233,7 +231,8 @@ FRTFallbackResult URTActionFallbackLibrary::ApplyFallback(const FRTActionInstanc
 
 ERTFallbackOutcome URTActionFallbackLibrary::ToLogOutcome(ERTActionFallback Fallback)
 {
-	// Un caso per valore, nessun `default`: aggiungere un fallback senza dargli un esito di log non compila.
+	// Un caso per valore, nessun `default`. ⚠️ Lo `switch` NON ferma la build (C4061/C4062 sono spenti, vedi
+	// `ValidateInstance`): un fallback senza un esito di log ricadrebbe in silenzio sul `Cancelled` qui sotto.
 	switch (Fallback)
 	{
 	case ERTActionFallback::Stop:         return ERTFallbackOutcome::Stopped;

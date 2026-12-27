@@ -9,10 +9,10 @@
 /**
  * Categoria dell'esito registrato nel TurnLog.
  *
- * `Fallback` e' un valore AGGIUNTO in coda (CP 4.3), `Reaction` un altro (CP 5.1): la categoria viaggia come
- * uint8 nel formato serializzato, quindi i log scritti prima restano leggibili e la versione del formato non
- * cambia. Aggiungerli in mezzo avrebbe invece rinumerato `Combat`, cioe' riscritto il significato dei file
- * gia' su disco.
+ * I valori si aggiungono in coda, come `Fallback` (CP 4.3) e `Reaction` (CP 5.1): la categoria viaggia come
+ * uint8 nel formato serializzato, quindi i log gia' scritti restano leggibili e la versione del formato non
+ * cambia. Un valore aggiunto in mezzo rinumererebbe quelli che lo seguono, cioe' riscriverebbe il significato
+ * dei file gia' su disco.
  */
 UENUM(BlueprintType)
 enum class ERTLogCategory : uint8 { Move, Combat, Fallback, Reaction, Environment, Facing, Predictive, ReactionDecision, ReactionClash, Status, Objective };
@@ -21,11 +21,11 @@ enum class ERTLogCategory : uint8 { Move, Combat, Fallback, Reaction, Environmen
  * Gli eventi di un boundary **contested** (E14.7 §10, [D-048]). Viaggiano in `FRTTurnLogEntry::Outcome`
  * delle voci di categoria `ReactionClash`.
  *
- * ⚠️ Categoria PROPRIA e non `ReactionDecision`, per la stessa ragione con cui quella si separo' da
+ * ⚠️ Categoria PROPRIA e non `ReactionDecision`, per la stessa ragione per cui `ReactionDecision` non e'
  * `Reaction`: `Outcome` e' un `uint8` il cui significato lo decide la categoria, e due enum diversi sotto la
  * stessa categoria renderebbero il campo illeggibile senza sapere quale dei due intendeva chi ha scritto.
- * Aggiunta in **coda**, come `Fallback`, `Reaction` e `ReactionDecision` prima: la categoria viaggia come
- * `uint8`, quindi i file gia' su disco non cambiano significato e **la versione del formato non cambia**.
+ * Sta in **coda**, come `Fallback`, `Reaction` e `ReactionDecision`: la categoria viaggia come `uint8`,
+ * quindi i file gia' su disco non cambiano significato e **la versione del formato non cambia**.
  *
  * 🔴 **Tutte queste voci si scrivono AL REVEAL, mai al lock**, ed e' la meta' di §7.1 che riguarda il log:
  * *«in rete, nessun evento di scelta viene pubblicato prima del reveal»*. Se `ChoiceLocked` fosse scritto
@@ -57,35 +57,29 @@ enum class ERTClashLogEvent : uint8
  * ⚠️ Categoria PROPRIA e non `Reaction`, benche' parlino della stessa meccanica. `Reaction` ha gia' il suo
  * enum di esito — `ERTReactionOutcome` (`Activated`/`NotTriggered`/`Unavailable`/`Disarmed`) — e `Outcome` e' un `uint8`
  * il cui significato lo decide la categoria: due enum diversi sotto la stessa categoria renderebbero il campo
- * illeggibile senza sapere quale dei due chi ha scritto la voce intendeva. Aggiunta in CODA, come `Fallback` e
- * `Reaction` prima: i file gia' scritti non cambiano significato.
+ * illeggibile senza sapere quale dei due chi ha scritto la voce intendeva. Sta in CODA, come `Fallback` e
+ * `Reaction`: i file gia' scritti non cambiano significato.
  *
- * ⚠️ **DUE campi e non un enum solo, dal 2026-08-29** (`#1118`): questo enum dice **PERCHE'** si e' arrivati
- * a una risposta, e `FRTTurnLogEntry::ReactionResponse` dice **QUALE** risposta e'. Prima erano incrociati, e
- * la misura lo mostrava: degli otto valori, **sei nominavano una risposta** (`FireChosen`, `HoldTimeout`,
- * `HoldImmediate`, ...). Con il solo Overwatch la conflazione non costava niente — `FIRE` e `HOLD`
- * esauriscono le risposte possibili — ma [D-047] ha aperto finestre il cui vocabolario viene dal **catalogo**,
- * e una risposta con parametro (`SIDESTEP:<Cella>`) un `uint8` non la trasporta.
+ * ⚠️ **DUE campi e non un enum solo** (`#1118`): questo enum dice **PERCHE'** si e' arrivati a una risposta,
+ * e `FRTTurnLogEntry::ReactionResponse` dice **QUALE** risposta e'. Con il solo Overwatch un esito che
+ * nominasse la risposta basterebbe — `FIRE` e `HOLD` esauriscono le risposte possibili — ma [D-047] apre
+ * finestre il cui vocabolario viene dal **catalogo**, e una risposta con parametro (`SIDESTEP:<Cella>`) un
+ * `uint8` non la trasporta.
  *
- * ⚠️ **La prima stesura di questo campo teneva la risposta in `Outcome` e il motivo in `Amount`**, sul
- * modello di `ERTDisplacementBlockReason`. Non reggeva perche' li' le celle percorse sono **zero per
- * definizione** — `Amount` e' libero — mentre qui un `Fire` ha un danno da riportare. La separazione di oggi
- * risolve lo stesso problema senza sacrificare `Amount`: la risposta ha un campo **proprio**, e `Amount`
- * resta la quantita' che dichiara di essere.
+ * ⚠️ **Il motivo non sta in `Amount`**, come fa invece `ERTDisplacementBlockReason`: li' le celle percorse
+ * sono **zero per definizione** e `Amount` e' libero, mentre qui un `Fire` ha un danno da riportare. La
+ * risposta ha un campo **proprio**, e `Amount` resta la quantita' che dichiara di essere.
  *
- * ✅ **L'argomento che sopravvive intatto a tre riscritture**: un `FireImmediate` non puo' esistere, perche'
- * `HOLD` e' sempre fra le risposte legali e quindi cardinalita' <= 1 significa «solo HOLD». Oggi si esprime
- * meglio di prima — `Immediate` non nomina nessuna risposta, quindi non c'e' piu' un valore da NON creare.
+ * ✅ **Un `Immediate` che spara non puo' esistere**: `HOLD` e' sempre fra le risposte legali, quindi
+ * cardinalita' <= 1 significa «solo HOLD». `Immediate` non nomina nessuna risposta.
  */
 UENUM(BlueprintType)
 enum class ERTReactionDecisionOutcome : uint8
 {
 	/**
 	 * Qualcuno ha SCELTO, entro la finestra e fra le risposte legali. **Cosa** abbia scelto lo dice
-	 * `FRTTurnLogEntry::ReactionResponse`, non questo valore.
-	 *
-	 * Copre i tre esiti che fino al 2026-08-29 erano `FireChosen`, `HoldChosen` e `ResponseChosen`: erano
-	 * la stessa ragione — *ha deciso* — declinata su tre risposte diverse.
+	 * `FRTTurnLogEntry::ReactionResponse`, non questo valore: la ragione — *ha deciso* — e' la stessa per ogni
+	 * risposta.
 	 */
 	Chosen,
 	/** La finestra e' scaduta: `Timeout -> HOLD` (ADR-0004 Sez.3). Mai `FIRE`, mai la charge. */
@@ -99,9 +93,8 @@ enum class ERTReactionDecisionOutcome : uint8
 	/**
 	 * La CONDIZIONE del piano ha ridotto le risposte a una sola prima che la finestra si aprisse.
 	 *
-	 * Separato da `Immediate` il 2026-08-23 (#583) perche' quell'esito copriva due meccanismi: «non c'era
-	 * scelta» e «la condizione ha tolto la scelta» sono cause diverse, e uno scenario che le conta insieme
-	 * verifica meno di quanto crede.
+	 * Distinto da `Immediate` (#583) perche' sono due meccanismi: «non c'era scelta» e «la condizione ha tolto
+	 * la scelta» sono cause diverse, e uno scenario che le contasse insieme verificherebbe meno di quanto crede.
 	 */
 	CollapsedByCondition,
 	/**
@@ -182,9 +175,9 @@ enum class ERTFacingOutcome : uint8
 	 * Il colpo e' arrivato FUORI dall'arco frontale e la **copertura** non ha retto (CP 16.2).
 	 *
 	 * ⚠️ **`Amount` porta i PUNTI DI RIDUZIONE scavalcati**, non una direzione: e' il
-	 * `CoverBypassedByFacing` del colpo, un conteggio. Fino al 2026-08-27 questo esito copriva anche la
-	 * `Guard` e li' `Amount` era il facing del difensore (`0..5`) — due payload incompatibili sotto la stessa
-	 * coppia `(Category, Outcome)`, separati da `#1430` / [D-199]. La guardia ha ora `RearHitBypassedGuard`.
+	 * `CoverBypassedByFacing` del colpo, un conteggio. La `Guard` ha un esito proprio, `RearHitBypassedGuard`,
+	 * dove `Amount` e' il facing del difensore (`0..5`): due payload incompatibili non condividono la coppia
+	 * `(Category, Outcome)` (`#1430`, [D-199]).
 	 *
 	 * Ha un valore proprio invece di riusare `UsedByBlast` perche' il giocatore deve poter leggere *perche'*
 	 * la copertura non l'ha protetto: «il colpo usa l'orientamento SE» non risponde a quella domanda.
@@ -198,10 +191,10 @@ enum class ERTFacingOutcome : uint8
 	 * serializzato, quindi inserire un valore in mezzo rinumera tutti quelli che seguono e riscrive il
 	 * significato di ogni traccia gia' archiviata. La vicinanza semantica non vale quel prezzo.
 	 *
-	 * ⚠️ **Perche' e' un esito separato** (`#1430`, [D-199]): fino al 2026-08-27 i due rami — la guardia e la
-	 * copertura — emettevano lo STESSO esito con due `Amount` incompatibili, una direzione (0..5) e dei punti
-	 * di riduzione. Un consumatore che filtrava `Facing`/`RearHitBypassedCover` e leggeva `Amount` otteneva un
-	 * numero plausibile e sbagliato, senza nessun modo di sapere quale dei due aveva in mano.
+	 * ⚠️ **Perche' e' un esito separato** (`#1430`, [D-199]): i due rami — la guardia e la copertura — portano
+	 * in `Amount` due grandezze incompatibili, una direzione (0..5) e dei punti di riduzione. Sotto lo STESSO
+	 * esito, un consumatore che filtrasse `Facing`/`RearHitBypassedCover` e leggesse `Amount` otterrebbe un
+	 * numero plausibile e sbagliato, senza nessun modo di sapere quale dei due ha in mano.
 	 */
 	RearHitBypassedGuard,
 	/**
@@ -214,14 +207,12 @@ enum class ERTFacingOutcome : uint8
 	 * il significato di ogni traccia gia' archiviata. Il formato NON cambia versione: nessun campo nuovo,
 	 * solo un valore in piu' in un enum gia' serializzato come intero.
 	 *
-	 * 🔑 **Un esito PROPRIO e non un terzo significato di `Amount` su un esito esistente.** E' la lezione di
-	 * `#1430`/[D-199]: fino al 2026-08-27 guardia e copertura emettevano lo STESSO esito con due `Amount`
-	 * incompatibili, e un consumatore che filtrava non aveva modo di sapere quale dei due avesse in mano.
-	 * Aggiungere qui una terza semantica sotto una coppia `(Category, Outcome)` gia' usata avrebbe rifatto
-	 * quel difetto sapendolo.
+	 * 🔑 **Un esito PROPRIO e non un terzo significato di `Amount` su un esito esistente**, per la regola di
+	 * `#1430`/[D-199] (vedi `RearHitBypassedGuard`): una terza semantica sotto una coppia `(Category, Outcome)`
+	 * gia' usata lascerebbe chi filtra senza modo di sapere quale grandezza ha in mano.
 	 *
 	 * ⚠️ **Questa voce e' descrittiva, non decisionale**: non cambia nessun esito di combattimento. E' il
-	 * primo consumatore che [D-126] chiedeva — senza, la relazione a sei lati sarebbe un ramo morto, cioe' il
+	 * consumatore che [D-126] chiede — senza, la relazione a sei lati sarebbe un ramo morto, cioe' il
 	 * `runtime: partial` che il registry punisce. Il secondo consumatore (un'abilita' che dichiara il proprio
 	 * insieme di lati) arriva col primo contenuto che ne ha bisogno.
 	 */
@@ -308,10 +299,10 @@ enum class ERTEnvironmentOutcome : uint8
  * dentro gli stati direbbe che uno stato e' un fatto della cella, vero per il `Burning` da terreno e
  * **falso** per uno stato applicato da un'azione, che sono due dei tre siti.
  *
- * ⚠️ Aggiunta in **coda** a `ERTLogCategory`, come `Fallback`, `Reaction`, `ReactionDecision` e
- * `ReactionClash` prima: la categoria viaggia come `uint8`, quindi i file gia' su disco non cambiano
+ * ⚠️ Sta in **coda** a `ERTLogCategory`, come `Fallback`, `Reaction`, `ReactionDecision` e
+ * `ReactionClash`: la categoria viaggia come `uint8`, quindi i file gia' su disco non cambiano
  * significato e **la versione del formato non cambia**. Cambiano gli **hash** dei turni in cui uno stato
- * nasce o muore, che e' un'altra compatibilita' — l'issue le confondeva.
+ * nasce o muore, che e' un'altra compatibilita', da non confondere con la prima.
  *
  * 🔴 **La causa e la forma di vita stanno nell'esito, non in un numero.** `ApplyStatus` accetta un
  * conteggio di turni **oppure** `ARTUnit::PersistentWhileOnCell`, che vale `-1` e **non e' una durata**:
@@ -348,7 +339,7 @@ enum class ERTStatusOutcome : uint8
 	//
 	// ⚠️ **Il formato NON cambia versione**: sono valori aggiunti in coda a un enum che viaggia nel `uint8`
 	// gia' presente. Cambiano gli hash dei turni in cui uno stato viene rimosso da un effetto, ed e' corretto:
-	// quei turni prima erano muti.
+	// senza questi valori quei turni sarebbero muti.
 
 	/**
 	 * SPENTO da un effetto opposto: l'acqua sul fuoco. La regola vive in `ARTUnit::ApplyStatus` e vale per
@@ -373,16 +364,16 @@ enum class ERTStatusOutcome : uint8
 
 	// ---- L'etichetta di un EVENTO, che non nasce e non muore (`#1324`) ------------------------------
 	//
-	// 🔴 **La TERZA forma, e le prime due non la sapevano dire.** `ARTUnit::ApplyStatus` rappresenta uno
+	// 🔴 **La TERZA forma, che le prime due non sanno dire.** `ARTUnit::ApplyStatus` rappresenta uno
 	// stato che dura `N` turni oppure uno legato alla cella (`PersistentWhileOnCell`), e per `Turns <= 0`
 	// **ritorna in silenzio**: `ApplyStatus(TAG_Status_Electrified, 0)` e' un no-op. Il catalogo terreni §2
-	// dichiara `Electrified` **istantaneo** — «una sola volta per evento» — che non e' nessuna delle due, e
-	// per questo il tag e' rimasto senza consumatore anche dopo che CP 8.3 (`#66`) e' arrivato.
+	// dichiara `Electrified` **istantaneo** — «una sola volta per evento» — che non e' nessuna delle due:
+	// senza un esito proprio il tag non avrebbe consumatore (CP 8.3, `#66`).
 	//
-	// ⚠️ **Non e' una durata inventata, ed e' il punto.** L'argomento conservato in `#1324` — *«dargli una
-	// durata inventata per farlo sembrare vivo sarebbe peggio di un dato dichiaratamente inerte»* — resta
-	// intatto: il tag NON entra in `StatusTurns`, l'unita' non lo porta addosso, e nessuno dovra' mai
-	// scadere. Cio' che cambia e' che la scarica smette di essere **muta** per chi guarda un replay.
+	// ⚠️ **Non e' una durata inventata, ed e' il punto.** Vale l'argomento di `#1324` — *«dargli una
+	// durata inventata per farlo sembrare vivo sarebbe peggio di un dato dichiaratamente inerte»*: il tag
+	// NON entra in `StatusTurns`, l'unita' non lo porta addosso, e nessuno dovra' mai scadere. La scarica,
+	// pero', non e' **muta** per chi guarda un replay.
 	//
 	// 🔴 **Perche' qui e non in `ERTCombatOutcome`** ([D-162], [D-315]): la propagazione gia' scrive una
 	// voce `Combat` per il danno, e i tre esiti di quell'enum — `Hit`, `Lethal`, `ShieldAbsorbed` — sanno
@@ -391,8 +382,8 @@ enum class ERTStatusOutcome : uint8
 	// eventi di stato.
 	//
 	// ⚠️ **Il formato NON cambia versione**: valore aggiunto in coda a un enum che viaggia nel `uint8` gia'
-	// presente, come `Extinguished`/`Cleansed`/`Spent` prima. Cambiano gli hash dei turni in cui una scarica
-	// si propaga — quei turni prima erano muti su questo.
+	// presente, come `Extinguished`/`Cleansed`/`Spent`. Cambiano gli hash dei turni in cui una scarica si
+	// propaga, che senza questo valore sarebbero muti su questo.
 
 	/**
 	 * ISTANTANEO: l'etichetta di un evento che e' gia' finito quando la voce esce, e `Amount` vale `0`
@@ -411,16 +402,16 @@ enum class ERTStatusOutcome : uint8
 
 	// ---- Una rimozione PAGATA dalla vittima stessa (`#2253`) ----------------------------------------
 	//
-	// 🔴 **Nessuno dei nove sopra sa dirla, ed e' il motivo per cui questo esiste.** `Cleansed` e'
+	// 🔴 **Nessuno dei valori sopra sa dirla, ed e' il motivo per cui questo esiste.** `Cleansed` e'
 	// *«un'azione deliberata l'ha tolto (`Action.Cleanse`)»* — c'e' un'azione, e spesso non e' dell'unita'
 	// che porta lo stato; riusarlo manderebbe chi legge un replay a cercare un `Action.Cleanse` che non e'
-	// mai stato pianificato, che e' lo stesso difetto di attribuzione per cui `Displaced` e' stato scartato
-	// al prerequisito di questa issue (`#2258`). `Spent` e' *«lo stato ha fatto il suo lavoro»*, il caso
-	// `Marked` incassato: qui lo stato non ha lavorato per nessuno, e' stato **subito**.
+	// mai stato pianificato, che e' lo stesso difetto di attribuzione per cui `Slid` non riusa `Displaced`
+	// (`#2258`). `Spent` e' *«lo stato ha fatto il suo lavoro»*, il caso `Marked` incassato: qui lo stato
+	// non ha lavorato per nessuno, e' stato **subito**.
 	//
 	// ⚠️ **Il formato NON cambia versione**: valore aggiunto in coda a un enum che viaggia nel `uint8` gia'
-	// presente, come `Extinguished`/`Cleansed`/`Spent` (`#1314`) e `AppliedInstantly` (`#1324`) prima.
-	// Cambiano gli hash dei turni in cui qualcuno si rialza — turni che prima non potevano esistere.
+	// presente, come `Extinguished`/`Cleansed`/`Spent` (`#1314`) e `AppliedInstantly` (`#1324`).
+	// Cambiano gli hash dei turni in cui qualcuno si rialza.
 
 	/**
 	 * SCROLLATO VIA: chi lo portava ha speso una risorsa propria per liberarsene prima della scadenza.
@@ -477,8 +468,8 @@ enum class ERTMoveOutcome : uint8
 	BlockedByTopology,
 	/**
 	 * Fermata da una **Predictive Action** andata a segno (E18 CP 18.1): l'unita' e' ENTRATA nella cella
-	 * bloccata e li' si e' fermata. Aggiunto in CODA, come `BlockedByTopology` prima: le tracce gia' scritte
-	 * non cambiano significato.
+	 * bloccata e li' si e' fermata. Aggiunto in CODA, come `BlockedByTopology`: le tracce gia' scritte non
+	 * cambiano significato.
 	 *
 	 * Ha un valore proprio e non riusa `BlockedByUnit` perche' quello dice «c'era qualcuno», che qui e' falso:
 	 * la cella e' libera, e cio' che ha fermato l'unita' e' un colpo deciso un turno prima. Senza questa
@@ -487,12 +478,12 @@ enum class ERTMoveOutcome : uint8
 	StoppedByPrediction,
 	/**
 	 * Spostamento SUBITO, non scelto: una spinta (`Push`) o una trazione (`Pull`) l'ha portata altrove
-	 * (#307). Aggiunto in CODA, come `BlockedByTopology` e `StoppedByPrediction` prima: l'esito viaggia come
-	 * `uint8` nel formato serializzato, quindi i log gia' scritti non cambiano significato.
+	 * (#307). Aggiunto in CODA, come `BlockedByTopology` e `StoppedByPrediction`: l'esito viaggia come `uint8`
+	 * nel formato serializzato, quindi i log gia' scritti non cambiano significato.
 	 *
 	 * Ha un valore proprio e non riusa `Moved` perche' quello dice «e' andata dove voleva», che qui e' falso:
-	 * l'unita' non aveva pianificato nulla di tutto cio'. Distinguerli e' il punto dell'issue — senza,
-	 * un'unita' che si ritrova due celle piu' in la' e' indistinguibile da un difetto del resolver.
+	 * l'unita' non aveva pianificato nulla di tutto cio'. Distinguerli e' il punto di #307 — senza, un'unita'
+	 * che si ritrova due celle piu' in la' e' indistinguibile da un difetto del resolver.
 	 *
 	 * **Perche' non serve un campo «sorgente».** Chi ha spinto si ricostruisce dal log stesso, senza allargare
 	 * il formato: la voce di categoria `Combat` dello stesso Blast che ha `TgtCell` uguale a `SrcCell` di
@@ -503,14 +494,14 @@ enum class ERTMoveOutcome : uint8
 	Displaced,
 	/**
 	 * Spostamento forzato ANNULLATO: la spinta e' stata registrata e risolta, e l'unita' e' rimasta dov'era
-	 * (#420). Aggiunto in CODA, come i tre valori sopra: l'esito viaggia come `uint8` nel formato
+	 * (#420). Aggiunto in CODA, come i valori aggiunti sopra: l'esito viaggia come `uint8` nel formato
 	 * serializzato, quindi le tracce gia' scritte non cambiano significato.
 	 *
 	 * **Perche' un valore proprio e non `Stayed`.** `Stayed` dice «non pianificava movimento», che qui e'
 	 * vero e irrilevante: la voce non esiste per raccontare cosa l'unita' voleva fare, ma per rispondere alla
 	 * domanda che il giocatore pone davvero — *perche' non si e' mosso, se l'ho colpito?*. Senza questa voce
-	 * il TurnLog e' asimmetrico: `#307` ha spiegato lo spostamento AVVENUTO e ha lasciato muto quello
-	 * MANCATO, che e' il caso piu' frequente e l'unico su cui si sospetta un difetto del resolver.
+	 * il TurnLog sarebbe asimmetrico: spiegherebbe lo spostamento AVVENUTO (`Displaced`, `#307`) e lascerebbe
+	 * muto quello MANCATO, che e' il caso piu' frequente e l'unico su cui si sospetta un difetto del resolver.
 	 *
 	 * **Il PERCHE' viaggia in `Amount`**, come `ERTDisplacementBlockReason`. Non e' un'invenzione di questa
 	 * voce: e' la stessa disciplina delle voci `Fallback`, dove `Amount` porta gia' `ERTActionInvalidReason`.
@@ -524,7 +515,7 @@ enum class ERTMoveOutcome : uint8
 	/**
 	 * Fermata da un **Overwatch** che ha risposto `FIRE` alla propria finestra (CP 14.5): l'unita' e' entrata
 	 * nella cella controllata, li' e' stata colpita, e li' resta — il movimento residuo non viene percorso.
-	 * Aggiunto in CODA, come i quattro valori sopra: l'esito viaggia come `uint8` nel formato serializzato,
+	 * Aggiunto in CODA, come i valori aggiunti sopra: l'esito viaggia come `uint8` nel formato serializzato,
 	 * quindi le tracce gia' scritte non cambiano significato.
 	 *
 	 * **Perche' non riusa `StoppedByPrediction`.** Le due si somigliano — un colpo armato prima, un movimento
@@ -536,13 +527,13 @@ enum class ERTMoveOutcome : uint8
 	 * ⚠️ Chi lo scrive **sovrascrive** `FRTMovementResolutionState::BlockReason` anche se era gia' fissato, ed
 	 * e' voluto: quella memoria tiene «il motivo del PRIMO congelamento» perche' i blocchi transitori si
 	 * ripetono — un'unita' che perde una cella contesa la ritenta al passo dopo. Un `FIRE` non e' transitorio,
-	 * e' terminale. E' la stessa scelta che `ApplyPredictionsToMoves` fa gia', assegnando l'esito senza
-	 * chiedere se ce n'era uno.
+	 * e' terminale. E' la stessa scelta che fa `ApplyPredictionsToMoves`, assegnando l'esito senza chiedere
+	 * se ce n'era uno.
 	 */
 	StoppedByOverwatch,
 	/**
 	 * Il movimento normale non si esegue perche' lo SLOT era gia' speso da una mobilita' rapida dello stesso
-	 * turno (CP 38.2, [D-191]). Aggiunto in CODA, come i cinque valori sopra: l'esito viaggia come `uint8`
+	 * turno (CP 38.2, [D-191]). Aggiunto in CODA, come i valori aggiunti sopra: l'esito viaggia come `uint8`
 	 * nel formato serializzato, quindi le tracce gia' scritte non cambiano significato.
 	 *
 	 * **Perche' non e' un `BlockedBy*`.** Tutti gli altri arresti hanno una causa ESTERNA — una cella
@@ -551,11 +542,11 @@ enum class ERTMoveOutcome : uint8
 	 * un momento in cui potesse avvenire. Chiamarlo «bloccato» direbbe al giocatore che qualcuno gli ha
 	 * impedito qualcosa, che e' falso e manda a cercare un avversario che non c'e'.
 	 *
-	 * ⚠️ **Lo scrive `ResolveDash`**, dove il percorso viene effettivamente scartato, e non il validatore
-	 * al lock-in. La differenza non e' di comodo: al commit il piano si contraddice e basta — CHI verra'
-	 * scartato lo decide il resolver, che fa vincere lo scatto sempre. Una voce scritta prima dovrebbe
-	 * indovinarlo, e l'ordine canonico di `ValidatePlan` (per larghezza di slot, poi per `ActionId`) darebbe
-	 * la risposta sbagliata: davanti a `Action.Move` + `Hero.Riktor.Ram` nomina **Ram**, che invece esegue.
+	 * ⚠️ **Nelle tracce che lo portano la voce viene da `ResolveDash`**, dove il percorso e' scartato, e non
+	 * dal validatore al lock-in: sotto [D-191] il piano al commit si contraddice e basta, e CHI viene scartato
+	 * lo decide il resolver, che fa vincere sempre lo scatto. Una voce scritta al lock-in dovrebbe indovinarlo,
+	 * e l'ordine canonico di `ValidatePlan` (per larghezza di slot, poi per `ActionId`) darebbe la risposta
+	 * sbagliata: davanti a `Action.Move` + `Hero.Riktor.Ram` nominerebbe **Ram**, che invece esegue.
 	 *
 	 * `SrcCell` e' la cella di PARTENZA dello scatto, non l'arrivo — e' la chiave stabile dell'unita' nel
 	 * turno su cui `FilterTracesByEmitter` filtra (`ExcludedSources.Contains(Entry.SrcCell)`) per confrontare
@@ -565,15 +556,16 @@ enum class ERTMoveOutcome : uint8
 	 * `Amount` porta le celle del percorso RISOLTO scartato — `0` per un piano che dichiarava solo una
 	 * destinazione senza posare waypoint (il bot), dove la destinazione resta leggibile in `TgtCell`.
 	 *
-	 * ⛔ **Da E38 CP 38.16 non ha produttori** ([D-584] (1)): scatto e Move stanno nello stesso piano, e il Move parte dalla cella
-	 * d'arrivo dello scatto. Il valore resta perche' le tracce gia' scritte lo portano, e il testo che lo descrive serve a rileggerle.
+	 * ⛔ **Non ha produttori** ([D-584] (1), E38 CP 38.16): scatto e Move stanno nello stesso piano, e il Move
+	 * parte dalla cella d'arrivo dello scatto. Il valore resta perche' le tracce gia' scritte lo portano, e il
+	 * testo che lo descrive serve a rileggerle.
 	 */
 	SupersededByDash,
 	/**
 	 * Fermata perche' il proprio movimento chiude un **ciclo** con altre unita' in movimento: uno scambio
 	 * diretto `A↔B` o una catena `A→B→C→A` in cui ognuna punta alla cella occupata dalla successiva e
-	 * l'ultima punta alla prima (#1922, `D-295` ← `AUTHOR-MOVE-001`). Aggiunto in CODA, come i cinque valori
-	 * sopra: l'esito viaggia come `uint8` nel formato serializzato, quindi le tracce gia' scritte non
+	 * l'ultima punta alla prima (#1922, `D-295` ← `AUTHOR-MOVE-001`). Aggiunto in CODA, come i valori
+	 * aggiunti sopra: l'esito viaggia come `uint8` nel formato serializzato, quindi le tracce gia' scritte non
 	 * cambiano significato.
 	 *
 	 * **Perche' un valore proprio, e uno solo per scambio e ciclo.** Sono la STESSA struttura: lo scambio e'
@@ -592,34 +584,33 @@ enum class ERTMoveOutcome : uint8
 	 * rami sono disgiunti, e un'unita' che sta solo TRANSITANDO per la cella dell'altra chiude comunque il
 	 * ciclo: non si passa attraverso qualcuno che nello stesso istante sta venendo verso di noi.
 	 *
-	 * ⛔ **NESSUNO EMETTE PIU' QUESTO VALORE, ED E' DELIBERATO** — [`D-453`], che chiude `MOV-13`.
-	 * Il produttore non e' stato dimenticato: [`D-445`] lo ha **spento**, perche' *«nessuna unita' blocca
-	 * il transito di nessun'altra, quindi l'appartenenza di squadra degli anelli non cambia nessun esito»*
-	 * — la misura sta in `RTHexSimLibrary.cpp`, nel commento che segue il ciclo. Oggi i soli usi in codice
-	 * sono questa dichiarazione, il ramo che ne compone la stringa (`RTTurnLogLibrary.cpp`) e, da `#3081`,
-	 * il `case` che lo classifica per il feed del giocatore (`UI/Feed/RTPlayerEventProjector.cpp`), col test che
-	 * lo asserisce. Chi ritira il valore toglie anche quelli.
+	 * ⛔ **NESSUNO EMETTE QUESTO VALORE, ED E' DELIBERATO** — [`D-453`], che chiude `MOV-13`.
+	 * Il produttore e' **spento** da [`D-445`], perche' *«nessuna unita' blocca il transito di nessun'altra,
+	 * quindi l'appartenenza di squadra degli anelli non cambia nessun esito»* — la misura sta in
+	 * `RTHexSimLibrary.cpp`, nel commento che segue il ciclo. I soli usi in codice sono questa dichiarazione,
+	 * il ramo che ne compone la stringa (`RTTurnLogLibrary.cpp`) e il `case` che lo classifica per il feed del
+	 * giocatore (`UI/Feed/RTPlayerEventProjector.cpp`, `#3081`), col test che lo asserisce. Chi ritira il
+	 * valore toglie anche quelli.
 	 *
 	 * 🔴 **Non riaccenderlo per far tornare i conti.** Produrlo significherebbe reintrodurre un blocco
 	 * che `D-445` ha abolito, cioe' cambiare una regola **competitiva**: passa per un `D-nnn` che lo
-	 * autorizzi, non per una pulizia. La decisione d'autore del 2026-10-04 e' che *«`D-445` e' corretto»*.
+	 * autorizzi, non per una pulizia. La decisione d'autore e' che *«`D-445` e' corretto»* ([`D-453`]).
 	 *
-	 * ♻️ **Resta qui, e non si ritira oggi**, perche' l'esito viaggia come `uint8` nel formato
-	 * serializzato: togliere un valore e' un cambiamento di **formato** col suo versioning, e non si paga
-	 * per un valore che non fa danno. ⚠️ Ma e' un **candidato alla rimozione** il giorno in cui quel
-	 * versioning si tocchi per un'altra ragione: pagare quel costo due volte sarebbe lo spreco.
+	 * ♻️ **Resta qui, e non si ritira**, perche' l'esito viaggia come `uint8` nel formato serializzato:
+	 * togliere un valore e' un cambiamento di **formato** col suo versioning, e non si paga per un valore che
+	 * non fa danno. ⚠️ Ma e' un **candidato alla rimozione** il giorno in cui quel versioning si tocchi per
+	 * un'altra ragione: pagare quel costo due volte sarebbe lo spreco.
 	 */
 	BlockedByCycle,
 	/**
 	 * Andata OLTRE la destinazione pianificata perche' il terreno l'ha fatta scivolare (`FRTTerrainDef::
-	 * SlideCells`, oggi il solo `Ice`). Aggiunto in CODA, come i SETTE valori sopra: l'esito viaggia come
+	 * SlideCells`, il solo `Ice`). Aggiunto in CODA, come i valori aggiunti sopra: l'esito viaggia come
 	 * `uint8` nel formato serializzato, quindi le tracce gia' scritte non cambiano significato.
 	 *
-	 * ⚠️ **Il corpus golden invece SI' e' stato rigenerato**, e la prima stesura di questo commento diceva il
-	 * contrario: `RT_Showcase_Relay_v01` scivola al turno 7, e la sua traccia e' cambiata nello stesso commit
-	 * di questo valore. L'errore veniva dall'aver cercato `Ice` fra i `.rttl` — che sono le TRACCE, dove la
-	 * superficie non compare: sta negli `Scenarios/*.json`. Il corpus ha fatto il suo lavoro e ha detto
-	 * «outcome atteso Moved, trovato Slid».
+	 * ⚠️ **Le tracce in cui un'unita' scivola invece CAMBIANO**: il loro esito e' `Slid` e non `Moved`, e il
+	 * corpus golden le confronta (`RT_Showcase_Relay_v01` scivola al turno 7). Quali tracce tocca si scopre
+	 * cercando la superficie negli `Scenarios/*.json`, non fra i `.rttl`: quelle sono le TRACCE, e la
+	 * superficie non vi compare.
 	 *
 	 * **Perche' non riusa `Moved`.** Quello dice «raggiunta la destinazione pianificata», e qui e' falso in un
 	 * modo che nessun altro valore copre: l'unita' non si e' fermata prima: e' finita **una cella piu' in la'**
@@ -639,24 +630,23 @@ enum class ERTMoveOutcome : uint8
 	 * piu' vicina a cio' che il giocatore ha visto; se ha completato il piano e lo scivolamento e' stato
 	 * impedito, il motivo e' `SlideBlocked`. E' la stessa disciplina del commento di `BlockedByTopology`.
 	 *
-	 * ⚠️ **La condizione di scrittura non e' piu' un confronto di CELLE** (`#2314`). Lo era — la cella finale
-	 * contro quella di scivolamento, nel chiamante — e non reggeva: un percorso puo' rivisitare la stessa
-	 * cella (`{A, B, C, B}`, che `BuildCompositeHexPath` produce concatenando segmenti senza deduplicare),
-	 * quindi «sono nella cella giusta» e «ho percorso il piano» sono due cose diverse. Ora lo scrive
-	 * `FinalizeHexMovementOutcomes` sul PROGRESSO dentro `FRTPlannedMovement::PlannedLength`.
+	 * ⚠️ **La condizione di scrittura e' il PROGRESSO, non un confronto di CELLE** (`#2314`): lo scrive
+	 * `FinalizeHexMovementOutcomes` sul progresso dentro `FRTPlannedMovement::PlannedLength`. Un confronto fra
+	 * la cella finale e quella di scivolamento non reggerebbe: un percorso puo' rivisitare la stessa cella
+	 * (`{A, B, C, B}`, che `BuildCompositeHexPath` produce concatenando segmenti senza deduplicare), quindi
+	 * «sono nella cella giusta» e «ho percorso il piano» sono due cose diverse.
 	 */
 	Slid,
 	/**
 	 * Il movimento pianificato dal giocatore e' RIUSCITO, e lo scivolamento che il terreno imponeva subito
-	 * dopo **non e' avvenuto**: zero celle di scivolamento percorse (`#2314`). Aggiunto in CODA, come gli
-	 * OTTO valori sopra: l'esito viaggia come `uint8` nel formato serializzato, quindi le tracce gia' scritte
-	 * non cambiano significato.
+	 * dopo **non e' avvenuto**: zero celle di scivolamento percorse (`#2314`). Aggiunto in CODA, come i
+	 * valori aggiunti sopra: l'esito viaggia come `uint8` nel formato serializzato, quindi le tracce gia'
+	 * scritte non cambiano significato.
 	 *
-	 * **Perche' non e' un `BlockedBy*`, ed e' il difetto che questo valore chiude.** Prima di `#2314` il
-	 * percorso esteso entrava nel resolver, che ne considerava l'ultima cella la destinazione: un'unita'
-	 * arrivata **esattamente dove il giocatore l'aveva mandata** ma non scivolata risultava *«fermo: cella
-	 * occupata»*, con un `MoveBlocked`/`Important` nel feed. Il Move chiesto era riuscito: dire il contrario
-	 * manda il giocatore a cercare un errore nel proprio piano.
+	 * **Perche' non e' un `BlockedBy*`** (`#2314`). Se il percorso esteso dallo scivolamento entrasse nel
+	 * resolver come destinazione, un'unita' arrivata **esattamente dove il giocatore l'aveva mandata** ma non
+	 * scivolata risulterebbe *«fermo: cella occupata»*, con un `MoveBlocked`/`Important` nel feed. Il Move
+	 * chiesto e' riuscito: dire il contrario manda il giocatore a cercare un errore nel proprio piano.
 	 *
 	 * **Perche' non riusa `Moved`.** Quello significa «arrivata, e il terreno non aveva altro da dire». Qui
 	 * il terreno aveva qualcosa da dire e qualcosa gliel'ha impedito — e la differenza ha conseguenze:
@@ -666,8 +656,8 @@ enum class ERTMoveOutcome : uint8
 	 * muro o bordo non attraversabile producono tutti questo esito, e non perche' qualcuno li abbia
 	 * elencati: la domanda a cui il resolver risponde e' *«quanto del piano del giocatore e' stato
 	 * percorso»*, che e' vera o falsa indipendentemente dal motivo per cui il passo dopo non e' avvenuto.
-	 * Un valore nuovo di questo enum non richiede una riga in piu' da nessuna parte — la whitelist scritta a
-	 * mano di `#2290` era nata gia' incompleta di uno (`BlockedByCycle`).
+	 * Un valore nuovo di questo enum non richiede una riga in piu' da nessuna parte, mentre un elenco dei
+	 * motivi scritto a mano resterebbe indietro al primo valore che gli manca (`#2290`).
 	 *
 	 * ⚠️ **Precedenza: chi si ferma PRIMA della destinazione pianificata non prende questo esito**, mai.
 	 * Conserva il proprio `BlockReason` reale, che e' cio' che il giocatore ha visto.
@@ -685,9 +675,9 @@ enum class ERTMoveOutcome : uint8
 	 *
 	 * **Perche' non riusa `Displaced`.** Quello dice «una spinta l'ha portata altrove», che qui e' vero e
 	 * insufficiente: `Displaced` porta con se' *«raggiunta la destinazione della spinta»*, e la destinazione
-	 * della spinta non e' dove l'unita' e' finita. E' lo stesso difetto che `D-319` ha dovuto correggere per
-	 * lo scivolamento — un esito che dice «arrivata dove doveva» su un'unita' finita altrove manda a cercare
-	 * un difetto del resolver.
+	 * della spinta non e' dove l'unita' e' finita. E' lo stesso difetto che `Slid` evita per lo scivolamento —
+	 * un esito che dice «arrivata dove doveva» su un'unita' finita altrove manda a cercare un difetto del
+	 * resolver.
 	 *
 	 * ⚠️ **Non e' `Prone`.** Nel repository *«la caduta»* e' gia' una cosa — `D-319`, chi e' spostato mentre
 	 * e' `Unbalanced` finisce a terra — e le due regole **non si fondono**: la caduta gravitazionale non
@@ -698,11 +688,9 @@ enum class ERTMoveOutcome : uint8
 	 * primario libero, alternativa adiacente, oppure `LastStableCell` nel caso saturo. La cella da cui e'
 	 * caduta resta in `SrcCell`.
 	 *
-	 * 🔁 **Da `#2403` questo valore SI SPECIALIZZA e significa «atterrata sul PRIMARIO»** (`spec` §4.1),
-	 * non piu' «caduta» in generale: gli altri tre esiti hanno un valore proprio qui sotto. La
-	 * specializzazione non riscrive nessuna traccia — nessuno degli otto scenari del corpus golden
-	 * attraversa un bordo aperto, quindi l'indice di `Fell` non compare in nessuna traccia persistita
-	 * ([D-352]).
+	 * 🔁 **Questo valore significa «atterrata sul PRIMARIO»** (`spec` §4.1, `#2403`), non «caduta» in
+	 * generale: gli altri esiti di caduta hanno un valore proprio qui sotto. La specializzazione non riscrive
+	 * nessuna traccia ([D-352]).
 	 */
 	Fell,
 	/**
@@ -740,15 +728,14 @@ enum class ERTMoveOutcome : uint8
 	 * dando sul vuoto, e' **protetto** — `FRTHexEdgeGuard` (`#2401`, `spec` §2). Non e' una caduta e non e'
 	 * un ostacolo.
 	 *
-	 * 🔴 **Senza questo valore il parapetto era indistinguibile da un muro nella traccia**: entrambi
-	 * producevano `Displaced`, e un replay non poteva dire se il bordo era protetto o se non c'era ([D-354]).
-	 * Il parapetto e' la qualifica che `#2401` ha creato, ed e' l'unica delle quattro del `spec` §2 che sia
-	 * **autorata** invece che derivata: renderla illeggibile toglieva senso all'averla autorata.
+	 * 🔴 **Senza questo valore il parapetto sarebbe indistinguibile da un muro nella traccia**: entrambi
+	 * produrrebbero `Displaced`, e un replay non potrebbe dire se il bordo e' protetto o se non c'e' ([D-354]).
+	 * Il parapetto (`#2401`) e' l'unica qualifica di bordo del `spec` §2 che sia **autorata** invece che
+	 * derivata: renderla illeggibile toglierebbe senso all'averla autorata.
 	 *
 	 * ⚠️ **Il caso simmetrico — parapetto ADIACENTE, nessuna cella percorsa — non e' qui**: senza
 	 * spostamento non c'e' una voce di movimento, e la causa viaggia in
-	 * `ERTDisplacementBlockReason::EdgeGuard`. Sono i due rami che `#2402` D006 ha dovuto gestire anche per
-	 * la caduta.
+	 * `ERTDisplacementBlockReason::EdgeGuard`. Gli stessi due rami esistono per la caduta (`#2402` D006).
 	 */
 	StoppedByEdgeGuard,
 	/**
@@ -771,14 +758,15 @@ enum class ERTMoveOutcome : uint8
  * PERCHE' uno spostamento forzato non ha spostato nessuno (#420). Viaggia in `FRTTurnLogEntry::Amount`
  * delle voci con esito `ERTMoveOutcome::DisplacementResisted`.
  *
- * Le cinque cause **non** sono tutte difese, e la tassonomia lo dice: due sono decisioni dell'unita'
- * (`Guarded`, `Braced`), tre sono geometria del turno (`OpposingForces`, `NoDestination`,
- * `ContestedDestination`). Distinguerle e' il punto: un giocatore che legge «la guardia ha retto» impara una
- * regola, uno che legge «non si e' mosso» impara che il gioco e' rotto.
+ * Le cause **non** sono tutte difese, e la tassonomia lo dice: due sono decisioni dell'unita' (`Guarded`,
+ * `Braced`), una e' una reazione spesa (`Anchored`), le altre sono geometria del turno o della mappa
+ * (`OpposingForces`, `NoDestination`, `ContestedDestination`, `EdgeGuard`). Distinguerle e' il punto: un
+ * giocatore che legge «la guardia ha retto» impara una regola, uno che legge «non si e' mosso» impara che il
+ * gioco e' rotto.
  *
  * ⚠️ **`PushResistance` non e' qui, e non e' una dimenticanza.** E' la terza resistenza sulla carta
  * (`RTTurnManager.cpp`, ramo `ERTActionEffect::Push`), ma [D-075](../../../docs/decisions/RT_PDR_00_Decision_Log.md)
- * l'ha portata a `0` su tutto il roster: nessun eroe la possiede, quindi un produttore su quel ramo sarebbe
+ * la fissa a `0` su tutto il roster: nessun eroe la possiede, quindi un produttore su quel ramo sarebbe
  * codice non coperto **per costruzione** e un valore di enum che nessun test puo' raggiungere. Quando la
  * meccanica si risveglia, il valore si aggiunge in coda insieme al suo produttore e al suo test — e il punto
  * in cui va scritto porta gia' il commento che lo dice.
@@ -805,9 +793,8 @@ enum class ERTDisplacementBlockReason : uint8
 	 * Due bersagli spinti verso la STESSA cella nello stesso Blast: restano entrambi fermi, perche' l'esito
 	 * non deve dipendere da quale dei due si risolve prima.
 	 *
-	 * ⚠️ Questo caso non era nell'elenco di `#420`, che ne contava cinque: e' emerso leggendo il secondo
-	 * ciclo del knockback, dove `bContested` faceva `continue` senza scrivere ne' una riga di combat log ne'
-	 * una voce. Era il piu' muto dei sei.
+	 * ⚠️ Senza questo valore il caso sarebbe muto: il ciclo del knockback salterebbe la destinazione contesa
+	 * (`bContested`) senza scrivere ne' una riga di combat log ne' una voce.
 	 */
 	ContestedDestination,
 	/**
@@ -823,9 +810,9 @@ enum class ERTDisplacementBlockReason : uint8
 	 * PARAPETTO ADIACENTE (`#2403`, [D-354]): il bordo verso cui la spinta puntava da' sul vuoto ed e'
 	 * protetto da un `FRTHexEdgeGuard`, quindi non c'e' nessuna cella utile e l'unita' non si muove.
 	 *
-	 * 🔑 **Sesta causa, e sta con la GEOMETRIA.** La tassonomia di questo enum separa due decisioni
-	 * dell'unita' (`Guarded`, `Braced`) da tre fatti del turno (`OpposingForces`, `NoDestination`,
-	 * `ContestedDestination`): il parapetto e' geometria della mappa, non una scelta di chi lo subisce.
+	 * 🔑 **Sta con la GEOMETRIA.** La tassonomia di questo enum (vedi la sua intestazione) separa le decisioni
+	 * dell'unita' e la reazione spesa dalla geometria del turno o della mappa: il parapetto
+	 * e' geometria della mappa, non una scelta di chi lo subisce.
 	 *
 	 * ⛔ **Non riusa `Guarded`**, che significa *«`Action.Guard` ha retto»* — un'azione difensiva spesa da
 	 * un'unita'. La somiglianza e' solo nel nome del tipo (`FRTHexEdgeGuard`), e fonderli cancellerebbe la
@@ -961,10 +948,9 @@ struct FRTTurnLogEntry
 	 * `Riktor.Interposition` e `Action.Intercept` produrrebbero voci IDENTICHE, e un replay non potrebbe piu'
 	 * dire quale abilita' e' scattata. E' l'ActionId del catalogo, cioe' la chiave stabile: non cambia mai.
 	 *
-	 * Dal 2026-08-10 (CP 11.3, `#79`) lo popolano **anche le voci di combattimento** — colpi pianificati,
+	 * Lo popolano le voci `Reaction` e **anche le voci di combattimento** (CP 11.3, `#79`) — colpi pianificati,
 	 * contrattacchi e attacchi fermati dalla copertura — piu' le voci di movimento di `Move`, `Dash` e
-	 * `Displaced` (`#307`). Prima lo riempivano solo le voci `Reaction`, e questo commento diceva che
-	 * completare le altre era «lavoro di CP 11.3»: quel lavoro e' questo.
+	 * `Displaced` (`#307`).
 	 *
 	 * Restano legittimamente vuote le voci che **non hanno** un'azione dietro: gli eventi ambientali che
 	 * nessuno ha causato, e le voci di categoria `Facing` che registrano una LETTURA e non una scelta.
@@ -985,7 +971,7 @@ struct FRTTurnLogEntry
 	 * ⚠️ **NON entra nell'hash**, ed e' una scelta con un argomento: `BaseActionId` e' una FUNZIONE di
 	 * `ActionId`, che nell'hash c'e' gia'. Due tracce non possono differire solo per questo campo, quindi
 	 * includerlo aggiungerebbe zero potere discriminante — e invaliderebbe in blocco ogni hash golden.
-	 * E' lo stesso ragionamento con cui `FormatId` e' rimasto fuori dall'hash (CP 10.3).
+	 * E' lo stesso ragionamento per cui `FormatId` resta fuori dall'hash (CP 10.3).
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|TurnLog")
 	FName BaseActionId;
@@ -1016,79 +1002,70 @@ struct FRTTurnLogEntry
 	 * voce `Facing` in cui `SrcCell` e' la cella di un'unita' DIVERSA dal soggetto. Le altre nominano una
 	 * sola unita', e `UnitId` porta quella.
 	 *
-	 * ⚠️ **Fino al 2026-08-27 le altre voci `Facing` non dichiaravano nessuna unita'**, e questo commento
-	 * lo registrava come difetto aperto: `URTFacingLibrary` scriveva nel log del chiamante senza passare da
-	 * `AppendLogEntry`, quindi `DerivedFromMove`, `DerivedFromDash`, `DeclaredInPlanning` e
-	 * `TargetingReoriented` restavano a `UnitId = 0` — insieme a turno e revisione del grafo. Chiuso da
-	 * `#1429` / [D-198]: passano dal wrapper `ARTTurnManager::RecordFacingChange`, che travasa con
-	 * `AppendLogEntry`.
+	 * ⚠️ **Le altre voci `Facing` dichiarano la propria unita' perche' passano dal wrapper
+	 * `ARTTurnManager::RecordFacingChange`**, che travasa con `AppendLogEntry` (`#1429`, [D-198]). Senza,
+	 * `URTFacingLibrary` scriverebbe nel log del chiamante, e `DerivedFromMove`, `DerivedFromDash`,
+	 * `DeclaredInPlanning` e `TargetingReoriented` resterebbero a `UnitId = 0` — insieme a turno e revisione
+	 * del grafo.
 	 *
-	 * ✅ **`UsedByBlast` ha un produttore dal 2026-09-04** (`#1933`): `ResolveCombatPasses` registra la
-	 * lettura del facing nell'istante in cui la fa, subito dopo `IsInFrontalArc`. Quelle voci entrano ora
-	 * nelle tracce reali, e portano `UnitId` del difensore — l'unita' di cui raccontano l'orientamento.
+	 * ✅ **`UsedByBlast` ha un produttore** (`#1933`): `ResolveCombatPasses` registra la lettura del facing
+	 * nell'istante in cui la fa, subito dopo `IsInFrontalArc`. Quelle voci entrano nelle tracce reali, e
+	 * portano `UnitId` del difensore — l'unita' di cui raccontano l'orientamento.
 	 *
-	 * ✅ **E dal 2026-09-05 ne ha un SECONDO: la copertura** (`#2341`). `EffectiveCoverReduction` legge il
-	 * facing su **ogni** colpo riparato, non solo su chi ha lo status, e i due siti che la chiamano
-	 * registrano la lettura: `ResolveCombatPasses` interroga `CoverReadTargetFacing` sui colpi del piano,
-	 * `ApplyReactionDecision` ha l'out-param `bOutFacingWasRead` di `BoundaryCoverReduction`. ⚠️ Il confine
-	 * non si e' mosso: la libreria non ha ricevuto un log, riporta **se** ha guardato e registra il
-	 * chiamante — decisione `(b1)` di `#2341`.
+	 * ✅ **E ne ha un SECONDO: la copertura** (`#2341`). `EffectiveCoverReduction` legge il facing su
+	 * **ogni** colpo riparato, non solo su chi ha lo status, e i siti del resolver che la chiamano registrano
+	 * la lettura: `ResolveCombatPasses` interroga `CoverReadTargetFacing` sui colpi del piano,
+	 * `ApplyReactionDecision` e `ResolvePredictiveBoundary` hanno l'out-param `bOutFacingWasRead` di
+	 * `BoundaryCoverReduction`. ⚠️ Il confine: la libreria non riceve un log, riporta **se** ha guardato e
+	 * registra il chiamante — decisione `(b1)` di `#2341`.
 	 *
 	 * ⚠️ **Una voce per unita', non due.** Guardia e copertura leggono lo stesso facing nello stesso
 	 * istante: i due rami alimentano un solo `TSet` e la scrittura e' una, altrimenti la traccia direbbe due
 	 * volte lo stesso fatto.
 	 *
-	 * ⚠️ **L'assenza resta CONDIZIONALE — la condizione e' solo diventata piu' stretta.** La lettura e' a
-	 * corto circuito (`Reduction > 0 && !IsInFrontalArc(...)`): senza copertura nominale da valutare il
-	 * facing non viene guardato affatto. ∴ **una traccia senza voci `UsedByBlast` non prova che il facing
-	 * non sia stato letto** — prova che nessun difensore era in Guardia **e** che nessun colpo era riparato.
-	 * Chi ne deduca il contrario sbaglia, ed e' il motivo per cui questa riga esiste.
-	 * ⏱️ *Fino a `#2341` la condizione era la sola Guardia, e questa riga lo diceva.*
+	 * ⚠️ **L'assenza e' CONDIZIONALE.** La lettura e' a corto circuito (`Reduction > 0 &&
+	 * !IsInFrontalArc(...)`): senza copertura nominale da valutare il facing non viene guardato affatto.
+	 * ∴ **una traccia senza voci `UsedByBlast` non prova che il facing non sia stato letto** — prova che
+	 * nessun difensore era in Guardia **e** che nessun colpo era riparato. Chi ne deduca il contrario sbaglia,
+	 * ed e' il motivo per cui questa riga esiste.
 	 *
-	 * ⚠️ **Un residuo resta, e non e' lo stesso**: `UsedByOverwatch` nasce ancora da
-	 * `ReadFacingForConsumer` senza chiamanti in gioco.
+	 * ⚠️ **`UsedByOverwatch` non ha un produttore in gioco**: nasce solo da `ReadFacingForConsumer`, che
+	 * nessun ramo del gioco chiama con quel consumatore.
 	 *
-	 * 🔴 **I due residui NON erano lo stesso residuo** — misurato il 2026-09-01 lavorando `#1933`, perche'
-	 * «manca il chiamante» faceva sembrare i due casi simmetrici e non lo sono. E' la ragione per cui il
-	 * primo si e' potuto chiudere e il secondo no:
+	 * 🔴 **I due casi NON sono simmetrici** (`#1933`), anche se a entrambi sembrerebbe mancare solo un
+	 * chiamante: per questo il primo ha un produttore e il secondo non puo' averlo.
 	 *
-	 * · `UsedByBlast` aveva **oggetto**: il Blast il facing lo legge davvero, in `IsInFrontalArc`, e ne
-	 *   decide l'esito. Mancava solo chi registrasse la lettura. ⚠️ Il costo non era la riga:
-	 *   `ReadFacingForConsumer` accettava **solo** una `FRTHexSimUnit`, mentre `ResolveCombatPasses` maneggia
-	 *   `FRTHexCombatUnit` — due tipi diversi con gli stessi due campi che quella funzione usa. La chiusura
-	 *   e' passata da un **overload su cella e facing**, con la forma originale che vi delega: una sola
-	 *   scrittura, quindi le due non possono divergere. ⛔ Nessuna firma cambiata e nessun chiamante
-	 *   convertito a mano. ⚠️ Ogni voce in piu' sposta comunque l'hash di ogni
-	 *   traccia che contenga un colpo direzionale: il corpus golden e' stato rigenerato nella stessa PR,
-	 *   come il gate di `#2271` ora impone.
+	 * · `UsedByBlast` ha **oggetto**: il Blast il facing lo legge davvero, in `IsInFrontalArc`, e ne decide
+	 *   l'esito. `ResolveCombatPasses` maneggia `FRTHexCombatUnit` e non `FRTHexSimUnit`, quindi registra con
+	 *   l'**overload su cella e facing** di `ReadFacingForConsumer`, a cui la forma su `FRTHexSimUnit` delega:
+	 *   una sola scrittura, quindi le due non possono divergere. ⚠️ Le voci `UsedByBlast` entrano nell'hash
+	 *   della loro traccia, e il corpus golden le confronta (gate di `#2271`).
 	 *
 	 * · `UsedByOverwatch` **non ha oggetto**, ed e' la differenza che conta: l'Overwatch non legge nessun
-	 *   facing. Le sue quattro condizioni sono `TargetInsideArea`, `TargetDetected`, `HasLineOfSight` e
+	 *   facing. Le sue condizioni sono `TargetInsideArea`, `TargetDetected`, `HasLineOfSight` e
 	 *   l'appartenenza di squadra (`BuildOverwatchTriggers`), e la zona e' una **linea** `From -> Toward`
 	 *   (`MakeSuppressiveZone` -> `LineCells`), non un settore orientato. Ne' `FRTOverwatchWatcher` ne'
 	 *   `FRTSuppressionMover` portano un `Facing`.
 	 *
-	 * ∴ Il produttore che [D-020] e [ADR-0005] riga 86 presuppongono — *«l'Overwatch usa il **cono
-	 * pianificato**»* — non puo' nascere qui: quel cono nel codice **non esiste**. Chiamare
-	 * `ReadFacingForConsumer` dal trigger scriverebbe una voce che dichiara una lettura mai avvenuta,
-	 * cioe' il dato plausibile e falso che `Unmeasured` esiste altrove per non produrre.
+	 * ∴ Il produttore che [D-020] e [ADR-0005] (la riga di `FacingUsedByOverwatch`) presuppongono —
+	 * *«l'Overwatch usa il **cono pianificato**»* — non puo' nascere qui: quel cono nel codice **non
+	 * esiste**. Chiamare `ReadFacingForConsumer` dal trigger scriverebbe una voce che dichiara una lettura mai
+	 * avvenuta, cioe' il dato plausibile e falso che `Unmeasured` esiste altrove per non produrre.
 	 *
 	 * ⚠️ **Cosa si perde, detto invece che taciuto**: con `UnitId` sul difensore, l'attaccante resta nella
 	 * voce solo come `SrcCell` — e questo stesso commento dichiara che la cella non identifica un'unita'.
-	 * Chi volesse aggregare gli scavalcamenti per ATTACCANTE (la sovrastima del bot, `RTHexBotLibrary.h:94`)
-	 * non ha piu' un campo da cui leggerlo. E' il costo di avere un solo `UnitId` per una voce che ha due
-	 * capi, ed e' registrato in `#1430` insieme all'altro difetto della stessa voce.
+	 * Chi volesse aggregare gli scavalcamenti per ATTACCANTE (la sovrastima del bot,
+	 * `FRTHexBotContext::EnemyFacings`) non ha un campo da cui leggerlo. E' il costo di avere un solo `UnitId`
+	 * per una voce che ha due capi, ed e' registrato in `#1430` insieme all'altro difetto della stessa voce.
 	 *
-	 * ⚠️ **I due annullamenti sono due esiti** dal 2026-08-27 (`#1430`, [D-199]):
-	 * `RearHitBypassedGuard` per la guardia — `Amount` porta la DIREZIONE del difensore, 0..5 — e
-	 * `RearHitBypassedCover` per la copertura, dove `Amount` porta i **punti di riduzione scavalcati**.
-	 * Erano lo stesso esito con due payload incompatibili, e chi filtrava su quella coppia leggeva un numero
-	 * plausibile e sbagliato senza nessun modo di sapere quale dei due avesse in mano. Separarli ha toccato
-	 * `Outcome`, che ENTRA nell'hash: il costo e' dichiarato in [D-199]. Sull'unita' dichiarata erano gia'
-	 * d'accordo — chi subisce — e restano d'accordo: `IsSubjectTheSufferer` risponde `true` a entrambi.
+	 * ⚠️ **I due annullamenti sono due esiti** (`#1430`, [D-199]): `RearHitBypassedGuard` per la guardia —
+	 * `Amount` porta la DIREZIONE del difensore, 0..5 — e `RearHitBypassedCover` per la copertura, dove
+	 * `Amount` porta i **punti di riduzione scavalcati**; la ragione sta in `RearHitBypassedGuard`. L'esito
+	 * ENTRA nell'hash: il costo della separazione e' dichiarato in [D-199]. Sull'unita' dichiarata i due sono
+	 * d'accordo — chi subisce —: `IsSubjectTheSufferer` risponde `true` a entrambi.
 	 *
-	 * ➕ **E dal 2026-09-02 sono tre** (`#726`): `HitCameFromSide` racconta da quale dei sei lati un colpo e'
-	 * arrivato, quindi descrive anch'essa il difensore e `IsSubjectTheSufferer` risponde `true`. `Amount` vi
+	 * ➕ **Anche `HitCameFromSide` descrive il difensore** (`#726`): racconta da quale dei sei lati un colpo
+	 * e' arrivato, e `IsSubjectTheSufferer` risponde `true` anche a lui. `Amount` vi
 	 * porta l'INDICE RELATIVO (`ERTRelativeDirection`), che e' una terza semantica ancora — non la direzione
 	 * assoluta della guardia ne' i punti della copertura — ed e' la ragione per cui e' un esito proprio e non
 	 * un terzo significato sotto una coppia gia' usata.
@@ -1105,11 +1082,11 @@ struct FRTTurnLogEntry
 	 * `URTTurnLogLibrary::IsDamageInflictedByActor`, che porta la tassonomia in un posto solo; dedurla dalle
 	 * celle e' l'inferenza che il commento qui sopra dichiara invalida — `SrcCell` non identifica l'unita'.
 	 *
-	 * ⚠️ **Perche' non un esito dedicato**, che il commento di `#625` indicava come «il posto»: `Outcome` e'
-	 * un solo `uint8` e porta gia' la GRAVITA' (`Hit`/`ShieldAbsorbed`/`Lethal`) su tutti e quattro i siti di
-	 * danno. Un valore per «ambientale» la sostituirebbe, e un morto bruciato smetterebbe di essere `Lethal`
-	 * — la classificazione che `ClassifyCombatOutcome` esiste per non sbagliare, e che il log leggibile rende
-	 * come «*N danni, eliminata*». Misurato su `#1150`, e per questo la scelta e' stata la dichiarazione.
+	 * ⚠️ **Perche' non un esito dedicato** al danno ambientale: `Outcome` e' un solo `uint8` e porta gia' la
+	 * GRAVITA' (`Hit`/`ShieldAbsorbed`/`Lethal`) su tutti i siti di danno. Un valore per «ambientale» la
+	 * sostituirebbe, e un morto bruciato smetterebbe di essere `Lethal` — la classificazione che
+	 * `ClassifyCombatOutcome` esiste per non sbagliare, e che il log leggibile rende come «*N danni,
+	 * eliminata*». Per questo l'inversione si dichiara (`#1150`) invece di cambiare l'esito.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|TurnLog")
 	int32 UnitId = 0;
@@ -1249,7 +1226,7 @@ struct FRTTurnLogEntry
 	 * CHI era il bersaglio ORIGINALE, quando un colpo e' stato **redirezionato** (`#1060`). `INDEX_NONE` su
 	 * ogni voce che non redirige — che e' la verita': non c'e' stato nessun trasferimento.
 	 *
-	 * Oggi lo produce la sola interposizione (`ERTReactionTrigger::AllyHitByDirectAttack`): Riktor si mette
+	 * Lo produce la sola interposizione (`ERTReactionTrigger::AllyHitByDirectAttack`): Riktor si mette
 	 * davanti a Ivrin, e il colpo che era per Ivrin lo incassa Riktor. `UnitId` dice **chi lo incassa** —
 	 * e' l'unita' che reagisce — quindi con questo campo la voce nomina entrambi i capi del trasferimento.
 	 *
@@ -1275,30 +1252,27 @@ struct FRTTurnLogEntry
 	int32 OriginalTargetUnitId = INDEX_NONE;
 
 	/**
-	 * Il **token della risposta** applicata a un decision boundary, quando non e' derivabile dall'esito
-	 * (E14.7, [D-047]). Vuoto altrimenti — che e' il caso di ogni finestra dell'Overwatch.
+	 * Il **token della risposta** applicata a un decision boundary (E14.7, [D-047]): `FIRE:<bersaglio>`,
+	 * `HOLD`, o una risposta di catalogo. Dalla v11 (`#1118`) il resolver lo scrive su **ogni** voce
+	 * `ReactionDecision`, perche' l'esito dice solo la RAGIONE (`ERTReactionDecisionOutcome`); le altre voci
+	 * lo lasciano vuoto.
 	 *
-	 * 🔴 **Perche' un campo e non una deduzione.** `ArmRecordedReactionDecisions` ricostruisce la risposta
-	 * dall'`Outcome`: `FireChosen` -> `FIRE:<SelectedTargetUnitId>`, ogni altro esito -> `HOLD`. Regge finche'
-	 * il vocabolario e' chiuso, e quello dell'Overwatch lo e'. Il `Brace` apre finestre le cui risposte
-	 * vengono dal **catalogo** — `Hold Ground`, `SIDESTEP`, e quelle che i profili aggiungeranno — e per
-	 * quelle la deduzione non e' incompleta: e' **sbagliata**, perche' produrrebbe `HOLD`, che in una finestra
-	 * di `Brace` non e' nemmeno una risposta legale. Il replay la rifiuterebbe come «registrata illegale»,
-	 * accusando la traccia di un difetto del lettore.
+	 * 🔴 **Perche' un campo e non una deduzione.** Una risposta dedotta dall'esito regge solo su un
+	 * vocabolario chiuso, come quello dell'Overwatch (`FIRE:<id>` e `HOLD`). Il `Brace` apre finestre le cui
+	 * risposte vengono dal **catalogo** — `Hold Ground`, `SIDESTEP`, e quelle che i profili aggiungeranno — e
+	 * per quelle la deduzione non e' incompleta: e' **sbagliata**, perche' produrrebbe `HOLD`, che in una
+	 * finestra di `Brace` non e' nemmeno una risposta legale. Il replay la rifiuterebbe come «registrata
+	 * illegale», accusando la traccia di un difetto del lettore.
 	 *
-	 * ⚠️ **Vuoto = «deducila come sempre»**, e questa e' la proprieta' che tiene l'Overwatch fuori dal
-	 * cambiamento: le sue voci non portano il token, si rileggono con la regola di prima, e una traccia
-	 * scritta ieri significa oggi la stessa cosa. Non e' un default di comodo — e' il ponte fra le due
-	 * versioni del formato.
+	 * ⚠️ **Nelle tracce fino alla v10 il campo puo' essere vuoto**, e li' vuoto significa «deducila»: la
+	 * lettura la deduce una volta sola, in `MigrateReactionDecisionToV11` (vedi
+	 * `ERTTurnLogFormatVersion::ResponseAndReasonSplit`), e `ArmRecordedReactionDecisions` ripiega su `HOLD`
+	 * per cio' che la migrazione non ha potuto riempire. Cosi' una traccia vecchia significa ancora cio' che
+	 * i suoi byte dicevano.
 	 *
-	 * ⚠️ **NON entra nell'hash**, per lo stesso argomento di `BaseActionId` e `OriginalTargetUnitId`: la
-	 * decisione e' **gia' discriminata** da `Outcome` e — dove c'e' — da `SelectedTargetUnitId`, che l'hash
-	 * mescola. ⛔ La conseguenza va detta invece che taciuta: due risposte di profilo **diverse** con lo
-	 * stesso esito danno oggi lo stesso hash. Non e' un buco del determinismo — la risposta E' nella traccia,
-	 * e il replay la rilegge da qui — ma un `StateHash` uguale non prova piu' che la stessa risposta sia stata
-	 * scelta. Prova che lo **stato finale** coincide, che e' cio' che quell'hash ha sempre dichiarato di
-	 * misurare. Il giorno in cui servisse discriminare la scelta, il campo entra nell'hash e gli hash golden
-	 * si rifanno: e' una decisione, non un'omissione.
+	 * ⚠️ **ENTRA nell'hash dalla v11**, dentro il ramo delle decisioni di `VisitDiscriminatingFields`
+	 * (`#1118`): l'esito `Chosen` non separa «ha sparato» da «ha tenuto», quindi senza il token due partite
+	 * diverse avrebbero lo stesso hash.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "RefactorTactics|TurnLog")
 	FString ReactionResponse;
@@ -1307,11 +1281,11 @@ struct FRTTurnLogEntry
 	 * Il **micro-step** in cui la voce e' nata: la terza coordinata del boundary, dopo `TurnNumber` e
 	 * `Phase` (`#1880`).
 	 *
-	 * 🔑 **Non e' un concetto nuovo, e non doveva esserlo.** `FRTReactionOpportunityKey` porta gia'
-	 * `TurnNumber · MacroPhase · MicroStepIndex`, e `DeriveOpportunityId` li serializza nella stringa
-	 * `T4|P3|M7|U12|action.overwatch|S0`. Il micro-step era gia' l'identita' di un boundary — ma viveva
-	 * **dentro una `FString`**, leggibile solo facendo il parse di un id, e solo sulle voci di reazione.
-	 * Qui diventa un campo: la stessa informazione, indirizzabile.
+	 * 🔑 **E' la stessa coordinata dell'id di finestra, non un concetto nuovo.** `FRTReactionOpportunityKey`
+	 * porta `TurnNumber · MacroPhase · MicroStepIndex`, e `DeriveOpportunityId` li serializza nella stringa
+	 * `T4|P3|M7|U12|action.overwatch|S0`. Li' il micro-step vive **dentro una `FString`**, leggibile solo
+	 * facendo il parse di un id, e solo sulle voci di reazione: questo campo e' la stessa informazione,
+	 * indirizzabile.
 	 *
 	 * ⛔ **NON e' un ordine di emissione, e non va usato per ricostruirlo.** Gli eventi che condividono
 	 * `(TurnNumber, Phase, MicroStepIndex)` sono un **gruppo simultaneo**: il resolver li ha decisi
@@ -1360,10 +1334,10 @@ struct FRTTurnLogEntry
 	/**
 	 * La sentinella di `SightBlockerCell`.
 	 *
-	 * ⚠️ **La cella non e' una sentinella**: `(0,0,0)`, la cella di default, e' una cella vera
-	 * (`FRTCellId::IsValid()` e' stato tolto in D-530: era `0 == 0`). Una cella «vuota» non esiste, e usarla come
-	 * sentinella nominerebbe l'origine dell'arena su ogni voce che non ha muro. Il marcatore e' il
-	 * `Layer` a `INDEX_NONE`, che nessun layer reale assume — la stessa convenzione di `StableUnitId`.
+	 * ⚠️ **La cella non e' una sentinella**: `(0,0,0)`, la cella di default, e' una cella vera, e `FRTCellId`
+	 * non ha un `IsValid()` ([D-530]). Una cella «vuota» non esiste, e usarla come sentinella nominerebbe
+	 * l'origine dell'arena su ogni voce che non ha muro. Il marcatore e' il `Layer` a `INDEX_NONE`, che nessun
+	 * layer reale assume — la stessa convenzione di `StableUnitId`.
 	 */
 	static FRTCellId NoSightBlocker() { return FRTCellId(0, 0, INDEX_NONE); }
 
@@ -1405,8 +1379,9 @@ struct FRTTurnLogEntry
 	 *
 	 * 🔑 **In ordine canonico, e un'unita' una volta sola**: l'ordine in cui `ApplyInterrupts` scopre gli Interrupt efficaci,
 	 * cioe' quello dei colpi del Blast (`Plan.Hits`, per indice d'unita' canonico). Si scrive con `AddInterrupter`.
-	 * ⌫ *Fino a [D-624] il campo era uno solo, `InterruptedByUnitId` (v15), e nominava il primo: il secondo non era nella traccia,
-	 * e il replay non poteva ricavarlo, perche' un Interrupt efficace non lascia voci (misurato in `#4134`).*
+	 * 🔴 **Tutti, non il primo** ([D-624] (1)): un `Action.Interrupt` efficace non lascia voci nel TurnLog
+	 * (`#4134`), quindi un interruttore che questo campo non nominasse non sarebbe nella traccia, e il replay
+	 * non potrebbe ricavarlo.
 	 *
 	 * ⚠️ **NON entra nell'hash**, per decisione d'autore ([D-582] (4), «Un campo, fuori dall'hash», confermata da [D-624]
 	 * (1)): due tracce che differissero solo per chi e' nominato hanno lo stesso hash. Sta in coda a `EntryLess`, dove decide
@@ -1514,11 +1489,10 @@ enum class ERTTurnLogFormatVersion : uint16
 	 * byte dicevano: `UnitId = 0` significa «nessuna unita'», e dedurre l'unita' dalla cella sarebbe
 	 * l'inferenza che D-063 ha dichiarato non valida.
 	 *
-	 * ⚠️ **Gli hash golden CAMBIANO**, e va detto perche' la stesura precedente affermava il contrario:
-	 * `UnitId` e `TurnNumber` restano fuori dall'hash, ma `GraphRevision` vi entra (D-067), e un passo FNV
-	 * in piu' cambia il valore di **ogni** traccia anche mescolando `0`. Il corpus golden non si rompe per
-	 * un'altra ragione — confronta tracce ricalcolate su entrambi i lati, non costanti pinnate — non perche'
-	 * gli hash siano rimasti quelli.
+	 * ⚠️ **Gli hash golden CAMBIANO**: `UnitId` e `TurnNumber` restano fuori dall'hash, ma `GraphRevision`
+	 * vi entra (D-067), e un passo FNV in piu' cambia il valore di **ogni** traccia anche mescolando `0`. Il
+	 * corpus golden non si rompe per un'altra ragione — confronta tracce ricalcolate su entrambi i lati, non
+	 * costanti pinnate — non perche' gli hash restino quelli.
 	 *
 	 * ⚠️ L'hash ordinato di D-062 **non e' qui, ed e' deliberato**: i byte sono in forma canonica (`D-SR-1`),
 	 * quindi la serializzazione perde l'ordine di emissione e un hash dell'ordine scritto in questo header
@@ -1530,12 +1504,8 @@ enum class ERTTurnLogFormatVersion : uint16
 	 * + `Priority` per voce (CP 11.3, `#79`): **un** int32 in coda, dopo i tre della v6. I campi precedenti
 	 * non si spostano.
 	 *
-	 * Chiude l'ultima voce di codice del DoD di CP 11.3 — «ogni voce riporta `ActionId`, `Priority`,
-	 * coordinate assiali, bersaglio e `ValidationResult`». Era stata rimandata di proposito il 2026-08-10:
-	 * la `v6` era gia' rivendicata da un altro ramo, e **due formati con lo stesso numero** sono il difetto
-	 * peggiore possibile per un file versionato, perche' il loader sceglie l'interpretazione dal numero e non
-	 * ha modo di accorgersi dello scambio. La `v7` e' stata presa dopo aver verificato **tutti** i branch
-	 * remoti, non solo `main`: e' il controllo che [D-070] ha reso obbligatorio.
+	 * Completa il DoD di CP 11.3 — «ogni voce riporta `ActionId`, `Priority`, coordinate assiali, bersaglio
+	 * e `ValidationResult`».
 	 *
 	 * Le tracce dalla 2 alla 6 restano LEGGIBILI, con `Priority = 0`.
 	 *
@@ -1554,7 +1524,7 @@ enum class ERTTurnLogFormatVersion : uint16
 	 * **decisione** di una finestra di reazione. I campi precedenti non si spostano — la stringa va dopo
 	 * `Priority`, i due interi dopo di lei.
 	 *
-	 * E' la dimensione che ADR-0004 aveva previsto fra i costi del modello: *«il TurnLog cresce di una
+	 * E' la dimensione che ADR-0004 prevede fra i costi del modello: *«il TurnLog cresce di una
 	 * dimensione (decisioni), e la sua serializzazione va versionata»*. Senza, la decisione di un giocatore
 	 * vivrebbe solo nella memoria della sessione che l'ha presa, e il replay dovrebbe reinterrogare qualcuno —
 	 * cioe' non sarebbe un replay.
@@ -1565,84 +1535,66 @@ enum class ERTTurnLogFormatVersion : uint16
 	 *
 	 * ⚠️ **Gli hash golden CAMBIANO** per le tracce che contengono decisioni, e non cambiano per le altre:
 	 * `OpportunityId` e `SelectedTargetUnitId` entrano nell'hash, ma un id vuoto non mescola nulla e
-	 * `INDEX_NONE` viene mescolato solo quando l'id c'e'. Una traccia senza decisioni ha lo stesso hash di
-	 * prima. `ReactionInstanceId` resta fuori (vedi la sua dichiarazione).
-	 *
-	 * ⚠️ Il numero **8 e' stato verificato su tutti i branch remoti**, non solo su `main`: e' il controllo che
-	 * [D-070] ha reso obbligatorio dopo il caso della v6 rivendicata due volte, e il commento della v7 lo
-	 * ripete perche' e' il difetto peggiore possibile per un formato versionato — il loader sceglie
-	 * l'interpretazione dal numero e non ha modo di accorgersi dello scambio.
+	 * `INDEX_NONE` viene mescolato solo quando l'id c'e'. Una traccia senza decisioni ha lo stesso hash che
+	 * aveva alla v7. `ReactionInstanceId` resta fuori (vedi la sua dichiarazione).
 	 */
 	WithReactionDecision = 8,
 	/**
 	 * + `OriginalTargetUnitId` per voce (`#1060`): CHI era il bersaglio prima di un redirect. Il campo va in
 	 * coda, dopo `SelectedTargetUnitId`; nessuno dei precedenti si sposta.
 	 *
-	 * Serve perche' la feature dell'interposizione esiste dal `#200` e **non e' verificabile da uno scenario**:
-	 * `OriginalTargetEquals` ed `EffectiveTargetEquals` non avevano un dato su cui poggiare. Il bersaglio
-	 * effettivo era gia' leggibile (`UnitId`), l'originale no — viveva solo come `SrcCell`, cioe' come
-	 * inferenza che [D-063] vieta.
+	 * Serve a verificare l'interposizione (`#200`) da uno scenario: `OriginalTargetEquals` ed
+	 * `EffectiveTargetEquals` poggiano su questo campo e su `UnitId`, che porta il bersaglio effettivo. Senza,
+	 * l'originale vivrebbe solo come `SrcCell`, cioe' come inferenza che [D-063] vieta.
 	 *
 	 * Le tracce dalla 2 alla 8 restano LEGGIBILI, con `OriginalTargetUnitId` a `INDEX_NONE`: e' esattamente
-	 * cio' che quei byte dicevano, perche' in quelle versioni il redirect non era registrato.
+	 * cio' che quei byte dicevano, perche' in quelle versioni il redirect non e' registrato.
 	 *
 	 * ✅ **Gli hash golden NON cambiano, e non e' un caso fortunato**: il campo sta fuori dall'hash per
 	 * costruzione (vedi la sua dichiarazione), quindi ogni traccia — con o senza interposizioni — conserva
-	 * l'hash che aveva. E' la differenza con la v8, che invece li fece cambiare per le tracce con decisioni.
-	 *
-	 * ⚠️ Il numero **9 e' stato verificato su tutti i ref**, come [D-070] impone dopo il caso della v6
-	 * rivendicata due volte: 44 ref esaminati leggendo `ERTTurnLogFormatVersion` in ciascuno — 8 e' il massimo
-	 * dichiarato ovunque, e nessuno rivendica il 9.
+	 * l'hash che aveva alla v8.
 	 */
 	WithRedirectOrigin = 9,
 	/**
 	 * + `ReactionResponse` per voce (E14.7, [D-047]): il **token** della risposta applicata a un decision
 	 * boundary, scritto come l'`ActionId` — lunghezza uint16 e byte UTF-8 in coda alla voce.
 	 *
-	 * 🔴 **Esiste perche' la risposta ha smesso di essere DERIVABILE dall'esito.** Con il solo Overwatch il
-	 * vocabolario era chiuso e la ricostruzione bastava: `FireChosen` -> `FIRE:<bersaglio>`, ogni altro esito
-	 * -> `HOLD`, ed e' cio' che `ArmRecordedReactionDecisions` fa. Il `Brace` di [D-047] apre finestre il cui
-	 * vocabolario viene dal **catalogo** (`Hold Ground`, `SIDESTEP`, e quelle che i profili aggiungeranno):
-	 * per quelle, ricostruire da un `uint8` significa indovinare. Il campo porta la risposta invece di
-	 * dedurla.
+	 * 🔴 **Esiste perche' la risposta non e' sempre DERIVABILE dall'esito.** Il vocabolario dell'Overwatch e'
+	 * chiuso (`FIRE:<bersaglio>` e `HOLD`), e lo si ricostruisce dall'esito; il `Brace` di [D-047] apre
+	 * finestre il cui vocabolario viene dal **catalogo** (`Hold Ground`, `SIDESTEP`, e quelle che i profili
+	 * aggiungeranno): per quelle, ricostruire da un `uint8` significa indovinare. Il campo porta la risposta
+	 * invece di dedurla.
 	 *
-	 * ⚠️ **Vuoto quando la risposta E' derivabile**, e non e' un'ottimizzazione: e' cio' che tiene l'Overwatch
-	 * fuori da questo cambiamento. Una voce senza token si rilegge con la regola di sempre, quindi le tracce
-	 * dell'Overwatch — scritte prima o dopo questa versione — significano esattamente la stessa cosa.
+	 * ⚠️ **In una traccia v10 il campo e' vuoto quando la risposta E' derivabile** — le finestre
+	 * dell'Overwatch —, e la lettura la deduce (`MigrateReactionDecisionToV11`, vedi la v11).
 	 *
-	 * Le tracce in versione 2..9 restano LEGGIBILI, con `ReactionResponse` vuoto — che e' esattamente cio'
-	 * che quei byte dicevano. E **gli hash golden non cambiano**: il campo sta fuori dall'hash, per la stessa
-	 * ragione di `BaseActionId` e `OriginalTargetUnitId` — l'esito e il bersaglio, che l'hash gia' mescola,
-	 * discriminano gia' la decisione; il token la rende *leggibile*, non piu' distinguibile.
-	 *
-	 * ⚠️ Il numero **10 e' stato verificato su tutti i ref**, come [D-070] impone: 42 ref esaminati leggendo
-	 * `ERTTurnLogFormatVersion` in ciascuno — 9 e' il massimo dichiarato ovunque, e nessuno rivendica il 10.
+	 * Le tracce in versione 2..9 restano LEGGIBILI, con `ReactionResponse` vuoto nei byte; nelle voci
+	 * `ReactionDecision` la lettura lo ricostruisce (v11). Il campo entra nell'hash dalla v11 (vedi la sua
+	 * dichiarazione).
 	 */
 	WithReactionResponse = 10,
 	/**
-	 * La RISPOSTA e la RAGIONE diventano due assi distinti (`#1118`): `ERTReactionDecisionOutcome` smette di
-	 * nominare le risposte — otto valori diventano **sei** ragioni pure — e `ReactionResponse` porta il token
-	 * di **ogni** decisione, non piu' solo di quelle non derivabili.
+	 * La RISPOSTA e la RAGIONE sono due assi distinti (`#1118`): `ERTReactionDecisionOutcome` porta solo
+	 * ragioni, e `ReactionResponse` porta il token di **ogni** decisione.
 	 *
-	 * 🔴 **I byte cambiano significato, ed e' la prima volta che succede a questo campo**: `Outcome` per le
-	 * voci `ReactionDecision` era `0=FireChosen … 7=HoldCollapsedByCondition` e ora e' `0=Chosen … 5=Collapsed
-	 * ByCondition`. Una traccia v2..v10 letta con la tabella nuova direbbe il falso — `HoldTimeout` (2)
-	 * diventerebbe `NoDecider` — quindi la migrazione **non e' dichiarativa**: rimappa, ed e' l'unico passo
-	 * di questo formato che lo fa. Vive in `MigrateReactionDecisionToV11`, un `switch` sui valori STORICI
-	 * scritti come numeri, perche' i nomi che li descrivevano non esistono piu' nel codice.
+	 * 🔴 **I byte di `Outcome` hanno due tabelle, e la versione sceglie quale**: per le voci
+	 * `ReactionDecision` di una traccia v2..v10 la tabella e' `0=FireChosen … 7=HoldCollapsedByCondition`,
+	 * dalla v11 quella di `ERTReactionDecisionOutcome`. Una traccia v2..v10 letta con la tabella nuova direbbe
+	 * il falso — `HoldTimeout` (2) diventerebbe `NoDecider` — quindi la migrazione **non e' dichiarativa**:
+	 * rimappa, ed e' l'unico passo di questo formato che lo fa. Vive in `MigrateReactionDecisionToV11`, un
+	 * `switch` sui valori delle tracce v2..v10 scritti come numeri, perche' i nomi che li descrivono non
+	 * esistono nel codice.
 	 *
-	 * ✅ **E ricostruisce il token invece di lasciarlo vuoto**, che e' l'opposto di cio' che la v10 faceva —
-	 * e il motivo e' cambiato con lei: finche' l'esito nominava la risposta, un campo vuoto diceva
-	 * «deducila», e dedurla era possibile. Ora l'esito non la nomina piu', quindi un campo vuoto sarebbe una
-	 * risposta **persa**. Fino alla v10 il vocabolario era chiuso (`FIRE:<id>` e `HOLD`), quindi la
-	 * ricostruzione e' esatta e non un'invenzione: e' la stessa deduzione di prima, fatta una volta in
-	 * lettura invece che a ogni consumo.
+	 * ✅ **E ricostruisce il token invece di lasciarlo vuoto**: con un esito che non nomina la risposta, un
+	 * campo vuoto sarebbe una risposta **persa**. Nelle tracce v2..v10 il vocabolario dei campi vuoti e'
+	 * chiuso (`FIRE:<id>` e `HOLD`), quindi la ricostruzione e' esatta e non un'invenzione, fatta una volta
+	 * in lettura invece che a ogni consumo.
 	 *
 	 * ⚠️ **Gli hash cambiano per le tracce con decisioni**, perche' `reactionResponse` entra fra i campi
 	 * discriminanti (`VisitDiscriminatingFields`): senza, «ha sparato» e «ha tenuto» avrebbero lo stesso
-	 * hash, dato che l'esito non li separa piu'. Il corpus golden **non si rompe** — `CompareSerializedTraces`
+	 * hash, dato che l'esito non li separa. Il corpus golden **non si rompe** — `CompareSerializedTraces`
 	 * ricalcola l'hash su entrambi i lati — ma un archivio di replay con `OrderedHashPerTurn` scritti prima
-	 * di questa versione non si confronta con uno scritto dopo, e va rigenerato.
+	 * della v11 non si confronta con uno scritto dopo, e va rigenerato.
 	 */
 	ResponseAndReasonSplit = 11,
 
@@ -1699,23 +1651,19 @@ enum class ERTTurnLogFormatVersion : uint16
 	/**
 	 * + `DeclarationIndex` per voce (E38 CP 38.13, #4114; [D-615] (2)): l'ordine di dichiarazione della voce del piano che
 	 * l'ha prodotta. In coda, come ogni estensione dalla v7 in poi. Una traccia v13 resta leggibile col campo a
-	 * `INDEX_NONE`, che e' cio' che quei byte dicevano: prima della lista nessuna voce portava l'ordine.
+	 * `INDEX_NONE`, che e' cio' che quei byte dicevano: una voce v13 non porta l'ordine.
 	 *
 	 * ⚠️ **Gli hash golden CAMBIANO** per ogni traccia con voci prodotte da un piano, e solo per quelle: il campo si mescola
 	 * quando e' valorizzato. Il corpus si rigenera nello stesso commit (vedi qui sotto).
-	 *
-	 * ⚠️ Il numero 14 e' stato verificato su tutti i branch remoti il 2026-11-15, come chiede [D-070].
 	 */
 	WithDeclarationIndex = 14,
 	/**
 	 * + `InterruptedByUnitId` per voce (`#4000`, [D-582] (4)): chi ha interrotto, sulla voce `Cancelled`/`Interrupted`.
 	 * Quattro byte in coda alla voce, come ogni estensione dalla v7 in poi. Una traccia v14 resta leggibile col campo a
-	 * `INDEX_NONE`, che e' cio' che quei byte dicevano: prima nessuna voce nominava l'interruttore.
+	 * `INDEX_NONE`, che e' cio' che quei byte dicevano: una voce v14 non nomina l'interruttore.
 	 *
 	 * ⚠️ **Gli hash golden NON cambiano**: il campo e' fuori dall'hash. Cambiano i BYTE del corpus, perche' il gate di
 	 * versione vuole ogni `.rttl` alla versione che il writer scrive: si rigenera nello stesso commit (vedi qui sotto).
-	 *
-	 * ⚠️ Il numero 15 e' stato verificato su tutti i ref locali e remoti il 2026-11-15, come chiede [D-070].
 	 */
 	WithInterruptedBy = 15,
 	/**
@@ -1725,8 +1673,6 @@ enum class ERTTurnLogFormatVersion : uint16
 	 *
 	 * ⚠️ **Gli hash golden NON cambiano**: la lista e' fuori dall'hash, come il campo che sostituisce. Cambiano i BYTE del
 	 * corpus (due in meno per voce senza interruttori), e si rigenera nello stesso commit (vedi qui sotto).
-	 *
-	 * ⚠️ Il numero 16 e' stato verificato su tutti i ref locali e remoti il 2026-11-17, come chiede [D-070].
 	 */
 	WithInterrupterList = 16
 };
@@ -1737,36 +1683,40 @@ enum class ERTTurnLogFormatVersion : uint16
  * Non e' una raccomandazione: e' un gate — `RefactorTactics.Simulation.GoldenCorpusIsAtCurrentFormat` —
  * e diventa rosso appena un `.rttl` dichiara una versione diversa da quella che `SerializeTurnLog` scrive.
  *
- * ⚠️ **Il gate esiste perche' la convenzione da sola non ha funzionato.** Era scritta — *«si rigenerano
- * nello stesso commit che cambia la regola»*, in `RTGoldenCorpusTests.cpp` — e il 2026-09-04 il corpus
- * misurava **8 file alla v10, 11 alla v11, zero alla v12**, con la v11 introdotta il 2026-08-29 e i file
- * toccati anche dopo. Nessun test lo diceva.
+ * ⚠️ **Il gate serve perche' la convenzione da sola non basta** (`#2271`): la regola — *«si rigenerano
+ * nello stesso commit che cambia la regola»*, in `RTGoldenCorpusTests.cpp` — e' prosa, e un corpus rimasto
+ * a versioni vecchie non rende rosso nessun altro test.
  *
- * 🔑 **La ragione per cui era invisibile va conosciuta prima di bumpare**: il confronto del corpus e' un
- * hash sui campi di `VisitDiscriminatingFields`, e ne' la versione ne' un campo nuovo ci entrano finche'
- * qualcuno non ce li mette. ∴ **aggiungere un campo alla voce non rende rossi i golden**, e il verde di
- * `GoldenCorpusMatches` non significa «il corpus e' fedele»: significa «le voci sono equivalenti sui campi
- * che l'hash guarda».
+ * 🔑 **Perche' una versione vecchia nel corpus e' invisibile, da sapere prima di bumpare**: il confronto
+ * del corpus e' un hash sui campi di `VisitDiscriminatingFields`, e ne' la versione ne' un campo nuovo ci
+ * entrano finche' qualcuno non ce li mette. ∴ **aggiungere un campo alla voce non rende rossi i golden**,
+ * e il verde di `GoldenCorpusMatches` non significa «il corpus e' fedele»: significa «le voci sono
+ * equivalenti sui campi che l'hash guarda».
  *
  * Come si rigenera — la CVar va in `-dpcvars`, **mai** in testa a `-ExecCmds`:
  *
  *   UnrealEditor-Cmd.exe <progetto> -ExecCmds="Automation RunTests RefactorTactics.Simulation.GoldenCorpusMatches; Quit"
  *     -dpcvars="rt.Test.RegenerateGolden=1" -unattended -nopause -nosplash -nullrhi -NoLiveCoding
  *
- * ⚠️ Il costo e' ~20 file binari nella PR che bumpa. E' lo stesso lavoro di sempre, pagato da chi cambia il
- * formato invece che accumulato a carico di chi passa di li' mesi dopo.
+ * ⚠️ Il costo sono i file binari del corpus nella PR che bumpa. E' lo stesso lavoro di sempre, pagato da
+ * chi cambia il formato invece che accumulato a carico di chi passa di li' mesi dopo.
  *
- * 🔑 **Sono DICIANNOVE, non venti, e il ventesimo non va toccato** (misurato su `#2534`). `git ls-files
- * '*.rttl'` ne conta 20, ma uno e' `Tests/Fixtures/Legacy/turnlog-v10-movement-collision.rttl`, che sta alla
- * **v10 di proposito** per provare che il lettore regge le tracce vecchie. `RegenerateGolden` lo lascia dov'e'
- * — correttamente. Chi conta venti file modificati aspetta un numero che non arrivera', o peggio rigenera
- * anche quello e cancella il test di retrocompatibilita' senza che nulla diventi rosso.
+ * 🔑 **Uno dei `.rttl` non va toccato**: `Tests/Fixtures/Legacy/turnlog-v10-movement-collision.rttl` sta
+ * alla **v10 di proposito**, per provare che il lettore regge le tracce vecchie, e `RegenerateGolden` lo
+ * lascia dov'e' — correttamente. ∴ i file modificati dalla rigenerazione sono `git ls-files '*.rttl'` meno
+ * questo. Chi rigenerasse anche quello cancellerebbe il test di retrocompatibilita' senza che nulla
+ * diventi rosso.
  *
  * ⛔ **E c'e' un secondo file da aggiornare a mano, che nessun gate nomina**:
  * `RefactorTactics.TurnLog.LegacyVersionWithoutReactionResponseIsReadable` costruisce una traccia al formato
  * CORRENTE e la ridichiara `v9`, togliendo con un `RemoveAt` i byte dei campi aggiunti dopo la v9. Quel numero
  * e' cablato: chi bumpa senza aggiornarlo vede fallire *«una traccia in versione 9 resta leggibile»* e cerca
- * la regressione nel lettore, dove non c'e'. Nel test la lunghezza e' ora una somma per versione.
+ * la regressione nel lettore, dove non c'e'. Nel test la lunghezza e' una somma per versione.
+ *
+ * ⚠️ **Il numero nuovo si verifica anche sui ref remoti e sulle PR, non solo su `main`** (`AGENTS.md` §12
+ * «ID condivisi»): due formati con lo stesso numero sono il difetto peggiore possibile per un file
+ * versionato, perche' il loader sceglie l'interpretazione dal numero e non ha modo di accorgersi dello
+ * scambio.
  */
 
 /**

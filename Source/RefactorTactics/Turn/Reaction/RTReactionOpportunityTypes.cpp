@@ -14,12 +14,10 @@ FString URTReactionOpportunityLibrary::DeriveOpportunityId(const FRTReactionOppo
 	// regole prima che al formato. Un valore nuovo va comunque aggiunto in CODA: gli id gia' registrati non
 	// devono cambiare significato.
 	//
-	// `ReactionDefId` viene normalizzato a minuscole. ⚠️ **In questa build e' un no-op, misurato**: una code
-	// review aveva segnalato che `FName::ToString()` restituisce la casing dell'ISTANZA — quindi due punti del
-	// codice che l'engine considera la stessa azione avrebbero prodotto due id diversi. Verificato: qui
-	// `ToString()` restituisce gia' minuscolo, e un test costruito per dimostrare la divergenza non e' riuscito
-	// nemmeno a costruirne la premessa (`ToString() != ToString().ToLower()` era falso). Il test e' stato
-	// rimosso invece che tenuto verde: non poteva fallire.
+	// `ReactionDefId` viene normalizzato a minuscole. ⚠️ **In questa build e' un no-op**: `FName::ToString()`
+	// puo' restituire la casing dell'ISTANZA — e due punti del codice che l'engine considera la stessa azione
+	// produrrebbero due id diversi — ma qui `ToString() != ToString().ToLower()` e' falso, e un test che volesse
+	// mostrare la divergenza non ne costruirebbe nemmeno la premessa: non potrebbe fallire.
 	//
 	// La chiamata resta perche' e' gratis e la premessa della review tornerebbe VERA con
 	// `WITH_CASE_PRESERVING_NAME` attivo — e in quel caso l'id dipenderebbe dalla casing del primo chiamante,
@@ -111,10 +109,10 @@ const TArray<FName>& URTReactionOpportunityLibrary::BoundaryCapableReactionIds()
 {
 	// ⚠️ **Elenco chiuso e scritto qui, non derivato dal catalogo**, e il perche' sta nel docstring: il
 	// catalogo delle reaction e' piu' LARGO di questo insieme, e usarlo renderebbe il gate piu' permissivo
-	// del gioco. I due valori sono i soli che un produttore emette oggi — misurato con
-	// `grep -rn "ReactionDefId = " Source/RefactorTactics --include=*.cpp`, che fuori dai test da' due punti:
-	// `RTTurnManager_Movement.cpp` (l'Overwatch armato, via `Armed.ActionId`) e `RTTurnManager_Blast.cpp`
-	// (il ramo `Brace`, letterale).
+	// del gioco. I due valori sono i soli che un produttore emette: fuori dai test gli assegnamenti
+	// `ReactionDefId = ` (`git grep -n "ReactionDefId = " -- '*.cpp'`) stanno in `RTTurnManager_Movement.cpp`
+	// (l'Overwatch armato, via `Armed.ActionId`) e in `RTTurnManager_Blast.cpp` (il ramo `Brace`, letterale);
+	// quello di `BuildOverwatchTriggers`, in questo file, copia il valore del watcher.
 	//
 	// 🔑 **Che questo elenco resti allineato non lo garantisce il commento: lo garantiscono gli scenari.**
 	// `Spec.Overwatch.HoldThenFire` e `Spec.Brace.ProfileChangesResponse` nominano la propria reaction nel
@@ -343,7 +341,7 @@ FRTClashResolution URTReactionOpportunityLibrary::ResolveContestedBoundary(
 
 TArray<FRTManeuverDef> URTReactionOpportunityLibrary::GetManeuverCatalog()
 {
-	// Le quattro maneuver che il roster v0.1 puo' esprimere: la universale piu' le tre dei profili di
+	// Le maneuver che il roster v0.1 puo' esprimere: la universale (`Hold Ground`) piu' quelle dei profili di
 	// [D-047]. Gli id coincidono con le stringhe di `AllowedResponses` — cercare il significato di una
 	// risposta e' guardare qui, non appaiare due liste per indice.
 	//
@@ -453,7 +451,7 @@ TArray<FRTTurnLogEntry> URTReactionOpportunityLibrary::MakeClashLogEntries(
 	const FString OpportunityId = DeriveOpportunityId(Boundary.Key);
 
 	// Ogni voce nasce dalla stessa base: la categoria e l'identita' del boundary sono comuni, e ripeterle a
-	// mano sei volte e' il modo in cui una di esse finisce diversa dalle altre.
+	// mano per ogni voce e' il modo in cui una di esse finisce diversa dalle altre.
 	auto MakeEntry = [&](ERTClashLogEvent Event, int32 UnitId) -> FRTTurnLogEntry
 	{
 		FRTTurnLogEntry E;
@@ -522,9 +520,9 @@ FString URTReactionOpportunityLibrary::SafeResponse(const FRTReactionOpportunity
 
 	// Nessun `HOLD` nel vocabolario: e' il `Brace`, che chiama la propria scelta sicura `Hold Ground` e la
 	// tiene in testa proprio per questo ([D-047] §2.1, e il commento di `BraceAllowedResponses` lo dichiara).
-	// ⚠️ La responsabilita' si sposta su chi COSTRUISCE le risposte: un produttore futuro che mettesse in
-	// testa una risposta costosa la renderebbe l'esito di ogni scadenza. E' il vincolo che sostituisce la
-	// vecchia costante, e va detto qui perche' e' l'unico posto da cui si vede.
+	// ⚠️ La responsabilita' sta su chi COSTRUISCE le risposte: un produttore futuro che mettesse in testa una
+	// risposta costosa la renderebbe l'esito di ogni scadenza. Va detto qui perche' e' l'unico posto da cui si
+	// vede.
 	if (Opportunity.AllowedResponses.Num() > 0)
 	{
 		return Opportunity.AllowedResponses[0];
@@ -646,7 +644,7 @@ TArray<FRTOverwatchSilence> URTReactionOpportunityLibrary::ClassifyOverwatchSile
 				continue;
 			}
 			// [D-411] Un nemico gia' chiesto ha avuto la sua risposta: non e' un silenzio, e non deve consumare il motivo di
-			// un nemico che la domanda non l'ha avuta (review della PR #3787).
+			// un nemico che la domanda non l'ha avuta (#3787).
 			if (Watcher.AlreadyAskedUnitIds.Contains(Mover->UnitId))
 			{
 				continue;
@@ -723,11 +721,11 @@ TArray<FRTOverwatchTrigger> URTReactionOpportunityLibrary::BuildOverwatchTrigger
 	/**
 	 * I cinque tie-break di ADR-0004 §4 viaggiano ACCANTO al trigger mentre lo si ordina, e non dentro.
 	 *
-	 * ⚠️ La prima stesura li ritrovava con una `TMap<OwnerId, const FRTOverwatchWatcher*>`, ed era un difetto:
-	 * un'unita' puo' avere **due reaction armate** — e' esattamente il caso che ADR-0004 §4 chiama «piu'
-	 * reazioni distinte nello stesso micro-step». Con la mappa, la seconda `Add` sovrascriveva la prima, e
-	 * ENTRAMBI i trigger si ordinavano coi tie-break dell'ULTIMO watcher inserito: cioe' in base all'ordine
-	 * dell'array `Watchers`, che e' precisamente la dipendenza che questo ordinamento esiste per togliere.
+	 * ⚠️ Non una `TMap<OwnerId, const FRTOverwatchWatcher*>` per ritrovarli: un'unita' puo' avere **due
+	 * reaction armate** — e' esattamente il caso che ADR-0004 §4 chiama «piu' reazioni distinte nello stesso
+	 * micro-step». Con la mappa la seconda `Add` sovrascriverebbe la prima, ed ENTRAMBI i trigger si
+	 * ordinerebbero coi tie-break dell'ULTIMO watcher inserito: cioe' in base all'ordine dell'array `Watchers`,
+	 * che e' precisamente la dipendenza che questo ordinamento esiste per togliere.
 	 */
 	struct FPendingOverwatchTrigger
 	{
@@ -752,8 +750,7 @@ TArray<FRTOverwatchTrigger> URTReactionOpportunityLibrary::BuildOverwatchTrigger
 		const TSet<FRTCellId> Controlled(Watcher.Zone.Cells);
 
 		// [D-411] Chi questo watcher ha gia' chiesto non torna bersaglio. La memoria la porta il chiamante: la funzione
-		// non ne aggiunge, e una seconda copia della regola qui dentro potrebbe divergere dal pompaggio (review della PR
-		// #3787).
+		// non ne aggiunge, e una seconda copia della regola qui dentro potrebbe divergere dal pompaggio (#3787).
 		const TSet<int32> Chiesti(Watcher.AlreadyAskedUnitIds);
 
 		// Quanti micro-step ha il piu' lungo dei percorsi: il trigger si valuta a OGNI passo, e il ciclo
@@ -827,8 +824,8 @@ TArray<FRTOverwatchTrigger> URTReactionOpportunityLibrary::BuildOverwatchTrigger
 			// 🔑 **I `FIRE` li scrive `RebuildFireResponses`, la stessa funzione che il pompaggio richiama quando
 			// chiede** ([D-522], `#3771`). Due copie della regola — ordine, condizione, `HOLD` in coda — potrebbero
 			// divergere, e la promessa «con le vitals dell'ingresso la ricostruzione ridà le stesse risposte»
-			// diventerebbe falsa senza che niente diventi rosso. Qui «in piedi» vale sempre vero, com'era prima: questa
-			// funzione non lo ha mai chiesto, e chi cade fra l'ingresso e la domanda lo toglie il pompaggio ([D-518]).
+			// diventerebbe falsa senza che niente diventi rosso. Qui «in piedi» vale sempre vero: questa funzione non lo
+			// chiede, e chi cade fra l'ingresso e la domanda lo toglie il pompaggio ([D-518]).
 			Trigger.Opportunity.AllowedResponses.Add(HoldResponse());
 			RebuildFireResponses(Trigger.Opportunity, TargetsThisStep, Watcher.DeclaredCondition, TargetVitals,
 				[](int32) { return true; });
@@ -864,11 +861,11 @@ TArray<FRTOverwatchTrigger> URTReactionOpportunityLibrary::BuildOverwatchTrigger
 	/**
 	 * `Seq` si assegna QUI, sul risultato gia' ordinato, e non durante la costruzione.
 	 *
-	 * ⚠️ La prima stesura lo lasciava a `0` con la motivazione «un watcher apre al massimo una opportunity per
-	 * micro-step». Vera, e irrilevante: la chiave non identifica il WATCHER, identifica
+	 * ⚠️ Non basta lasciarlo a `0` perche' «un watcher apre al massimo una opportunity per micro-step»: e'
+	 * vero, e irrilevante. La chiave non identifica il WATCHER, identifica
 	 * `(Turn, MacroPhase, MicroStep, OwnerId, ReactionDefId, Seq)`. Due reaction della **stessa unita'** con lo
 	 * **stesso** `ReactionDefId` — due istanze, che e' il motivo per cui `ReactionInstanceId` esiste —
-	 * producevano due chiavi IDENTICHE, quindi lo stesso `OpportunityId`: il replay avrebbe attribuito a una
+	 * produrrebbero due chiavi IDENTICHE, quindi lo stesso `OpportunityId`: il replay attribuirebbe a una
 	 * la decisione dell'altra. E' il difetto che CP 14.3 esiste per impedire, e la doc di `Seq` lo nomina
 	 * parola per parola: «la stessa unita', la stessa reaction, lo stesso micro-step, due volte».
 	 *

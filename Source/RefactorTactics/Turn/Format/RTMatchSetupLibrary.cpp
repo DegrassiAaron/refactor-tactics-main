@@ -31,10 +31,10 @@ namespace
 	 * entra nell'hash ([D-067]) e nell'hash di stato partita. `Revision` significa «quante volte questo
 	 * grafo e' cambiato»: un'arena appena costruita che ne dichiara 91 dice il falso.
 	 *
-	 * [D-196] lo aveva corretto per `MakeFlatArena` soltanto, rendendo quel builder **l'eccezione invece
-	 * della regola** — e il prossimo builder avrebbe ereditato il pattern sbagliato. Questa e' la regola.
+	 * Vale per **ogni** builder di questo file, non per il solo `MakeFlatArena` di [D-196]: un'eccezione
+	 * lascerebbe al prossimo builder il pattern sbagliato.
 	 *
-	 * ⚠️ `Set` **sostituisce** la cella con lo stesso id, come faceva `AddOrUpdateCell`: i builder
+	 * ⚠️ `Set` **sostituisce** la cella con lo stesso id, come `AddOrUpdateCell`: i builder
 	 * stendono una base e poi la riscrivono a pezzi, e senza la sostituzione l'ordine delle passate
 	 * cambierebbe l'arena.
 	 */
@@ -156,8 +156,8 @@ URTHexMapAsset* URTMatchSetupLibrary::MakeDemoArena(UObject* Outer, int32 Radius
 		return nullptr; // nessuna arena a meta': il chiamante decide cosa fare senza mappa
 	}
 
-	// Un'arena piatta e' un'arena piatta: la differenza con `MakeFlatArena` era solo la guardia sul raggio
-	// (qui `< 1`, perche' una demo di raggio zero non e' una demo). Il corpo era identico, riga per riga.
+	// Un'arena piatta e' un'arena piatta: la differenza con `MakeFlatArena` e' solo la guardia sul raggio
+	// (qui `< 1`, perche' una demo di raggio zero non e' una demo).
 	return MakeFlatArena(Outer, Radius);
 }
 
@@ -170,16 +170,14 @@ URTHexMapAsset* URTMatchSetupLibrary::MakeFlatArena(UObject* Outer, int32 Radius
 
 	// **UNA revisione: generare un'arena e' un evento, non 127** ([D-196], `#1423`).
 	//
-	// `AddOrUpdateCell` fa `++Revision` a ogni chiamata, quindi un raggio 6 ne produceva 127 — e quel numero
-	// finisce in `GraphRevision`, che `AppendLogEntry` stampiglia in ogni voce del TurnLog. Cambiarlo cambia
-	// l'IDENTITA' delle tracce archiviate, ed e' la ragione per cui la correzione e' stata rimandata due
-	// volte invece di essere fatta di passaggio: il corpus golden e' stato rigenerato nella stessa PR che
-	// l'ha fatta, dichiarando il perche' come chiede il DoD di CP 12.6.
+	// `AddOrUpdateCell` fa `++Revision` a ogni chiamata, quindi per cella un raggio 6 ne produrrebbe 127 — e
+	// quel numero finisce in `GraphRevision`, che `AppendLogEntry` stampiglia in ogni voce del TurnLog.
+	// Cambiarlo cambia l'IDENTITA' delle tracce archiviate: il corpus golden si rigenera nella stessa PR,
+	// dichiarando il perche' come chiede il DoD di CP 12.6.
 	//
 	// `ReplaceContent` e non `UpdateCells`: l'asset e' appena stato creato ed e' provabilmente VUOTO, quindi
-	// costruire una `Lookup` da N voci per sbagliare N `Find` prima di appendere e' lavoro per niente. Il
-	// suo commento dichiara proprio questo caso — *«"rimpiazza tutto" finiva scritto a mano dai chiamanti,
-	// con un `AddOrUpdateCell` per cella»* — ed e' il chiamante che gli mancava.
+	// costruire una `Lookup` da N voci per sbagliare N `Find` prima di appendere e' lavoro per niente. E' il
+	// caso «rimpiazza tutto» per cui `ReplaceContent` esiste.
 	URTHexMapAsset* Arena = NewObject<URTHexMapAsset>(Outer);
 	FRTArenaDraft Draft;
 	const TArray<FRTCellId> Ids = URTHexLibrary::HexArea(Center, Radius);
@@ -226,7 +224,8 @@ URTHexMapAsset* URTMatchSetupLibrary::MakeTestArena(UObject* Outer)
 		Draft.Set(Cell);
 	}
 
-	// Fascia di fango a q=-2: costo 3, non un muro. Serve a vedere il budget mordere (una cella "costa" tre passi).
+	// Fascia `Rough` a q=-2: `MoveCost` 3 scritto sulla cella qui sotto (non il costo del catalogo), non un muro.
+	// Serve a vedere il budget mordere (una cella "costa" tre passi).
 	for (int32 R = -1; R <= 1; ++R)
 	{
 		FRTHexCellData Cell(FRTCellId(-2, R, 0));
@@ -336,13 +335,13 @@ URTHexMapAsset* URTMatchSetupLibrary::MakeShowcaseRelayBasinArena(UObject* Outer
 	// (CP 47.3, #956), e Basin e' la sola fixture che le contenga tutte — le altre rendono `Floor` piu'
 	// `Rough` e nient'altro. L'invariante e' **almeno una cella per ciascuna delle quattro**, non tutte e
 	// nove: le due `HighGround` sono le insostituibili, perche' sono le uniche che `RelayLite` non ha.
-	// Chi cambia una superficie qui guardi anche quel checkpoint, non solo il turno che stava sistemando.
+	// Chi cambia una superficie qui guardi anche quel checkpoint, non solo il turno che sta sistemando.
 	struct FBasinPatch { FRTCellId Cell; ERTHexSurface Surface; };
 	static const FBasinPatch Patches[] = {
 		// Corridoio ovest: Gadget ci passa al turno 1, `MistVeil` ne aggiunge al turno 5.
 		{ FRTCellId(-3,  0, 0), ERTHexSurface::Smoke },
 		{ FRTCellId(-2,  0, 0), ERTHexSurface::Smoke },
-		// Lane d'acqua di Phase: conduttiva, ed e' cio' che rende possibile il payoff elettrico del turno 7.
+		// Lane d'acqua di Muiren: conduttiva, ed e' cio' che rende possibile il payoff elettrico del turno 7.
 		{ FRTCellId(-3,  1, 0), ERTHexSurface::ShallowWater },
 		{ FRTCellId(-2,  1, 0), ERTHexSurface::ShallowWater },
 		{ FRTCellId(-1,  1, 0), ERTHexSurface::ShallowWater },
@@ -354,8 +353,8 @@ URTHexMapAsset* URTMatchSetupLibrary::MakeShowcaseRelayBasinArena(UObject* Outer
 		{ FRTCellId( 1,  0, 0), ERTHexSurface::Rough },
 		{ FRTCellId( 2,  0, 0), ERTHexSurface::Rough },
 		// Fascia di fuoco sull'approccio NORD al Relay: Ivrin la attraversa al turno 3 scendendo dalla
-		// cresta, e prende `Burning`. NON sta accanto agli spawn: messa a (3,0)/(3,1) murava Riktor nel suo
-		// angolo — ogni sua uscita passava dal fuoco, e il turno 1 sarebbe stato una punizione, non una scelta.
+		// cresta, e prende `Burning`. NON sta accanto agli spawn: messa a (3,0)/(3,1) murerebbe Riktor nel suo
+		// angolo — ogni sua uscita passerebbe dal fuoco, e il turno 1 sarebbe una punizione, non una scelta.
 		{ FRTCellId( 2, -1, 0), ERTHexSurface::Fire },
 		{ FRTCellId( 1, -1, 0), ERTHexSurface::Fire },
 		// Cresta nord-est: vantaggio GEOMETRICO, nessun bonus numerico (D-024).
@@ -374,24 +373,21 @@ URTHexMapAsset* URTMatchSetupLibrary::MakeShowcaseRelayBasinArena(UObject* Outer
 	// --- L'obiettivo -------------------------------------------------------------------------------------
 	// Il Relay e' una cella OBIETTIVO contendibile (CP 10.2, formato mappa v11).
 	//
-	// 🔴 **Questa riga e' il vero prerequisito del T8, e per tre settimane non l'ha nominata nessuno**
-	// (`#170`). Il T8 dello showcase dichiara `requires: ["PredictiveAction", "Objective"]` e la issue
-	// leggeva quel nome come «aspetta che `#75` chiuda». `#75` ha chiuso — la regola gira, e
-	// `URTTurnRules::ResolveObjectiveControl` conta le PRESENZE nel Cleanup, prima di `EvaluateMatchEnd`.
-	// Ma la regola non aveva **niente su cui girare**: misurato prima di scrivere, `bIsObjective = true`
-	// compariva in tutto `Source/` solo dentro `RTObjectiveTests.cpp` e nel commandlet che timbra un asset —
-	// **nessun costruttore di arena posava un obiettivo**, questo compreso. E su una mappa senza obiettivi
-	// il Cleanup TACE di proposito (`Objectives.SilentWithoutObjectiveCell`), quindi l'assenza non produceva
-	// nessun rosso da nessuna parte: il T8 sarebbe rimasto `Blocked` per una capability, e scoprendo la
-	// capability sarebbe diventato un turno che gira, non segna e **passa**.
+	// 🔴 **Questa riga e' il vero prerequisito del T8** (`#170`). Il T8 dello showcase dichiara
+	// `requires: ["PredictiveAction", "Objective"]`, e la regola che lo serve —
+	// `URTTurnRules::ResolveObjectiveControl`, che conta le PRESENZE nel Cleanup prima di `EvaluateMatchEnd` —
+	// ha bisogno di una cella obiettivo su cui girare. Su una mappa senza obiettivi il Cleanup TACE di
+	// proposito (`Objectives.SilentWithoutObjectiveCell`), quindi senza questa riga l'assenza non darebbe
+	// nessun rosso da nessuna parte: il T8 resterebbe `Blocked` per una capability, e scoperta la capability
+	// diventerebbe un turno che gira, non segna e **passa**.
 	//
-	// ⚠️ Non e' una scelta di design fatta qui: `docs/product/showcase-v0.1.md` §2.2 la dichiara dal primo
-	// giorno — *«| Relay | (0,0,0) | `Objective.Relay`, contendibile |»*. Questa riga riconcilia la fixture
-	// con la propria spec owner; il disallineamento era che la spec lo diceva e il codice no.
+	// ⚠️ Non e' una scelta di design fatta qui: la dichiara `docs/product/showcase-v0.1.md` §2.2 —
+	// *«| Relay | (0,0,0) | `Objective.Relay`, contendibile |»*. Questa riga allinea la fixture alla propria
+	// spec owner.
 	//
-	// ⚠️ **Cambia l'hash della mappa, ed e' voluto**: `bIsObjective` entra in `ComputeHash` perche' due
-	// mappe identiche in tutto tranne dove sta l'obiettivo **non si giocano allo stesso modo**. Un golden
-	// registrato prima di questa riga non e' confrontabile con uno registrato dopo, e la rigenerazione va
+	// ⚠️ **Entra nell'hash della mappa, ed e' voluto**: `bIsObjective` entra in `ComputeHash` perche' due
+	// mappe identiche in tutto tranne dove sta l'obiettivo **non si giocano allo stesso modo**. Spostare o
+	// togliere l'obiettivo rende i golden registrati prima non confrontabili con i nuovi, e la rigenerazione va
 	// dichiarata — che e' esattamente la disciplina che `rt.Test.RegenerateGolden` esiste per imporre.
 	//
 	// ⛔ Un `bool` e non un proprietario: l'obiettivo e' CONTENDIBILE e non appartiene a nessuno finche'
@@ -428,7 +424,7 @@ URTHexMapAsset* URTMatchSetupLibrary::MakeShowcaseRelayBasinArena(UObject* Outer
 	// originale gli farebbe 12 danni invece di 22, cioe' **113 punti vita invece di 103**. E' il caso
 	// `CoveredVictim` di `Cover.InterceptRecalculatesOnEffectiveTarget`, portato sulla pipeline reale.
 	//
-	// ⛔ **L'inverso non era praticabile, ed e' misurato**: una copertura sul bordo d'ingresso di RIKTOR
+	// ⛔ **L'inverso non e' praticabile, ed e' misurato**: una copertura sul bordo d'ingresso di RIKTOR
 	// varrebbe zero. CP 16.2 dichiara scoperto l'emisfero posteriore, e Riktor arriva su (2,0) orientato a
 	// **NE** mentre Gadget sta a ovest. Orientarlo con una rotazione dichiarata non e' possibile: il gioco la
 	// rifiuta — *«rotazione dichiarata RIFIUTATA (illegale per lo stile di movimento)»* — perche' nello stesso
@@ -451,11 +447,10 @@ URTHexMapAsset* URTMatchSetupLibrary::MakeShowcaseRelayBasinArena(UObject* Outer
 	// Il gate della lane sud: una PORTA chiusa (CP 9.3), non un meccanismo nuovo. Aperta, la revisione della
 	// mappa sale e un percorso che prima non esisteva diventa percorribile — ed e' cio' che
 	// `Spec.Map.InteractOpensDoor` misura, su questa fixture e su questo bordo.
-	// ✅ **Riktor la apre al turno 5**, e dal 2026-08-27 e' di nuovo un fatto: il T5 di
-	// `RT_Showcase_Relay_v01.json` dichiara `Action.Interact` su (0,1,0) e nel Move dello stesso turno si
-	// sposta via, cosi' il varco resta percorribile. La fixture spedisce il bordo; chi lo apre, e quando,
-	// lo decide lo scenario -- e questo commento va riletto quando quel turno cambia, perche' nessun gate
-	// lo confronta con il file (i gate documentali sono usciti con D-182).
+	// ✅ **Riktor la apre al turno 5**: il T5 di `RT_Showcase_Relay_v01.json` dichiara `Action.Interact` su
+	// (0,1,0) e nel Move dello stesso turno si sposta via, cosi' il varco resta percorribile. La fixture
+	// spedisce il bordo; chi lo apre, e quando, lo decide lo scenario -- e questo commento va riletto quando
+	// quel turno cambia, perche' nessun gate lo confronta con il file.
 	if (const FRTHexCellData* GateCell = Draft.Find(FRTCellId(0, 1, 0)))
 	{
 		ERTHexDirection Edge;
@@ -476,18 +471,17 @@ namespace
 	/**
 	 * **L'elenco delle fixture, in UN posto solo** (`#1459`).
 	 *
-	 * Era scritto a mano in tre punti — questa if-chain, la doc di `MakeFixtureArena` e il messaggio d'errore
-	 * di `GenerateFixtureIntoAsset` — e nessuno dei tre coincideva: due nominavano `DemoArena`, che non aveva
-	 * un ramo, e omettevano `ArenaV01`, che ce l'aveva. Chi chiedeva `DemoArena` riceveva «fixture
-	 * sconosciuta» seguito da un elenco che la conteneva.
+	 * La tabella che dispaccia e' la stessa che `KnownFixtureIds` legge: i nomi che restituisce sono per
+	 * costruzione quelli che il dispaccio accetta. Elenchi scritti a mano — una if-chain, la doc di
+	 * `MakeFixtureArena`, il messaggio d'errore di `GenerateFixtureIntoAsset` — divergono.
 	 *
-	 * ⚠️ **`DemoArena` non torna**: `MakeDemoArena` vuole un raggio, e l'interfaccia per NOME non ha modo
+	 * ⚠️ **`DemoArena` non c'e'**: `MakeDemoArena` vuole un raggio, e l'interfaccia per NOME non ha modo
 	 * di fornirlo. Sceglierne uno qui sarebbe una decisione di contenuto presa di passaggio — chi vuole
 	 * un'arena piatta chiama `MakeFlatArena`, che il raggio lo chiede.
 	 *
-	 * ⚠️ Il commento di `MakeFixtureArena` dichiara che l'elenco chiuso e' una scelta contro un registry
-	 * a runtime, per non avere «una fixture registrata da qualche parte e non da un'altra». Quel difetto e'
-	 * arrivato lo stesso, per la strada della prosa: la tabella lo chiude davvero.
+	 * ⚠️ Il commento di `MakeFixtureArena` dichiara l'elenco chiuso una scelta contro un registry a runtime,
+	 * per non avere «una fixture registrata da qualche parte e non da un'altra». Lo stesso difetto puo'
+	 * arrivare per la strada della prosa, ed e' la tabella a chiuderlo.
 	 */
 	struct FFixtureBuilder
 	{
@@ -554,7 +548,7 @@ URTHexMapAsset* URTMatchSetupLibrary::MakeLayerYardArena(UObject* Outer)
 	FRTArenaDraft Draft;
 
 	// Le tre impronte e i due archi sono quelli di `LayerStack`, riscritti qui e non ereditati: una fixture si legge
-	// da sola, e `LayerYardSharesTheFootprintOfLayerStack` tiene uguali le due.
+	// da sola, e `HexMap.LayerYardCarriesVolumesOnSeveralLayers` tiene uguali le due.
 	struct FPiano { FRTCellId Centro; int32 Raggio; };
 	for (const FPiano& Piano : { FPiano{ FRTCellId(0, 0, 0), 4 }, FPiano{ FRTCellId(1, -1, 1), 2 },
 	                             FPiano{ FRTCellId(2, -2, 2), 1 } })
@@ -663,7 +657,7 @@ URTHexMapAsset* URTMatchSetupLibrary::MakeProbeYardArena(UObject* Outer)
 
 	// 🔑 **La fascia costosa, e perche' sta a DUE passi dalla partenza.** Con `MoveCost = 3` un budget di
 	// catalogo (5) attraversa la fascia e si ferma subito dopo: `OutOfBudget` compare a ridosso del ventaglio,
-	// dove il designer lo vede accanto alle celle che invece raggiunge. Messa al bordo avrebbe risposto alla
+	// dove il designer lo vede accanto alle celle che invece raggiunge. Messa al bordo risponderebbe alla
 	// domanda «cosa c'e' lontano», che il conteggio delle celle gia' dice.
 	for (int32 R = -1; R <= 1; ++R)
 	{
@@ -716,20 +710,18 @@ URTHexMapAsset* URTMatchSetupLibrary::MakeVisionSplitArena(UObject* Outer)
 		Draft.Set(FRTHexCellData(Id));
 	}
 
-	// 🔑 **Il muro che divide, e la ragione per cui sta a `r = 1`.**
+	// 🔑 **Il muro che divide, e la ragione per cui parte da `r = 1`.**
 	//
 	// `PickStartCells` ordina le celle percorribili per `(q, r)` e da' al team 0 le **prime due**. A
-	// `q = -8` le celle vanno da `r = 0` a `r = 8`: con `r = 1` reso NON percorribile, le prime due
+	// `q = -8` le celle vanno da `r = 0` a `r = 8`: con `r = 1..3` resi NON percorribili, le prime due
 	// diventano `(-8, 0)` e `(-8, 4)` — una per camera. I due compagni nascono quindi separati, e la vista
 	// di squadra e' disgiunta **al turno 1**, senza dipendere da come i bot decidono di muoversi.
 	//
-	// 🔴 **TRE file e non una, ed e' una correzione pagata da una verifica di mutazione.**
+	// 🔴 **TRE file e non una.**
 	//
-	// Con un muro di UNA fila le due camere restavano **connesse**: gli estremi di una linea di tiro non
-	// bloccano mai (`HasLineOfSight`), quindi la cella-muro e' visibile da ENTRAMBI i lati e ricuce i due
-	// insiemi. Misurato: con e senza `bBlocksLineOfSight` sul muro il conteggio delle componenti non
-	// cambiava — la seconda componente era la piattaforma del layer 1, non la camera sud, e il test
-	// passava per la ragione sbagliata.
+	// Con un muro di UNA fila le due camere resterebbero **connesse**: gli estremi di una linea di tiro non
+	// bloccano mai (`HasLineOfSight`), quindi la cella-muro sarebbe visibile da ENTRAMBI i lati e
+	// ricucirebbe i due insiemi.
 	//
 	// Con tre file la fila centrale (`r = 2`) non e' vista da nessuno dei due: il nord arriva a `r = 1`,
 	// il sud a `r = 3`, e quelle due file non sono adiacenti. Le regioni restano separate.
@@ -760,18 +752,14 @@ URTHexMapAsset* URTMatchSetupLibrary::MakeVisionSplitArena(UObject* Outer)
 		Draft.Set(Cell);
 	}
 
-	// ⛔ **NIENTE piattaforma sul layer 1, e la sua rimozione e' una decisione** — 2026-09-04.
+	// ⛔ **NIENTE piattaforma sul layer 1** (`6c45cb047`).
 	//
-	// Tre celle a `L1` c'erano, e servivano *«alla TOPOLOGIA: una regione su un layer diverso»*. Ma non
-	// avevano **nessuna** `Transition` verso il suolo: nel gioco nessuno poteva salirci, e `rt.Arena.Check`
-	// le contava — correttamente — fra le celle percorribili non raggiungibili dagli spawn.
+	// Celle a `L1` senza **nessuna** `Transition` verso il suolo sarebbero irraggiungibili in gioco, e
+	// `rt.Arena.Check` le conterebbe — correttamente — fra le celle percorribili non raggiungibili dagli
+	// spawn. E non servirebbero a nessun test: `Perception.VisionSplitYieldsDisconnectedRegions` conta le
+	// componenti del **solo suolo**.
 	//
-	// 🔑 **E non servivano a nessun test.** `Perception.VisionSplitYieldsDisconnectedRegions` conta le
-	// componenti del **solo suolo**, e ci e' arrivato per correzione: la sua prima stesura contava tutti i
-	// layer e *«la seconda componente era la piattaforma, non la camera sud — passava per la ragione
-	// sbagliata»*. Da allora la piattaforma era un residuo che nessuno interrogava.
-	//
-	// ➕ Cio' che questa fixture perde e' il caso MULTILIVELLO, e va detto invece di lasciarlo scoprire:
+	// ➕ Cio' che questa fixture non copre e' il caso MULTILIVELLO, e va detto invece di lasciarlo scoprire:
 	// per quello ci sono `MakeTestArena` e `MatchArenaPlatformClimb`, che una transizione ce l'hanno.
 	// `VisionSplit` resta il banco della percezione, e fa una cosa sola.
 
@@ -940,10 +928,10 @@ URTHexMapAsset* URTMatchSetupLibrary::MakeBlockYardArena(UObject* Outer)
 
 	// ── I TRE casi di blocco, in fila e con ENTRAMBI al centro ───────────────────────────────────────
 	//
-	// 🔴 **Il caso solo-movimento non esisteva in nessuna delle otto fixture**, ed e' sempre stato lui a
-	// mancare: `ArenaV01` e `GrayKitYard` portano solo-vista ed entrambi, `CoverYard` non ha celle bloccanti.
-	// Chi eseguiva `PIE-HEX-VIZ-BLOCCHI` partiva da una fixture e poi dipingeva a mano il terzo — e fermarsi
-	// li' lasciava il confronto a due, che e' il modo in cui quella voce e' caduta il 2026-08-20.
+	// 🔴 **Nessun'altra fixture affianca i tre casi**: `ArenaV01` porta solo-vista ed entrambi, `TestArena`
+	// solo-movimento e solo-vista, `CoverYard` e `GrayKitYard` nessuna cella bloccante. Senza questa, chi
+	// esegue `PIE-HEX-VIZ-BLOCCHI` dovrebbe partire da una fixture e dipingere a mano il caso che manca — e
+	// fermarsi li' lascerebbe il confronto a due.
 	//
 	// L'ordine non e' estetico: `entrambi` sta **in mezzo**, adiacente a ciascuno dei due singoli, perche' il
 	// criterio della voce e' che mostri «due volumi concentrici, non una terza forma ambigua» — e un confronto
@@ -1004,11 +992,12 @@ URTHexMapAsset* URTMatchSetupLibrary::MakeGrayKitYardArena(UObject* Outer)
 
 	// ── I QUATTRO stati di porta, in fila ────────────────────────────────────────────────────────────
 	//
-	// 🔴 **E' la meta' che nessuna fixture aveva.** `CoverYard` non ha porte — lo dichiara il proprio corpo —
-	// e l'unica porta di questo file sta in `RelayBasin`, sola e chiusa. `PIE-GBX-DOOR` chiede i **quattro**
-	// stati insieme, e chi la eseguiva doveva scrivere `Cells[i].Doors` a mano nel Details **e poi forzare il
-	// ridisegno** toccando una property dell'actor: senza quel gesto si guarda la geometria vecchia, e la
-	// voce sembra fallita mentre e' solo non allestita. Nate dalla fixture, quella trappola non esiste.
+	// 🔴 **E' la meta' che le altre fixture non hanno.** `CoverYard` non ha porte — lo dichiara il proprio
+	// corpo — e `RelayBasin` e `LayerYard` le hanno solo chiuse. `PIE-GBX-DOOR` chiede i **quattro** stati
+	// insieme, e senza questa fixture chi la esegue dovrebbe scrivere `Cells[i].Doors` a mano nel Details **e
+	// poi forzare il ridisegno** toccando una property dell'actor: senza quel gesto si guarda la geometria
+	// vecchia, e la voce sembra fallita mentre e' solo non allestita. Nate dalla fixture, quella trappola non
+	// esiste.
 	//
 	// Sulla riga `r = -1`, su bordi consecutivi, cosi' si leggono di fila alla stessa distanza di camera.
 	struct FKitDoor
@@ -1143,9 +1132,9 @@ URTHexMapAsset* URTMatchSetupLibrary::MakeArenaV01(UObject* Outer)
 
 	// 4. Schermo davanti alla via MERIDIONALE: blocca la VISTA e non il passo.
 	//
-	//    E' la correzione di un errore misurato: con lo schermo che bloccava anche il movimento, il corridoio
-	//    sud-orientale spariva e restava una rotta sola. Una cella che blocca solo la vista si attraversa — ed
-	//    e' esattamente cio' che serve a una rotta coperta ma percorribile.
+	//    Se lo schermo bloccasse anche il movimento, il corridoio sud-orientale sparirebbe e resterebbe una
+	//    rotta sola. Una cella che blocca solo la vista si attraversa — ed e' esattamente cio' che serve a una
+	//    rotta coperta ma percorribile.
 	//
 	//    Nasconde il TRATTO CENTRALE della via, non il suo sbocco: le ultime celle prima dello spawn avversario
 	//    saranno viste comunque, e va bene — l'esposizione si misura in frazione, non sull'ultima cella.
@@ -1164,9 +1153,8 @@ URTHexMapAsset* URTMatchSetupLibrary::MakeArenaV01(UObject* Outer)
 
 	// 6. Piattaforma sul layer 1, collegata da UNA SOLA transizione.
 	//
-	//    Stava nei passi di U1 e in nessun criterio: il `done_when` verificava i passi 3, 4 e 7 e saltava il 5,
-	//    quindi l'arena poteva passare tutti i controlli senza avere una piattaforma. `CheckReachability` chiude
-	//    quel buco.
+	//    E' il passo 5 di U1, che il `done_when` non verifica (verifica i passi 3, 4 e 7): lo controlla
+	//    `CheckReachability`, senza il quale l'arena passerebbe tutti i controlli anche senza piattaforma.
 	//
 	//    **Una sola** transizione, come chiede U1: con una la piattaforma e' un vicolo cieco e non altera le
 	//    rotte; con due diventerebbe una scorciatoia, e i tre criteri cambierebbero sotto i piedi. E' anche

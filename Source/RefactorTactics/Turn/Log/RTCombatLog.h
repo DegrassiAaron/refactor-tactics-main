@@ -11,14 +11,14 @@ class ARTUnit;
 /**
  * Di CHI parla una riga di log: un'unita', oppure il mondo. Mai «non ci ho pensato».
  *
- * 🔴 **E' un tipo e non un `int32` perche' il gate diventi il compilatore** (`#1499`). Il vecchio parametro
- * aveva un default `INDEX_NONE` fail-open: un sito nuovo che nominava un nemico passava il filtro di
- * conoscenza per omissione, e l'omissione non fa rumore. Ora non esiste conversione implicita da `int32`:
+ * 🔴 **E' un tipo e non un `int32` perche' il gate diventi il compilatore** (`#1499`). Un parametro `int32`
+ * con default `INDEX_NONE` sarebbe fail-open: un sito nuovo che nominasse un nemico passerebbe il filtro di
+ * conoscenza per omissione, e l'omissione non fa rumore. Non esiste conversione implicita da `int32`:
  * `AddLogEvent(Testo, INDEX_NONE)` non compila, e un sito senza soggetto deve **dichiararsi** `World()`.
  *
- * ⚠️ **`World()` non e' il vecchio default con un altro nome.** Dice «questa riga riguarda tutti» — una
- * superficie che scade, il marker di turno, la fine partita — ed e' una scelta che si legge. Il default
- * diceva soltanto che nessuno aveva deciso.
+ * ⚠️ **`World()` non e' un default con un altro nome.** Dice «questa riga riguarda tutti» — una superficie
+ * che scade, il marker di turno, la fine partita — ed e' una scelta che si legge. Un default direbbe
+ * soltanto che nessuno ha deciso.
  */
 struct FRTLogSubject
 {
@@ -58,7 +58,7 @@ struct FRTLogSubject
 	 * L'unita' che ha prodotto il fatto, con un verdetto congelato da chi la chiama (`#3681`).
 	 *
 	 * 🔑 **Serve quando chi puo' leggere il fatto non e' chi conosce l'unita'**: il muro colpito di [D-502] lo
-	 * vede chi guarda il muro, non chi vede chi ha sparato. `Frozen` portava il verdetto ma non l'Actor, e
+	 * vede chi guarda il muro, non chi vede chi ha sparato. `Frozen` porta il verdetto ma non l'Actor, e
 	 * `AppendLogEntry` ricava dall'Actor `UnitId` — che entra nell'hash — e il soggetto per l'audit.
 	 */
 	static FRTLogSubject UnitWithVerdict(const ARTUnit* InUnit, const FRTKnowledgeVerdict& InVerdict);
@@ -85,16 +85,15 @@ struct FRTLogSubject
 	/**
 	 * La cella in cui il fatto e' avvenuto: quella dichiarata da `UnitAt`, altrimenti quella dell'Actor.
 	 *
-	 * Un solo accesso, cosi' che verdetto e soggetto d'audit non possano leggere celle diverse — che e'
-	 * precisamente il modo in cui `#2142` si e' presentato: due scritture nella stessa funzione, una sola
-	 * corretta.
+	 * Un solo accesso, cosi' che verdetto e soggetto d'audit non possano leggere celle diverse: `#2142` erano
+	 * due scritture nella stessa funzione, una sola corretta.
 	 *
 	 * ⚠️ **Senza unita' e senza cella dichiarata rende `FRTCellId()`, che e' la cella `(0,0,0)` — vera, e su
-	 * ogni arena generata anche centrale.** Non e' un valore sicuro: e' il caso che i due chiamanti non
+	 * ogni arena generata anche centrale.** Non e' un valore sicuro: e' il caso che i chiamanti non
 	 * raggiungono, ed e' la loro guardia a garantirlo, non questa funzione. `FreezeVerdictFor` esce
-	 * `NoOne()` sul soggetto senza unita' **prima** di chiedere la cella, e `AppendLogEntry` la chiede solo
-	 * dentro il proprio `if (Actor)`. Chi aggiunge un terzo chiamante porta con se' quella guardia — o la
-	 * mette qui.
+	 * `NoOne()` sul soggetto senza unita' **prima** di chiedere la cella, `AppendLogEntry` la chiede solo
+	 * dentro il proprio `if (Actor)`, ed `EmitAbilityActivated` solo dopo aver escluso `Source == nullptr`.
+	 * Chi aggiunge un chiamante porta con se' quella guardia — o la mette qui.
 	 */
 	FRTCellId GetFactCell() const;
 
@@ -127,12 +126,12 @@ struct FRTCombatLogLine
 	FString Text;
 
 	/**
-	 * Chi ha prodotto il fatto. Resta per diagnosi e per i test: il filtro NON lo usa piu'.
+	 * Chi ha prodotto il fatto. Resta per diagnosi e per i test: il filtro NON lo usa.
 	 *
-	 * ⛔ **E non deve tornare a usarlo** (`#1499`). Il gemello di questo campo in `FRTDescribedLine` porta
-	 * la storia per esteso; qui basta la conseguenza: `Verdict`, due righe sotto, e' l'unica risposta alla
-	 * domanda «chi puo' leggerla», e il suo default **nasconde**. Il default di questo `INDEX_NONE`
-	 * significava invece «la leggono tutti», ed e' il fail-open che `#1499` ha chiuso.
+	 * ⛔ **E non deve usarlo** (`#1499`). Il gemello di questo campo in `FRTDescribedLine` porta la ragione
+	 * per esteso; qui basta la conseguenza: `Verdict`, due righe sotto, e' l'unica risposta alla domanda
+	 * «chi puo' leggerla», e il suo default **nasconde**. Se il filtro leggesse questo campo, il suo
+	 * `INDEX_NONE` significherebbe «la leggono tutti», cioe' il fail-open di `#1499`.
 	 */
 	UPROPERTY()
 	int32 SubjectStableUnitId = INDEX_NONE;
@@ -141,8 +140,8 @@ struct FRTCombatLogLine
 	 * Chi puo' leggere questa riga, deciso quando la riga e' nata ([D-223]).
 	 *
 	 * 🔴 **Il default nasconde**: una riga che arrivasse qui senza verdetto non si legge. E' l'opposto del
-	 * default che `#1499` ha rimosso, ed e' la direzione giusta per un filtro di privacy — si perde una
-	 * riga, non si regala una posizione.
+	 * fail-open di `#1499`, ed e' la direzione giusta per un filtro di privacy — si perde una riga, non si
+	 * regala una posizione.
 	 */
 	UPROPERTY()
 	FRTKnowledgeVerdict Verdict;
@@ -153,16 +152,14 @@ struct FRTCombatLogLine
  *
  * ## Perche' vive qui e non nel `TurnManager` (`#1818`)
  *
- * Ci ha vissuto fino al 2026-09-03, e con essa i due tipi qui sopra: chiunque volesse una
- * `FRTCombatLogLine` doveva includere `Turn/RTTurnManager.h`, **2 047 righe**, per una struct di tre
- * campi. Il principio #1 di `architettura-codice.md` dice che gli Actor orchestrano e non contengono la
- * matematica; questa non e' matematica, ma e' la stessa cosa nella forma piu' semplice — una regola che
- * non ha bisogno di un Actor per essere vera.
+ * Con lei stanno i due tipi qui sopra: nel `TurnManager`, chiunque volesse una `FRTCombatLogLine` dovrebbe
+ * includere `Turn/RTTurnManager.h` per una struct piccola. Il principio #1 di `architettura-codice.md` dice
+ * che gli Actor orchestrano e non contengono la matematica; questa non e' matematica, ma e' la stessa cosa
+ * nella forma piu' semplice — una regola che non ha bisogno di un Actor per essere vera.
  *
- * ⚠️ **La misura che questa estrazione NON muove**: i test del combat log continuano a spawnare un
- * `ARTTurnManager`, e devono. Undici dei sedici in `RTCombatLogTests.cpp` girano turni veri per verificare
- * che il FLUSSO produca il log giusto — quello e' il loro oggetto, non il filtro. Misurato: il 97,5 % degli
- * `SpawnActor<ARTTurnManager>` del corpus sta in test di integrazione legittimi.
+ * ⚠️ **Cio' che questa separazione NON cambia**: i test del combat log che girano turni veri per verificare
+ * che il FLUSSO produca il log giusto spawnano un `ARTTurnManager`, e devono — quello e' il loro oggetto,
+ * non il filtro.
  */
 UCLASS()
 class REFACTORTACTICS_API URTCombatLogLibrary : public UBlueprintFunctionLibrary
