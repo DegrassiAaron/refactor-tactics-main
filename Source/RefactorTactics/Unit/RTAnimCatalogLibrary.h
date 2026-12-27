@@ -135,7 +135,7 @@ public:
 	 * 🔴 **Un catalogo VUOTO non e' «zero mancanze»: e' la mancanza totale.** E' la stessa scelta di
 	 * `URTIconLibrary::FindMissingRequiredIcons` e di `FindMissingBindings`, e serve perche' un gate che tace
 	 * quando non trova nulla e' un gate che passa proprio nel caso peggiore — quello in cui nessuno ha ancora
-	 * guardato una sola clip, che e' lo stato del progetto *prima* di questa issue.
+	 * guardato una sola clip.
 	 *
 	 * **Ordine deterministico**: le righe escono nell'ordine delle voci nell'array. Nessuna iterazione di
 	 * `TMap`/`TSet` produce output — stessa disciplina di `FindMissingBindings`.

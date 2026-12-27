@@ -25,14 +25,13 @@
  * Una sagoma che si animasse mentre l'unita' e' nascosta non sarebbe un ricordo: sarebbe una telecamera
  * sul nemico — il **terzo leak** che #1750 conta due volte nel titolo.
  *
- * 🔑 **C++ puro, sul modello di `URTUnitAnimInstance`.** La lettura ovvia di *«applicare un `FPoseSnapshot`
- * richiede un `AnimInstance` che lo consumi»* — scritta in `UpdateContactGhost` col primo criterio — e'
- * *«serve un AnimBlueprint»*, ed e' falsa qui: `URTUnitAnimInstance` monta gia' quattro nodi a mano con un
- * `FAnimInstanceProxy`, e il repository ha scelto quella strada su un numero (**~2,8 MB** di AnimBP
- * duplicati contro gli **0,7 MB** che pesa tutto `Content/` versionato). Questo grafo ne monta uno solo.
+ * 🔑 **C++ puro, sul modello di `URTUnitAnimInstance`.** *«Applicare un `FPoseSnapshot` richiede un
+ * `AnimInstance` che lo consumi»* non vuol dire *«serve un AnimBlueprint»*: `URTUnitAnimInstance` monta i
+ * suoi nodi a mano con un `FAnimInstanceProxy`, e il repository ha scelto quella strada per il peso degli
+ * AnimBP duplicati (vedi `UnitAnimClass` in `RTUnit.h`). Questo grafo ne monta uno solo.
  *
  * ⚠️ **Solo presentazione** (invariante #1): niente qui decide un esito, e niente entra nello snapshot di
- * simulazione. La posa **non** e' in `FRTLastKnownContact` — vedi §2 del referto del 2026-08-30.
+ * simulazione. La posa **non** e' in `FRTLastKnownContact` — vedi `LastSeenPose` in `RTUnit.h`.
  */
 UCLASS()
 class REFACTORTACTICS_API URTContactGhostAnimInstance : public UAnimInstance
@@ -62,7 +61,7 @@ protected:
  *
  *  1. `InitializeRootNode` prende la radice **solo** da `GetCustomRootNode`. Senza, `RootNode` resta
  *     `nullptr` e i nodi non ricevono mai `Initialize_AnyThread` ne' `CacheBones` — e' il difetto di
- *     `#1763`, che su Riktor si vedeva come catene distese **dopo un cambio di LOD**;
+ *     `#1763`, che su Riktor sono catene distese **dopo un cambio di LOD**;
  *  2. `GetCustomNodes` e' cio' che porta questo nodo in `GameThreadPreUpdateNodes`
  *     (`FAnimInstanceProxy::InitializeNode`, che ce lo aggiunge quando `HasPreUpdate()` e' vero).
  *     ⚠️ **`FAnimNode_PoseSnapshot::PreUpdate` e' dove il nodo cachea i nomi delle ossa del target**:

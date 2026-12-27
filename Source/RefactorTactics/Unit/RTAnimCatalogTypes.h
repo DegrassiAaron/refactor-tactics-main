@@ -5,9 +5,9 @@
 // `FName` renderebbe rappresentabile un ruolo che il runtime non conosce, e il validator dovrebbe
 // reinventare l'elenco che l'enum gia' e'.
 //
-// ⚠️ **Si include il VOCABOLARIO, non `RTUnitAnimInstance.h`.** Misurato il 2026-09-05: quell'header
-// trascina `AnimNodes/AnimNode_Slot.h`, cioe' `AnimGraphRuntime`, e includerlo da qui impediva al modulo
-// Editor di compilare. E' la ragione per cui `ERTPresentationRole` e' stato estratto in un header suo.
+// ⚠️ **Si include il VOCABOLARIO, non `RTUnitAnimInstance.h`**: quell'header trascina
+// `AnimNodes/AnimNode_Slot.h`, cioe' `AnimGraphRuntime`, e includerlo da qui impedirebbe al modulo Editor di
+// compilare. E' la ragione per cui `ERTPresentationRole` sta in un header suo.
 #include "Unit/RTPresentationRole.h"
 #include "RTAnimCatalogTypes.generated.h"
 
@@ -202,16 +202,15 @@ struct FRTAnimCatalogEntry
 /**
  * Il catalogo delle animazioni: il dato che ricorda quale clip e' stata guardata, promossa o scartata.
  *
- * Esiste perche' oggi quel lavoro **non lascia traccia**. `ls .../Gadget/Animations` misura **85** voci per un
- * solo eroe; il triage delle clip si e' fatto una volta, a occhio, in prosa, e non ha prodotto un dato che
- * qualcuno possa rileggere.
+ * Esiste perche' quel lavoro, senza un dato, non lascia traccia: un solo eroe ha decine di clip, e un triage
+ * a occhio, in prosa, non produce un dato che qualcuno possa rileggere.
  *
- * ⚠️ **Non e' un `UPrimaryDataAsset`, ed e' una scelta contro un precedente che va superato con evidenza.** Il
- * referto `animazioni-paragon-issue-orchestrator-spec-panel-2026-08-30.md` §8 ha respinto «Data Asset /
- * profili di presentation» perche' *«il livello di indirezione in piu' non ha un consumatore»* — e quel
- * giudizio **resta valido a runtime**. Cio' che e' cambiato e' il consumatore di *authoring*: la persona che
- * deve scegliere fra 85 clip senza riaprirle ogni volta. Una `USTRUCT` letta da JSON serve quella persona
- * senza reintrodurre l'indirezione respinta, e tiene il dato **fuori da ogni `.uasset`**, dove e' diffabile.
+ * ⚠️ **Non e' un `UPrimaryDataAsset`.** Il referto
+ * `animazioni-paragon-issue-orchestrator-spec-panel-2026-08-30.md` §8 respinge «Data Asset / profili di
+ * presentation» perche' *«il livello di indirezione in piu' non ha un consumatore»*, e a runtime resta vero.
+ * Il consumatore qui e' di *authoring*: la persona che deve scegliere fra decine di clip senza riaprirle ogni
+ * volta. Una `USTRUCT` letta da JSON serve quella persona senza reintrodurre l'indirezione respinta, e tiene
+ * il dato **fuori da ogni `.uasset`**, dove e' diffabile.
  *
  * ⛔ **Non entra in nessun percorso di decisione.** TurnLog, ordinamento e `StateHash` non lo vedono. Se un
  * giorno una regola di gioco leggesse questo catalogo, sarebbe la presentazione che decide un esito — cioe' un
